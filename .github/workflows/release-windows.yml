@@ -1,0 +1,43 @@
+name: Release Windows app
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Verify release version
+        shell: pwsh
+        run: |
+          $rootVersion = node -p "require('./package.json').version"
+          $desktopVersion = node -p "require('./electron/package.json').version"
+          if ($rootVersion -ne $desktopVersion) { throw "Root and desktop versions must match." }
+          if ($env:GITHUB_REF_NAME -ne "v$rootVersion") { throw "Tag must match package version v$rootVersion." }
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install packages
+        run: npm ci --ignore-scripts
+
+      - name: Prepare the Windows runtime
+        run: |
+          node node_modules/electron/install.js
+          node node_modules/electron-winstaller/script/select-7z-arch.js
+
+      - name: Build and publish installer
+        run: npx electron-builder --win nsis --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

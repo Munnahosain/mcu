@@ -19,11 +19,11 @@ async function hasValidSession(request: NextRequest) {
 
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
-  if (!pathname.startsWith('/admin') && !pathname.startsWith('/api/admin')) {
+  if (!pathname.startsWith('/meraj4781') && !pathname.startsWith('/api/admin')) {
     return NextResponse.next();
   }
 
-  if (pathname === '/admin/login') return NextResponse.next();
+  if (pathname === '/meraj4781/login') return NextResponse.next();
 
   // Bootstrap is protected by its own one-time server secret before a session exists.
   if (pathname === '/api/admin/bootstrap' && request.method === 'POST') {
@@ -36,11 +36,11 @@ export async function proxy(request: NextRequest) {
     return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
   }
 
-  const loginUrl = new URL('/admin/login', request.url);
+  const loginUrl = new URL('/meraj4781/login', request.url);
   loginUrl.searchParams.set('next', pathname);
   return NextResponse.redirect(loginUrl);
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/api/admin/:path*'],
+  matcher: ['/meraj4781/:path*', '/api/admin/:path*'],
 };

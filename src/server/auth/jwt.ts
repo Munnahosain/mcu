@@ -42,6 +42,27 @@ export async function verifyRefreshToken(token: string) {
   return payload.sub;
 }
 
+export async function createDesktopExchangeCode(userId: string, state: string) {
+  return new SignJWT({ sub: userId, type: 'desktop_exchange', state })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuedAt()
+    .setExpirationTime('60s')
+    .sign(secret('JWT_ACCESS_SECRET'));
+}
+
+export async function verifyDesktopExchangeCode(code: string, state: string) {
+  const { payload } = await jwtVerify(code, secret('JWT_ACCESS_SECRET'));
+  if (
+    payload.type !== 'desktop_exchange'
+    || typeof payload.sub !== 'string'
+    || typeof payload.state !== 'string'
+    || payload.state !== state
+  ) {
+    throw new Error('Invalid desktop exchange code');
+  }
+  return payload.sub;
+}
+
 export function refreshCookieOptions() {
   return {
     httpOnly: true,

@@ -1,12 +1,13 @@
 "use client";
 
 import NextImage from "next/image";
-import { useState, useRef } from "react";
-import { Upload, Image as ImageIcon, Download, Trash2, Eraser, X, CheckCircle2 } from "lucide-react";
+import { useState, useRef, useEffect } from "react";
+import { Upload, Image as ImageIcon, Download, Trash2, Eraser, X, CheckCircle2, Cpu, Cloud, HardDrive, ShieldCheck } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 import { ensureAccessToken } from "@/lib/auth";
 import { usePersistentState } from "@/lib/usePersistentState";
+import { deleteOfflineBgModel, formatModelBytes, inspectOfflineBgModel, loadOfflineBgModel, removeBgOffline, supportsOfflineBgModel } from "@/lib/offline-background-remover";
 
 const BG_REMOVER_IMAGES_KEY = "mcustock_bg_remover_images";
 
@@ -34,7 +35,44 @@ export default function BackgroundRemoverPage() {
   });
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [processingMode, setProcessingMode] = useState<"online" | "offline">("online");
+  const [offlineModelReady, setOfflineModelReady] = useState(false);
+  const [offlineModelBytes, setOfflineModelBytes] = useState(0);
+  const [modelDownloadProgress, setModelDownloadProgress] = useState(0);
+  const [modelProgressLabel, setModelProgressLabel] = useState("");
+  const [modelError, setModelError] = useState("");
+  const [isDownloadingModel, setIsDownloadingModel] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void inspectOfflineBgModel().then((status) => {
+      if (!cancelled) { setOfflineModelReady(status.ready); setOfflineModelBytes(status.bytes); }
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  const downloadOfflineModel = async () => {
+    setIsDownloadingModel(true); setModelError(""); setModelDownloadProgress(0);
+    try {
+      await loadOfflineBgModel((progress) => {
+        if (typeof progress.progress === "number") setModelDownloadProgress(Math.max(0, Math.min(100, progress.progress)));
+        else if (progress.loaded && progress.total) setModelDownloadProgress(Math.round(progress.loaded / progress.total * 100));
+        if (progress.file) setModelProgressLabel(progress.file);
+      });
+      const status = await inspectOfflineBgModel();
+      setOfflineModelReady(status.ready); setOfflineModelBytes(status.bytes); setModelDownloadProgress(100);
+    } catch (error) {
+      setModelError(error instanceof Error ? error.message : "Could not download the offline model.");
+      const status = await inspectOfflineBgModel();
+      setOfflineModelReady(status.ready); setOfflineModelBytes(status.bytes);
+    } finally { setIsDownloadingModel(false); }
+  };
+
+  const removeDownloadedModel = async () => {
+    await deleteOfflineBgModel();
+    setOfflineModelReady(false); setOfflineModelBytes(0); setProcessingMode("online");
+  };
 
   const handleFiles = (files: FileList | null) => {
     if (!files) return;
@@ -54,7 +92,7 @@ export default function BackgroundRemoverPage() {
     if (!pendingImages.length) return;
 
     setIsProcessing(true);
-    const token = await ensureAccessToken();
+    const token = processingMode === "online" ? await ensureAccessToken() : null;
 
     for (const img of pendingImages) {
       setImages((prev) =>
@@ -62,6 +100,15 @@ export default function BackgroundRemoverPage() {
       );
 
       try {
+        if (processingMode === "offline") {
+          setImages((prev) => prev.map((i) => i.id === img.id ? { ...i, generationProgress: "Running local model on this device…" } : i));
+          const blob = await removeBgOffline(img.file, (progress) => {
+            if (typeof progress.progress === "number") setModelDownloadProgress(Math.max(0, Math.min(100, progress.progress)));
+          });
+          const objectUrl = URL.createObjectURL(blob);
+          setImages((prev) => prev.map((i) => i.id === img.id ? { ...i, status: "done", resultBlob: blob, resultPreview: objectUrl } : i));
+          continue;
+        }
         const formData = new FormData();
         formData.append("image", img.file);
 
@@ -136,6 +183,24 @@ export default function BackgroundRemoverPage() {
       </div>
 
       <div className="space-y-6">
+        <section className="rounded-2xl border border-primary/20 bg-primary/[0.025] p-4 md:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><h2 className="text-sm font-bold text-primary">Processing engine</h2><p className="mt-1 text-xs text-primary/65">Choose cloud processing or run a downloaded model on this device.</p></div>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setProcessingMode("online")} className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold ${processingMode === "online" ? "border-primary bg-primary text-background" : "border-primary/20 text-primary"}`}><Cloud className="h-4 w-4"/>Online</button>
+              <button type="button" onClick={() => setProcessingMode("offline")} disabled={!offlineModelReady} title={!offlineModelReady ? "Download the model first" : undefined} className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold disabled:opacity-40 ${processingMode === "offline" ? "border-primary bg-primary text-background" : "border-primary/20 text-primary"}`}><Cpu className="h-4 w-4"/>Offline</button>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/15 bg-background/60 p-3">
+            <div className="flex items-start gap-3"><div className="rounded-lg bg-primary/10 p-2 text-primary"><HardDrive className="h-4 w-4"/></div><div><p className="text-xs font-bold text-primary">BiRefNet Lite · local inference</p><p className="mt-1 text-[10px] text-primary/60">About 115 MB with WebGPU, or about 224 MB on CPU. Download once; later inference runs locally with no per-image API call or credits.</p><p className="mt-1 text-[10px] text-primary/60"><ShieldCheck className="mr-1 inline h-3 w-3"/>Images stay on this device in offline mode. Online mode keeps using the configured API.</p></div></div>
+            <div className="flex items-center gap-2">
+              {offlineModelReady ? <><span className="text-[10px] font-bold text-primary">Downloaded{offlineModelBytes ? ` · ${formatModelBytes(offlineModelBytes)}` : ""}</span><button type="button" onClick={removeDownloadedModel} disabled={isProcessing} className="rounded-lg border border-primary/25 px-3 py-2 text-[10px] font-bold text-primary disabled:opacity-50">Remove model</button></> : <><button type="button" onClick={downloadOfflineModel} disabled={isDownloadingModel || !supportsOfflineBgModel()} className="rounded-lg bg-primary px-3 py-2 text-[10px] font-bold text-background disabled:opacity-50">{isDownloadingModel ? "Downloading…" : "Download model"}</button>{offlineModelBytes > 0 && <button type="button" onClick={removeDownloadedModel} disabled={isDownloadingModel} className="rounded-lg border border-primary/25 px-3 py-2 text-[10px] font-bold text-primary">Delete partial ({formatModelBytes(offlineModelBytes)})</button>}</>}
+            </div>
+          </div>
+          {isDownloadingModel && <div><div className="mb-1 flex justify-between text-[10px] text-primary/70"><span>{modelProgressLabel || "Downloading model and preparing local engine…"}</span><span>{modelDownloadProgress}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-primary/10"><div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${modelDownloadProgress}%` }}/></div></div>}
+          {modelError && <p role="alert" className="text-xs text-red-500">{modelError}</p>}
+          {!offlineModelReady && <p className="text-[10px] text-primary/55">First download requires internet. The app page itself still needs internet to open and sign in. Model weights are MIT-licensed; <a href="/THIRD_PARTY_NOTICES.md" target="_blank" rel="noreferrer" className="underline">review the commercial licensing note</a> before launching the offline model to customers.</p>}
+        </section>
         {/* Upload Card */}
         <div className="border border-primary/20 rounded-3xl p-6 md:p-8 bg-background">
           <div className="flex items-center gap-3 mb-6">
@@ -204,7 +269,7 @@ export default function BackgroundRemoverPage() {
               </button>
               <button
                 onClick={processImages}
-                disabled={isProcessing || images.filter(i => i.status === 'pending' || i.status === 'error').length === 0}
+                disabled={isProcessing || (processingMode === "offline" && !offlineModelReady) || images.filter(i => i.status === 'pending' || i.status === 'error').length === 0}
                 className="px-5 py-2 bg-primary text-background rounded-xl text-xs font-bold hover:bg-primary-hover disabled:opacity-40 transition-all flex items-center gap-1.5"
               >
                 {isProcessing ? (

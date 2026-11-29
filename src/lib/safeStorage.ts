@@ -69,6 +69,86 @@ export async function idbSet<T>(key: string, value: T): Promise<boolean> {
   }
 }
 
+type CollectionManifest = { __collectionVersion: 1; ids: string[] };
+const collectionItemKey = (key: string, id: string) => `__collection:${key}:${id}`;
+
+/** Load an IndexedDB collection stored as individual records, with legacy-array migration support. */
+export async function idbGetCollection<T extends { id: string }>(key: string): Promise<T[]> {
+  const cached = memoryCache.get(key);
+  if (Array.isArray(cached)) return cached as T[];
+  try {
+    const db = await getIDB();
+    const manifest = await new Promise<CollectionManifest | T[] | null>((resolve) => {
+      const tx = db.transaction(STORE_NAME, "readonly");
+      const req = tx.objectStore(STORE_NAME).get(key);
+      req.onsuccess = () => resolve((req.result as CollectionManifest | T[] | undefined) ?? null);
+      req.onerror = () => resolve(null);
+    });
+    if (Array.isArray(manifest)) {
+      memoryCache.set(key, manifest);
+      return manifest;
+    }
+    if (!manifest || !('__collectionVersion' in manifest) || manifest.__collectionVersion !== 1) return [];
+    const tx = db.transaction(STORE_NAME, "readonly");
+    const items = await Promise.all(manifest.ids.map((id) => new Promise<unknown>((resolve) => {
+      const req = tx.objectStore(STORE_NAME).get(collectionItemKey(key, id));
+      req.onsuccess = () => resolve(req.result ?? null);
+      req.onerror = () => resolve(null);
+    })));
+    const result = items.filter((item) => item !== null) as T[];
+    memoryCache.set(key, result);
+    return result;
+  } catch { return []; }
+}
+
+/** Persist only changed collection rows so large queued files are not cloned on every status update. */
+export async function idbSyncCollection<T extends { id: string }>(key: string, items: T[], previous: T[]): Promise<boolean> {
+  memoryCache.set(key, items);
+  try {
+    const db = await getIDB();
+    return await new Promise((resolve) => {
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      const store = tx.objectStore(STORE_NAME);
+      const getManifest = store.get(key);
+      getManifest.onsuccess = () => {
+        const stored = getManifest.result as CollectionManifest | T[] | undefined;
+        const isLegacy = Array.isArray(stored);
+        const oldIds = isLegacy ? stored.map(item => item.id) : (!isLegacy && stored?.__collectionVersion === 1 ? stored.ids : previous.map(item => item.id));
+        const oldById = new Map(previous.map(item => [item.id, item]));
+        for (const item of items) {
+          if (isLegacy || !oldById.has(item.id) || oldById.get(item.id) !== item) store.put(item, collectionItemKey(key, item.id));
+        }
+        const nextIds = new Set(items.map(item => item.id));
+        for (const id of oldIds) if (!nextIds.has(id)) store.delete(collectionItemKey(key, id));
+        store.put({ __collectionVersion: 1, ids: items.map(item => item.id) } satisfies CollectionManifest, key);
+      };
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
+    });
+  } catch { return false; }
+}
+
+export async function idbClearCollection(key: string): Promise<void> {
+  memoryCache.delete(key);
+  try {
+    const db = await getIDB();
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      const store = tx.objectStore(STORE_NAME);
+      store.delete(key);
+      const keys = store.getAllKeys();
+      keys.onsuccess = () => {
+        const prefix = `__collection:${key}:`;
+        for (const itemKey of keys.result) if (typeof itemKey === "string" && itemKey.startsWith(prefix)) store.delete(itemKey);
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
+    });
+  } catch { /* Ignore unavailable storage */ }
+}
+
 export async function idbRemove(key: string): Promise<void> {
   memoryCache.delete(key);
   try {

@@ -1,0 +1,378 @@
+const { app, BrowserWindow, dialog, ipcMain, shell } = require("electron");
+const { exiftool } = require("exiftool-vendored");
+const { autoUpdater } = require("electron-updater");
+const fs = require("node:fs/promises");
+const path = require("node:path");
+const crypto = require("node:crypto");
+
+// In development, load the local Next.js app so the desktop preload and the
+// current source code are exercised together. Packaged builds use production.
+const APP_URL = process.env.MCUSTOCK_APP_URL || (app.isPackaged
+  ? "https://mcumetadata.vercel.app/dashboard/generator"
+  : "http://localhost:3000/dashboard/generator");
+const DOWNLOAD_PAGE_URL = new URL("/download", APP_URL).toString();
+const WRITABLE_EXTENSIONS = new Set([
+  ".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp", ".gif", ".pdf", ".ai", ".eps", ".epsf", ".mp4", ".m4v", ".mov",
+]);
+const ALLOWED_ORIGINS = new Set([new URL(APP_URL).origin, "http://localhost:3000", "http://127.0.0.1:3000"]);
+let mainWindow = null;
+let externalLoginState = "";
+let updatePromptOpen = false;
+let updateDownloadInProgress = false;
+
+function getAppWebOrigin() {
+  return new URL(APP_URL).origin;
+}
+
+function escapeXml(value) {
+  return String(value ?? "").replace(/[<>&'\"]/g, (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '\"': "&quot;" })[char]);
+}
+
+function svgMetadata(metadata) {
+  const keywords = [...new Set((metadata.keywords || []).map((word) => String(word).trim()).filter(Boolean))];
+  return `<metadata id="mcustock-xmp-metadata"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"><dc:title><rdf:Alt><rdf:li xml:lang="x-default">${escapeXml(metadata.title)}</rdf:li></rdf:Alt></dc:title><dc:description><rdf:Alt><rdf:li xml:lang="x-default">${escapeXml(metadata.description)}</rdf:li></rdf:Alt></dc:description><dc:subject><rdf:Bag>${keywords.map((word) => `<rdf:li>${escapeXml(word)}</rdf:li>`).join("")}</rdf:Bag></dc:subject>${metadata.category ? `<photoshop:Category>${escapeXml(metadata.category)}</photoshop:Category>` : ""}</rdf:Description></rdf:RDF></metadata>`;
+}
+
+async function embedSvg(filePath, metadata) {
+  const original = await fs.readFile(filePath, "utf8");
+  if (!/<svg(?:\s|>)/i.test(original)) throw new Error("The selected SVG is not valid XML/SVG.");
+  const cleaned = original.replace(/<metadata\b[^>]*id=["']mcustock-xmp-metadata["'][^>]*>[\s\S]*?<\/metadata\s*>/gi, "");
+  const closingSvg = cleaned.lastIndexOf("</svg>");
+  if (closingSvg < 0) throw new Error("This SVG has no closing svg element.");
+  const updated = `${cleaned.slice(0, closingSvg)}${svgMetadata(metadata)}${cleaned.slice(closingSvg)}`;
+  const stat = await fs.stat(filePath);
+  const backupPath = await createBackup(filePath);
+  try {
+    await fs.writeFile(filePath, updated, "utf8");
+    await fs.utimes(filePath, stat.atime, stat.mtime);
+  } catch (error) {
+    await fs.copyFile(backupPath, filePath).catch(() => undefined);
+    throw new Error(`Could not write SVG metadata; the original was restored from backup. ${error instanceof Error ? error.message : ""}`);
+  }
+  return backupPath;
+}
+
+async function createBackup(filePath) {
+  const backupDirectory = path.join(app.getPath("userData"), "metadata-backups");
+  await fs.mkdir(backupDirectory, { recursive: true });
+  const backupPath = path.join(backupDirectory, `${new Date().toISOString().replace(/[:.]/g, "-")}-${crypto.randomUUID()}-${path.basename(filePath)}`);
+  await fs.copyFile(filePath, backupPath);
+  return backupPath;
+}
+
+function senderOrigin(event) {
+  try {
+    return new URL(event.senderFrame.url).origin;
+  } catch {
+    return "";
+  }
+}
+
+function isGoogleSignInUrl(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:") return false;
+    const hostname = url.hostname.toLowerCase();
+    return hostname === "google.com"
+      || hostname.endsWith(".google.com")
+      || hostname === "googleusercontent.com"
+      || hostname.endsWith(".googleusercontent.com")
+      || hostname === "gstatic.com"
+      || hostname.endsWith(".gstatic.com")
+      || hostname === "googleapis.com"
+      || hostname.endsWith(".googleapis.com")
+      || hostname === "youtube.com"
+      || hostname.endsWith(".youtube.com")
+      || /^([^.]+\.)*google\.[a-z.]+$/.test(hostname);
+  } catch {
+    return false;
+  }
+}
+
+function isAppUrl(value) {
+  try {
+    return new URL(value).origin === new URL(APP_URL).origin;
+  } catch {
+    return false;
+  }
+}
+
+ipcMain.handle("mcustock:open-external-login", async (event, loginUrl) => {
+  if (!ALLOWED_ORIGINS.has(senderOrigin(event))) throw new Error("External login is only available to the MCUSTOCK app.");
+  try {
+    const url = new URL(loginUrl);
+    if (url.origin !== getAppWebOrigin()) throw new Error("Invalid login URL.");
+  } catch (error) {
+    throw error instanceof Error ? error : new Error("Invalid login URL.");
+  }
+
+  externalLoginState = crypto.randomBytes(32).toString("base64url");
+  const url = new URL(loginUrl);
+  url.searchParams.set("desktop", "1");
+  url.searchParams.set("desktop_state", externalLoginState);
+  await shell.openExternal(url.toString());
+  return { opened: true };
+});
+
+function googlePopupOptions() {
+  return {
+    width: 500,
+    height: 650,
+    minWidth: 420,
+    minHeight: 520,
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, "auth-popup-preload.cjs"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      partition: "persist:mcustock-google",
+    },
+  };
+}
+
+ipcMain.handle("mcustock:write-metadata", async (event, requestedPath, metadata) => {
+  if (!ALLOWED_ORIGINS.has(senderOrigin(event))) throw new Error("Metadata writing is only available to the MCUSTOCK app.");
+  if (event.senderFrame !== event.sender.mainFrame) throw new Error("Metadata writing is only available to the main app window.");
+  if (typeof requestedPath !== "string" || !path.isAbsolute(requestedPath)) throw new Error("Choose a local file first.");
+  if (!metadata || typeof metadata.title !== "string" || typeof metadata.description !== "string" || !Array.isArray(metadata.keywords)) {
+    throw new Error("The generated metadata is incomplete.");
+  }
+
+  const filePath = path.resolve(requestedPath);
+  const extension = path.extname(filePath).toLowerCase();
+  if (extension === ".svg") {
+    await embedSvg(filePath, metadata);
+    return { embedded: true, fileName: path.basename(filePath), backupCreated: true };
+  }
+  if (!WRITABLE_EXTENSIONS.has(extension)) throw new Error(`Embedding is not enabled for ${extension || "this file type"}. The original file was not changed.`);
+
+  const backupDirectory = path.join(app.getPath("userData"), "metadata-backups");
+  await fs.mkdir(backupDirectory, { recursive: true });
+  const backupPath = path.join(backupDirectory, `${new Date().toISOString().replace(/[:.]/g, "-")}-${crypto.randomUUID()}-${path.basename(filePath)}`);
+    await fs.copyFile(filePath, backupPath);
+
+  try {
+    const keywords = [...new Set(metadata.keywords.map((word) => String(word).trim()).filter(Boolean))];
+    const tags = {
+      "XMP-dc:Title": metadata.title,
+      "XMP-dc:Description": metadata.description,
+      "XMP-dc:Subject": keywords,
+      "XMP-photoshop:Category": metadata.category || "",
+    };
+    if ([".jpg", ".jpeg", ".tif", ".tiff"].includes(extension)) {
+      Object.assign(tags, {
+        "IPTC:ObjectName": metadata.title,
+        "IPTC:Caption-Abstract": metadata.description,
+        "IPTC:Keywords": keywords,
+        "IPTC:Category": metadata.category || "",
+      });
+    }
+    const result = await exiftool.write(filePath, tags, ["-overwrite_original_in_place", "-P"]);
+    if (result.errors?.length) throw new Error(result.errors.join("; "));
+  } catch (error) {
+    await fs.copyFile(backupPath, filePath).catch(() => undefined);
+    throw new Error(`Could not embed metadata; the original was restored from backup. ${error instanceof Error ? error.message : ""}`);
+  }
+
+  return { embedded: true, fileName: path.basename(filePath), backupCreated: true };
+});
+
+function createWindow() {
+  const window = new BrowserWindow({
+    width: 1440,
+    height: 940,
+    minWidth: 980,
+    minHeight: 680,
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  mainWindow = window;
+
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (isGoogleSignInUrl(url)) {
+      return { action: "allow", overrideBrowserWindowOptions: googlePopupOptions() };
+    }
+    if (url.startsWith("https://")) void shell.openExternal(url);
+    return { action: "deny" };
+  });
+  window.webContents.on("did-create-window", (popup) => {
+    popup.setMenu(null);
+    const guardPopupNavigation = (event, targetUrl) => {
+      let targetOrigin = "";
+      try {
+        targetOrigin = new URL(targetUrl).origin;
+      } catch {
+        targetOrigin = "";
+      }
+      if (!isGoogleSignInUrl(targetUrl) && targetOrigin !== new URL(APP_URL).origin && targetUrl !== "about:blank") {
+        event.preventDefault();
+      }
+    };
+    popup.webContents.on("will-navigate", guardPopupNavigation);
+    popup.webContents.on("will-redirect", guardPopupNavigation);
+    popup.webContents.setWindowOpenHandler(({ url }) => {
+      if (isGoogleSignInUrl(url) || isAppUrl(url)) {
+        return { action: "allow", overrideBrowserWindowOptions: googlePopupOptions() };
+      }
+      return { action: "deny" };
+    });
+    popup.once("closed", () => window.focus());
+  });
+  window.webContents.on("will-navigate", (event, targetUrl) => {
+    try {
+      if (!ALLOWED_ORIGINS.has(new URL(targetUrl).origin)) event.preventDefault();
+    } catch {
+      event.preventDefault();
+    }
+  });
+  void window.loadURL(APP_URL);
+}
+
+function handleDesktopAuthUrl(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "mcustock:" || url.hostname !== "auth") return;
+    if (url.pathname !== "/callback") return;
+
+    const code = url.searchParams.get("code");
+    const state = url.searchParams.get("state");
+    if (!code || !state || !externalLoginState || state !== externalLoginState) return;
+
+    const callbackUrl = new URL("/auth/callback", getAppWebOrigin());
+    callbackUrl.searchParams.set("desktop", "1");
+    callbackUrl.searchParams.set("desktop_code", code);
+    callbackUrl.searchParams.set("desktop_state", state);
+    if (!mainWindow || mainWindow.isDestroyed()) createWindow();
+    mainWindow.show();
+    mainWindow.focus();
+    void mainWindow.loadURL(callbackUrl.toString());
+  } catch (error) {
+    console.warn("Could not handle desktop authentication callback:", error);
+  }
+}
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on("second-instance", (_event, argv) => {
+    if (process.platform === "win32") {
+      const protocolUrl = argv.find((value) => value.startsWith("mcustock://"));
+      if (protocolUrl) handleDesktopAuthUrl(protocolUrl);
+    }
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
+}
+
+app.setAsDefaultProtocolClient("mcustock");
+
+app.on("open-url", (event, value) => {
+  event.preventDefault();
+  handleDesktopAuthUrl(value);
+});
+
+app.whenReady().then(() => {
+  if (!gotSingleInstanceLock) return;
+  createWindow();
+  if (process.platform === "win32") {
+    const protocolUrl = process.argv.find((value) => value.startsWith("mcustock://"));
+    if (protocolUrl) setTimeout(() => handleDesktopAuthUrl(protocolUrl), 500);
+  }
+  if (app.isPackaged) {
+    autoUpdater.autoDownload = false;
+    // Download only after the user accepts. If they choose "Later" after the
+    // download completes, install the staged update the next time they quit.
+    autoUpdater.autoInstallOnAppQuit = true;
+    autoUpdater.on("update-available", async (info) => {
+      if (updatePromptOpen || !mainWindow || mainWindow.isDestroyed()) return;
+      updatePromptOpen = true;
+      try {
+        const choice = await dialog.showMessageBox(mainWindow, {
+          type: "info",
+          title: "MCUSTOCK AI update available",
+          message: `MCUSTOCK AI ${info.version} is available.`,
+          detail: "Download the update now? The app will show its progress in the taskbar. You can keep using MCUSTOCK AI while it downloads.",
+          buttons: ["Download update", "Later"],
+          defaultId: 0,
+          cancelId: 1,
+        });
+        if (choice.response !== 0) return;
+
+        updateDownloadInProgress = true;
+        try {
+          await autoUpdater.downloadUpdate();
+        } catch (error) {
+          updateDownloadInProgress = false;
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            const retry = await dialog.showMessageBox(mainWindow, {
+              type: "warning",
+              title: "Update download failed",
+              message: "MCUSTOCK AI could not download the update.",
+              detail: "Check your internet connection and try again from the download page.",
+              buttons: ["Open download page", "Close"],
+              defaultId: 0,
+              cancelId: 1,
+            });
+            if (retry.response === 0) await shell.openExternal(DOWNLOAD_PAGE_URL);
+          }
+          console.warn("Update download failed:", error);
+        }
+      } catch (error) {
+        console.warn("Could not prompt for update:", error);
+      } finally {
+        updatePromptOpen = false;
+      }
+    });
+    autoUpdater.on("download-progress", (progress) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.setProgressBar(Math.min(1, Math.max(0, progress.percent / 100)));
+      }
+    });
+    autoUpdater.on("update-downloaded", async (info) => {
+      updateDownloadInProgress = false;
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(-1);
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      const choice = await dialog.showMessageBox(mainWindow, {
+        type: "info",
+        title: "Update ready to install",
+        message: `MCUSTOCK AI ${info.version} is ready.`,
+        detail: "Restart the app now to finish updating, or choose Later and it will install when you next close the app.",
+        buttons: ["Restart and update", "Later"],
+        defaultId: 0,
+        cancelId: 1,
+      });
+      if (choice.response === 0) autoUpdater.quitAndInstall();
+    });
+    autoUpdater.on("error", (error) => {
+      if (updateDownloadInProgress) {
+        updateDownloadInProgress = false;
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(-1);
+      }
+      console.warn("Auto-update error:", error);
+    });
+    void autoUpdater.checkForUpdates().catch((error) => {
+      console.warn("Update check failed:", error);
+    });
+  }
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") app.quit();
+});
+
+app.on("before-quit", () => {
+  void exiftool.end();
+});

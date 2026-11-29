@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback } from "react";
+import { startTransition, useState, useRef, useEffect, useCallback } from "react";
+import Image from "next/image";
 import {
   UploadCloud,
   Zap,
@@ -30,6 +31,7 @@ import { StoredProviderKey, getActiveProvider, getProviderKeys, getProviderModel
 import { useGeneratorState, GeneratorImageFile } from "../GeneratorStateContext";
 import { createVideoContactSheet, isVectorFile, isVideoFile, prepareImageForUpload } from "@/lib/client-image";
 import { downloadText, downloadJson } from "@/lib/downloadHelper";
+import { monotonicNow } from "@/lib/timing";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import ReferenceTemplateGenerator from "@/components/dashboard/ReferenceTemplateGenerator";
@@ -37,6 +39,20 @@ import ReferenceTemplateGenerator from "@/components/dashboard/ReferenceTemplate
 type ImageFile = GeneratorImageFile;
 type ExportExtension = 'Default' | 'jpg' | 'jpeg' | 'png' | 'svg' | 'eps' | 'ai' | 'mp4';
 const SETTINGS_KEY = 'mcustock_generator_settings';
+const PROFILES_KEY = 'mcustock_generator_profiles';
+
+declare global {
+  interface Window {
+    mcustockDesktop?: {
+      isDesktop: boolean;
+      openExternalLogin?: (loginUrl: string) => Promise<{ opened: boolean }>;
+      writeMetadata?: (
+        file: File,
+        metadata: { title: string; description: string; keywords: string[]; category: string }
+      ) => Promise<{ embedded: boolean; fileName: string; backupCreated: boolean }>;
+    };
+  }
+}
 
 type GeneratorSettings = {
   activeTab: 'Metadata' | 'Prompt';
@@ -84,6 +100,9 @@ export default function GeneratorPage() {
   const [autoCsvDownload, setAutoCsvDownload] = useState(false);
   const [isCsvReadyModalOpen, setIsCsvReadyModalOpen] = useState(false);
   const [exportExtension, setExportExtension] = useState<ExportExtension>('Default');
+  const [profileName, setProfileName] = useState('');
+  const [profiles, setProfiles] = useState<{ name: string; settings: GeneratorSettings }[]>([]);
+  const [selectedProfile, setSelectedProfile] = useState('');
   const [isExtensionMenuOpen, setIsExtensionMenuOpen] = useState(false);
   const [settingsHydrated, setSettingsHydrated] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
@@ -128,23 +147,26 @@ export default function GeneratorPage() {
   const [expandedKeywordCards, setExpandedKeywordCards] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    setUser(getAuthUser());
-    setApiKeys(getProviderKeys());
-    setSelectedModels(getProviderModels());
-    setActiveProvider(getActiveProvider());
+    startTransition(() => {
+      setUser(getAuthUser());
+      setApiKeys(getProviderKeys());
+      setSelectedModels(getProviderModels());
+      setActiveProvider(getActiveProvider());
+    });
     keysSyncRef.current = syncProviderKeys()
       .then((syncedKeys) => {
-        setApiKeys(syncedKeys);
+        startTransition(() => setApiKeys(syncedKeys));
         return syncedKeys;
       })
-      .finally(() => setKeysLoaded(true));
+      .finally(() => startTransition(() => setKeysLoaded(true)));
   }, [setImages]);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(SETTINGS_KEY);
-      if (saved) {
-        const settings = JSON.parse(saved) as Partial<GeneratorSettings>;
+    startTransition(() => {
+      try {
+        const saved = localStorage.getItem(SETTINGS_KEY);
+        if (saved) {
+          const settings = JSON.parse(saved) as Partial<GeneratorSettings>;
         if (settings.activeTab === 'Metadata' || settings.activeTab === 'Prompt') setActiveTab(settings.activeTab);
         if (settings.promptMode === 'Normal' || settings.promptMode === 'Advanced') setPromptMode(settings.promptMode);
         if (typeof settings.platform === 'string') setPlatform(settings.platform);
@@ -168,13 +190,52 @@ export default function GeneratorPage() {
         if (['Default', 'jpg', 'jpeg', 'png', 'svg', 'eps', 'ai', 'mp4'].includes(settings.exportExtension || '')) {
           setExportExtension(settings.exportExtension as ExportExtension);
         }
+        }
+      } catch {
+        localStorage.removeItem(SETTINGS_KEY);
+      } finally {
+        setSettingsHydrated(true);
       }
-    } catch {
-      localStorage.removeItem(SETTINGS_KEY);
-    } finally {
-      setSettingsHydrated(true);
-    }
+    });
   }, []);
+
+  useEffect(() => {
+    startTransition(() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem(PROFILES_KEY) || '[]');
+        if (Array.isArray(saved)) setProfiles(saved.filter((item) => item && typeof item.name === 'string' && item.settings));
+      } catch { localStorage.removeItem(PROFILES_KEY); }
+    });
+  }, []);
+
+  const currentGeneratorSettings = (): GeneratorSettings => ({
+    activeTab, promptMode, platform, titleLength, descriptionLength, keywordsCount,
+    additionalKeywords, negativeTitleWords, negativeKeywords, autoCsvDownload,
+    whiteBg, cameraParams, promptLength, usePrefix, prefixText, useSuffix,
+    suffixText, useNegativePrompt, negativePromptText, batchMode, exportExtension,
+  });
+
+  const saveExportProfile = () => {
+    const name = profileName.trim();
+    if (!name) return;
+    const next = [...profiles.filter(item => item.name.toLowerCase() !== name.toLowerCase()), { name, settings: currentGeneratorSettings() }];
+    setProfiles(next);
+    localStorage.setItem(PROFILES_KEY, JSON.stringify(next));
+    setSelectedProfile(name);
+  };
+
+  const applyExportProfile = (name: string) => {
+    setSelectedProfile(name);
+    const settings = profiles.find(item => item.name === name)?.settings;
+    if (!settings) return;
+    setActiveTab(settings.activeTab); if (settings.promptMode) setPromptMode(settings.promptMode);
+    setPlatform(settings.platform); setTitleLength(settings.titleLength); setDescriptionLength(settings.descriptionLength);
+    setKeywordsCount(settings.keywordsCount); setAdditionalKeywords(settings.additionalKeywords); setNegativeTitleWords(settings.negativeTitleWords);
+    setNegativeKeywords(settings.negativeKeywords); setAutoCsvDownload(settings.autoCsvDownload); setWhiteBg(settings.whiteBg);
+    setCameraParams(settings.cameraParams); setPromptLength(settings.promptLength); setUsePrefix(settings.usePrefix); setPrefixText(settings.prefixText);
+    setUseSuffix(settings.useSuffix); setSuffixText(settings.suffixText); setUseNegativePrompt(settings.useNegativePrompt);
+    setNegativePromptText(settings.negativePromptText); setBatchMode(settings.batchMode); setExportExtension(settings.exportExtension);
+  };
 
   useEffect(() => {
     if (!settingsHydrated) return;
@@ -220,6 +281,7 @@ export default function GeneratorPage() {
     const filename = `${image.file.name.replace(/\.[^.]+$/, "")}-metadata.json`;
     downloadJson({ filename: image.file.name, ...image.metadata }, filename);
   };
+
 
   const handleFiles = useCallback((files: FileList | null) => {
     if (!files) return;
@@ -278,13 +340,15 @@ export default function GeneratorPage() {
   const generateSingle = async (img: ImageFile, ownRateLimitRetried = false): Promise<GenerateOutcome> => {
     // Keys never leave the server: it picks the saved keys itself and switches to the next one
     // (or another provider) when a key is rate limited or invalid.
-    setImages(prev => prev.map(i => i.id === img.id ? { ...i, status: 'generating', error: undefined } : i));
+    const generationStartedAt = monotonicNow();
+    setImages(prev => prev.map(i => i.id === img.id ? { ...i, status: 'generating', generationProgress: 'Preparing image…', error: undefined } : i));
 
     try {
       const fd = new FormData();
       const uploadImage = img.isVideo
         ? await createVideoContactSheet(img.file)
         : await prepareImageForUpload(img.file);
+      setImages(prev => prev.map(i => i.id === img.id ? { ...i, generationProgress: 'Sending image securely…' } : i));
       fd.append('image', uploadImage);
       if (img.isVideo) fd.append('contentType', 'video');
       fd.append('provider', activeProvider);
@@ -326,9 +390,17 @@ export default function GeneratorPage() {
         () => controller.abort(new DOMException('Generation timed out. Try again or switch providers.', 'TimeoutError')),
         62000
       );
+      setImages(prev => prev.map(i => i.id === img.id ? { ...i, generationProgress: 'AI is generating metadata…' } : i));
       const res = await fetch(endpoint, { method: 'POST', headers, body: fd, signal: controller.signal }).finally(() => {
         window.clearTimeout(requestTimeout);
       });
+      const generationDurationMs = Math.round(monotonicNow() - generationStartedAt);
+      const generationServerTiming = Object.fromEntries(
+        (res.headers.get('Server-Timing') || '').split(',').map((entry) => {
+          const match = entry.trim().match(/^([\w-]+);dur=([\d.]+)/);
+          return match ? [match[1], Number(match[2])] : null;
+        }).filter((entry): entry is [string, number] => entry !== null)
+      );
       const data = await res.json().catch(() => ({
         success: false,
         error: res.status === 413
@@ -364,10 +436,27 @@ export default function GeneratorPage() {
       }
 
       if (activeTab === 'Metadata' && data.metadata) {
+        let metadataEmbedStatus: ImageFile['metadataEmbedStatus'] = 'unavailable';
+        let metadataEmbedError: string | undefined;
+        if (window.mcustockDesktop?.isDesktop) {
+          try {
+            if (!window.mcustockDesktop.writeMetadata) throw new Error("Desktop metadata writing is unavailable.");
+            await window.mcustockDesktop.writeMetadata(img.file, data.metadata);
+            metadataEmbedStatus = 'embedded';
+          } catch (error) {
+            metadataEmbedStatus = 'failed';
+            metadataEmbedError = error instanceof Error ? error.message : 'Could not embed metadata in the original file.';
+          }
+        }
         setImages(prev => prev.map(i => i.id === img.id ? {
           ...i,
           status: 'done',
           metadata: data.metadata,
+          metadataEmbedStatus,
+          metadataEmbedError,
+          generationDurationMs,
+          generationServerTiming,
+          generationProgress: undefined,
           preview: data.previewDataUrl || i.preview,
           previewDataUrl: data.previewDataUrl,
         } : i));
@@ -396,6 +485,9 @@ export default function GeneratorPage() {
           ...i,
           status: 'done',
           prompt: data.prompt,
+          generationDurationMs,
+          generationServerTiming,
+          generationProgress: undefined,
           preview: data.previewDataUrl || i.preview,
           previewDataUrl: data.previewDataUrl,
         } : i));
@@ -412,7 +504,7 @@ export default function GeneratorPage() {
       const message = err instanceof DOMException && (err.name === 'AbortError' || err.name === 'TimeoutError')
         ? 'Generation timed out. Please retry this file.'
         : err instanceof Error ? err.message : 'Generation failed';
-      setImages(prev => prev.map(i => i.id === img.id ? { ...i, status: 'error', error: message } : i));
+      setImages(prev => prev.map(i => i.id === img.id ? { ...i, status: 'error', generationProgress: undefined, error: message } : i));
       return { status: 'error' };
     }
   };
@@ -542,7 +634,7 @@ export default function GeneratorPage() {
     if (!isGenerating && csvPromptRef.current) {
       csvPromptRef.current = false;
       if (images.some(image => image.status === 'done' && image.metadata)) {
-        setIsCsvReadyModalOpen(true);
+        startTransition(() => setIsCsvReadyModalOpen(true));
       }
     }
   }, [images, isGenerating]);
@@ -616,6 +708,11 @@ export default function GeneratorPage() {
 
       {/* Settings Side Pane */}
       <div className="flex w-full flex-col gap-4">
+        <section className="border border-[var(--card-border)] bg-[var(--card-bg)] rounded-2xl p-4 space-y-3">
+          <div><h3 className="font-bold text-[11px] text-foreground uppercase tracking-[0.18em]">Export profiles</h3><p className="text-[10px] text-[var(--text-secondary)] mt-1">Save reusable generator and export settings.</p></div>
+          <div className="flex gap-2"><ThemedSelect value={selectedProfile} onChange={applyExportProfile} ariaLabel="Choose export profile" options={[{ value: '', label: 'Choose a profile' }, ...profiles.map(item => ({ value: item.name, label: item.name }))]} /><button type="button" disabled={!selectedProfile} onClick={() => { const next = profiles.filter(item => item.name !== selectedProfile); setProfiles(next); localStorage.setItem(PROFILES_KEY, JSON.stringify(next)); setSelectedProfile(''); }} className="px-3 rounded-lg border border-red-400/30 text-xs text-red-300 disabled:opacity-40">Delete</button></div>
+          <div className="flex gap-2"><input value={profileName} onChange={e => setProfileName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') saveExportProfile(); }} maxLength={40} placeholder="Profile name" className="min-w-0 flex-1 rounded-lg border border-[var(--card-border)] bg-transparent px-3 py-2 text-xs"/><button type="button" onClick={saveExportProfile} disabled={!profileName.trim()} className="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-background disabled:opacity-40">Save</button></div>
+        </section>
         
         {/* API Info Card */}
         <div className="border border-[var(--card-border)] bg-[var(--card-bg)] rounded-2xl p-4 space-y-4">
@@ -905,7 +1002,7 @@ export default function GeneratorPage() {
                   {img.isVideo ? (
                     <video src={img.preview} controls muted playsInline preload="metadata" className="h-full w-full object-contain" />
                   ) : img.preview ? (
-                    <img src={img.preview} alt={`Preview of ${img.file.name}`} className="h-full w-full object-contain p-2" />
+                    <Image src={img.preview} alt={`Preview of ${img.file.name}`} fill unoptimized sizes="(max-width: 768px) 100vw, 220px" className="object-contain p-2" />
                   ) : isVectorFile(img.file) ? (
                     <div className="flex h-full flex-col items-center justify-center gap-2 text-primary/70">
                       <FileJson className="h-8 w-8" />
@@ -933,7 +1030,7 @@ export default function GeneratorPage() {
                 {img.status === 'generating' && (
                   <div className="flex items-center gap-2 text-xs font-bold text-primary">
                     <RefreshCw className="w-4 h-4 animate-spin" />
-                    Analyzing visual features...
+                    {img.generationProgress || 'Analyzing visual features…'}
                   </div>
                 )}
 
@@ -945,6 +1042,11 @@ export default function GeneratorPage() {
 
                 {img.status === 'done' && img.metadata && activeTab === 'Metadata' && (
                   <div className="space-y-4 text-xs sm:space-y-5">
+                    {typeof img.generationDurationMs === 'number' && (
+                      <p className="text-[10px] text-[var(--text-secondary)]" title={Object.entries(img.generationServerTiming || {}).map(([stage, ms]) => `${stage}: ${ms} ms`).join(' · ')}>
+                        Generated in {(img.generationDurationMs / 1000).toFixed(1)}s{img.generationServerTiming?.provider ? ` · AI ${((img.generationServerTiming.provider || 0) / 1000).toFixed(1)}s` : ''}
+                      </p>
+                    )}
                     <div className="rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] p-3 sm:p-4">
                       <div className="mb-2 flex items-center justify-between gap-3 text-[10px] font-bold uppercase text-[var(--text-secondary)]">
                         <span>Title</span>
@@ -1009,6 +1111,15 @@ export default function GeneratorPage() {
                       <button onClick={() => navigator.clipboard.writeText(`${img.metadata!.title}\n\n${img.metadata!.description}\n\n${img.metadata!.keywords.join(', ')}`)} className="inline-flex items-center gap-1.5 rounded-xl border border-primary/20 px-3 py-2 text-[10px] font-bold text-primary hover:bg-primary/5"><Copy className="h-3 w-3" /> Copy all</button>
                       <button onClick={() => downloadMetadataJson(img)} className="inline-flex items-center gap-1.5 rounded-xl border border-primary/20 px-3 py-2 text-[10px] font-bold text-primary hover:bg-primary/5"><FileJson className="h-3 w-3" /> JSON</button>
                     </div>
+                    {img.metadataEmbedStatus === 'embedded' && (
+                      <p className="text-[11px] font-medium text-emerald-600">Metadata embedded into the original file. A backup is kept in app data.</p>
+                    )}
+                    {img.metadataEmbedStatus === 'failed' && (
+                      <p role="alert" className="text-[11px] text-red-500">Original file was not updated: {img.metadataEmbedError}</p>
+                    )}
+                    {img.metadataEmbedStatus === 'unavailable' && (
+                      <p className="text-[11px] text-amber-600">To embed into the original file automatically, use the MCUSTOCK Windows app.</p>
+                    )}
                   </div>
                 )}
 

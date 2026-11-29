@@ -1,12 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   BarChart3,
   Box,
   CalendarDays,
   Check,
+  Download,
   Eraser,
   Film,
   Grid3X3,
@@ -45,6 +48,13 @@ const supportingTools = [
 ];
 
 export default function HomePage() {
+  const router = useRouter();
+
+  useEffect(() => {
+    const desktop = (window as Window & { mcustockDesktop?: { isDesktop?: boolean } }).mcustockDesktop;
+    if (desktop?.isDesktop) router.replace("/dashboard/generator");
+  }, [router]);
+
   return (
     <main className="min-h-screen overflow-x-clip bg-background pb-20 text-foreground transition-colors duration-300 selection:bg-primary selection:text-white lg:pb-0">
       <MarketingChrome activePath="/" />
@@ -65,6 +75,9 @@ export default function HomePage() {
               </Link>
               <Link href="/docs" className="inline-flex items-center justify-center gap-2 rounded-full border border-foreground/15 bg-foreground/[0.03] px-6 py-3.5 text-sm font-bold transition-colors hover:border-primary hover:text-primary">
                 <TerminalSquare className="h-4 w-4 text-primary" /> Read the workflow docs
+              </Link>
+              <Link href="/download" className="inline-flex items-center justify-center gap-2 rounded-full border border-foreground/15 bg-foreground/[0.03] px-6 py-3.5 text-sm font-bold transition-colors hover:border-primary hover:text-primary">
+                <Download className="h-4 w-4 text-primary" /> Windows app
               </Link>
             </div>
             <div className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold text-foreground/55">

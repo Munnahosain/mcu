@@ -1,10 +1,16 @@
 {
   "name": "mcustock-ai",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "private": true,
+  "workspaces": [
+    "electron"
+  ],
   "scripts": {
     "dev": "next dev -p 3000 -H 0.0.0.0",
+    "desktop": "electron .",
     "build": "next build",
+    "dist": "electron-builder --win nsis --publish never",
+    "icon:windows": "node scripts/create-windows-icon.cjs",
     "start": "next start",
     "lint": "eslint --quiet"
   },
@@ -15,6 +21,7 @@
     "@ffmpeg/ffmpeg": "^0.12.15",
     "@ffmpeg/util": "^0.12.2",
     "@google/genai": "^2.26.0",
+    "@huggingface/transformers": "^4.3.2",
     "@poof-bg/js": "^1.1.0",
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.5.0",
@@ -33,11 +40,11 @@
     "jszip": "^3.10.2",
     "lucide-react": "^0.577.0",
     "mongoose": "^9.7.0",
-    "next": "16.1.6",
+    "next": "^16.4.6",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-grid-layout": "^2.2.2",
-    "sharp": "^0.34.5",
+    "sharp": "^0.35.6",
     "tailwind-merge": "^3.5.0",
     "three": "^0.183.2"
   },
@@ -47,9 +54,67 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "critters": "^0.0.23",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.0.0",
     "eslint": "^9",
-    "eslint-config-next": "16.1.6",
+    "eslint-config-next": "^16.4.6",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "main": "electron/main.cjs",
+  "build": {
+    "appId": "com.mcustock.ai",
+    "productName": "MCUSTOCK AI",
+    "directories": {
+      "app": "electron",
+      "output": "release"
+    },
+    "files": [
+      "**/*"
+    ],
+    "asarUnpack": [
+      "node_modules/exiftool-vendored.*/**/*"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": false
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Munnahosain",
+        "repo": "mcu"
+      }
+    ],
+    "protocols": [
+      {
+        "name": "MCUSTOCK AI Authentication",
+        "schemes": [
+          "mcustock"
+        ]
+      }
+    ]
+  },
+  "allowScripts": {
+    "electron-winstaller@5.4.0": true
+  },
+  "overrides": {
+    "app-builder-lib": {
+      "minimatch": "^11.0.9"
+    },
+    "@electron/universal": {
+      "minimatch": "^11.0.9"
+    }
   }
 }

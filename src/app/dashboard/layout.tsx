@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { startTransition, useEffect, useState, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -20,11 +20,15 @@ import {
   ChevronDown,
   Type,
   Calendar,
+  Clock3,
   CreditCard,
   LifeBuoy,
   Film,
   PenTool,
   Image as ImageIcon,
+  Search,
+  Settings as SettingsIcon,
+  PanelLeftClose,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { AuthUser, clearAuthUser, disableGoogleAutoSelect, ensureAccessToken, getAuthUser, refreshAuthSession, setAuthUser } from "@/lib/auth";
@@ -56,21 +60,32 @@ function getDashboardFeatureGate(pathname: string | null) {
 }
 
 const navLinks = [
-  { name: "Metadata", href: "/dashboard/generator", icon: Sparkles },
-  { name: "3D Icon Studio", href: "/dashboard/3d-icon-studio", icon: Box },
-  { name: "Motion Studio", href: "/dashboard/svg-motion", icon: Film },
-  { name: "Mata Pattern Studio", href: "/dashboard/vector-editor", icon: PenTool },
-  { name: "Photo Studio", href: "/dashboard/photo-studio", icon: ImageIcon },
-  { name: "BG Remover", href: "/dashboard/bg-remover", icon: Eraser },
-  { name: "Bento", href: "/dashboard/bento", icon: LayoutIcon },
-  { name: "Grid", href: "/dashboard/grid-generator", icon: Grid3X3 },
-  { name: "Trading", href: "/dashboard/trading", icon: Activity },
-  { name: "Palette", href: "/dashboard/palette", icon: Pipette },
-  { name: "Typebox", href: "/dashboard/typebox", icon: Type },
-  { name: "Raster Lab", href: "/dashboard/ascii", icon: Binary },
-  { name: "Events", href: "/dashboard/events", icon: Calendar },
-  { name: "Analytics", href: "/dashboard/analytics", icon: BarChart3 },
+  { name: "Metadata", href: "/dashboard/generator", icon: Sparkles, color: "#10b981" },
+  { name: "3D Icon Studio", href: "/dashboard/3d-icon-studio", icon: Box, color: "#f59e0b" },
+  { name: "Motion Studio", href: "/dashboard/svg-motion", icon: Film, color: "#a78bfa" },
+  { name: "Mata Pattern Studio", href: "/dashboard/vector-editor", icon: PenTool, color: "#2dd4bf" },
+  { name: "Photo Studio", href: "/dashboard/photo-studio", icon: ImageIcon, color: "#38bdf8" },
+  { name: "BG Remover", href: "/dashboard/bg-remover", icon: Eraser, color: "#fb7185" },
+  { name: "Bento", href: "/dashboard/bento", icon: LayoutIcon, color: "#818cf8" },
+  { name: "Grid", href: "/dashboard/grid-generator", icon: Grid3X3, color: "#f472b6" },
+  { name: "Trading", href: "/dashboard/trading", icon: Activity, color: "#34d399" },
+  { name: "Palette", href: "/dashboard/palette", icon: Pipette, color: "#c084fc" },
+  { name: "Typebox", href: "/dashboard/typebox", icon: Type, color: "#fda4af" },
+  { name: "Raster Lab", href: "/dashboard/ascii", icon: Binary, color: "#fbbf24" },
+  { name: "Events", href: "/dashboard/events", icon: Calendar, color: "#60a5fa" },
+  { name: "Analytics", href: "/dashboard/analytics", icon: BarChart3, color: "#2dd4bf" },
+  { name: "History & Downloads", href: "/dashboard/downloads", icon: Clock3, color: "#a3e635" },
 ];
+
+const commandLinks = [
+  ...navLinks,
+  { name: "Settings", href: "/dashboard/settings", icon: SettingsIcon },
+  { name: "Billing & Usage", href: "/dashboard/billing", icon: CreditCard },
+];
+
+function isFullCanvasWorkspace(pathname: string | null) {
+  return pathname === "/dashboard/vector-editor" || pathname === "/dashboard/photo-studio" || pathname?.startsWith("/dashboard/svg-motion") === true;
+}
 
 function getInitials(nameOrEmail: string): string {
   if (!nameOrEmail) return "MC";
@@ -96,6 +111,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [isHydrated, setIsHydrated] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isNavCompact, setIsNavCompact] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() => !isFullCanvasWorkspace(pathname));
+  const [isCommandOpen, setIsCommandOpen] = useState(false);
+  const [commandQuery, setCommandQuery] = useState("");
   const profileRef = useRef<HTMLDivElement>(null);
   const mobileProfileRef = useRef<HTMLDivElement>(null);
 
@@ -182,6 +200,23 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  useEffect(() => {
+    if (isFullCanvasWorkspace(pathname)) startTransition(() => setIsSidebarOpen(false));
+  }, [pathname]);
+
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setCommandQuery("");
+        setIsCommandOpen(true);
+      }
+      if (event.key === "Escape") setIsCommandOpen(false);
+    };
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
+
   // Close profile dropdown on outside click
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -228,7 +263,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const isVectorEditor = pathname === '/dashboard/vector-editor';
   const isRasterLab = pathname === '/dashboard/ascii';
   const isPhotoStudio = pathname === '/dashboard/photo-studio';
+
   const currentFeatureGate = getDashboardFeatureGate(pathname);
+  const filteredCommandLinks = commandLinks.filter((link) =>
+    `${link.name} ${link.href}`.toLowerCase().includes(commandQuery.trim().toLowerCase())
+  );
+
+  const openCommandLink = (href: string) => {
+    setIsCommandOpen(false);
+    router.push(href);
+  };
 
   return (
     <GeneratorStateProvider>
@@ -239,11 +283,35 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             ? "min-h-screen lg:h-dvh lg:overflow-hidden"
             : "min-h-screen"
       }`}>
+        <aside className={`dashboard-icon-rail fixed left-0 top-0 z-[70] hidden h-dvh flex-col items-center border-r backdrop-blur-2xl transition-[width,transform] duration-300 ease-[cubic-bezier(.22,1,.36,1)] lg:flex ${isSidebarOpen ? "w-[76px] translate-x-0" : "w-0 -translate-x-full overflow-hidden border-transparent"}`} aria-label="Workspace sidebar">
+          <button type="button" onClick={() => setIsSidebarOpen((open) => !open)} className="dashboard-rail-logo group mt-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl transition-all hover:scale-105" aria-label={isSidebarOpen ? "Close workspace menu" : "Open workspace menu"} title={isSidebarOpen ? "Close workspace menu" : "Open workspace menu"}>
+            <Image src="/MCU-LOGO-0.2V-1.png" alt="MCUSTOCK" width={30} height={30} className="h-7 w-7 object-contain transition-transform duration-300 group-hover:rotate-[-6deg]" priority />
+          </button>
+          <nav className={`dashboard-rail-links mt-4 flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto px-2 pb-2 transition-opacity duration-200 ${isSidebarOpen ? "opacity-100 delay-100" : "pointer-events-none opacity-0"}`} aria-label="Workspace tools">
+            {navLinks.map((link) => {
+              const Icon = link.icon;
+              const active = pathname === link.href || (link.href === "/dashboard/generator" && pathname === "/dashboard");
+              return <Link key={link.href} href={link.href} scroll={false} onMouseEnter={() => router.prefetch(link.href)} aria-current={active ? "page" : undefined} aria-label={link.name} title={link.name} className={`dashboard-rail-link group relative flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] transition-all duration-200 ${active ? "is-active" : ""}`} style={{ "--rail-color": link.color } as React.CSSProperties}>
+                {active ? <motion.span layoutId="dashboard-rail-active" className="absolute inset-0 rounded-[15px]" transition={{ duration: .24, ease: [0.22, 1, .36, 1] }} /> : null}
+                <Icon className="relative z-10 h-[19px] w-[19px] transition-transform duration-200 group-hover:scale-110" fill="currentColor" fillOpacity={active ? 0.18 : 0.12} strokeWidth={active ? 2.4 : 2.1} />
+                <span className="dashboard-rail-tooltip">{link.name}</span>
+              </Link>;
+            })}
+          </nav>
+          <div className={`dashboard-rail-bottom flex w-full flex-col items-center gap-1 border-t px-2 py-3 transition-opacity duration-200 ${isSidebarOpen ? "opacity-100 delay-100" : "pointer-events-none opacity-0"}`}>
+            <Link href="/dashboard/settings" aria-label="Settings" title="Settings" className={`dashboard-rail-link group flex h-11 w-11 items-center justify-center rounded-[15px] ${pathname === "/dashboard/settings" ? "is-active" : ""}`} style={{ "--rail-color": "#c084fc" } as React.CSSProperties}><SettingsIcon className="h-[19px] w-[19px]" fill="currentColor" fillOpacity={0.12} /><span className="dashboard-rail-tooltip">Settings</span></Link>
+            <button type="button" onClick={() => setIsSidebarOpen(false)} aria-label="Collapse workspace menu" title="Collapse menu" className="dashboard-rail-collapse flex h-9 w-9 items-center justify-center rounded-xl"><PanelLeftClose className="h-4 w-4" /></button>
+          </div>
+        </aside>
+        <button type="button" onClick={() => setIsSidebarOpen(true)} className={`dashboard-rail-reopen fixed left-3 top-3 z-[80] hidden h-11 w-11 items-center justify-center rounded-2xl transition-all duration-300 lg:flex ${isSidebarOpen ? "pointer-events-none -translate-x-3 opacity-0" : "translate-x-0 opacity-100"}`} aria-label="Open workspace menu" title="Open workspace menu">
+          <Image src="/MCU-LOGO-0.2V-1.png" alt="MCUSTOCK" width={30} height={30} className="h-7 w-7 object-contain" priority />
+        </button>
+
         <Link
-          href="/"
+          href="/dashboard/generator"
           className="dashboard-mobile-home-logo fixed left-3 top-3 z-50 flex h-12 w-12 items-center justify-center rounded-2xl"
-          aria-label="Go to MCUSTOCK home"
-          title="MCUSTOCK home"
+          aria-label="Open workspace"
+          title="Open workspace"
         >
           <Image
             src="/MCU-LOGO-0.2V-1.png"
@@ -259,7 +327,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <button type="button" onClick={() => setIsProfileOpen((current) => !current)} className="relative flex h-11 w-11 items-center justify-center rounded-full border border-foreground/15 bg-background/90 p-1 shadow-lg backdrop-blur-xl" aria-label="Open account menu">
             <span className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-primary to-[#27e39a] text-xs font-extrabold text-[#071b17]">
               {userInitials}
-              {user.avatarUrl ? <img src={user.avatarUrl} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} className="absolute inset-0 h-full w-full object-cover" /> : null}
+              {user.avatarUrl ? <Image src={user.avatarUrl} alt="" width={72} height={72} unoptimized className="absolute inset-0 h-full w-full object-cover" /> : null}
               <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-emerald-400 ring-1 ring-white" />
             </span>
             <span className={`${planBadge.className} dashboard-plan-badge-mobile`} aria-label={planBadge.label}>
@@ -273,9 +341,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </button>
           <AnimatePresence>
             {isProfileOpen ? <motion.div initial={{ opacity: 0, y: -6, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -4, scale: 0.96 }} className="absolute right-0 mt-2 w-64 rounded-2xl border border-foreground/10 bg-background/95 p-3 text-foreground shadow-2xl backdrop-blur-xl">
-              <div className="flex items-center gap-3 border-b border-foreground/[0.08] px-1.5 pb-3"><span className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-primary to-[#27e39a] text-xs font-extrabold text-[#071b17]">{userInitials}{user.avatarUrl ? <img src={user.avatarUrl} alt="" className="absolute inset-0 h-full w-full object-cover" /> : null}</span><div className="min-w-0"><p className="truncate text-xs font-extrabold">{user.name || "mcu"}</p><p className="truncate text-[10px] text-foreground/60">{user.email}</p></div></div>
+              <div className="flex items-center gap-3 border-b border-foreground/[0.08] px-1.5 pb-3"><span className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-primary to-[#27e39a] text-xs font-extrabold text-[#071b17]">{userInitials}{user.avatarUrl ? <Image src={user.avatarUrl} alt="" width={72} height={72} unoptimized className="absolute inset-0 h-full w-full object-cover" /> : null}</span><div className="min-w-0"><p className="truncate text-xs font-extrabold">{user.name || "mcu"}</p><p className="truncate text-[10px] text-foreground/60">{user.email}</p></div></div>
               <CreditSummary compact />
-              <div className="space-y-1"><Link href="/pricing" onClick={() => setIsProfileOpen(false)} className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-bold text-foreground/80 hover:bg-primary/10"><Crown className="h-3.5 w-3.5 text-primary" /> Pricing &amp; Plans</Link><Link href="/support" onClick={() => setIsProfileOpen(false)} className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-bold text-foreground/80 hover:bg-primary/10"><LifeBuoy className="h-3.5 w-3.5 text-primary" /> Support</Link><Link href="/dashboard/billing" onClick={() => setIsProfileOpen(false)} className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-bold text-foreground/80 hover:bg-primary/10"><CreditCard className="h-3.5 w-3.5 text-primary" /> Billing &amp; Usage</Link>{canAccessAdmin ? <Link href="/admin" onClick={() => setIsProfileOpen(false)} className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-bold text-foreground/80 hover:bg-primary/10"><ShieldCheck className="h-3.5 w-3.5 text-primary" /> Admin Panel</Link> : null}</div>
+              <div className="space-y-1"><Link href="/dashboard/settings" onClick={() => setIsProfileOpen(false)} className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-bold text-foreground/80 hover:bg-primary/10"><SettingsIcon className="h-3.5 w-3.5 text-primary" /> Settings</Link><Link href="/pricing" onClick={() => setIsProfileOpen(false)} className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-bold text-foreground/80 hover:bg-primary/10"><Crown className="h-3.5 w-3.5 text-primary" /> Pricing &amp; Plans</Link><Link href="/support" onClick={() => setIsProfileOpen(false)} className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-bold text-foreground/80 hover:bg-primary/10"><LifeBuoy className="h-3.5 w-3.5 text-primary" /> Support</Link><Link href="/dashboard/billing" onClick={() => setIsProfileOpen(false)} className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-bold text-foreground/80 hover:bg-primary/10"><CreditCard className="h-3.5 w-3.5 text-primary" /> Billing &amp; Usage</Link>{canAccessAdmin ? <Link href="/meraj4781" onClick={() => setIsProfileOpen(false)} className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-bold text-foreground/80 hover:bg-primary/10"><ShieldCheck className="h-3.5 w-3.5 text-primary" /> Admin Panel</Link> : null}</div>
               <div className="mt-2 border-t border-foreground/[0.08] pt-2"><button type="button" onClick={handleSignOut} className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-bold text-red-500 hover:bg-red-500/10"><LogOut className="h-3.5 w-3.5" /> Sign Out</button></div>
             </motion.div> : null}
           </AnimatePresence>
@@ -288,7 +356,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
 
         {/* 1. TOP STICKY ALWAYS-VISIBLE LIQUID GLASS NAVBAR */}
-        <header className="sticky top-0 z-50 relative hidden w-full px-2 py-2 sm:px-6 sm:py-3 pointer-events-none lg:flex justify-center">
+        <header className={`sticky top-0 z-50 relative hidden w-full px-2 py-2 sm:px-6 sm:py-3 pointer-events-none lg:flex justify-center transition-[padding] duration-300 ${isSidebarOpen ? "lg:pl-[88px]" : ""}`}>
           <div
             className={`dashboard-topbar pointer-events-auto flex items-center rounded-full bg-[#071b17]/78 p-1.5 w-full max-w-fit justify-center gap-2 sm:gap-3 px-3.5 py-1.5 ${isNavCompact ? "compact" : ""}`}
             style={{
@@ -299,9 +367,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           >
             {/* Left: Brand Logo & Title */}
             <Link
-              href="/"
+              href="/dashboard/generator"
               className="dashboard-brand group flex items-center gap-2.5 rounded-full px-2 py-2 transition-opacity duration-150 shrink-0"
-              title="MCUSTOCK AI Home"
+              title="Open workspace"
             >
               <span className="liquid-icon-shell flex h-9 w-9 items-center justify-center rounded-xl shrink-0">
                 <Image
@@ -324,7 +392,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </Link>
 
             {/* Center: Dynamic Morphing Horizontal Navigation (Icons only on scroll down, Name at top / scroll up) */}
-            <nav className="dashboard-nav-segments hidden lg:flex items-center gap-1 overflow-x-auto no-scrollbar py-1 px-1 relative z-10 pointer-events-auto">
+            <nav className="dashboard-nav-segments hidden lg:hidden items-center gap-1 overflow-x-auto no-scrollbar py-1 px-1 relative z-10 pointer-events-auto">
                 {navLinks.map((link) => {
                   const Icon = link.icon;
                   const isActive =
@@ -372,12 +440,32 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 })}
             </nav>
 
+            <button
+              type="button"
+              onClick={() => { setCommandQuery(""); setIsCommandOpen(true); }}
+              aria-label="Search workspace tools"
+              title="Search tools (Ctrl+K)"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-foreground/10 bg-foreground/[0.03] text-foreground/60 transition-colors hover:border-primary/30 hover:bg-primary/10 hover:text-primary"
+            >
+              <Search className="h-4 w-4" />
+            </button>
+
             {/* Right: Theme Toggle, Profile Pill (2 Short Letters), Sign Out (Snugly attached) */}
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               {/* Theme Toggle */}
               <div className="hidden sm:flex items-center justify-center">
                 <ThemeToggle iconOnly />
               </div>
+
+              <Link
+                href="/dashboard/settings"
+                aria-label="Settings"
+                title="Settings"
+                aria-current={pathname === "/dashboard/settings" ? "page" : undefined}
+                className={`flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border transition-colors ${pathname === "/dashboard/settings" ? "border-primary/35 bg-primary/10 text-primary" : "border-foreground/10 bg-foreground/[0.03] text-foreground/65 hover:border-primary/30 hover:bg-primary/10 hover:text-primary"}`}
+              >
+                <SettingsIcon className="h-4 w-4" />
+              </Link>
 
               {/* User Profile Pill & Dropdown */}
               <div className="relative" ref={profileRef}>
@@ -391,7 +479,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   {/* 2-Letter Avatar Badge */}
                   <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-primary to-[#27e39a] text-[#071b17] font-extrabold text-xs shadow-sm ring-2 ring-white/50 dark:ring-[#071b17]/80 shrink-0">
                     <span className="text-[#071b17] font-extrabold tracking-tight">{userInitials}</span>
-                    {user.avatarUrl ? <img src={user.avatarUrl} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} className="absolute inset-0 h-full w-full rounded-full object-cover" /> : null}
+                    {user.avatarUrl ? <Image src={user.avatarUrl} alt="" width={72} height={72} unoptimized className="absolute inset-0 h-full w-full rounded-full object-cover" /> : null}
                     <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-emerald-400 ring-1 ring-white dark:ring-[#071b17]" />
                   </span>
                   <span className={`${planBadge.className} dashboard-plan-badge-desktop`} aria-label={planBadge.label}>
@@ -428,7 +516,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       <div className="flex items-center gap-3 p-1.5 border-b border-foreground/[0.08] pb-2.5 mb-2">
                         <span className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-primary to-[#27e39a] text-[#071b17] font-extrabold text-xs shadow shrink-0">
                           {userInitials}
-                          {user.avatarUrl ? <img src={user.avatarUrl} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} className="absolute inset-0 h-full w-full object-cover" /> : null}
+                          {user.avatarUrl ? <Image src={user.avatarUrl} alt="" width={72} height={72} unoptimized className="absolute inset-0 h-full w-full object-cover" /> : null}
                         </span>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-xs font-extrabold text-foreground">
@@ -473,7 +561,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                         </Link>
                         {canAccessAdmin ? (
                           <Link
-                            href="/admin"
+                            href="/meraj4781"
                             onClick={() => setIsProfileOpen(false)}
                             className="flex items-center justify-between rounded-xl px-2.5 py-1.5 text-xs font-bold text-foreground/80 hover:bg-primary/10 hover:text-primary transition-colors"
                           >
@@ -580,8 +668,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               ? "min-h-0 overflow-hidden !p-0 !pb-20 lg:!pb-0"
               : isSvgMotion || isVectorEditor || isRasterLab
                 ? `min-h-0 overflow-hidden !p-0 ${isRasterLab ? "!pb-20 lg:!pb-0" : ""} ${isVectorEditor ? "dashboard-vector-editor-main" : ""}`
-                : "px-3 py-2 pb-20 sm:px-6 sm:py-4 lg:pb-4"
+            : "px-3 py-2 pb-20 sm:px-6 sm:py-4 lg:pb-4"
           }`}
+          style={isSidebarOpen ? { paddingLeft: "max(1rem, calc(76px + 1.5rem))" } : undefined}
         >
           <div className={
             isSvgMotion || isVectorEditor || isRasterLab || isPhotoStudio
@@ -614,6 +703,66 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </motion.div>
           </div>
         </main>
+
+        <AnimatePresence>
+          {isCommandOpen ? (
+            <div className="fixed inset-0 z-[100] flex items-start justify-center px-4 pt-[12vh] sm:pt-[16vh]" role="presentation">
+              <motion.button
+                type="button"
+                aria-label="Close tool search"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setIsCommandOpen(false)}
+                className="absolute inset-0 cursor-default bg-black/65 backdrop-blur-sm"
+              />
+              <motion.section
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="workspace-command-title"
+                initial={{ opacity: 0, y: -10, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                className="relative z-10 w-full max-w-xl overflow-hidden rounded-2xl border border-foreground/15 bg-background shadow-2xl"
+              >
+                <h2 id="workspace-command-title" className="sr-only">Search workspace tools</h2>
+                <div className="flex items-center gap-3 border-b border-foreground/10 px-4">
+                  <Search className="h-5 w-5 shrink-0 text-primary" />
+                  <input
+                    autoFocus
+                    value={commandQuery}
+                    onChange={(event) => setCommandQuery(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" && filteredCommandLinks[0]) openCommandLink(filteredCommandLinks[0].href);
+                    }}
+                    placeholder="Find a tool or setting…"
+                    aria-label="Find a tool or setting"
+                    className="h-14 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-foreground/40"
+                  />
+                  <kbd className="rounded-md border border-foreground/15 px-1.5 py-1 text-[10px] text-foreground/45">ESC</kbd>
+                </div>
+                <div className="max-h-[min(55vh,420px)] overflow-y-auto p-2">
+                  {filteredCommandLinks.length ? filteredCommandLinks.map((link) => {
+                    const Icon = link.icon;
+                    return (
+                      <button
+                        key={link.href}
+                        type="button"
+                        onClick={() => openCommandLink(link.href)}
+                        className="group flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      >
+                        <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-foreground/10 bg-foreground/[0.035] text-foreground/65 group-hover:border-primary/25 group-hover:text-primary"><Icon className="h-4 w-4" /></span>
+                        <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{link.name}</span><span className="mt-0.5 block truncate text-[11px] text-foreground/45">{link.href}</span></span>
+                        <span className="text-xs text-foreground/35">↵</span>
+                      </button>
+                    );
+                  }) : <p className="px-3 py-8 text-center text-sm text-foreground/50">No tools match that search.</p>}
+                </div>
+                <div className="flex items-center justify-between border-t border-foreground/10 px-4 py-2.5 text-[10px] text-foreground/45"><span>Workspace switcher</span><span>Use <kbd className="rounded border border-foreground/15 px-1 py-0.5">Ctrl K</kbd> anytime</span></div>
+              </motion.section>
+            </div>
+          ) : null}
+        </AnimatePresence>
       </div>
     </GeneratorStateProvider>
   );

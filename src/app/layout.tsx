@@ -1,13 +1,6 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
 import "./globals.css";
 import { GlobalControlBehavior } from "@/components/ui/GlobalControlBehavior";
-
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "Design & Retro Raster Studio",
@@ -51,10 +44,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body
-        className={`${inter.variable} liquid-site antialiased bg-background text-foreground`}
-        suppressHydrationWarning
-      >
+      <body className="liquid-site antialiased bg-background text-foreground" suppressHydrationWarning>
         <GlobalControlBehavior />
         {children}
       </body>

@@ -586,12 +586,13 @@ async function createIconGroup(asset: IconAsset, controls: StudioControls, isExp
   const group = new THREE.Group();
   let shapeCount = 0;
 
-  const curveSegments = isExport ? 180 : controls.fastPreview ? 64 : 112;
+  // Keep interactive geometry lighter; high-detail geometry is reserved for exports.
+  const curveSegments = isExport ? 180 : controls.fastPreview ? 40 : 72;
   const bevelSegments = isExport
     ? Math.max(24, Math.round(controls.bevel * 5))
     : controls.fastPreview
-    ? Math.max(18, Math.min(24, Math.round(controls.bevel * 5)))
-    : Math.max(20, Math.round(controls.bevel * 4.8));
+    ? Math.max(8, Math.min(16, Math.round(controls.bevel * 2.5)))
+    : Math.max(12, Math.round(controls.bevel * 3));
 
   data.paths.forEach((path, pathIndex) => {
     const pathColor = parseColorFromPath(path, gradientMap, controls.color);
@@ -895,7 +896,8 @@ const IconPreview = forwardRef<
       preserveDrawingBuffer: true,
       powerPreference: "high-performance",
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, initialControls.fastPreview ? 2 : 2.5));
+    // A lower preview pixel ratio reduces GPU work substantially on high-DPI displays.
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, initialControls.fastPreview ? 1.5 : 2));
     renderer.setClearColor(
       initialControls.alpha ? 0x000000 : new THREE.Color(initialControls.bgColor).getHex(),
       initialControls.alpha ? 0 : 1
@@ -1122,7 +1124,8 @@ const IconPreview = forwardRef<
     assetRef.current = asset;
   }, [asset]);
 
-  // Debounced Geometry rebuild when Depth, Bevel, Artboard, or FastPreview changes
+  // Debounced Geometry rebuild when geometry settings change. Scale is applied as a
+  // transform in the render loop and must not trigger an expensive mesh rebuild.
   useEffect(() => {
     const asset = assetRef.current;
     if (!asset) {
@@ -1145,7 +1148,6 @@ const IconPreview = forwardRef<
     asset?.id,
     controls.depth,
     controls.bevel,
-    controls.scale,
     controls.fastPreview,
     controls.artboardMode,
     controls.customSize,

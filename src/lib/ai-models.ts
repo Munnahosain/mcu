@@ -10,8 +10,9 @@ export const AI_PROVIDERS: Record<string, AIModel[]> = {
     { id: "meta-llama/llama-4-maverick-17b-128e-instruct", label: "Llama 4 Maverick Vision", badge: "Pro" },
   ],
   "Google Gemini": [
-    { id: "gemini-3.1-flash-lite-preview", label: "Gemini 3.1 Flash Lite", badge: "New" },
     { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash Lite", badge: "Fast" },
+    { id: "gemini-3.1-flash-lite", label: "Gemini 3.1 Flash Lite", badge: "Fast" },
+    { id: "gemini-3.1-flash-lite-preview", label: "Gemini 3.1 Flash Lite Preview", badge: "Preview" },
     { id: "gemini-flash-latest", label: "Gemini Flash (Latest)", badge: "Latest" },
     { id: "gemini-3.1-flash-preview", label: "Gemini 3.1 Flash" },
     { id: "gemini-3.1-flash-lite", label: "Gemini 3.1 Flash-Lite" },

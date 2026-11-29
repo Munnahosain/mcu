@@ -39,6 +39,14 @@ type GoogleApi = {
 declare global {
   interface Window {
     google?: GoogleApi;
+    mcustockDesktop?: {
+      isDesktop: boolean;
+      openExternalLogin?: (loginUrl: string) => Promise<{ opened: boolean }>;
+      writeMetadata?: (
+        file: File,
+        metadata: { title: string; description: string; keywords: string[]; category: string }
+      ) => Promise<{ embedded: boolean; fileName: string; backupCreated: boolean }>;
+    };
   }
 }
 
@@ -53,6 +61,23 @@ export default function GoogleSignInButton({ mode = "user" }: { mode?: GoogleMod
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
+  const [isDesktop, setIsDesktop] = useState(false);
+
+  useEffect(() => {
+    setIsDesktop(Boolean(window.mcustockDesktop?.isDesktop));
+  }, []);
+
+  const handleExternalLogin = useCallback(async () => {
+    if (!window.mcustockDesktop?.openExternalLogin) return;
+    setLoading(true);
+    setError("");
+    try {
+      await window.mcustockDesktop.openExternalLogin(window.location.href);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not open browser login.");
+      setLoading(false);
+    }
+  }, []);
 
   // 1. Fetch Google Client ID config
   useEffect(() => {
@@ -83,6 +108,11 @@ export default function GoogleSignInButton({ mode = "user" }: { mode?: GoogleMod
 
   // 2. Initialize Google Identity Services & Render Native Button
   const renderGoogleButton = useCallback(() => {
+    if (window.mcustockDesktop?.isDesktop) {
+      setIsScriptLoading(false);
+      setIsReady(false);
+      return;
+    }
     if (!clientId || !buttonContainerRef.current) return;
     setIsScriptLoading(true);
     setError("");
@@ -97,6 +127,7 @@ export default function GoogleSignInButton({ mode = "user" }: { mode?: GoogleMod
             if (!credential) return;
             setLoading(true);
             setError("");
+            const urlParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
 
             const controller = new AbortController();
             const timeoutId = setTimeout(() => controller.abort(), 12000);
@@ -125,9 +156,24 @@ export default function GoogleSignInButton({ mode = "user" }: { mode?: GoogleMod
                 signedInAt: Date.now(),
               });
 
-              const urlParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+              const desktopState = urlParams?.get("desktop_state");
+              if (urlParams?.get("desktop") === "1" && desktopState) {
+                const issueResponse = await fetch("/api/auth/google/desktop/issue", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  credentials: "include",
+                  body: JSON.stringify({ state: desktopState }),
+                });
+                const issueData = await issueResponse.json() as { success?: boolean; code?: string; error?: string };
+                if (!issueResponse.ok || !issueData.success || !issueData.code) {
+                  throw new Error(issueData.error || "Could not complete desktop sign-in.");
+                }
+                window.location.href = `mcustock://auth/callback?code=${encodeURIComponent(issueData.code)}&state=${encodeURIComponent(desktopState)}`;
+                return;
+              }
+
               const nextUrl = urlParams?.get("next");
-              const target = nextUrl && nextUrl.startsWith("/") && !nextUrl.startsWith("//") ? nextUrl : (mode === "admin" ? "/admin" : "/dashboard/generator");
+              const target = nextUrl && nextUrl.startsWith("/") && !nextUrl.startsWith("//") ? nextUrl : (mode === "admin" ? "/meraj4781" : "/dashboard/generator");
               router.replace(target);
               router.refresh();
             } catch (reason: unknown) {
@@ -258,6 +304,17 @@ export default function GoogleSignInButton({ mode = "user" }: { mode?: GoogleMod
 
   return (
     <div className="w-full space-y-3">
+      {isDesktop && (
+        <button
+          type="button"
+          onClick={handleExternalLogin}
+          disabled={loading}
+          className="flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-primary/30 bg-primary/10 px-4 text-sm font-bold text-primary transition-colors hover:bg-primary/15 disabled:cursor-wait disabled:opacity-70"
+        >
+          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          {loading ? "Opening browser login..." : "Continue with Google"}
+        </button>
+      )}
       <div className="relative min-h-[44px] w-full flex items-center justify-center">
         {/* Loading / Processing State */}
         {loading && (
@@ -268,7 +325,7 @@ export default function GoogleSignInButton({ mode = "user" }: { mode?: GoogleMod
         )}
 
         {/* Script Loading State */}
-        {!loading && (isScriptLoading || !isReady) && (
+        {!isDesktop && !loading && (isScriptLoading || !isReady) && (
           <div className="flex h-11 w-full animate-pulse items-center justify-center gap-2.5 rounded-xl border border-foreground/10 bg-foreground/[0.035] px-4 text-xs font-semibold text-foreground/60">
             <Loader2 className="h-4 w-4 animate-spin text-primary" />
             <span>Loading Google Sign-in...</span>
@@ -278,7 +335,7 @@ export default function GoogleSignInButton({ mode = "user" }: { mode?: GoogleMod
         {/* Official Google GSI Native Render Container (Visible, Zero Opacity Tricks) */}
         <div
           ref={buttonContainerRef}
-          className={`w-full flex justify-center ${loading || isScriptLoading || !isReady ? "hidden" : "block"}`}
+          className={`w-full flex justify-center ${isDesktop || loading || isScriptLoading || !isReady ? "hidden" : "block"}`}
         />
       </div>
 

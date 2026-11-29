@@ -221,6 +221,7 @@ function geminiThinkingConfig(model: string): { config: Record<string, unknown>;
   const m = model.toLowerCase();
   if (m.includes('2.5-pro')) return { config: { thinkingBudget: 128 }, extraTokens: 512 };
   if (m.includes('2.5-flash')) return { config: { thinkingBudget: 0 }, extraTokens: 0 };
+  if (m.includes('3.5-flash-lite')) return { config: { thinkingLevel: 'minimal' }, extraTokens: 0 };
   if (m.includes('gemini-3') || m.includes('latest')) return { config: { thinkingLevel: 'low' }, extraTokens: 2048 };
   return null;
 }

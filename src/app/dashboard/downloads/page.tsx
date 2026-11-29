@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Download, File as FileIcon, Search, Calendar } from "lucide-react";
-import { getAuthUser, getDownloadsKey } from "@/lib/auth";
+import { Download, File as FileIcon, Search, Calendar, Clock3, Trash2 } from "lucide-react";
+import { ensureAccessToken, getAuthUser, getDownloadsKey } from "@/lib/auth";
 
 type DownloadRecord = {
   id: string;
@@ -13,6 +13,8 @@ type DownloadRecord = {
   itemCount: number;
   content?: string;
 };
+
+type WorkRecord = { _id: string; filename: string; title: string; description: string; keywords: string[]; category: string; createdAt: string };
 
 const formatBytes = (size: number) => {
   if (!size) return "0 KB";
@@ -29,6 +31,11 @@ const formatBytes = (size: number) => {
 export default function DownloadsPage() {
   const [downloads, setDownloads] = useState<DownloadRecord[]>([]);
   const [search, setSearch] = useState("");
+  const [dateFilter, setDateFilter] = useState("");
+  const [activeTab, setActiveTab] = useState<"work" | "downloads">("work");
+  const [work, setWork] = useState<WorkRecord[]>([]);
+  const [historyError, setHistoryError] = useState("");
+  const [loadingWork, setLoadingWork] = useState(true);
 
   useEffect(() => {
     const user = getAuthUser();
@@ -46,11 +53,39 @@ export default function DownloadsPage() {
     }
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const token = await ensureAccessToken();
+        const response = await fetch("/api/history/list", { headers: token ? { Authorization: `Bearer ${token}` } : {}, credentials: "include" });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not load recent work.");
+        if (!cancelled) setWork(Array.isArray(data.history) ? data.history : []);
+      } catch (error) {
+        if (!cancelled) setHistoryError(error instanceof Error ? error.message : "Could not load recent work.");
+      } finally { if (!cancelled) setLoadingWork(false); }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
   const filteredDownloads = useMemo(() => {
     const term = search.trim().toLowerCase();
-    if (!term) return downloads;
-    return downloads.filter((item) => item.fileName.toLowerCase().includes(term));
-  }, [downloads, search]);
+    return downloads.filter((item) => (!term || item.fileName.toLowerCase().includes(term)) && (!dateFilter || item.date.slice(0, 10) === dateFilter));
+  }, [downloads, search, dateFilter]);
+
+  const filteredWork = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return work.filter(item => (!term || `${item.filename} ${item.title} ${item.description}`.toLowerCase().includes(term)) && (!dateFilter || item.createdAt.slice(0, 10) === dateFilter));
+  }, [work, search, dateFilter]);
+
+  const clearWorkHistory = async () => {
+    if (!window.confirm("Delete all recent work history?")) return;
+    const token = await ensureAccessToken();
+    const response = await fetch("/api/history/delete", { method: "DELETE", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, credentials: "include", body: JSON.stringify({ clear: true }) });
+    if (!response.ok) { setHistoryError("Could not clear history."); return; }
+    setWork([]);
+  };
 
   const handleDownload = (item: DownloadRecord) => {
     if (!item.content) {
@@ -72,13 +107,17 @@ export default function DownloadsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Downloads History</h2>
-          <p className="text-gray-400 mt-1">Access previously generated CSV and prompt files.</p>
+          <h2 className="text-2xl font-bold tracking-tight">History & Downloads</h2>
+          <p className="text-gray-400 mt-1">Find recent generated metadata and download files again.</p>
         </div>
       </div>
 
       <div className="glass-card overflow-hidden mt-8">
-         <div className="p-4 border-b border-white/10 flex justify-between items-center bg-white/[0.02] gap-4">
+         <div className="p-4 border-b border-white/10 flex flex-wrap justify-between items-center bg-white/[0.02] gap-4">
+            <div className="flex gap-2">
+              <button onClick={() => setActiveTab("work")} className={`px-3 py-2 rounded-lg text-sm ${activeTab === "work" ? "bg-primary text-black" : "text-gray-400 border border-white/10"}`}><Clock3 className="w-4 h-4 inline mr-2"/>Recent work</button>
+              <button onClick={() => setActiveTab("downloads")} className={`px-3 py-2 rounded-lg text-sm ${activeTab === "downloads" ? "bg-primary text-black" : "text-gray-400 border border-white/10"}`}><Download className="w-4 h-4 inline mr-2"/>Downloads</button>
+            </div>
             <div className="relative flex-1 max-w-md">
               <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
@@ -89,9 +128,13 @@ export default function DownloadsPage() {
                 className="w-full bg-black/40 border border-white/10 rounded-lg pl-9 pr-4 py-2 text-sm focus:outline-none focus:border-primary"
               />
             </div>
-            <button className="flex items-center gap-2 text-sm text-gray-400 hover:text-white px-3 py-2 border border-white/10 rounded-lg"><Calendar className="w-4 h-4" /> Filter by Date</button>
+            <label className="flex items-center gap-2 text-sm text-gray-400 px-3 py-2 border border-white/10 rounded-lg"><Calendar className="w-4 h-4" /><input aria-label="Filter by date" type="date" value={dateFilter} onChange={e => setDateFilter(e.target.value)} className="bg-transparent text-sm" /></label>
+            {activeTab === "work" && work.length > 0 && <button onClick={clearWorkHistory} className="flex items-center gap-2 text-sm text-red-300 hover:text-red-200 px-3 py-2 border border-red-300/20 rounded-lg"><Trash2 className="w-4 h-4"/>Clear history</button>}
          </div>
-
+         {activeTab === "work" ? (
+         <div className="divide-y divide-white/5">
+           {loadingWork ? <p className="px-6 py-12 text-center text-gray-400">Loading recent work…</p> : historyError ? <p className="px-6 py-12 text-center text-amber-300">{historyError}</p> : filteredWork.length === 0 ? <p className="px-6 py-16 text-center text-gray-500">No recent generated work found.</p> : filteredWork.map(item => <article key={item._id} className="px-6 py-4"><div className="flex justify-between gap-4"><div><h3 className="font-semibold">{item.title || item.filename}</h3><p className="text-xs text-gray-400 mt-1">{item.filename}{item.category ? ` · ${item.category}` : ""}</p><p className="text-sm text-gray-300 mt-2">{item.description}</p><p className="text-xs text-gray-500 mt-2">{item.keywords.slice(0, 12).join(", ")}</p></div><time className="text-xs text-gray-500 whitespace-nowrap">{new Date(item.createdAt).toLocaleString()}</time></div></article>)}
+         </div>) : (
          <div className="w-full">
            <table className="w-full text-sm text-left">
              <thead className="text-xs text-gray-400 bg-black/40 uppercase">
@@ -134,7 +177,7 @@ export default function DownloadsPage() {
                 )}
              </tbody>
            </table>
-         </div>
+         </div>)}
       </div>
     </div>
   );

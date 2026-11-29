@@ -93,11 +93,15 @@ function parseMetadataResponse(responseText: string): Record<string, unknown> {
 }
 
 export async function POST(req: Request) {
+  const requestStartedAt = Date.now();
+  const timings: Record<string, number> = {};
+  const mark = (name: string, startedAt: number) => { timings[name] = Date.now() - startedAt; };
   let creditReceipt: CreditReceipt | null = null;
   const deadlineAt = Date.now() + 52_000;
   let creditReserved = false;
   let authenticatedUserId: string | null = null;
   try {
+    let stageStartedAt = Date.now();
     const userId = await getAuthenticatedUserId(req);
     authenticatedUserId = userId;
     if (!userId) {
@@ -115,7 +119,9 @@ export async function POST(req: Request) {
       keyPrefix: 'generate',
     });
     if (rateLimitError) return rateLimitError;
+    mark('access', stageStartedAt);
 
+    stageStartedAt = Date.now();
     const formData = await req.formData();
     const image = formData.get('image') as File | null;
     const clientKey = (formData.get('apiKey') as string | null)?.trim() || '';
@@ -141,8 +147,11 @@ export async function POST(req: Request) {
       ? (await prepareVectorPreview(buffer, image.name)).buffer
       : buffer;
     const { base64, dataUrl } = await withImageDecode(() => prepareImage(imageBuffer, 512, 65));
+    mark('image', stageStartedAt);
+    stageStartedAt = Date.now();
     creditReceipt = (await consumeCredits(userId, 1, 'AI metadata generation', 'metadata_generation', { usesOwnApiKey: true })).receipt;
     creditReserved = true;
+    mark('credits', stageStartedAt);
 
     console.log(`[generate] provider=${providerHint}, model=${modelHint}, title=${titleLength}, description=${descriptionLength}, kw=${keywordsCount}, platform=${platform}`);
 
@@ -171,6 +180,7 @@ export async function POST(req: Request) {
       temperature: 0.1,
     };
 
+    stageStartedAt = Date.now();
     let result = await generateWithFailover({ ...request, prompt, maxTokens });
     let metadata: Record<string, unknown>;
     try {
@@ -185,6 +195,7 @@ export async function POST(req: Request) {
       });
       metadata = parseMetadataResponse(result.text);
     }
+    mark('provider', stageStartedAt);
 
     // Normalize keywords
     if (typeof metadata.keywords === 'string') {
@@ -223,13 +234,16 @@ export async function POST(req: Request) {
       incrementUsage(userId, 'creditsUsed').catch((usageError) => console.error('[generate] usage credits error:', usageError)),
     ]);
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       metadata,
       provider: result.provider,
       usedFallbackProvider: result.usedFallbackProvider,
       previewDataUrl: vectorFormat ? dataUrl : undefined,
     });
+    timings.total = Date.now() - requestStartedAt;
+    response.headers.set('Server-Timing', Object.entries(timings).map(([name, duration]) => `${name};dur=${duration}`).join(', '));
+    return response;
   } catch (error) {
     if (creditReserved && authenticatedUserId) {
       await refundCredits(authenticatedUserId, creditReceipt ?? 1, 'Failed AI metadata generation refund', 'metadata_generation', { usesOwnApiKey: true }).catch((refundError) => console.error('[generate] credit refund error:', refundError));

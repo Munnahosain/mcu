@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { idbGet, idbRemove, idbSet } from "@/lib/safeStorage";
+import { idbClearCollection, idbGetCollection, idbSyncCollection } from "@/lib/safeStorage";
 
 const GENERATOR_IMAGES_KEY = "mcustock_generator_images";
 
@@ -19,7 +19,12 @@ export interface GeneratorImageFile {
     keywords: string[];
     category: string;
   };
+  metadataEmbedStatus?: "embedded" | "unavailable" | "failed";
+  metadataEmbedError?: string;
   prompt?: string;
+  generationDurationMs?: number;
+  generationServerTiming?: Record<string, number>;
+  generationProgress?: string;
 }
 
 type GeneratorState = {
@@ -35,15 +40,18 @@ export function GeneratorStateProvider({ children }: { children: React.ReactNode
   const [images, setImages] = useState<GeneratorImageFile[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const restoredImages = useRef(false);
+  const previousImages = useRef<GeneratorImageFile[]>([]);
 
   useEffect(() => {
-    void idbGet<GeneratorImageFile[]>(GENERATOR_IMAGES_KEY).then((savedImages) => {
-      if (savedImages?.length) {
-        setImages(savedImages.map((image) => ({
+    void idbGetCollection<GeneratorImageFile>(GENERATOR_IMAGES_KEY).then((savedImages) => {
+      if (savedImages.length) {
+        const restored = savedImages.map((image) => ({
           ...image,
           preview: URL.createObjectURL(image.file),
           status: image.status === "generating" ? "pending" : image.status,
-        })));
+        }));
+        previousImages.current = restored;
+        setImages(restored);
       }
       restoredImages.current = true;
     });
@@ -52,11 +60,14 @@ export function GeneratorStateProvider({ children }: { children: React.ReactNode
   useEffect(() => {
     if (!restoredImages.current) return;
     if (!images.length) {
-      void idbRemove(GENERATOR_IMAGES_KEY);
+      previousImages.current = [];
+      void idbClearCollection(GENERATOR_IMAGES_KEY);
       return;
     }
 
-    void idbSet(GENERATOR_IMAGES_KEY, images);
+    const previous = previousImages.current;
+    previousImages.current = images;
+    void idbSyncCollection(GENERATOR_IMAGES_KEY, images, previous);
   }, [images]);
 
   return (
