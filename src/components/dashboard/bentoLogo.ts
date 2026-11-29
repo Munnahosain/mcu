@@ -4,6 +4,7 @@
 export type CellContent =
   | "empty"
   | "logo"
+  | "construction"
   | "logo-inverted"
   | "icon"
   | "wordmark"
@@ -12,6 +13,7 @@ export type CellContent =
 
 export const CELL_CONTENT_OPTIONS: { id: CellContent; label: string }[] = [
   { id: "logo", label: "Logo" },
+  { id: "construction", label: "Construction" },
   { id: "logo-inverted", label: "Inverted" },
   { id: "icon", label: "App icon" },
   { id: "wordmark", label: "Wordmark" },
@@ -169,7 +171,7 @@ interface Sized {
   h: number;
 }
 
-const AUTO_ORDER: CellContent[] = ["logo", "logo-inverted", "palette", "icon", "wordmark", "pattern"];
+const AUTO_ORDER: CellContent[] = ["logo", "construction", "logo-inverted", "palette", "icon", "wordmark", "pattern"];
 
 /** Assigns content to cells: largest cell gets the main logo, then the rest in order. */
 export function autoAssignContent<T extends Sized>(cells: T[]): Map<string, CellContent> {
@@ -190,6 +192,7 @@ export function autoAssignContent<T extends Sized>(cells: T[]): Map<string, Cell
 export function cellBackground(content: CellContent, type: string, theme: BrandTheme): string {
   switch (content) {
     case "logo":
+    case "construction":
     case "pattern":
       return theme.light;
     case "logo-inverted":
@@ -228,7 +231,8 @@ export function cellContentSvg(
   box: Box,
   logo: BrandLogo,
   theme: BrandTheme,
-  brandName: string
+  brandName: string,
+  constructionSrc?: string | null
 ): string {
   const { x, y, width, height } = box;
   const src = esc(logo.src);
@@ -245,6 +249,11 @@ export function cellContentSvg(
   switch (content) {
     case "logo":
       return centeredImage(0.55);
+    case "construction": {
+      if (!constructionSrc) return centeredImage(0.55);
+      const pad = Math.min(width, height) * 0.06;
+      return `<image href="${esc(constructionSrc)}" x="${(x + pad).toFixed(2)}" y="${(y + pad).toFixed(2)}" width="${(width - pad * 2).toFixed(2)}" height="${(height - pad * 2).toFixed(2)}" preserveAspectRatio="xMidYMid meet" />`;
+    }
     case "logo-inverted":
       return centeredImage(0.5, true);
     case "icon": {

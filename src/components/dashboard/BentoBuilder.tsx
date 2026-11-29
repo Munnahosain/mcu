@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
-import type { CSSProperties } from "react";
 import { 
   Download,
   ChevronDown,
@@ -25,6 +24,18 @@ import {
   readFileAsDataUrl,
   readableOn,
 } from "./bentoLogo";
+import { CollapsibleSection, CompactSidebarSlider } from "./StudioControls";
+import LogoGridView from "./LogoGridView";
+import { useParsedLogo } from "@/lib/logo-construction/useParsedLogo";
+import {
+  type DetectOptions,
+  type RenderOptions,
+  DEFAULT_DETECT,
+  DEFAULT_RENDER,
+  detectConstruction,
+  renderConstructionSvg,
+  svgToDataUrl,
+} from "@/lib/logo-construction/engine";
 
 const STORAGE_KEY = "bento_layout_v6_pro";
 
@@ -58,9 +69,6 @@ const COLORS = {
   dark: 'var(--neutral-600)',
   accent: 'var(--primary)'
 };
-
-const getSliderProgress = (value: number, min: number, max: number) =>
-  `${((value - min) / (max - min)) * 100}%`;
 
 function adjustLayoutForGridSize(currentWidgets: WidgetInstance[], newCols: number, newRows: number): WidgetInstance[] {
   const adjustedWidgets = currentWidgets
@@ -144,6 +152,22 @@ export default function BentoBuilder() {
   const [logoError, setLogoError] = useState<string | null>(null);
   const logoInputRef = useRef<HTMLInputElement>(null);
   const theme = useMemo(() => (logo ? deriveTheme(logo.colors) : null), [logo]);
+  const [mode, setMode] = useState<"bento" | "grid">("bento");
+  const [detect, setDetect] = useState<DetectOptions>(DEFAULT_DETECT);
+  const [gridRender, setGridRender] = useState<RenderOptions>(DEFAULT_RENDER);
+  const { parsed: parsedLogo, status: parseStatus, error: parseError } = useParsedLogo(logo?.src);
+
+  // Construction drawing used inside bento cells (same settings as the Logo Grid view).
+  const constructionSrc = useMemo(() => {
+    if (!parsedLogo) return null;
+    const cellRender: RenderOptions = {
+      ...gridRender,
+      background: "transparent",
+      logoDisplay: gridRender.logoDisplay === "hidden" ? "hidden" : "faded",
+      layers: { ...gridRender.layers, clearspace: false },
+    };
+    return svgToDataUrl(renderConstructionSvg(parsedLogo, detectConstruction(parsedLogo, detect), cellRender));
+  }, [parsedLogo, detect, gridRender]);
 
   const withAutoContent = (list: WidgetInstance[]) => {
     const assigned = autoAssignContent(list);
@@ -403,7 +427,7 @@ export default function BentoBuilder() {
 
     workspace.addEventListener('wheel', handleWorkspaceWheel, { passive: false });
     return () => workspace.removeEventListener('wheel', handleWorkspaceWheel);
-  }, []);
+  }, [mode]);
 
   const exportLayout = async (format: 'png' | 'jpg' | 'svg') => {
     if (!gridRef.current) return;
@@ -453,7 +477,7 @@ export default function BentoBuilder() {
       const fill = logo && theme ? cellBackground(content, w.type, theme) : (colorMap[w.type] || primaryColor);
       const rect = `    <rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${width.toFixed(2)}" height="${height.toFixed(2)}" rx="${radius}" ry="${radius}" fill="${fill}" />`;
       if (!logo || !theme || content === 'empty') return rect;
-      return `${rect}\n    ${cellContentSvg(w.id, content, { x, y, width, height, radius }, logo, theme, brandName)}`;
+      return `${rect}\n    ${cellContentSvg(w.id, content, { x, y, width, height, radius }, logo, theme, brandName, constructionSrc)}`;
     }).join('\n');
 
     const svg = `<?xml version="1.0" encoding="UTF-8"?>
@@ -630,7 +654,7 @@ ${rectangles}
           {logo && theme ? (
             <div className="relative w-full h-full overflow-hidden transition-all duration-300"
                style={{ borderRadius: `${settings.radius}px`, backgroundColor: cellBackground(w.content ?? 'empty', w.type, theme) }}>
-              <CellContentView content={w.content ?? 'empty'} logo={logo} theme={theme} brandName={brandName} width={width} height={height} />
+              <CellContentView content={w.content ?? 'empty'} logo={logo} theme={theme} brandName={brandName} width={width} height={height} constructionSrc={constructionSrc} />
             </div>
           ) : (
           <div className="relative w-full h-full overflow-hidden transition-all duration-300"
@@ -641,9 +665,102 @@ ${rectangles}
         </div>
       );
     });
-  }, [widgets, hoveredId, selectedId, mergeSourceId, isEditing, settings, rowHeight, getGridCoords, isExporting, logo, theme, brandName]);
+  }, [widgets, hoveredId, selectedId, mergeSourceId, isEditing, settings, rowHeight, getGridCoords, isExporting, logo, theme, brandName, constructionSrc]);
 
   const selectedWidget = selectedId ? widgets.find(w => w.id === selectedId) : undefined;
+
+  const logoSection = (
+  <CollapsibleSection title="Logo" isCollapsed={collapsedSections["Logo"]} onToggle={() => toggleSection("Logo")}>
+    <div className="space-y-5">
+      <input
+        ref={logoInputRef}
+        type="file"
+        accept="image/svg+xml,image/png,image/jpeg,image/webp"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) handleLogoUpload(file);
+          e.target.value = '';
+        }}
+      />
+      {logo ? (
+        <div className="flex items-center gap-3">
+          <div className="h-12 w-12 shrink-0 rounded-[10px] border border-primary/20 bg-white p-1.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={logo.src} alt="" className="h-full w-full object-contain" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13px] font-medium text-primary">{logo.name}</p>
+            <div className="mt-1.5 flex gap-1">
+              {logo.colors.map((c) => (
+                <span key={c} title={c} className="h-3.5 w-3.5 rounded-full border border-primary/20" style={{ backgroundColor: c }} />
+              ))}
+            </div>
+          </div>
+          <button onClick={() => logoInputRef.current?.click()} className="text-[12px] font-semibold text-primary/70 hover:text-primary">Replace</button>
+          <button onClick={() => { setLogo(null); setWidgets(prev => prev.map(w => ({ ...w, content: undefined }))); }} className="text-[12px] font-semibold text-primary/50 hover:text-primary">Remove</button>
+        </div>
+      ) : (
+        <button
+          onClick={() => logoInputRef.current?.click()}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) handleLogoUpload(f); }}
+          className="w-full rounded-[12px] border border-dashed border-primary/30 px-4 py-6 text-center hover:bg-primary/5 transition-colors"
+        >
+          <span className="block text-[13px] font-semibold text-primary">Upload logo</span>
+          <span className="mt-1 block text-[11px] text-primary/50">SVG, PNG, JPG or WebP — fills the grid with brand cells</span>
+        </button>
+      )}
+      {logoError && <p className="text-[12px] text-red-500">{logoError}</p>}
+      {logo && (
+        <>
+          <div className="flex items-center gap-4">
+            <span className="text-[13px] font-medium text-primary/60 w-20 shrink-0">Brand name</span>
+            <input
+              value={brandName}
+              onChange={(e) => setBrandName(e.target.value)}
+              className="min-w-0 flex-1 rounded-[10px] border border-primary/20 bg-transparent px-3 py-2 text-[13px] text-primary outline-none focus:border-primary/50"
+            />
+          </div>
+          <button onClick={() => setWidgets(prev => withAutoContent(prev))} className="dashboard-liquid-ghost w-full py-3 rounded-[12px] text-[13px] font-bold text-primary hover:bg-primary/5 transition-colors">
+            Auto fill cells
+          </button>
+        </>
+      )}
+    </div>
+  </CollapsibleSection>
+  );
+
+  const modeSwitch = (
+    <SegmentedToggle<"bento" | "grid">
+      options={[{ id: "bento", label: "Bento" }, { id: "grid", label: "Logo Grid" }]}
+      value={mode}
+      onChange={(v) => setMode(v)}
+      size="md"
+      className="w-full"
+      ariaLabel="Studio mode"
+    />
+  );
+
+  if (mode === "grid") {
+    return (
+      <div className="dashboard-liquid-page flex h-full min-h-0 flex-col overflow-hidden bg-background font-sans text-primary sm:-m-6 lg:-m-10">
+        <LogoGridView
+          parsed={parsedLogo}
+          status={parseStatus}
+          error={parseError}
+          hasLogo={!!logo}
+          onUploadClick={() => logoInputRef.current?.click()}
+          detect={detect}
+          setDetect={setDetect}
+          render={gridRender}
+          setRender={setGridRender}
+          modeSwitch={modeSwitch}
+          logoSection={logoSection}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="dashboard-liquid-page flex h-full min-h-0 flex-col overflow-hidden bg-background font-sans text-primary sm:-m-6 lg:-m-10">
@@ -733,69 +850,12 @@ ${rectangles}
             <div className="flex items-center justify-between gap-3 pr-24 lg:pr-28">
               <h2 className="text-[20px] font-bold text-primary">Settings</h2>
             </div>
+            <div className="pt-2">{modeSwitch}</div>
             <p className="text-[13px] text-primary/60">Drag to paint and fill the grid</p>
           </div>
 
           <div className="flex-1 pb-12">
-            <CollapsibleSection title="Logo" isCollapsed={collapsedSections["Logo"]} onToggle={() => toggleSection("Logo")}>
-              <div className="space-y-5">
-                <input
-                  ref={logoInputRef}
-                  type="file"
-                  accept="image/svg+xml,image/png,image/jpeg,image/webp"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) handleLogoUpload(file);
-                    e.target.value = '';
-                  }}
-                />
-                {logo ? (
-                  <div className="flex items-center gap-3">
-                    <div className="h-12 w-12 shrink-0 rounded-[10px] border border-primary/20 bg-white p-1.5">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={logo.src} alt="" className="h-full w-full object-contain" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13px] font-medium text-primary">{logo.name}</p>
-                      <div className="mt-1.5 flex gap-1">
-                        {logo.colors.map((c) => (
-                          <span key={c} title={c} className="h-3.5 w-3.5 rounded-full border border-primary/20" style={{ backgroundColor: c }} />
-                        ))}
-                      </div>
-                    </div>
-                    <button onClick={() => logoInputRef.current?.click()} className="text-[12px] font-semibold text-primary/70 hover:text-primary">Replace</button>
-                    <button onClick={() => { setLogo(null); setWidgets(prev => prev.map(w => ({ ...w, content: undefined }))); }} className="text-[12px] font-semibold text-primary/50 hover:text-primary">Remove</button>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => logoInputRef.current?.click()}
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) handleLogoUpload(f); }}
-                    className="w-full rounded-[12px] border border-dashed border-primary/30 px-4 py-6 text-center hover:bg-primary/5 transition-colors"
-                  >
-                    <span className="block text-[13px] font-semibold text-primary">Upload logo</span>
-                    <span className="mt-1 block text-[11px] text-primary/50">SVG, PNG, JPG or WebP — fills the grid with brand cells</span>
-                  </button>
-                )}
-                {logoError && <p className="text-[12px] text-red-500">{logoError}</p>}
-                {logo && (
-                  <>
-                    <div className="flex items-center gap-4">
-                      <span className="text-[13px] font-medium text-primary/60 w-20 shrink-0">Brand name</span>
-                      <input
-                        value={brandName}
-                        onChange={(e) => setBrandName(e.target.value)}
-                        className="min-w-0 flex-1 rounded-[10px] border border-primary/20 bg-transparent px-3 py-2 text-[13px] text-primary outline-none focus:border-primary/50"
-                      />
-                    </div>
-                    <button onClick={() => setWidgets(prev => withAutoContent(prev))} className="dashboard-liquid-ghost w-full py-3 rounded-[12px] text-[13px] font-bold text-primary hover:bg-primary/5 transition-colors">
-                      Auto fill cells
-                    </button>
-                  </>
-                )}
-              </div>
-            </CollapsibleSection>
+            {logoSection}
 
             {logo && (
               <CollapsibleSection title="Cell content" isCollapsed={collapsedSections["Cell content"]} onToggle={() => toggleSection("Cell content")}>
@@ -868,53 +928,8 @@ ${rectangles}
   );
 }
 
-interface CollapsibleSectionProps {
-  title: string;
-  isCollapsed: boolean;
-  onToggle: () => void;
-  children: React.ReactNode;
-}
-
-function CollapsibleSection({ title, isCollapsed, onToggle, children }: CollapsibleSectionProps) {
-  return (
-    <div className="border-t border-primary/20 first:border-t-0">
-      <button onClick={onToggle} className="w-full flex items-center justify-between px-6 py-6 hover:bg-primary/5 transition-colors group">
-        <span className="text-[14px] font-bold text-primary uppercase tracking-wider">{title}</span>
-        <ChevronDown className={`w-5 h-5 text-primary/60 group-hover:text-primary transition-transform duration-300 ${isCollapsed ? '-rotate-90' : ''}`} />
-      </button>
-      <AnimatePresence initial={false}>
-        {!isCollapsed && (
-          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.3, ease: 'easeInOut' }} className="overflow-hidden">
-            <div className="px-6 pb-8">
-              {children}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
-
-function CompactSidebarSlider({ label, value, min, max, step, onChange, tooltip }: { label: string, value: number, min: number, max: number, step: number, onChange: (v: number) => void, tooltip?: string }) {
-  const percentage = getSliderProgress(value, min, max);
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center gap-4">
-         <span className="text-[13px] font-medium text-primary/60 w-20 shrink-0 capitalize">{label}</span>
-         <div className="flex-1 relative h-6 flex items-center">
-            <input type="range" min={min} max={max} step={step} value={value} 
-              onInput={(e) => onChange(Number((e.target as HTMLInputElement).value))} 
-              className="w-full sidebar-range-pro" style={{ '--range-progress': percentage } as CSSProperties} />
-         </div>
-      </div>
-      {tooltip && (
-        <p className="text-[11px] text-primary/50 leading-relaxed pl-24">{tooltip}</p>
-      )}
-    </div>
-  );
-}
-
-function CellContentView({ content, logo, theme, brandName, width, height }: {
+function CellContentView({ content, logo, theme, brandName, width, height, constructionSrc }: {
+  constructionSrc: string | null;
   content: CellContent;
   logo: BrandLogo;
   theme: BrandTheme;
@@ -923,15 +938,25 @@ function CellContentView({ content, logo, theme, brandName, width, height }: {
   height: number;
 }) {
   const short = Math.min(width, height);
+  const kind: CellContent = content === 'construction' && !constructionSrc ? 'logo' : content;
 
-  switch (content) {
+  switch (kind) {
+    case 'construction': {
+      const pad = short * 0.06;
+      return (
+        <div className="absolute pointer-events-none" style={{ inset: pad }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={constructionSrc ?? undefined} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+        </div>
+      );
+    }
     case 'logo':
     case 'logo-inverted': {
-      const s = short * (content === 'logo' ? 0.55 : 0.5);
+      const s = short * (kind === 'logo' ? 0.55 : 0.5);
       return (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={logo.src} alt="" draggable={false} style={{ width: s, height: s, objectFit: 'contain', filter: content === 'logo-inverted' ? 'brightness(0) invert(1)' : undefined }} />
+          <img src={logo.src} alt="" draggable={false} style={{ width: s, height: s, objectFit: 'contain', filter: kind === 'logo-inverted' ? 'brightness(0) invert(1)' : undefined }} />
         </div>
       );
     }
