@@ -22,6 +22,12 @@ const eslintConfig = defineConfig([
       "@next/next/no-sync-scripts": "warn",
     },
   },
+  {
+    files: ["**/*.cjs"],
+    rules: {
+      "@typescript-eslint/no-require-imports": "off",
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
@@ -30,6 +36,8 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "public/**",
+    "scratch/photocraft-source/dist/**",
+    "scratch/photocraft-source/target/**",
   ]),
 ]);
 
