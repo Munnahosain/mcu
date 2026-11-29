@@ -26,6 +26,8 @@ import {
 } from "./bentoLogo";
 import { CollapsibleSection, CompactSidebarSlider } from "./StudioControls";
 import LogoGridView from "./LogoGridView";
+import IconAuditView from "./IconAuditView";
+import LockupView from "./LockupView";
 import { useParsedLogo } from "@/lib/logo-construction/useParsedLogo";
 import {
   type DetectOptions,
@@ -38,6 +40,8 @@ import {
 } from "@/lib/logo-construction/engine";
 
 const STORAGE_KEY = "bento_layout_v6_pro";
+
+type StudioMode = "bento" | "grid" | "icons" | "lockup";
 
 interface WidgetInstance {
   id: string;
@@ -152,7 +156,7 @@ export default function BentoBuilder() {
   const [logoError, setLogoError] = useState<string | null>(null);
   const logoInputRef = useRef<HTMLInputElement>(null);
   const theme = useMemo(() => (logo ? deriveTheme(logo.colors) : null), [logo]);
-  const [mode, setMode] = useState<"bento" | "grid">("bento");
+  const [mode, setMode] = useState<StudioMode>("bento");
   const [detect, setDetect] = useState<DetectOptions>(DEFAULT_DETECT);
   const [gridRender, setGridRender] = useState<RenderOptions>(DEFAULT_RENDER);
   const { parsed: parsedLogo, status: parseStatus, error: parseError } = useParsedLogo(logo?.src);
@@ -732,15 +736,44 @@ ${rectangles}
   );
 
   const modeSwitch = (
-    <SegmentedToggle<"bento" | "grid">
-      options={[{ id: "bento", label: "Bento" }, { id: "grid", label: "Logo Grid" }]}
+    <SegmentedToggle<StudioMode>
+      options={[{ id: "bento", label: "Bento" }, { id: "grid", label: "Logo Grid" }, { id: "icons", label: "Icon & Scale" }, { id: "lockup", label: "Lockup" }]}
       value={mode}
       onChange={(v) => setMode(v)}
+      columns={2}
       size="md"
       className="w-full"
       ariaLabel="Studio mode"
     />
   );
+
+  if (mode === "icons" || mode === "lockup") {
+    return (
+      <div className="dashboard-liquid-page flex h-full min-h-0 flex-col overflow-hidden bg-background font-sans text-primary sm:-m-6 lg:-m-10">
+        {mode === "icons" ? (
+          <IconAuditView
+            logo={logo}
+            theme={theme}
+            parsed={parsedLogo}
+            brandName={brandName}
+            onUploadClick={() => logoInputRef.current?.click()}
+            modeSwitch={modeSwitch}
+            logoSection={logoSection}
+          />
+        ) : (
+          <LockupView
+            logo={logo}
+            theme={theme}
+            brandName={brandName}
+            setBrandName={setBrandName}
+            onUploadClick={() => logoInputRef.current?.click()}
+            modeSwitch={modeSwitch}
+            logoSection={logoSection}
+          />
+        )}
+      </div>
+    );
+  }
 
   if (mode === "grid") {
     return (
