@@ -11,6 +11,20 @@ import { motion, AnimatePresence } from "framer-motion";
 import * as htmlToImage from 'html-to-image';
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
 import { consumeFeatureCredit } from "@/lib/feature-credits";
+import {
+  type BrandLogo,
+  type BrandTheme,
+  type CellContent,
+  CELL_CONTENT_OPTIONS,
+  SVG_DEFS,
+  autoAssignContent,
+  cellBackground,
+  cellContentSvg,
+  deriveTheme,
+  extractLogoColors,
+  readFileAsDataUrl,
+  readableOn,
+} from "./bentoLogo";
 
 const STORAGE_KEY = "bento_layout_v6_pro";
 
@@ -21,6 +35,7 @@ interface WidgetInstance {
   y: number;
   w: number;
   h: number;
+  content?: CellContent;
 }
 
 const APPLE_PRESET: WidgetInstance[] = [
@@ -124,7 +139,44 @@ export default function BentoBuilder() {
     gridStyle: "Bento"
   });
 
+  const [logo, setLogo] = useState<BrandLogo | null>(null);
+  const [brandName, setBrandName] = useState("Brand");
+  const [logoError, setLogoError] = useState<string | null>(null);
+  const logoInputRef = useRef<HTMLInputElement>(null);
+  const theme = useMemo(() => (logo ? deriveTheme(logo.colors) : null), [logo]);
+
+  const withAutoContent = (list: WidgetInstance[]) => {
+    const assigned = autoAssignContent(list);
+    return list.map((w) => ({ ...w, content: assigned.get(w.id) ?? "empty" }));
+  };
+
+  const handleLogoUpload = async (file: File) => {
+    setLogoError(null);
+    if (!/^image\/(svg\+xml|png|jpe?g|webp)$/.test(file.type)) {
+      setLogoError("Use an SVG, PNG, JPG or WebP file.");
+      return;
+    }
+    try {
+      const src = await readFileAsDataUrl(file);
+      const colors = await extractLogoColors(src);
+      setLogo({ src, name: file.name, colors });
+      if (brandName === "Brand") {
+        const base = file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim();
+        if (base) setBrandName(base.charAt(0).toUpperCase() + base.slice(1));
+      }
+      setWidgets((prev) => withAutoContent(prev));
+    } catch {
+      setLogoError("Could not read this file.");
+    }
+  };
+
+  const setCellContent = (id: string, content: CellContent) => {
+    setWidgets((prev) => prev.map((w) => (w.id === id ? { ...w, content } : w)));
+  };
+
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({
+    "Logo": false,
+    "Cell content": false,
     "Grid style": false,
     "Dimensions": false,
     "Grid layout": false,
@@ -335,7 +387,7 @@ export default function BentoBuilder() {
     };
 
     generateByStyle();
-    setWidgets(newWidgets);
+    setWidgets(logo ? withAutoContent(newWidgets) : newWidgets);
   };
 
   useEffect(() => {
@@ -397,14 +449,19 @@ export default function BentoBuilder() {
       const y = margins + w.y * (rowHeightVal + gap);
       const width = w.w * colWidth + (w.w - 1) * gap;
       const height = w.h * rowHeightVal + (w.h - 1) * gap;
-      const fill = colorMap[w.type] || primaryColor;
-
-      return `    <rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${width.toFixed(2)}" height="${height.toFixed(2)}" rx="${radius}" ry="${radius}" fill="${fill}" />`;
+      const content = w.content ?? 'empty';
+      const fill = logo && theme ? cellBackground(content, w.type, theme) : (colorMap[w.type] || primaryColor);
+      const rect = `    <rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${width.toFixed(2)}" height="${height.toFixed(2)}" rx="${radius}" ry="${radius}" fill="${fill}" />`;
+      if (!logo || !theme || content === 'empty') return rect;
+      return `${rect}\n    ${cellContentSvg(w.id, content, { x, y, width, height, radius }, logo, theme, brandName)}`;
     }).join('\n');
 
     const svg = `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="${canvasWidth}" height="${canvasHeight}" viewBox="0 0 ${canvasWidth} ${canvasHeight}">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${canvasWidth}" height="${canvasHeight}" viewBox="0 0 ${canvasWidth} ${canvasHeight}">
   <title>Bento Layout</title>
+  <defs>
+${SVG_DEFS}
+  </defs>
   <rect x="0" y="0" width="${canvasWidth}" height="${canvasHeight}" fill="${bgColor}" />
 ${rectangles}
 </svg>`;
@@ -446,10 +503,9 @@ ${rectangles}
       const newW = Math.max(source.x + source.w, currentCell.x + 1) - newX;
       const newH = Math.max(source.y + source.h, currentCell.y + 1) - newY;
 
-      const merged: WidgetInstance = { 
-        id: source.id, 
-        type: source.type, 
-        x: newX, 
+      const merged: WidgetInstance = {
+        ...source,
+        x: newX,
         y: newY, 
         w: newW, 
         h: newH 
@@ -571,14 +627,23 @@ ${rectangles}
                style={{ borderRadius: `${settings.radius + 1}px` }}>
              </div>
           )}
-          <div className="relative w-full h-full overflow-hidden transition-all duration-300" 
+          {logo && theme ? (
+            <div className="relative w-full h-full overflow-hidden transition-all duration-300"
+               style={{ borderRadius: `${settings.radius}px`, backgroundColor: cellBackground(w.content ?? 'empty', w.type, theme) }}>
+              <CellContentView content={w.content ?? 'empty'} logo={logo} theme={theme} brandName={brandName} width={width} height={height} />
+            </div>
+          ) : (
+          <div className="relative w-full h-full overflow-hidden transition-all duration-300"
              style={{ borderRadius: `${settings.radius}px`, backgroundColor: w.type === 'empty-light' ? COLORS.light : w.type === 'empty-med' ? COLORS.med : w.type === 'empty-dark' ? COLORS.dark : COLORS.accent }}>
              <div className="w-full h-full flex items-center justify-center text-primary/10 font-bold uppercase tracking-widest text-[10px]">{w.type.includes('empty') ? '' : w.type}</div>
           </div>
+          )}
         </div>
       );
     });
-  }, [widgets, hoveredId, selectedId, mergeSourceId, isEditing, settings, rowHeight, getGridCoords, isExporting]);
+  }, [widgets, hoveredId, selectedId, mergeSourceId, isEditing, settings, rowHeight, getGridCoords, isExporting, logo, theme, brandName]);
+
+  const selectedWidget = selectedId ? widgets.find(w => w.id === selectedId) : undefined;
 
   return (
     <div className="dashboard-liquid-page flex h-full min-h-0 flex-col overflow-hidden bg-background font-sans text-primary sm:-m-6 lg:-m-10">
@@ -672,6 +737,84 @@ ${rectangles}
           </div>
 
           <div className="flex-1 pb-12">
+            <CollapsibleSection title="Logo" isCollapsed={collapsedSections["Logo"]} onToggle={() => toggleSection("Logo")}>
+              <div className="space-y-5">
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  accept="image/svg+xml,image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handleLogoUpload(file);
+                    e.target.value = '';
+                  }}
+                />
+                {logo ? (
+                  <div className="flex items-center gap-3">
+                    <div className="h-12 w-12 shrink-0 rounded-[10px] border border-primary/20 bg-white p-1.5">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={logo.src} alt="" className="h-full w-full object-contain" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13px] font-medium text-primary">{logo.name}</p>
+                      <div className="mt-1.5 flex gap-1">
+                        {logo.colors.map((c) => (
+                          <span key={c} title={c} className="h-3.5 w-3.5 rounded-full border border-primary/20" style={{ backgroundColor: c }} />
+                        ))}
+                      </div>
+                    </div>
+                    <button onClick={() => logoInputRef.current?.click()} className="text-[12px] font-semibold text-primary/70 hover:text-primary">Replace</button>
+                    <button onClick={() => { setLogo(null); setWidgets(prev => prev.map(w => ({ ...w, content: undefined }))); }} className="text-[12px] font-semibold text-primary/50 hover:text-primary">Remove</button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => logoInputRef.current?.click()}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) handleLogoUpload(f); }}
+                    className="w-full rounded-[12px] border border-dashed border-primary/30 px-4 py-6 text-center hover:bg-primary/5 transition-colors"
+                  >
+                    <span className="block text-[13px] font-semibold text-primary">Upload logo</span>
+                    <span className="mt-1 block text-[11px] text-primary/50">SVG, PNG, JPG or WebP — fills the grid with brand cells</span>
+                  </button>
+                )}
+                {logoError && <p className="text-[12px] text-red-500">{logoError}</p>}
+                {logo && (
+                  <>
+                    <div className="flex items-center gap-4">
+                      <span className="text-[13px] font-medium text-primary/60 w-20 shrink-0">Brand name</span>
+                      <input
+                        value={brandName}
+                        onChange={(e) => setBrandName(e.target.value)}
+                        className="min-w-0 flex-1 rounded-[10px] border border-primary/20 bg-transparent px-3 py-2 text-[13px] text-primary outline-none focus:border-primary/50"
+                      />
+                    </div>
+                    <button onClick={() => setWidgets(prev => withAutoContent(prev))} className="dashboard-liquid-ghost w-full py-3 rounded-[12px] text-[13px] font-bold text-primary hover:bg-primary/5 transition-colors">
+                      Auto fill cells
+                    </button>
+                  </>
+                )}
+              </div>
+            </CollapsibleSection>
+
+            {logo && (
+              <CollapsibleSection title="Cell content" isCollapsed={collapsedSections["Cell content"]} onToggle={() => toggleSection("Cell content")}>
+                {selectedWidget ? (
+                  <SegmentedToggle<CellContent>
+                    options={CELL_CONTENT_OPTIONS}
+                    value={selectedWidget.content ?? 'empty'}
+                    onChange={(val) => setCellContent(selectedWidget.id, val)}
+                    columns={2}
+                    size="md"
+                    className="w-full"
+                    ariaLabel="Cell content"
+                  />
+                ) : (
+                  <p className="text-[13px] text-primary/50">Click a cell on the canvas to change what it shows.</p>
+                )}
+              </CollapsibleSection>
+            )}
+
             <CollapsibleSection title="Grid style" isCollapsed={collapsedSections["Grid style"]} onToggle={() => toggleSection("Grid style")}>
               <SegmentedToggle<string>
                 options={GRID_STYLES}
@@ -770,3 +913,76 @@ function CompactSidebarSlider({ label, value, min, max, step, onChange, tooltip 
     </div>
   );
 }
+
+function CellContentView({ content, logo, theme, brandName, width, height }: {
+  content: CellContent;
+  logo: BrandLogo;
+  theme: BrandTheme;
+  brandName: string;
+  width: number;
+  height: number;
+}) {
+  const short = Math.min(width, height);
+
+  switch (content) {
+    case 'logo':
+    case 'logo-inverted': {
+      const s = short * (content === 'logo' ? 0.55 : 0.5);
+      return (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={logo.src} alt="" draggable={false} style={{ width: s, height: s, objectFit: 'contain', filter: content === 'logo-inverted' ? 'brightness(0) invert(1)' : undefined }} />
+        </div>
+      );
+    }
+    case 'icon': {
+      const s = short * 0.5;
+      return (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          <div style={{ width: s, height: s, borderRadius: s * 0.22, backgroundColor: '#FFFFFF', padding: s * 0.18, boxShadow: '0 6px 20px rgba(0,0,0,0.12)' }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={logo.src} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+          </div>
+        </div>
+      );
+    }
+    case 'wordmark': {
+      const size = Math.max(8, Math.min(height * 0.28, (width * 1.6) / Math.max(brandName.length, 1)));
+      return (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none px-2">
+          <span style={{ color: theme.light, fontSize: size, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1, whiteSpace: 'nowrap' }}>{brandName}</span>
+        </div>
+      );
+    }
+    case 'palette': {
+      const colors = logo.colors.length ? logo.colors : [theme.primary];
+      const horizontal = width >= height;
+      const showLabels = (horizontal ? width / colors.length : width) > 44 && height > 40;
+      return (
+        <div className={`absolute inset-0 flex pointer-events-none ${horizontal ? 'flex-row' : 'flex-col'}`}>
+          {colors.map((c) => (
+            <div key={c} className="flex-1 flex items-end p-1.5" style={{ backgroundColor: c }}>
+              {showLabels && (
+                <span style={{ color: readableOn(c), fontSize: 9, fontWeight: 600, letterSpacing: '0.04em' }}>{c}</span>
+              )}
+            </div>
+          ))}
+        </div>
+      );
+    }
+    case 'pattern': {
+      const tile = Math.max(16, short / 4);
+      return (
+        <div className="absolute inset-0 pointer-events-none" style={{
+          opacity: 0.18,
+          backgroundImage: `url("${logo.src}")`,
+          backgroundSize: `${tile * 0.5}px ${tile * 0.5}px`,
+          backgroundRepeat: 'space',
+        }} />
+      );
+    }
+    default:
+      return null;
+  }
+}
+

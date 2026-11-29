@@ -1,0 +1,283 @@
+// Helpers for the Logo Bento feature: brand colour extraction, cell content
+// assignment and SVG export fragments for logo-filled bento cells.
+
+export type CellContent =
+  | "empty"
+  | "logo"
+  | "logo-inverted"
+  | "icon"
+  | "wordmark"
+  | "palette"
+  | "pattern";
+
+export const CELL_CONTENT_OPTIONS: { id: CellContent; label: string }[] = [
+  { id: "logo", label: "Logo" },
+  { id: "logo-inverted", label: "Inverted" },
+  { id: "icon", label: "App icon" },
+  { id: "wordmark", label: "Wordmark" },
+  { id: "palette", label: "Palette" },
+  { id: "pattern", label: "Pattern" },
+  { id: "empty", label: "Empty" },
+];
+
+export interface BrandLogo {
+  src: string; // data URL (svg or raster)
+  name: string;
+  colors: string[]; // extracted hex colours, most prominent first
+}
+
+export interface BrandTheme {
+  primary: string;
+  dark: string;
+  light: string;
+  onPrimary: string;
+}
+
+// ---------- colour utils ----------
+
+const hex = (n: number) => n.toString(16).padStart(2, "0");
+const toHex = (r: number, g: number, b: number) => `#${hex(r)}${hex(g)}${hex(b)}`.toUpperCase();
+
+function parseHex(color: string): [number, number, number] {
+  const c = color.replace("#", "");
+  return [parseInt(c.slice(0, 2), 16), parseInt(c.slice(2, 4), 16), parseInt(c.slice(4, 6), 16)];
+}
+
+export function luminance(color: string): number {
+  const [r, g, b] = parseHex(color).map((v) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function saturation(color: string): number {
+  const [r, g, b] = parseHex(color).map((v) => v / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  if (max === min) return 0;
+  const l = (max + min) / 2;
+  return l > 0.5 ? (max - min) / (2 - max - min) : (max - min) / (max + min);
+}
+
+function distance(a: string, b: string): number {
+  const [r1, g1, b1] = parseHex(a);
+  const [r2, g2, b2] = parseHex(b);
+  return Math.sqrt((r1 - r2) ** 2 + (g1 - g2) ** 2 + (b1 - b2) ** 2);
+}
+
+function mix(a: string, b: string, t: number): string {
+  const [r1, g1, b1] = parseHex(a);
+  const [r2, g2, b2] = parseHex(b);
+  return toHex(
+    Math.round(r1 + (r2 - r1) * t),
+    Math.round(g1 + (g2 - g1) * t),
+    Math.round(b1 + (b2 - b1) * t)
+  );
+}
+
+export function readableOn(bg: string): string {
+  return luminance(bg) > 0.45 ? "#111111" : "#FFFFFF";
+}
+
+// ---------- loading & extraction ----------
+
+export function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("Could not load logo"));
+    img.src = src;
+  });
+}
+
+/** Pulls the most prominent distinct colours out of a logo image. */
+export async function extractLogoColors(src: string, max = 5): Promise<string[]> {
+  const img = await loadImage(src);
+  const size = 96;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return [];
+
+  const iw = img.naturalWidth || size;
+  const ih = img.naturalHeight || size;
+  const scale = Math.min(size / iw, size / ih);
+  const dw = iw * scale;
+  const dh = ih * scale;
+  ctx.drawImage(img, (size - dw) / 2, (size - dh) / 2, dw, dh);
+
+  const { data } = ctx.getImageData(0, 0, size, size);
+  const buckets = new Map<number, { r: number; g: number; b: number; n: number }>();
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 160) continue;
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+    const bucket = buckets.get(key);
+    if (bucket) {
+      bucket.r += r; bucket.g += g; bucket.b += b; bucket.n++;
+    } else {
+      buckets.set(key, { r, g, b, n: 1 });
+    }
+  }
+
+  const sorted = [...buckets.values()]
+    .sort((a, b) => b.n - a.n)
+    .map((v) => toHex(Math.round(v.r / v.n), Math.round(v.g / v.n), Math.round(v.b / v.n)));
+
+  const picked: string[] = [];
+  for (const color of sorted) {
+    if (picked.every((p) => distance(p, color) > 48)) picked.push(color);
+    if (picked.length >= max) break;
+  }
+  return picked;
+}
+
+/** Derives the three working tones used to colour bento cells. */
+export function deriveTheme(colors: string[]): BrandTheme {
+  const list = colors.length ? colors : ["#111111"];
+  // Prefer a saturated, mid-luminance colour as the brand primary.
+  const scored = [...list].sort((a, b) => {
+    const score = (c: string) => saturation(c) * 2 - Math.abs(luminance(c) - 0.3);
+    return score(b) - score(a);
+  });
+  const primary = saturation(scored[0]) > 0.15 ? scored[0] : list[0];
+
+  const byLum = [...list].sort((a, b) => luminance(a) - luminance(b));
+  const darkest = byLum[0];
+  const dark = luminance(darkest) < 0.08 ? darkest : mix(primary, "#0B0B0C", 0.82);
+  const light = mix(primary, "#F5F4F0", 0.92);
+
+  return { primary, dark, light, onPrimary: readableOn(primary) };
+}
+
+// ---------- auto fill ----------
+
+interface Sized {
+  id: string;
+  w: number;
+  h: number;
+}
+
+const AUTO_ORDER: CellContent[] = ["logo", "logo-inverted", "palette", "icon", "wordmark", "pattern"];
+
+/** Assigns content to cells: largest cell gets the main logo, then the rest in order. */
+export function autoAssignContent<T extends Sized>(cells: T[]): Map<string, CellContent> {
+  const result = new Map<string, CellContent>();
+  const ordered = [...cells].sort((a, b) => b.w * b.h - a.w * a.h);
+  ordered.forEach((cell, i) => {
+    if (i < AUTO_ORDER.length) {
+      result.set(cell.id, AUTO_ORDER[i]);
+    } else {
+      result.set(cell.id, i % 3 === 0 ? "logo" : "empty");
+    }
+  });
+  return result;
+}
+
+// ---------- cell background ----------
+
+export function cellBackground(content: CellContent, type: string, theme: BrandTheme): string {
+  switch (content) {
+    case "logo":
+    case "pattern":
+      return theme.light;
+    case "logo-inverted":
+    case "icon":
+      return theme.primary;
+    case "wordmark":
+      return theme.dark;
+    case "palette":
+      return theme.light;
+    default:
+      return type === "empty-dark" ? theme.dark : type === "empty-med" ? theme.primary : theme.light;
+  }
+}
+
+// ---------- SVG export ----------
+
+const esc = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+export const SVG_DEFS = `    <filter id="logo-white" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0" />
+    </filter>`;
+
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  radius: number;
+}
+
+/** Inner SVG markup for one cell's content (background rect is drawn by the caller). */
+export function cellContentSvg(
+  id: string,
+  content: CellContent,
+  box: Box,
+  logo: BrandLogo,
+  theme: BrandTheme,
+  brandName: string
+): string {
+  const { x, y, width, height } = box;
+  const src = esc(logo.src);
+  const clip = `clip-${id.replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const clipDef = `<clipPath id="${clip}"><rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${width.toFixed(2)}" height="${height.toFixed(2)}" rx="${box.radius}" ry="${box.radius}" /></clipPath>`;
+
+  const centeredImage = (scale: number, white = false) => {
+    const s = Math.min(width, height) * scale;
+    const ix = x + (width - s) / 2;
+    const iy = y + (height - s) / 2;
+    return `<image href="${src}" x="${ix.toFixed(2)}" y="${iy.toFixed(2)}" width="${s.toFixed(2)}" height="${s.toFixed(2)}" preserveAspectRatio="xMidYMid meet"${white ? ' filter="url(#logo-white)"' : ""} />`;
+  };
+
+  switch (content) {
+    case "logo":
+      return centeredImage(0.55);
+    case "logo-inverted":
+      return centeredImage(0.5, true);
+    case "icon": {
+      const s = Math.min(width, height) * 0.5;
+      const ix = x + (width - s) / 2;
+      const iy = y + (height - s) / 2;
+      return `<rect x="${ix.toFixed(2)}" y="${iy.toFixed(2)}" width="${s.toFixed(2)}" height="${s.toFixed(2)}" rx="${(s * 0.22).toFixed(2)}" fill="#FFFFFF" />
+    <image href="${src}" x="${(ix + s * 0.18).toFixed(2)}" y="${(iy + s * 0.18).toFixed(2)}" width="${(s * 0.64).toFixed(2)}" height="${(s * 0.64).toFixed(2)}" preserveAspectRatio="xMidYMid meet" />`;
+    }
+    case "wordmark": {
+      const size = Math.max(8, Math.min(height * 0.28, (width * 1.6) / Math.max(brandName.length, 1)));
+      return `<text x="${(x + width / 2).toFixed(2)}" y="${(y + height / 2).toFixed(2)}" fill="${theme.light}" font-family="Inter, Helvetica, Arial, sans-serif" font-weight="700" font-size="${size.toFixed(2)}" text-anchor="middle" dominant-baseline="central">${esc(brandName)}</text>`;
+    }
+    case "palette": {
+      const colors = logo.colors.length ? logo.colors : [theme.primary];
+      const horizontal = width >= height;
+      const parts = colors.map((c, i) => {
+        if (horizontal) {
+          const w = width / colors.length;
+          return `<rect x="${(x + i * w).toFixed(2)}" y="${y.toFixed(2)}" width="${(w + 0.5).toFixed(2)}" height="${height.toFixed(2)}" fill="${c}" />`;
+        }
+        const h = height / colors.length;
+        return `<rect x="${x.toFixed(2)}" y="${(y + i * h).toFixed(2)}" width="${width.toFixed(2)}" height="${(h + 0.5).toFixed(2)}" fill="${c}" />`;
+      });
+      return `<defs>${clipDef}</defs><g clip-path="url(#${clip})">${parts.join("")}</g>`;
+    }
+    case "pattern": {
+      const tile = Math.max(16, Math.min(width, height) / 4);
+      const pid = `pat-${clip}`;
+      return `<defs>${clipDef}<pattern id="${pid}" patternUnits="userSpaceOnUse" x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${tile.toFixed(2)}" height="${tile.toFixed(2)}"><image href="${src}" x="${(tile * 0.25).toFixed(2)}" y="${(tile * 0.25).toFixed(2)}" width="${(tile * 0.5).toFixed(2)}" height="${(tile * 0.5).toFixed(2)}" opacity="0.18" preserveAspectRatio="xMidYMid meet" /></pattern></defs>
+    <rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${width.toFixed(2)}" height="${height.toFixed(2)}" fill="url(#${pid})" clip-path="url(#${clip})" />`;
+    }
+    default:
+      return "";
+  }
+}
