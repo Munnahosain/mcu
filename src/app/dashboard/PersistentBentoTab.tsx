@@ -18,7 +18,7 @@ export default function PersistentBentoTab({ active }: { active: boolean }) {
     <div hidden={!active} inert={!active} aria-hidden={!active} className="h-full min-h-0 w-full">
       {hasOpened ? (
         <FeaturePageGate active={active} feature="Bento Studio" keys={["bento_generation"]}>
-          <BentoBuilder />
+          <BentoBuilder active={active} />
         </FeaturePageGate>
       ) : null}
     </div>

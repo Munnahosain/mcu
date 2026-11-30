@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Download, ChevronDown } from "lucide-react";
+import { Download, ChevronDown } from "@/components/ui/icon-compat";
 import { motion, AnimatePresence } from "framer-motion";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
 import { consumeFeatureCredit } from "@/lib/feature-credits";

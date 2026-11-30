@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, KeyRound, Loader2, Mail } from "lucide-react";
+import { ArrowLeft, KeyRound, Loader2, Mail } from "@/components/ui/icon-compat";
 import GoogleSignInButton from "@/components/GoogleSignInButton";
 import { ensureAccessToken, setAccessToken, setAuthUser } from "@/lib/auth";
 

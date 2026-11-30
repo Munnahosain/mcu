@@ -2,7 +2,7 @@
 
 import { useState, useEffect, Fragment } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, Minus, Sparkles, Star, Layers, HelpCircle, ChevronDown, Zap, ShieldCheck } from "lucide-react";
+import { ArrowRight, Check, Minus, Sparkles, Star, Layers, HelpCircle, ChevronDown, Zap, ShieldCheck } from "@/components/ui/icon-compat";
 import { motion, AnimatePresence } from "framer-motion";
 import MarketingChrome from "../../components/MarketingChrome";
 import MarketingFooter from "../../components/MarketingFooter";

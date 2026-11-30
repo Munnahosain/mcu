@@ -8,8 +8,8 @@ import {
   LogOut,
   Sparkles,
   Zap,
-  type LucideIcon,
-} from "lucide-react";
+  type IconGlyph,
+} from "@/components/ui/icon-compat";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -26,7 +26,7 @@ const NAV_ITEMS: Array<{
   href: string;
   label: string;
   match: "/" | "/tools" | "/pricing" | "/docs";
-  icon: LucideIcon;
+  icon: IconGlyph;
 }> = [
   { href: "/#features", label: "Features", match: "/", icon: Sparkles },
   { href: "/pricing", label: "Pricing", match: "/pricing", icon: BadgeDollarSign },

@@ -2,15 +2,7 @@ export type SourceMode = "text" | "svg";
 
 export type TextAlign = "left" | "center" | "right";
 
-export type FontFamily = 
-  | "Pretendard" 
-  | "Myungjo" 
-  | "Inter" 
-  | "Outfit" 
-  | "Orbitron" 
-  | "Oswald" 
-  | "Caveat" 
-  | "Custom";
+export type FontFamily = string;
 
 export type FontWeight = "100" | "300" | "400" | "500" | "600" | "700" | "900";
 

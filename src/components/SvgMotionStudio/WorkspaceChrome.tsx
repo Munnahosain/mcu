@@ -5,7 +5,7 @@ import Link from 'next/link';
 import {
   Anchor, ChevronDown, Hand, Home, Magnet, Menu, MousePointer2, RotateCw,
   Scaling, Search, Shapes, Type, ZoomIn,
-} from 'lucide-react';
+} from "@/components/ui/icon-compat";
 
 export type MotionTool = 'select' | 'hand' | 'zoom' | 'move' | 'rotate' | 'scale' | 'anchor';
 export type MotionWorkspace = 'Default' | 'Standard' | 'Small screen';

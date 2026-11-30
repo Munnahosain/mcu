@@ -11,7 +11,7 @@ import {
   Pause,
   Play,
   Repeat,
-} from 'lucide-react';
+} from "@/components/ui/icon-compat";
 import { ProjectState } from './types';
 import { findElementById } from './svgParser';
 import { computeElementStylesAtTime } from './animationEngine';

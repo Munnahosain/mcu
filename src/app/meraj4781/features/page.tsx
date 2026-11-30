@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useEffect, useState } from 'react';
-import { Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { Plus, ShieldCheck, Trash2 } from "@/components/ui/icon-compat";
 
 type FeatureFlag = {
   _id: string;

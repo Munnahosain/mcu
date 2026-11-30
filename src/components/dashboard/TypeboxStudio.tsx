@@ -27,11 +27,13 @@ import {
   Home,
   Move,
   MousePointer,
-} from "lucide-react";
+} from "@/components/ui/icon-compat";
+import Icon from "@/components/ui/Icon";
 import { downloadDataUrl, downloadText } from "@/lib/downloadHelper";
 import { consumeFeatureCredit } from "@/lib/feature-credits";
 import { usePersistentState } from "@/lib/usePersistentState";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
+import LocalFontPicker from "@/components/ui/LocalFontPicker";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import {
   TypeboxState,
@@ -731,17 +733,21 @@ export default function TypeboxStudio() {
                   <span className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--text-secondary)]">
                     Font Family
                   </span>
-                  <SegmentedToggle<FontFamily>
-                    options={(["Pretendard", "Myungjo", "Inter", "Outfit", "Orbitron", "Custom"] as FontFamily[]).map((f) => ({
-                      id: f,
-                      label: f === "Myungjo" ? "Myungjo" : f === "Custom" ? "My Font" : f,
-                    }))}
+                  <LocalFontPicker
                     value={state.fontFamily}
-                    onChange={(val) => updateState("fontFamily", val)}
-                    columns={3}
-                    size="sm"
-                    className="w-full"
+                    onChange={(val) => updateState("fontFamily", val as FontFamily)}
                     ariaLabel="Font family"
+                    className="w-full"
+                    builtInOptions={[
+                      { value: "Pretendard", label: "Pretendard" },
+                      { value: "Myungjo", label: "Myungjo" },
+                      { value: "Inter", label: "Inter" },
+                      { value: "Outfit", label: "Outfit" },
+                      { value: "Orbitron", label: "Orbitron" },
+                      { value: "Oswald", label: "Oswald" },
+                      { value: "Caveat", label: "Caveat" },
+                      { value: "Custom", label: "My Font (upload)" },
+                    ]}
                   />
                 </div>
 
@@ -832,7 +838,7 @@ export default function TypeboxStudio() {
                 </button>
                 {state.svgFileName && (
                   <div className="text-xs font-mono bg-[var(--input-bg)] p-2.5 rounded-xl border border-[var(--card-border)] text-foreground truncate">
-                    📄 {state.svgFileName}
+                    <Icon name="file-text" palette="blue" className="mr-1 inline h-4 w-4" /> {state.svgFileName}
                   </div>
                 )}
                 <StudioSlider

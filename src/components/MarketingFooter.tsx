@@ -1,4 +1,4 @@
-import { ArrowUpRight, Github, Twitter } from "lucide-react";
+import { ArrowUpRight, Github, Twitter } from "@/components/ui/icon-compat";
 import Image from "next/image";
 import Link from "next/link";
 

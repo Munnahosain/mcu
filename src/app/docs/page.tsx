@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, BookOpen, Box, CalendarDays, CheckCircle2, Eraser, FileDown, Grid3X3, ImagePlus, KeyRound, Palette, Settings2, TerminalSquare, Type, WandSparkles } from "lucide-react";
+import { ArrowRight, BookOpen, Box, CalendarDays, CheckCircle2, Eraser, FileDown, Grid3X3, ImagePlus, KeyRound, Palette, Settings2, TerminalSquare, Type, WandSparkles } from "@/components/ui/icon-compat";
 import MarketingChrome from "@/components/MarketingChrome";
 import MarketingFooter from "@/components/MarketingFooter";
 

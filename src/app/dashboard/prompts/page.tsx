@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { FileImage, Settings2, Play, DownloadCloud, Trash2, ImageIcon, Plus, Wand2, Copy } from "lucide-react";
+import { FileImage, Settings2, Play, DownloadCloud, Trash2, ImageIcon, Plus, Wand2, Copy } from "@/components/ui/icon-compat";
 import { motion, AnimatePresence } from "framer-motion";
 import { ensureAccessToken } from "@/lib/auth";
 import { getProviderModels, syncProviderKeys } from "@/lib/ai-settings";
 import { prepareImageForUpload } from "@/lib/client-image";
 import { downloadText } from "@/lib/downloadHelper";
 import { usePersistentState } from "@/lib/usePersistentState";
+import Icon from "@/components/ui/Icon";
 
 const PROMPT_IMAGES_KEY = "mcustock_prompt_images";
 
@@ -147,13 +148,13 @@ export default function PromptsPage() {
     }
   };
 
+  const [copiedPrompt, setCopiedPrompt] = useState<string | null>(null);
+
   const copyToClipboard = (text: string, e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
     navigator.clipboard.writeText(text);
-    const btn = e.currentTarget;
-    const originalText = btn.innerHTML;
-    btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg><span class="sr-only">Copied</span>`;
-    setTimeout(() => { btn.innerHTML = originalText; }, 2000);
+    setCopiedPrompt(text);
+    window.setTimeout(() => setCopiedPrompt((current) => current === text ? null : current), 1600);
   };
 
   return (
@@ -163,9 +164,8 @@ export default function PromptsPage() {
       <div className="flex items-center justify-between">
         <div>
            <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-             <Wand2 className="w-6 h-6 text-primary" /> Image Prompt Generator
+             <span className="inline-flex flex-none items-center justify-center h-9 w-9 rounded-xl"><Icon name="wand2" palette="orange" className="h-5 w-5" /></span> Image Prompt Generator
            </h2>
-           <p className="text-gray-400 mt-1 text-sm">Reverse engineer images into high-quality AI text prompts.</p>
         </div>
       </div>
 
@@ -257,7 +257,7 @@ export default function PromptsPage() {
             <Wand2 className="w-10 h-10 text-primary transition-colors" />
           </div>
           <h3 className="text-xl font-bold mb-2">Extract Prompts from Images</h3>
-          <p className="text-gray-500 text-sm max-w-sm text-center">Upload bulk images here. AI runs with a mandatory 3-second gap between each generation.</p>
+           <p className="text-gray-500 text-sm max-w-sm text-center">Drop images to extract prompts.</p>
         </motion.div>
       ) : (
         /* Image Grid Workspace */
@@ -328,7 +328,7 @@ export default function PromptsPage() {
                                       className="absolute top-0 right-0 p-1 bg-white/10 hover:bg-white/20 rounded shadow-md text-gray-300 transition-colors opacity-0 group-hover:opacity-100"
                                       title="Copy Prompt"
                                   >
-                                      <Copy className="w-3 h-3" />
+                                      {copiedPrompt === img.prompt ? <Icon name="check-circle" palette="green" className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                                   </button>
                               </div>
                           )}

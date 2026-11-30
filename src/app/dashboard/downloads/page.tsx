@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Download, File as FileIcon, Search, Calendar, Clock3, Trash2 } from "lucide-react";
+import { Download, File as FileIcon, Search, Calendar, Clock3, Trash2 } from "@/components/ui/icon-compat";
 import { ensureAccessToken, getAuthUser, getDownloadsKey } from "@/lib/auth";
 
 type DownloadRecord = {
@@ -108,15 +108,14 @@ export default function DownloadsPage() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold tracking-tight">History & Downloads</h2>
-          <p className="text-gray-400 mt-1">Find recent generated metadata and download files again.</p>
         </div>
       </div>
 
-      <div className="glass-card overflow-hidden mt-8">
+      <div className="glass-card overflow-hidden mt-4">
          <div className="p-4 border-b border-white/10 flex flex-wrap justify-between items-center bg-white/[0.02] gap-4">
             <div className="flex gap-2">
-              <button onClick={() => setActiveTab("work")} className={`px-3 py-2 rounded-lg text-sm ${activeTab === "work" ? "bg-primary text-black" : "text-gray-400 border border-white/10"}`}><Clock3 className="w-4 h-4 inline mr-2"/>Recent work</button>
-              <button onClick={() => setActiveTab("downloads")} className={`px-3 py-2 rounded-lg text-sm ${activeTab === "downloads" ? "bg-primary text-black" : "text-gray-400 border border-white/10"}`}><Download className="w-4 h-4 inline mr-2"/>Downloads</button>
+              <button aria-label="Recent work" title="Recent work" onClick={() => setActiveTab("work")} className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${activeTab === "work" ? "bg-primary text-black" : "text-gray-400 border border-white/10"}`}><Clock3 className="w-4 h-4" fill="currentColor" fillOpacity={0.9} strokeWidth={1.6}/></button>
+              <button aria-label="Downloads" title="Downloads" onClick={() => setActiveTab("downloads")} className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${activeTab === "downloads" ? "bg-primary text-black" : "text-gray-400 border border-white/10"}`}><Download className="w-4 h-4" fill="currentColor" fillOpacity={0.85} strokeWidth={1.6}/></button>
             </div>
             <div className="relative flex-1 max-w-md">
               <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />

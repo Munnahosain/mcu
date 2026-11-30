@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useEffect, useState } from 'react';
-import { Database, Pencil, Plus, Save, X } from 'lucide-react';
+import { Database, Pencil, Plus, Save, X } from "@/components/ui/icon-compat";
 
 type SystemSetting = {
   _id: string;

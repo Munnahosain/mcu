@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, RotateCcw, X } from "lucide-react";
+import { Check, RotateCcw, X } from "@/components/ui/icon-compat";
 import type { SlicePiece } from "@/services/imageVectorizer";
 
 export interface SliceOptions {

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Loader2, Search, Settings } from 'lucide-react';
+import { Loader2, Search, Settings } from "@/components/ui/icon-compat";
 
 type Ticket = { _id: string; ticketNumber: string; subject: string; status: string; priority: string; lastMessageAt: string; userId?: { name?: string; email?: string }; categoryId?: { name?: string }; assignedTo?: { name?: string } };
 type Stats = { open?: number; in_progress?: number; waiting_for_user?: number; urgent?: number; resolvedToday?: number };

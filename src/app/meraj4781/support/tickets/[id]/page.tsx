@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Send } from 'lucide-react';
+import { ArrowLeft, Send } from "@/components/ui/icon-compat";
 
 type Message = { _id: string; message: string; senderRole: string; internalNote: boolean; createdAt: string; senderId?: { name?: string } };
 type Ticket = { _id: string; ticketNumber: string; subject: string; status: string; priority: string; userId?: { name?: string; email?: string }; categoryId?: { name?: string }; relatedPaymentId?: { paymentId?: string; amount?: number; status?: string } };

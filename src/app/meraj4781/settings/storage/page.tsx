@@ -1,7 +1,7 @@
 'use client';
 
 import { startTransition, useEffect, useState } from 'react';
-import { Database, CheckCircle2, AlertCircle, RefreshCw, Copy, ShieldCheck, Play, Sparkles, Cloud } from 'lucide-react';
+import { Database, CheckCircle2, AlertCircle, RefreshCw, Copy, ShieldCheck, Play, Sparkles, Cloud } from "@/components/ui/icon-compat";
 
 type S3Status = {
   configured: boolean;

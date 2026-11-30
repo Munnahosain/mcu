@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { DesignElement, PatternSettings } from '../types';
 import { drawTileToCanvas } from '../utils/exportUtils';
-import { Shirt, ShoppingBag, Bed, Sparkles, Layers, Sliders, Download, Loader2 } from 'lucide-react';
+import { Shirt, ShoppingBag, Bed, Sparkles, Layers, Sliders, Download, Loader2 } from "@/components/ui/icon-compat";
 
 interface MockupViewProps {
   elements: DesignElement[];

@@ -17,12 +17,13 @@ import {
   Star,
   TrendingDown,
   TrendingUp,
-} from "lucide-react";
+} from "@/components/ui/icon-compat";
 import { markets, MockMarketDataProvider } from "@/lib/trading/marketData";
 import { chartCategories, chartTemplates, defaultTemplate } from "@/lib/trading/chartTemplates";
 import { calculateIndicators, heikinAshi } from "@/lib/trading/indicators";
 import { buildChartSvg, downloadSvg } from "@/lib/trading/svgExporter";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
+import Icon, { type IconName } from "@/components/ui/Icon";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import { consumeFeatureCredit } from "@/lib/feature-credits";
 import type { Candle, CandleInterval, ChartTemplate, ChartType, IndicatorKey, MarketSymbol, TickInterval } from "@/lib/trading/types";
@@ -31,19 +32,19 @@ const chartWidth = 1000;
 const chartHeight = 520;
 const TRADING_SETTINGS_KEY = "mcustock-trading-settings";
 
-const CHART_TYPES: { id: ChartType; label: string; icon: string }[] = [
-  { id: "candlestick", label: "Candles", icon: "🕯️" },
-  { id: "heikin-ashi", label: "Heikin Ashi", icon: "📊" },
-  { id: "area", label: "Area", icon: "📈" },
-  { id: "line", label: "Line", icon: "〰️" },
-  { id: "hollow", label: "Hollow", icon: "⬜" },
-  { id: "bar", label: "Bars", icon: "🪜" },
-  { id: "baseline", label: "Baseline", icon: "⚖️" },
-  { id: "mountain", label: "Mountain", icon: "⛰️" },
-  { id: "step", label: "Step", icon: "🪜" },
+const CHART_TYPES: { id: ChartType; label: string; icon: IconName }[] = [
+  { id: "candlestick", label: "Candles", icon: "activity" },
+  { id: "heikin-ashi", label: "Heikin Ashi", icon: "bar-chart3" },
+  { id: "area", label: "Area", icon: "trending-up" },
+  { id: "line", label: "Line", icon: "waves" },
+  { id: "hollow", label: "Hollow", icon: "square" },
+  { id: "bar", label: "Bars", icon: "bar-chart" },
+  { id: "baseline", label: "Baseline", icon: "align-horizontal-distribute-center" },
+  { id: "mountain", label: "Mountain", icon: "triangle" },
+  { id: "step", label: "Step", icon: "bar-chart" },
 ];
 
-export default function TradingStudio() {
+export default function TradingStudio({ active = true }: { active?: boolean }) {
   const provider = useRef(new MockMarketDataProvider());
   const [symbol, setSymbol] = useState<MarketSymbol>("BTC/USD");
   const [interval, setInterval] = useState<CandleInterval>("2s");
@@ -138,14 +139,14 @@ export default function TradingStudio() {
 
   useEffect(() => {
     const marketProvider = provider.current;
-    if (isPaused) {
+    if (!active || isPaused) {
       marketProvider.unsubscribe();
       return;
     }
 
     marketProvider.subscribe(symbol, interval, tickInterval, setCandles);
     return () => marketProvider.unsubscribe();
-  }, [isPaused, symbol, interval, tickInterval]);
+  }, [active, isPaused, symbol, interval, tickInterval]);
 
   useEffect(() => {
     setShowVolume(template.showVolume);
@@ -322,7 +323,7 @@ export default function TradingStudio() {
             options={CHART_TYPES.slice(0, 5).map((ct) => ({
               id: ct.id,
               label: ct.label,
-              icon: <span>{ct.icon}</span>,
+              icon: <Icon name={ct.icon} className="h-4 w-4" />,
             }))}
             value={chartType}
             onChange={(val) => setChartType(val)}
@@ -765,7 +766,7 @@ function TradingChartCanvas({
         </linearGradient>
       </defs>
 
-      {/* 🌟 Authentic Pro Trading Grid (Crisp Visible Price & Time Coordinate Lines) */}
+      {/* Authentic pro trading grid (crisp visible price and time coordinate lines). */}
       {template.showGrid && (
         <g>
           {/* Horizontal Price Grid Lines */}

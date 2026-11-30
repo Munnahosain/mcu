@@ -19,7 +19,7 @@ import {
   CheckCircle2,
   Lock,
   Blend,
-} from 'lucide-react';
+} from "@/components/ui/icon-compat";
 import { isElementCrossingEdge } from '../utils/seamlessMath';
 
 interface PropertiesPanelProps {

@@ -1,6 +1,6 @@
 "use client";
 
-import { FileSpreadsheet } from "lucide-react";
+import { FileSpreadsheet } from "@/components/ui/icon-compat";
 
 export default function CSVGeneratorPage() {
   return (

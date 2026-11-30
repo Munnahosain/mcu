@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import { BarChart3, Coins, Database, ImageIcon, Layers3, Users, WandSparkles } from 'lucide-react';
+import { BarChart3, Coins, Database, ImageIcon, Layers3, Users, WandSparkles } from "@/components/ui/icon-compat";
 
 type Analytics = { usage: { metadataGenerated: number; backgroundRemoved: number; threeDGenerated: number; apiRequests: number; creditsUsed: number; storageUsedMB: number }; newUsers: Array<{ _id: string; count: number }>; planDistribution: Array<{ _id: string; count: number }>; aiCost: Array<{ _id: string; estimatedCost: number; requests: number }>; plans: number; days: number };
 const metrics = [['New users', 'newUsers', Users], ['Metadata', 'metadataGenerated', WandSparkles], ['Background removals', 'backgroundRemoved', ImageIcon], ['3D generations', 'threeDGenerated', Layers3], ['Credits used', 'creditsUsed', Coins], ['Storage (MB)', 'storageUsedMB', Database]] as const;

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, BookOpen, Search } from 'lucide-react';
+import { ArrowLeft, BookOpen, Search } from "@/components/ui/icon-compat";
 
 type Article = { _id: string; title: string; slug: string; excerpt: string; updatedAt: string; categoryId?: { name?: string } };
 

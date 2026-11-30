@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { ArrowLeft, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ShieldCheck } from "@/components/ui/icon-compat";
 import Link from 'next/link';
 
 type AdminUser = { _id: string; name: string; email: string; role: string; status: string; createdAt: string; lastLoginAt?: string | null; planId?: { name: string; slug: string; price: number; billingInterval: string; monthlyCredits: number } | string | null; credits?: { monthly?: number; bonus?: number; used?: number } };

@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
-import { Upload, FileCode, AlertCircle, Loader2, Sparkles } from 'lucide-react';
+import { Upload, FileCode, AlertCircle, Loader2, Sparkles } from "@/components/ui/icon-compat";
 import { SAMPLE_EPS_SETS, SampleSet } from '../services/sampleEpsSets';
+import Icon from "@/components/ui/Icon";
 
 interface UploadDropzoneProps {
   onFileSelected: (file: File) => void;
@@ -180,12 +181,12 @@ export const UploadDropzone: React.FC<UploadDropzoneProps> = ({
           {/* Quick Solution Card */}
           <div className="mt-2 p-4 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-red-200 dark:border-red-900/50 text-slate-800 dark:text-slate-200 text-xs">
             <div className="font-bold text-slate-900 dark:text-white mb-2 flex items-center gap-1.5">
-              <span>💡 সমাধান (How to solve in Adobe Illustrator):</span>
+              <span className="inline-flex items-center gap-1"><Icon name="sparkles" palette="yellow" className="h-4 w-4" />সমাধান (How to solve in Adobe Illustrator):</span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-2">
               <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60">
                 <div className="font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-1">
-                  <span>✅ পদ্ধতি ১: সরাসরি SVG Export (সেরা ও সহজ)</span>
+                  <span className="inline-flex items-center gap-1"><Icon name="check-circle" palette="green" className="h-4 w-4" />পদ্ধতি ১: সরাসরি SVG Export (সেরা ও সহজ)</span>
                 </div>
                 <p className="text-emerald-700 dark:text-emerald-400 mt-1 leading-relaxed">
                   Illustrator এ ফাইলটি খুলে <strong>File &gt; Export &gt; Export As</strong> এ গিয়ে Format হিসেবে <strong>SVG (.svg)</strong> নির্বাচন করুন। সেই SVG ফাইলটি এখানে ড্রপ করুন, ১০০% কাজ করবে!
@@ -194,7 +195,7 @@ export const UploadDropzone: React.FC<UploadDropzoneProps> = ({
 
               <div className="p-3 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60">
                 <div className="font-semibold text-indigo-800 dark:text-indigo-300 flex items-center gap-1">
-                  <span>⚙️ পদ্ধতি ২: EPS হিসেবে সেভ করতে চাইলে</span>
+                  <span className="inline-flex items-center gap-1"><Icon name="settings" palette="blue" className="h-4 w-4" />পদ্ধতি ২: EPS হিসেবে সেভ করতে চাইলে</span>
                 </div>
                 <p className="text-indigo-700 dark:text-indigo-400 mt-1 leading-relaxed">
                   Illustrator এ <strong>File &gt; Save As &gt; EPS</strong> নির্বাচন করার পর পপ-আপ বক্সে <strong>PostScript: LanguageLevel 2 বা 3</strong> নির্বাচন করুন।

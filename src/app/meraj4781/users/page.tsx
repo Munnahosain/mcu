@@ -1,7 +1,7 @@
 "use client";
 
 import Link from 'next/link';
-import { Search, Trash2, Users, X } from 'lucide-react';
+import { Search, Trash2, Users, X } from "@/components/ui/icon-compat";
 import { useCallback, useEffect, useState } from 'react';
 
 type AdminUser = { _id: string; name: string; email: string; role: string; status: string; createdAt: string; credits?: { used?: number } };

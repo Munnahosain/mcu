@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { X } from "@/components/ui/icon-compat";
 import { renderSheetSvg } from "@/lib/presentation/render";
 import type { IconStyle, PresentationIcon, Template } from "@/lib/presentation/types";
 import { btnCls, btnPrimaryCls, inputCls } from "./StudioControls";

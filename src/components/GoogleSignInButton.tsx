@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, AlertCircle, RefreshCw } from "lucide-react";
+import { Loader2, AlertCircle, RefreshCw } from "@/components/ui/icon-compat";
 import { setAccessToken, setAuthUser } from "@/lib/auth";
 
 type GoogleMode = "user" | "admin";

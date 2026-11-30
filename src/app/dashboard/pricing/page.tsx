@@ -15,7 +15,7 @@ import {
   Minus,
   X,
   ShieldCheck,
-} from "lucide-react";
+} from "@/components/ui/icon-compat";
 import { motion, AnimatePresence } from "framer-motion";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
 

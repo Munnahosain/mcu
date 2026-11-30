@@ -8,7 +8,7 @@ import {
   Grid,
   Download,
   Sparkles,
-} from 'lucide-react';
+} from "@/components/ui/icon-compat";
 import { exportTiledFabric } from '../utils/exportUtils';
 
 interface TilingPreviewProps {

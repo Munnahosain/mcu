@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
-import { Check, AlertCircle, Info, X } from "lucide-react";
+import { Check, AlertCircle, Info, X } from "@/components/ui/icon-compat";
 import { useEffect, useState } from "react";
 
 export type ToastType = "success" | "error" | "info" | "warning";

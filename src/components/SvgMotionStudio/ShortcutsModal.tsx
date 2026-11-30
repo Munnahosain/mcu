@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { X, Keyboard } from 'lucide-react';
+import { X, Keyboard } from "@/components/ui/icon-compat";
 import { KEYBOARD_SHORTCUTS } from './constants';
 
 interface ShortcutsModalProps {

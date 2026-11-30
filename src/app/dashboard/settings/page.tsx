@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { motion } from "framer-motion";
-import { User, Key, Moon, Shield, ExternalLink, Plus, X, ArrowRight, CheckCircle2 } from "lucide-react";
+import { User, Key, Moon, Shield, ExternalLink, Plus, X, ArrowRight, CheckCircle2 } from "@/components/ui/icon-compat";
 import { AuthUser, getAuthUser } from "@/lib/auth";
+import { applyThemePaletteToDocument, isThemePaletteId, THEME_PALETTES, ThemePaletteId } from "@/lib/theme-palettes";
 import { AI_PROVIDERS, AI_DEFAULT_MODELS, AI_PROVIDER_NAMES } from "@/lib/ai-models";
 import { StoredProviderKey, getActiveProvider, getProviderKeys, getProviderModels, syncProviderKeys, saveActiveProvider, saveProviderKeys, saveProviderModel, saveRemoteProviderKey, deleteRemoteProviderKey } from "@/lib/ai-settings";
+import Icon from "@/components/ui/Icon";
 
 const PROVIDER_KEY_URLS: Record<string, string> = {
   Groq: "https://console.groq.com/keys",
@@ -51,6 +53,11 @@ export default function SettingsPage() {
     const savedTheme = localStorage.getItem('mcustock_theme') as "dark" | "light" | null;
     return savedTheme || (document.documentElement.classList.contains("light") ? "light" : "dark");
   });
+  const [themePalette, setThemePalette] = useState<ThemePaletteId>(() => {
+    if (typeof window === "undefined") return "emerald";
+    const savedPalette = localStorage.getItem(`mcustock_theme_palette_${theme}`) || localStorage.getItem("mcustock_theme_palette");
+    return isThemePaletteId(savedPalette) ? savedPalette : "emerald";
+  });
 
   // Theme Switcher
   const updateTheme = (newTheme: "dark" | "light") => {
@@ -58,6 +65,19 @@ export default function SettingsPage() {
     localStorage.setItem("mcustock_theme", newTheme);
     document.documentElement.classList.remove("dark", "light");
     document.documentElement.classList.add(newTheme);
+    const savedPalette = localStorage.getItem(`mcustock_theme_palette_${newTheme}`) || localStorage.getItem("mcustock_theme_palette");
+    const nextPalette = isThemePaletteId(savedPalette) ? savedPalette : "emerald";
+    setThemePalette(nextPalette);
+    applyThemePaletteToDocument(nextPalette, newTheme);
+    window.dispatchEvent(new Event("mcustock-theme-changed"));
+  };
+
+  const updateThemePalette = (palette: ThemePaletteId) => {
+    setThemePalette(palette);
+    localStorage.setItem(`mcustock_theme_palette_${theme}`, palette);
+    localStorage.setItem("mcustock_theme_palette", palette);
+    applyThemePaletteToDocument(palette, theme);
+    window.dispatchEvent(new Event("mcustock-theme-changed"));
   };
 
   // Save keys
@@ -99,22 +119,21 @@ export default function SettingsPage() {
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">Workspace preferences</p>
           <h2 className="mt-1 text-3xl font-bold tracking-tight">Settings</h2>
-          <p className="mt-2 max-w-xl text-sm text-foreground/55">Control your AI providers, account, and workspace appearance.</p>
         </div>
         <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/[0.06] px-3 py-2 text-xs font-semibold text-primary">
-          <CheckCircle2 className="h-4 w-4" /> Workspace controls
+          <CheckCircle2 className="h-4 w-4" fill="currentColor" fillOpacity={0.85} strokeWidth={1.7} />
         </div>
       </div>
 
-      <div className="flex flex-col md:flex-row gap-8 mt-8">
+      <div className="flex flex-col md:flex-row gap-4 mt-4">
         
         {/* Settings Nav */}
-        <aside className="w-full md:w-64 shrink-0 space-y-1">
+        <aside className="grid w-full shrink-0 grid-cols-2 gap-1 md:flex md:w-56 md:flex-col md:space-y-1">
            {[
-             { id: "account", label: "Account Profile", icon: <User className="w-4 h-4" /> },
-             { id: "api", label: "API Keys", icon: <Key className="w-4 h-4" /> },
-             { id: "appearance", label: "Appearance", icon: <Moon className="w-4 h-4" /> },
-             { id: "billing", label: "Billing & Plan", icon: <Shield className="w-4 h-4" /> },
+             { id: "account", label: "Account Profile", icon: <Icon name="user" palette="blue" className="h-4 w-4" /> },
+             { id: "api", label: "API Keys", icon: <Icon name="key" palette="yellow" className="h-4 w-4" /> },
+             { id: "appearance", label: "Appearance", icon: <Icon name="moon" palette="purple" className="h-4 w-4" /> },
+             { id: "billing", label: "Billing & Plan", icon: <Icon name="shield" palette="green" className="h-4 w-4" /> },
             ].map(tab => {
               const isActive = activeTab === tab.id;
               return (
@@ -141,7 +160,7 @@ export default function SettingsPage() {
         </aside>
 
         {/* Settings Content */}
-        <div className="flex-1 glass-card p-6 md:p-8 min-h-[500px]">
+        <div className="flex-1 glass-card p-4 md:p-5 min-h-[min(68vh,500px)]">
            {activeTab === "account" && (
              <div className="space-y-6 max-w-xl">
                <div>
@@ -293,6 +312,32 @@ export default function SettingsPage() {
                      </div>
                      <span className={`text-sm font-semibold ${theme === "light" ? "text-primary font-bold" : "text-gray-400"}`}>Light Mode {theme === "light" && "(Active)"}</span>
                   </button>
+                </div>
+                <div className="space-y-3 pt-2">
+                  <div>
+                    <h4 className="text-sm font-semibold">{theme === "dark" ? "Dark theme accent" : "Light theme accent"}</h4>
+                    <p className="mt-1 text-xs text-foreground/55">Choose an accent color for {theme} mode. Dark and light mode keep separate choices on this device.</p>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {THEME_PALETTES.map((palette) => (
+                      <button
+                        key={palette.id}
+                        type="button"
+                        onClick={() => updateThemePalette(palette.id)}
+                        aria-pressed={themePalette === palette.id}
+                        className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-colors ${themePalette === palette.id ? "border-primary bg-primary/10" : "border-foreground/10 bg-foreground/[0.03] hover:border-primary/40"}`}
+                      >
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ background: `linear-gradient(145deg, ${palette.swatch}, color-mix(in srgb, ${palette.swatch} 55%, white))` }}>
+                          <span className="h-3 w-3 rounded-full bg-white/90 shadow-sm" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-semibold">{palette.name}</span>
+                          <span className="block truncate text-[11px] text-foreground/55">{palette.description}</span>
+                        </span>
+                        {themePalette === palette.id ? <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" /> : null}
+                      </button>
+                    ))}
+                  </div>
                 </div>
              </div>
            )}

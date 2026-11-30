@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@/components/ui/icon-compat";
 import { motion, AnimatePresence } from "framer-motion";
 
 const getSliderProgress = (value: number, min: number, max: number) =>

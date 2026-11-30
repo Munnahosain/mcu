@@ -26,7 +26,7 @@ import {
   Download,
   Check,
   Binary,
-} from "lucide-react";
+} from "@/components/ui/icon-compat";
 import { motion, AnimatePresence } from "framer-motion";
 import { consumeFeatureCredit } from "@/lib/feature-credits";
 import { usePersistentState } from "@/lib/usePersistentState";

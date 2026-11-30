@@ -18,7 +18,7 @@ export default function PersistentTradingTab({ active }: { active: boolean }) {
     <div hidden={!active} inert={!active} aria-hidden={!active} className="min-h-full w-full">
       {hasOpened ? (
         <FeaturePageGate active={active} feature="Trading Studio" keys={["trading_generation"]}>
-          <TradingStudio />
+          <TradingStudio active={active} />
         </FeaturePageGate>
       ) : null}
     </div>

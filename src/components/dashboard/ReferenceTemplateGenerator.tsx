@@ -12,7 +12,7 @@ import {
   Trash2,
   Upload,
   X,
-} from 'lucide-react';
+} from "@/components/ui/icon-compat";
 import { compressImageForUpload } from '@/lib/client-image';
 
 type ElementAction = 'keep' | 'replace' | 'modify';

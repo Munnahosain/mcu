@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { BarChart3, BrainCircuit, ChevronDown, Heart, Search, UserRound } from "lucide-react";
+import { BarChart3, BrainCircuit, ChevronDown, Heart, Search, UserRound } from "@/components/ui/icon-compat";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
+import Icon from "@/components/ui/Icon";
 
 type Asset = { title: string; type: string; creator: string; ai: boolean; age: string; tone: string; image: string };
 
@@ -46,9 +47,9 @@ export default function AnalyticsPage() {
   const results = filteredResults.slice(0, visibleCount);
 
   return (
-    <div className="space-y-8">
-      <header className="space-y-3"><div className="liquid-chip w-fit"><BarChart3 className="h-4 w-4" /> Market Research</div><h1 className="text-4xl font-extrabold tracking-tight text-foreground sm:text-5xl">Adobe Analytics</h1><p className="max-w-2xl text-sm leading-relaxed text-foreground/60 sm:text-base">Search and analyze top-performing assets on Adobe Stock. Discover trends, explore winning content, and find inspiration for your next upload.</p></header>
-      <section className="liquid-card space-y-6 p-5 sm:p-7">
+    <div className="space-y-5">
+      <header className="flex items-center gap-3"><span className="inline-flex flex-none items-center justify-center h-11 w-11 rounded-[14px]"><Icon name="bar-chart" palette="teal" className="h-5 w-5" /></span><h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">Adobe Analytics</h1></header>
+      <section className="liquid-card space-y-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <SegmentedToggle<"keyword" | "contributor">
             options={[

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useRef, useEffect, useLayoutEffect, useState, useCallback, useMemo } from 'react';
-import { Maximize2, ChevronLeft, ChevronRight, Clapperboard, FileImage, Camera } from 'lucide-react';
+import { Maximize2, ChevronLeft, ChevronRight, Clapperboard, FileImage, Camera } from "@/components/ui/icon-compat";
 import { ProjectState, BoundingBox } from './types';
 import { computeParentedStylesAtTime, computeElementStylesAtTime, applyComputedStylesToElement } from './animationEngine';
 import { flattenElementTree } from './svgParser';

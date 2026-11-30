@@ -8,7 +8,7 @@ import {
   Sparkles,
   CheckCircle2,
   AlertCircle,
-} from 'lucide-react';
+} from "@/components/ui/icon-compat";
 import { CharacterSlot, SvgElementNode } from './types';
 import { CHARACTER_SLOT_LABELS } from './constants';
 import { CHARACTER_PRESETS } from './characterMode';

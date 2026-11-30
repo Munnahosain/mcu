@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Activity, ArrowRight, ArrowUpRight, BarChart3, CheckCircle2, Clock3, CreditCard, LifeBuoy, ShieldCheck, Users, UserRoundPlus } from "lucide-react";
+import { Activity, ArrowRight, ArrowUpRight, BarChart3, CheckCircle2, Clock3, CreditCard, LifeBuoy, ShieldCheck, Users, UserRoundPlus } from "@/components/ui/icon-compat";
 import { ensureAccessToken } from "@/lib/auth";
 
 type Overview = {

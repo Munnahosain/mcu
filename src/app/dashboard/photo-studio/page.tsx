@@ -1,6 +1,6 @@
 "use client";
 
-import { ImageIcon } from "lucide-react";
+import { ImageIcon } from "@/components/ui/icon-compat";
 import EmbeddedStudio from "../../../components/EmbeddedStudio";
 
 // Change this one line to rename the tool on your site. The name inside the editor itself is set when you build it.

@@ -24,7 +24,7 @@ import {
   Lock,
   Unlock,
   CircleDot,
-} from 'lucide-react';
+} from "@/components/ui/icon-compat";
 import {
   ProjectState,
   AnimationTrack,

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { COLORWAY_THEMES, ColorwayTheme, applyColorway } from '../utils/colorwayThemes';
 import { DesignElement, PatternSettings } from '../types';
-import { Palette, Sparkles, Shuffle, Check, X } from 'lucide-react';
+import { Palette, Sparkles, Shuffle, Check, X } from "@/components/ui/icon-compat";
 
 interface ColorwayModalProps {
   isOpen: boolean;

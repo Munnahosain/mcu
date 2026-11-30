@@ -15,7 +15,7 @@ import {
   CreditCard,
   Shield,
   Smartphone,
-} from "lucide-react";
+} from "@/components/ui/icon-compat";
 
 type Plan = {
   _id: string;

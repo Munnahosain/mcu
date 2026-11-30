@@ -5,7 +5,7 @@ import {
   Download,
   ChevronDown,
   RotateCcw
-} from "lucide-react";
+} from "@/components/ui/icon-compat";
 import { motion, AnimatePresence } from "framer-motion";
 import * as htmlToImage from 'html-to-image';
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
@@ -126,7 +126,7 @@ interface BentoSettings {
   gridStyle: string;
 }
 
-export default function BentoBuilder() {
+export default function BentoBuilder({ active = true }: { active?: boolean }) {
   const [widgets, setWidgets] = useState<WidgetInstance[]>([]);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -419,6 +419,7 @@ export default function BentoBuilder() {
   };
 
   useEffect(() => {
+    if (!active) return;
     const workspace = workspaceRef.current;
     if (!workspace) return;
 
@@ -431,7 +432,7 @@ export default function BentoBuilder() {
 
     workspace.addEventListener('wheel', handleWorkspaceWheel, { passive: false });
     return () => workspace.removeEventListener('wheel', handleWorkspaceWheel);
-  }, [mode]);
+  }, [active, mode]);
 
   const exportLayout = async (format: 'png' | 'jpg' | 'svg') => {
     if (!gridRef.current) return;
@@ -553,6 +554,7 @@ ${rectangles}
   const mergeTargetCellRef = useRef<{x: number, y: number} | null>(null);
 
   useEffect(() => {
+    if (!active) return;
     const handleGlobalPointerMove = (e: PointerEvent) => {
       if (mergeSourceIdRef.current) {
         const cell = getGridCoords(e.clientX, e.clientY);
@@ -579,7 +581,7 @@ ${rectangles}
       window.removeEventListener('pointermove', handleGlobalPointerMove);
       window.removeEventListener('pointerup', handleGlobalPointerUp);
     };
-  }, [getGridCoords, mergeWidgetsArea]);
+  }, [active, getGridCoords, mergeWidgetsArea]);
 
   const previewRect = useMemo(() => {
     if (!mergeSourceId || !mergeTargetCell) return null;

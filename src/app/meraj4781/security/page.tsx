@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import { Activity, Shield, ShieldAlert, UserCircle } from 'lucide-react';
+import { Activity, Shield, ShieldAlert, UserCircle } from "@/components/ui/icon-compat";
 
 type SecurityEvent = {
   _id: string;

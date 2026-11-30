@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import * as htmlToImage from "html-to-image";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
+import LocalFontPicker from "@/components/ui/LocalFontPicker";
 import { consumeFeatureCredit } from "@/lib/feature-credits";
 import type { BrandLogo, BrandTheme } from "./bentoLogo";
 import { CollapsibleSection, CompactSidebarSlider, SidebarSwitch } from "./StudioControls";
@@ -35,7 +36,7 @@ export default function LockupView({
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const toggle = (name: string) => setCollapsed((p) => ({ ...p, [name]: !p[name] }));
   const [layout, setLayout] = useState<Layout>("horizontal");
-  const [fontIdx, setFontIdx] = useState(0);
+  const [font, setFont] = useState(LOCKUP_FONTS[0]);
   const [weight, setWeight] = useState(700);
   const [tracking, setTracking] = useState(-2); // in 1/100 em
   const [optical, setOptical] = useState(true);
@@ -48,7 +49,6 @@ export default function LockupView({
   const [isExporting, setIsExporting] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
 
-  const font = LOCKUP_FONTS[fontIdx];
   const fontSize = (BASE_ICON * textScale) / 100 / 0.72; // cap height ≈ 0.72em
   const trackPx = (tracking / 100) * fontSize;
   const safeWeight = Math.min(font.max, Math.max(font.min, weight));
@@ -185,14 +185,16 @@ export default function LockupView({
                 <input value={brandName} onChange={(e) => setBrandName(e.target.value)}
                   className="min-w-0 flex-1 rounded-[10px] border border-primary/20 bg-transparent px-3 py-2 text-[13px] text-primary outline-none focus:border-primary/50" />
               </div>
-              <SegmentedToggle<string>
-                options={LOCKUP_FONTS.map((f) => ({ id: f.family, label: f.family }))}
+              <LocalFontPicker
                 value={font.family}
-                onChange={(v) => setFontIdx(Math.max(0, LOCKUP_FONTS.findIndex((f) => f.family === v)))}
-                columns={2}
-                size="md"
+                onChange={(family) => {
+                  const preset = LOCKUP_FONTS.find((item) => item.family === family);
+                  setFont(preset || { family, css: "", min: 100, max: 900 });
+                  setWeight((current) => Math.min(preset?.max ?? 900, Math.max(preset?.min ?? 100, current)));
+                }}
+                builtInOptions={LOCKUP_FONTS.map((item) => ({ value: item.family, label: item.family }))}
                 className="w-full"
-                ariaLabel="Font"
+                ariaLabel="Font family"
               />
               <CompactSidebarSlider label={`Weight ${safeWeight}`} value={safeWeight} min={font.min} max={font.max} step={100} onChange={setWeight} />
               <button onClick={runMatch} disabled={matching}

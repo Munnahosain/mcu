@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { SHAPE_PRESETS, ShapePreset, STARTER_TEMPLATES, PatternTemplate } from '../utils/shapeLibrary';
 import { DesignElement } from '../types';
-import { X, Search, Shapes, Sparkles, Code2, LayoutGrid, Layers } from 'lucide-react';
+import { X, Search, Shapes, Sparkles, Code2, LayoutGrid, Layers } from "@/components/ui/icon-compat";
 
 interface ShapeLibraryModalProps {
   isOpen: boolean;

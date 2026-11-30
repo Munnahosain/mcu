@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowLeft, ExternalLink, Save } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Save } from "@/components/ui/icon-compat";
 import { useEffect, useState } from 'react';
 
 type WhatsAppSettings = { enabled: boolean; number: string; message: string; availabilityText: string; validNumber?: boolean; previewUrl?: string };

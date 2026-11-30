@@ -46,8 +46,9 @@ export async function loadOfflineBgModel(onProgress?: (progress: ModelProgress) 
       env.useFSCache = false;
       env.allowLocalModels = false;
       const hasWebGpu = Boolean((navigator as Navigator & { gpu?: unknown }).gpu);
+      // Transformers.js adds the _fp16 suffix when dtype is fp16; do not pass a pre-suffixed model_file_name.
       const options = hasWebGpu
-        ? { revision: OFFLINE_BG_MODEL_REVISION, device: "webgpu" as const, dtype: "fp16" as const, model_file_name: "model_fp16", progress_callback: onProgress }
+        ? { revision: OFFLINE_BG_MODEL_REVISION, device: "webgpu" as const, dtype: "fp16" as const, progress_callback: onProgress }
         : { revision: OFFLINE_BG_MODEL_REVISION, device: "wasm" as const, progress_callback: onProgress };
       return await pipeline("image-segmentation", OFFLINE_BG_MODEL_ID, options) as unknown as Segmenter;
     })().catch((error) => {

@@ -21,7 +21,7 @@ import {
   Type,
   WandSparkles,
   Zap,
-} from "lucide-react";
+} from "@/components/ui/icon-compat";
 import MarketingChrome from "@/components/MarketingChrome";
 
 const workflow = [

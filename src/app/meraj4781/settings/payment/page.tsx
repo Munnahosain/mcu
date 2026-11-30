@@ -1,7 +1,7 @@
 'use client';
 
 import { startTransition, useEffect, useState } from 'react';
-import { Save, CheckCircle2, AlertCircle, RefreshCw, CreditCard, Sparkles } from 'lucide-react';
+import { Save, CheckCircle2, AlertCircle, RefreshCw, CreditCard, Sparkles } from "@/components/ui/icon-compat";
 
 type SupportedProvider = 'bkash' | 'nagad' | 'rocket' | 'upay';
 
