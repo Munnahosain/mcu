@@ -173,7 +173,7 @@ export default function GoogleSignInButton({ mode = "user" }: { mode?: GoogleMod
               }
 
               const nextUrl = urlParams?.get("next");
-              const target = nextUrl && nextUrl.startsWith("/") && !nextUrl.startsWith("//") ? nextUrl : (mode === "admin" ? "/meraj4781" : "/dashboard/generator");
+              const target = nextUrl && nextUrl.startsWith("/") && !nextUrl.startsWith("//") ? nextUrl : (mode === "admin" ? "/meraj4781" : "/dashboard");
               router.replace(target);
               router.refresh();
             } catch (reason: unknown) {

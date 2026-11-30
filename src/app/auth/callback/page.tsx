@@ -41,7 +41,7 @@ export default function AuthCallbackPage() {
         }
         setAccessToken(data.accessToken);
         setAuthUser({ ...data.user, avatarUrl: data.user.avatarUrl || "", signedInAt: Date.now() });
-        router.replace("/dashboard/generator");
+        router.replace("/dashboard");
         router.refresh();
       } catch (reason) {
         setError(reason instanceof Error ? reason.message : "Could not complete desktop sign-in.");

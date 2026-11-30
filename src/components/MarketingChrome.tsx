@@ -201,7 +201,7 @@ export default function MarketingChrome({
                 >
                   <LogOut className="h-4 w-4" />
                 </button>
-                <Link href="/dashboard/generator" className="liquid-button-primary inline-flex text-sm">
+                <Link href="/dashboard" className="liquid-button-primary inline-flex text-sm">
                   Open App
                   <ArrowRight className="h-4 w-4" />
                 </Link>
@@ -245,7 +245,7 @@ export default function MarketingChrome({
             );
           })}
           {isAuthenticated ? (
-            <Link href="/dashboard/generator" className="liquid-nav-link shrink-0 text-sm md:hidden">
+            <Link href="/dashboard" className="liquid-nav-link shrink-0 text-sm md:hidden">
               Open App
             </Link>
           ) : (
@@ -290,7 +290,7 @@ export default function MarketingChrome({
         })}
         {isAuthenticated ? (
           <>
-            <Link href="/dashboard/generator" aria-label="Open app" title="Open app" className="marketing-mobile-action">
+            <Link href="/dashboard" aria-label="Open app" title="Open app" className="marketing-mobile-action">
               <ArrowRight className="h-[17px] w-[17px]" />
             </Link>
             <button type="button" onClick={() => void handleLogout()} aria-label="Log out" title="Log out" className="marketing-mobile-action">

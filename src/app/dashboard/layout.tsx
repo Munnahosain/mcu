@@ -13,6 +13,7 @@ import {
   Binary,
   BarChart3,
   Activity,
+  LayoutDashboard,
   Grid3X3,
   Crown,
   LogOut,
@@ -29,6 +30,7 @@ import {
   Search,
   Settings as SettingsIcon,
   PanelLeftClose,
+  MoreHorizontal,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { AuthUser, clearAuthUser, disableGoogleAutoSelect, ensureAccessToken, getAuthUser, refreshAuthSession, setAuthUser } from "@/lib/auth";
@@ -41,7 +43,6 @@ import PersistentTradingTab from "./PersistentTradingTab";
 import PersistentTypeboxTab from "./PersistentTypeboxTab";
 
 const dashboardFeatureGates = [
-  { path: "/dashboard", exact: true, keys: ["ai_tools", "metadata_generation", "prompt_generation"], feature: "AI Generator" },
   { path: "/dashboard/analytics", keys: ["analysis"], feature: "Market analysis" },
   { path: "/dashboard/generator", keys: ["ai_tools", "metadata_generation", "prompt_generation"], feature: "AI Generator" },
   { path: "/dashboard/prompts", keys: ["ai_tools", "prompt_generation"], feature: "Prompt Generator" },
@@ -56,10 +57,11 @@ const dashboardFeatureGates = [
 
 function getDashboardFeatureGate(pathname: string | null) {
   if (!pathname) return null;
-  return dashboardFeatureGates.find(({ path, exact }) => pathname === path || (!exact && pathname.startsWith(`${path}/`))) || null;
+  return dashboardFeatureGates.find(({ path }) => pathname === path || pathname.startsWith(`${path}/`)) || null;
 }
 
 const navLinks = [
+  { name: "Overview", href: "/dashboard", icon: LayoutDashboard, color: "#14b8a6" },
   { name: "Metadata", href: "/dashboard/generator", icon: Sparkles, color: "#10b981" },
   { name: "3D Icon Studio", href: "/dashboard/3d-icon-studio", icon: Box, color: "#f59e0b" },
   { name: "Motion Studio", href: "/dashboard/svg-motion", icon: Film, color: "#a78bfa" },
@@ -112,6 +114,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isNavCompact, setIsNavCompact] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(() => !isFullCanvasWorkspace(pathname));
+  const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
   const [isCommandOpen, setIsCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
   const profileRef = useRef<HTMLDivElement>(null);
@@ -283,11 +286,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             ? "min-h-screen lg:h-dvh lg:overflow-hidden"
             : "min-h-screen"
       }`}>
-        <aside className={`dashboard-icon-rail fixed left-0 top-0 z-[70] hidden h-dvh flex-col items-center border-r backdrop-blur-2xl transition-[width,transform] duration-300 ease-[cubic-bezier(.22,1,.36,1)] lg:flex ${isSidebarOpen ? "w-[76px] translate-x-0" : "w-0 -translate-x-full overflow-hidden border-transparent"}`} aria-label="Workspace sidebar">
-          <button type="button" onClick={() => setIsSidebarOpen((open) => !open)} className="dashboard-rail-logo group mt-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl transition-all hover:scale-105" aria-label={isSidebarOpen ? "Close workspace menu" : "Open workspace menu"} title={isSidebarOpen ? "Close workspace menu" : "Open workspace menu"}>
-            <Image src="/MCU-LOGO-0.2V-1.png" alt="MCUSTOCK" width={30} height={30} className="h-7 w-7 object-contain transition-transform duration-300 group-hover:rotate-[-6deg]" priority />
+        <aside data-collapsed={!isSidebarOpen} className="dashboard-icon-rail fixed left-0 top-0 z-[70] hidden h-dvh w-[76px] flex-col items-center border-r backdrop-blur-2xl lg:flex" aria-label="Workspace sidebar">
+          <button type="button" onClick={() => setIsSidebarOpen((open) => !open)} className="dashboard-rail-logo group mt-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-transform duration-300 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" aria-label={isSidebarOpen ? "Close workspace menu" : "Open workspace menu"} title={isSidebarOpen ? "Close workspace menu" : "Open workspace menu"} aria-expanded={isSidebarOpen}>
+            <Image src="/MCU-LOGO-0.2V-1.png" alt="MCUSTOCK" width={30} height={30} className="h-7 w-7 rounded-full object-contain transition-transform duration-300 group-hover:rotate-[-6deg]" priority />
           </button>
-          <nav className={`dashboard-rail-links mt-4 flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto px-2 pb-2 transition-opacity duration-200 ${isSidebarOpen ? "opacity-100 delay-100" : "pointer-events-none opacity-0"}`} aria-label="Workspace tools">
+          <motion.div
+            className="dashboard-rail-content flex min-h-0 w-full flex-col items-center overflow-hidden origin-top"
+            initial={false}
+            animate={isSidebarOpen ? { height: "auto", flexGrow: 1, flexBasis: "0%", opacity: 1, scaleY: 1 } : { height: 0, flexGrow: 0, flexBasis: "0%", opacity: 0, scaleY: 0.04 }}
+            transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+            aria-hidden={!isSidebarOpen}
+            inert={!isSidebarOpen}
+          >
+          <nav className="dashboard-rail-links mt-4 flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto px-2 pb-2" aria-label="Workspace tools">
             {navLinks.map((link) => {
               const Icon = link.icon;
               const active = pathname === link.href || (link.href === "/dashboard/generator" && pathname === "/dashboard");
@@ -298,18 +309,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </Link>;
             })}
           </nav>
-          <div className={`dashboard-rail-bottom flex w-full flex-col items-center gap-1 border-t px-2 py-3 transition-opacity duration-200 ${isSidebarOpen ? "opacity-100 delay-100" : "pointer-events-none opacity-0"}`}>
+          <div className="dashboard-rail-bottom flex w-full flex-col items-center gap-1 border-t px-2 py-3">
             <Link href="/dashboard/settings" aria-label="Settings" title="Settings" className={`dashboard-rail-link group flex h-11 w-11 items-center justify-center rounded-[15px] ${pathname === "/dashboard/settings" ? "is-active" : ""}`} style={{ "--rail-color": "#c084fc" } as React.CSSProperties}><SettingsIcon className="h-[19px] w-[19px]" fill="currentColor" fillOpacity={0.12} /><span className="dashboard-rail-tooltip">Settings</span></Link>
             <button type="button" onClick={() => setIsSidebarOpen(false)} aria-label="Collapse workspace menu" title="Collapse menu" className="dashboard-rail-collapse flex h-9 w-9 items-center justify-center rounded-xl"><PanelLeftClose className="h-4 w-4" /></button>
           </div>
+          </motion.div>
         </aside>
-        <button type="button" onClick={() => setIsSidebarOpen(true)} className={`dashboard-rail-reopen fixed left-3 top-3 z-[80] hidden h-11 w-11 items-center justify-center rounded-2xl transition-all duration-300 lg:flex ${isSidebarOpen ? "pointer-events-none -translate-x-3 opacity-0" : "translate-x-0 opacity-100"}`} aria-label="Open workspace menu" title="Open workspace menu">
-          <Image src="/MCU-LOGO-0.2V-1.png" alt="MCUSTOCK" width={30} height={30} className="h-7 w-7 object-contain" priority />
-        </button>
 
         <Link
-          href="/dashboard/generator"
-          className="dashboard-mobile-home-logo fixed left-3 top-3 z-50 flex h-12 w-12 items-center justify-center rounded-2xl"
+          href="/dashboard"
+          className="dashboard-mobile-home-logo fixed left-3 top-3 z-50 flex h-12 w-12 items-center justify-center rounded-full"
           aria-label="Open workspace"
           title="Open workspace"
         >
@@ -318,7 +327,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             alt="MCUSTOCK"
             width={36}
             height={36}
-            className="h-9 w-9 object-contain"
+            className="h-9 w-9 rounded-full object-contain"
             priority
           />
         </Link>
@@ -356,7 +365,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
 
         {/* 1. TOP STICKY ALWAYS-VISIBLE LIQUID GLASS NAVBAR */}
-        <header className={`sticky top-0 z-50 relative hidden w-full px-2 py-2 sm:px-6 sm:py-3 pointer-events-none lg:flex justify-center transition-[padding] duration-300 ${isSidebarOpen ? "lg:pl-[88px]" : ""}`}>
+        <motion.header
+          className={`sticky top-0 z-50 relative hidden w-full px-2 py-2 sm:px-6 sm:py-3 pointer-events-none lg:flex justify-center transition-[padding] duration-300 ${isSidebarOpen ? "lg:pl-[88px]" : ""}`}
+          initial={false}
+          animate={isSidebarOpen ? { opacity: 1, scale: 1, y: 0, height: "auto" } : { opacity: 0, scale: 0.04, y: -18, height: 0 }}
+          transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+          style={{ transformOrigin: "38px 32px", overflow: isSidebarOpen ? "visible" : "hidden" }}
+          aria-hidden={!isSidebarOpen}
+          inert={!isSidebarOpen}
+        >
           <div
             className={`dashboard-topbar pointer-events-auto flex items-center rounded-full bg-[#071b17]/78 p-1.5 w-full max-w-fit justify-center gap-2 sm:gap-3 px-3.5 py-1.5 ${isNavCompact ? "compact" : ""}`}
             style={{
@@ -367,7 +384,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           >
             {/* Left: Brand Logo & Title */}
             <Link
-              href="/dashboard/generator"
+              href="/dashboard"
               className="dashboard-brand group flex items-center gap-2.5 rounded-full px-2 py-2 transition-opacity duration-150 shrink-0"
               title="Open workspace"
             >
@@ -605,7 +622,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
             </div>
           </div>
-        </header>
+        </motion.header>
 
         <nav
           className={`dashboard-mobile-nav fixed bottom-0 left-0 right-0 z-50 lg:hidden ${
@@ -619,15 +636,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           }}
         >
           <div className="dashboard-mobile-nav-inner mx-auto flex max-w-lg items-center gap-1 overflow-x-auto px-2 no-scrollbar">
-            {navLinks.map((link) => {
+            {navLinks.slice(0, 4).map((link) => {
               const Icon = link.icon;
-              const isActive = pathname === link.href || (link.href === "/dashboard/generator" && pathname === "/dashboard");
+              const isActive = pathname === link.href;
 
               return (
                 <motion.div key={link.name} whileTap={{ scale: 0.88 }} className="shrink-0">
                   <Link
                     href={link.href}
                     scroll={false}
+                    onClick={() => setIsMobileMoreOpen(false)}
                     onMouseEnter={() => router.prefetch(link.href)}
                     aria-current={isActive ? "page" : undefined}
                     aria-label={link.name}
@@ -647,6 +665,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 </motion.div>
               );
             })}
+            <div className="relative shrink-0">
+              <motion.button type="button" whileTap={{ scale: 0.9 }} onClick={() => setIsMobileMoreOpen((open) => !open)} aria-label="More workspace tools" aria-expanded={isMobileMoreOpen} className={`flex h-11 w-11 items-center justify-center rounded-full transition-colors ${isMobileMoreOpen || navLinks.slice(4).some((item) => pathname === item.href || pathname?.startsWith(`${item.href}/`)) ? "bg-primary text-[#063b2c]" : "text-foreground/55 hover:text-foreground"}`}><MoreHorizontal className="h-5 w-5" /></motion.button>
+            </div>
             <motion.button
               type="button"
               whileTap={{ scale: 0.88 }}
@@ -659,16 +680,23 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <span className="text-[9px] font-semibold uppercase tracking-wide">Logout</span>
             </motion.button>
           </div>
+          <AnimatePresence>
+            {isMobileMoreOpen ? <motion.div initial={{ opacity: 0, y: 10, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.98 }} className="absolute bottom-[calc(100%+0.6rem)] left-3 right-3 mx-auto grid max-h-[min(60dvh,420px)] max-w-lg grid-cols-2 gap-1 overflow-y-auto rounded-2xl border border-foreground/10 bg-background/95 p-2 shadow-2xl backdrop-blur-2xl">
+              {navLinks.slice(4).map((link) => { const Icon = link.icon; const active = pathname === link.href || pathname?.startsWith(`${link.href}/`); return <Link key={link.href} href={link.href} onClick={() => setIsMobileMoreOpen(false)} className={`flex min-h-11 items-center gap-2 rounded-xl px-3 text-left text-xs font-semibold ${active ? "bg-primary/10 text-primary" : "text-foreground/75 hover:bg-foreground/5"}`}><Icon className="h-4 w-4 shrink-0" /> <span className="truncate">{link.name}</span></Link>; })}
+              <Link href="/dashboard/settings" onClick={() => setIsMobileMoreOpen(false)} className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-xs font-semibold text-foreground/75 hover:bg-foreground/5"><SettingsIcon className="h-4 w-4" /> Settings</Link>
+              <Link href="/dashboard/billing" onClick={() => setIsMobileMoreOpen(false)} className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-xs font-semibold text-foreground/75 hover:bg-foreground/5"><CreditCard className="h-4 w-4" /> Billing &amp; Usage</Link>
+            </motion.div> : null}
+          </AnimatePresence>
         </nav>
 
         {/* 2. FULL-WIDTH WORKSPACE CONTENT */}
         <main
-          className={`flex-1 w-full min-w-0 bg-transparent relative z-10 flex flex-col ${
+          className={`dashboard-workspace flex-1 w-full min-w-0 bg-transparent relative z-10 flex flex-col transition-[padding] duration-[420ms] ease-[cubic-bezier(.22,1,.36,1)] ${
             isPhotoStudio
               ? "min-h-0 overflow-hidden !p-0 !pb-20 lg:!pb-0"
               : isSvgMotion || isVectorEditor || isRasterLab
                 ? `min-h-0 overflow-hidden !p-0 ${isRasterLab ? "!pb-20 lg:!pb-0" : ""} ${isVectorEditor ? "dashboard-vector-editor-main" : ""}`
-            : "px-3 py-2 pb-20 sm:px-6 sm:py-4 lg:pb-4"
+            : "px-3 pt-16 pb-20 sm:px-6 sm:py-4 lg:pb-4"
           }`}
           style={isSidebarOpen ? { paddingLeft: "max(1rem, calc(76px + 1.5rem))" } : undefined}
         >
