@@ -15,10 +15,12 @@ type GitHubRelease = {
 
 export async function GET() {
   try {
-    const response = await fetch(RELEASE_URL, {
-      headers: { Accept: "application/vnd.github+json" },
-      next: { revalidate: 120 },
-    });
+    // Unauthenticated GitHub calls share a 60/hour limit per Vercel IP. When a background
+    // revalidation hits that limit, the old cached release (with no installer) is served
+    // indefinitely, so we skip the data cache and use a token when one is configured.
+    const headers: Record<string, string> = { Accept: "application/vnd.github+json" };
+    if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+    const response = await fetch(RELEASE_URL, { headers, cache: "no-store" });
     if (!response.ok) {
       return NextResponse.json({ error: "Latest release is not available." }, { status: 502 });
     }
@@ -39,6 +41,9 @@ export async function GET() {
       html_url: release.html_url,
       published_at: release.published_at || null,
       assets,
+    }, {
+      // Short CDN cache keeps GitHub calls low without holding a stale release for long.
+      headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=60" },
     });
   } catch {
     return NextResponse.json({ error: "Could not check the latest release." }, { status: 502 });
