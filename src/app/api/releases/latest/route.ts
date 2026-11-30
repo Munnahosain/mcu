@@ -15,8 +15,13 @@ type GitHubRelease = {
 
 export async function GET() {
   try {
+    // Vercel IPs share GitHub's unauthenticated API limit. Use a server-only
+    // token when configured, while keeping the response uncached so releases
+    // uploaded moments apart are visible immediately.
+    const headers: Record<string, string> = { Accept: "application/vnd.github+json" };
+    if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
     const response = await fetch(RELEASE_URL, {
-      headers: { Accept: "application/vnd.github+json" },
+      headers,
       cache: "no-store",
     });
     if (!response.ok) {
