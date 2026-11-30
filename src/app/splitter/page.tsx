@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Box, Check, Download, RotateCcw, Sparkles } from "lucide-react";
+import { Box, Check, Download, RotateCcw, Sparkles } from "@/components/ui/icon-compat";
 import { useRouter } from "next/navigation";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ImageTracePanel } from "@/components/ImageTracePanel";

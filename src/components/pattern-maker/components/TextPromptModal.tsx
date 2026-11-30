@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Type, X, Plus } from 'lucide-react';
+import { Type, X, Plus } from "@/components/ui/icon-compat";
 
 interface TextPromptModalProps {
   isOpen: boolean;

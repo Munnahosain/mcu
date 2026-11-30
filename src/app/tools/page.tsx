@@ -11,7 +11,7 @@ import {
   Sparkles,
   Type,
   Film,
-} from "lucide-react";
+} from "@/components/ui/icon-compat";
 import MarketingChrome from "../../components/MarketingChrome";
 import MarketingFooter from "../../components/MarketingFooter";
 

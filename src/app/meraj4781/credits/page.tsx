@@ -10,7 +10,7 @@ import {
   AlertCircle,
   Sparkles,
   ShieldAlert,
-} from "lucide-react";
+} from "@/components/ui/icon-compat";
 
 interface ICreditCosts {
   metadata_generation: number;

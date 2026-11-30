@@ -2,7 +2,7 @@
 
 import { startTransition, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { CheckCircle2, Loader2, Search, XCircle } from 'lucide-react';
+import { CheckCircle2, Loader2, Search, XCircle } from "@/components/ui/icon-compat";
 
 type Payment = { _id: string; paymentId: string; planNameSnapshot: string; amount: number; provider: string; senderNumber: string; transactionId: string; status: string; createdAt: string; userId?: { name?: string; email?: string } };
 type Stats = Record<string, { count: number; revenue: number }>;

@@ -8,7 +8,7 @@ import {
   Wand2, 
   BarChart, 
   StickyNote
-} from "lucide-react";
+} from "@/components/ui/icon-compat";
 
 // --- WIDGET PROPS ---
 interface WidgetProps {

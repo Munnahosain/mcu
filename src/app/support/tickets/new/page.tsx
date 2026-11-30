@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Send } from 'lucide-react';
+import { ArrowLeft, Send } from "@/components/ui/icon-compat";
 import ThemedSelect from '@/components/ui/ThemedSelect';
 
 type Category = { _id: string; name: string };

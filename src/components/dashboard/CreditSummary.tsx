@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { CalendarClock, Coins, Gauge } from "lucide-react";
+import { CalendarClock, Coins, Gauge } from "@/components/ui/icon-compat";
 import { ensureAccessToken } from "@/lib/auth";
 
 type CreditSummaryData = {

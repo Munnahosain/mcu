@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import { Database, ImageIcon, KeyRound, Layers3, Upload, WandSparkles } from 'lucide-react';
+import { Database, ImageIcon, KeyRound, Layers3, Upload, WandSparkles } from "@/components/ui/icon-compat";
 
 type Summary = { users: number; metadataGenerated: number; backgroundRemoved: number; threeDGenerated: number; imagesUploaded: number; apiRequests: number; storageUsedMB: number; creditsUsed: number };
 const metrics = [['Metadata generated', 'metadataGenerated', WandSparkles], ['Background removals', 'backgroundRemoved', ImageIcon], ['3D generations', 'threeDGenerated', Layers3], ['Images uploaded', 'imagesUploaded', Upload], ['API requests', 'apiRequests', KeyRound], ['Storage used (MB)', 'storageUsedMB', Database]] as const;

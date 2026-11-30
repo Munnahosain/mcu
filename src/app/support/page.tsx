@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, BookOpen, LifeBuoy, MessageCircle, Plus, Search, Ticket } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, LifeBuoy, MessageCircle, Plus, Search, Ticket } from "@/components/ui/icon-compat";
 
 type Category = { _id: string; name: string; slug: string; icon?: string; color?: string };
 type TicketItem = { _id: string; ticketNumber: string; subject: string; status: string; priority: string; lastMessageAt: string; categoryId?: { name?: string } };

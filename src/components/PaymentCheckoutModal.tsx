@@ -15,7 +15,7 @@ import {
   Receipt,
   Clock,
   Check,
-} from "lucide-react";
+} from "@/components/ui/icon-compat";
 
 export type CheckoutPlan = {
   _id?: string;

@@ -2,7 +2,7 @@
 
 import NextImage from "next/image";
 import { useState, useRef, useEffect } from "react";
-import { Upload, Download, RefreshCw, Palette, ImagePlus, ChevronDown, Copy, CheckCircle2 } from "lucide-react";
+import { Upload, Download, RefreshCw, Palette, ImagePlus, ChevronDown, Copy, CheckCircle2 } from "@/components/ui/icon-compat";
 import { motion, AnimatePresence } from "framer-motion";
 import { downloadText, downloadJson } from "@/lib/downloadHelper";
 import { consumeFeatureCredit } from "@/lib/feature-credits";
@@ -321,7 +321,6 @@ export default function ColorPalettePage() {
           </div>
           <div>
             <h1 className="text-[22px] font-bold text-primary tracking-tight leading-tight">Color palette</h1>
-            <p className="text-primary/70 text-xs font-medium mt-0.5">Extract and pick colors from images</p>
           </div>
         </div>
         
@@ -348,11 +347,10 @@ export default function ColorPalettePage() {
       {!imagePreview ? (
         // Hero & Dropzone for Empty State
         <div className="w-full py-16 sm:py-24 text-center">
-            <h1 className="text-4xl sm:text-5xl font-extrabold text-primary tracking-tight mb-4">Image color picker</h1>
-            <p className="text-primary/80 text-lg sm:text-xl font-medium mb-12 max-w-lg mx-auto">Extract beautiful color palettes from your photos instantly.</p>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-primary tracking-tight mb-5">Pick a palette</h2>
             
             <div 
-               className={`mx-auto max-w-2xl border-2 border-dashed rounded-3xl p-16 flex flex-col items-center justify-center bg-primary/5 transition-all cursor-pointer hover:bg-primary/10 ${isDragging ? 'border-primary bg-primary/15' : 'border-primary/20'}`}
+               className={`w-full min-h-[min(52vh,460px)] border border-dashed rounded-[20px] p-8 sm:p-10 flex flex-col items-center justify-center bg-primary/5 transition-all cursor-pointer hover:bg-primary/10 ${isDragging ? 'border-primary bg-primary/15' : 'border-primary/20'}`}
                onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
                onDragLeave={() => setIsDragging(false)}
                onDrop={(e) => { e.preventDefault(); setIsDragging(false); handleFiles(e.dataTransfer.files); }}

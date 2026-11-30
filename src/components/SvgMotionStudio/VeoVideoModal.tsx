@@ -13,7 +13,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Camera,
-} from 'lucide-react';
+} from "@/components/ui/icon-compat";
 import { ProjectState } from './types';
 
 interface VeoVideoModalProps {

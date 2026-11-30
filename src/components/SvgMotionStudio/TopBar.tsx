@@ -25,7 +25,7 @@ import {
   Circle,
   Triangle,
   Scissors,
-} from 'lucide-react';
+} from "@/components/ui/icon-compat";
 import { ProjectState, SvgPrimitiveKind } from './types';
 
 interface TopBarProps {

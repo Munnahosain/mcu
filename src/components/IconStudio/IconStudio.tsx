@@ -35,7 +35,7 @@ import {
   Move,
   Gauge,
   Crosshair,
-} from "lucide-react";
+} from "@/components/ui/icon-compat";
 import * as THREE from "three";
 import { useRouter } from "next/navigation";
 import { SVGLoader } from "three/examples/jsm/loaders/SVGLoader.js";
@@ -2184,9 +2184,9 @@ export default function IconStudio() {
   };
 
   return (
-    <div className="min-h-full text-foreground font-sans transition-colors duration-200 pb-12">
+    <div className="min-h-full min-w-0 overflow-x-hidden text-foreground font-sans transition-colors duration-200 pb-3">
       {/* 1. TOP HEADER BANNER */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[24px] border border-[var(--card-border)] bg-[var(--card-bg)] p-3.5 shadow-xl backdrop-blur-md">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-3 shadow-xl backdrop-blur-md">
         <div className="flex min-w-0 items-center gap-3">
           <Link
             href="/dashboard/generator"
@@ -2258,11 +2258,11 @@ export default function IconStudio() {
       </div>
 
       {/* 2. MAIN 2-COLUMN WORKSPACE */}
-      <div className="grid min-h-[calc(100vh-12rem)] grid-cols-1 gap-5 xl:grid-cols-[400px_minmax(0,1fr)]">
+      <div className="grid min-h-[calc(100dvh-12.5rem)] min-w-0 grid-cols-1 gap-3 xl:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]">
         {/* LEFT SIDEBAR: CONTROLS */}
-        <aside className="order-2 space-y-4 xl:order-1 xl:max-h-[calc(100vh-7.5rem)] xl:overflow-y-auto xl:pr-2 custom-scrollbar">
+        <aside className="order-2 min-w-0 space-y-3 xl:order-1 xl:max-h-[calc(100dvh-11rem)] xl:overflow-y-auto xl:pr-1 custom-scrollbar">
           {/* UPLOAD SVG & SAMPLES */}
-          <section className="rounded-[24px] border border-[var(--card-border)] bg-[var(--card-bg)] p-5 space-y-3.5 shadow-xl">
+          <section className="rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 space-y-2.5 shadow-lg">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-extrabold text-foreground">Upload SVG</h2>
@@ -2410,7 +2410,7 @@ export default function IconStudio() {
           </section>
 
           {/* 3D KINETIC ANIMATIONS & VIDEO DURATION */}
-          <section className="rounded-[24px] border border-[var(--card-border)] bg-[var(--card-bg)] p-5 space-y-3.5 shadow-xl">
+          <section className="rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 space-y-2.5 shadow-lg">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-extrabold flex items-center gap-2 text-foreground">
                 <Play className="h-4 w-4 text-primary" /> 3D Kinetic Animations
@@ -2522,7 +2522,7 @@ export default function IconStudio() {
           </section>
 
           {/* BACKGROUND COLOR & ALPHA */}
-          <section className="rounded-[24px] border border-[var(--card-border)] bg-[var(--card-bg)] p-5 space-y-3.5 shadow-xl">
+          <section className="rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 space-y-2.5 shadow-lg">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-extrabold flex items-center gap-2 text-foreground">
                 <Palette className="h-4 w-4 text-primary" /> Background Color
@@ -2581,7 +2581,7 @@ export default function IconStudio() {
           </section>
 
           {/* 3D POSITION, ROTATION & SCALE */}
-          <section className="space-y-4 rounded-[24px] border border-[var(--card-border)] bg-[var(--card-bg)] p-5 shadow-xl">
+          <section className="space-y-3 rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 shadow-lg">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-extrabold flex items-center gap-2 text-foreground">
                 <Move className="h-4 w-4 text-primary" /> Position & Transform
@@ -2657,7 +2657,7 @@ export default function IconStudio() {
           </section>
 
           {/* 3D MATERIAL SELECTION */}
-          <section className="rounded-[24px] border border-[var(--card-border)] bg-[var(--card-bg)] p-5 space-y-3 shadow-xl">
+          <section className="rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 space-y-2.5 shadow-lg">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-extrabold flex items-center gap-2 text-foreground">
                 <Sparkles className="h-4 w-4 text-primary" /> 3D Material
@@ -2679,7 +2679,7 @@ export default function IconStudio() {
           </section>
 
           {/* COLOR MANAGEMENT */}
-          <section className="rounded-[24px] border border-[var(--card-border)] bg-[var(--card-bg)] p-5 space-y-4 shadow-xl">
+          <section className="rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 space-y-3 shadow-lg">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-extrabold flex items-center gap-2 text-foreground">
                 <Palette className="h-4 w-4 text-primary" /> Colors
@@ -2751,7 +2751,7 @@ export default function IconStudio() {
           </section>
 
           {/* EXTRUSION & BEVEL */}
-          <section className="space-y-4 rounded-[24px] border border-[var(--card-border)] bg-[var(--card-bg)] p-5 shadow-xl">
+          <section className="space-y-3 rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 shadow-lg">
             <h2 className="text-sm font-extrabold text-foreground">Extrusion & Bevel Smoothing</h2>
             <Slider label="Depth (Thickness)" min={1} max={60} value={controls.depth} onChange={(value) => updateControl("depth", value)} />
             <Slider label="Bevel Sharpness" min={0} max={20} step={0.1} value={controls.bevel} onChange={(value) => updateControl("bevel", value)} />
@@ -2761,7 +2761,7 @@ export default function IconStudio() {
           </section>
 
           {/* STUDIO LIGHTING */}
-          <section className="space-y-3 rounded-[24px] border border-[var(--card-border)] bg-[var(--card-bg)] p-5 shadow-xl">
+          <section className="space-y-2 rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 shadow-lg">
             <h2 className="text-sm font-extrabold flex items-center gap-2 text-foreground">
               <Sun className="h-4 w-4 text-primary" /> Studio Lighting
             </h2>
@@ -2803,7 +2803,7 @@ export default function IconStudio() {
           </section>
 
           {/* EXPORT RESOLUTION */}
-          <section className="space-y-4 rounded-[24px] border border-[var(--card-border)] bg-[var(--card-bg)] p-5 shadow-xl">
+          <section className="space-y-3 rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 shadow-lg">
             <h2 className="text-sm font-extrabold text-foreground">Export Resolution</h2>
             <SegmentedToggle<Resolution>
               options={(["1K", "2K", "4K", "8K"] as Resolution[])}
@@ -2817,15 +2817,15 @@ export default function IconStudio() {
         </aside>
 
         {/* RIGHT MAIN PANEL: 3D VIEWPORT & DOWNLOAD EXPORTS */}
-        <main className="order-1 flex min-h-[640px] flex-col rounded-[28px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 shadow-2xl xl:sticky xl:top-4 xl:order-2 xl:h-[calc(100vh-7.5rem)]">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <main className="order-1 flex min-h-[min(68vh,640px)] min-w-0 flex-col rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-3 shadow-lg xl:sticky xl:top-3 xl:order-2 xl:h-[calc(100dvh-12.5rem)] xl:min-h-[520px]">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-3">
               <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--input-bg)] text-primary border border-[var(--card-border)]">
                 <Box className="h-5 w-5" />
               </span>
               <div>
-                <h2 className="font-extrabold text-base text-foreground">Interactive 3D Viewport</h2>
-                <p className="text-xs text-[var(--text-secondary)]">
+                <h2 className="font-extrabold text-sm text-foreground">3D Preview</h2>
+                <p className="hidden text-xs text-[var(--text-secondary)] 2xl:block">
                   Rotate, pan & animate with real-time studio lighting.
                 </p>
               </div>

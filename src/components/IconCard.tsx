@@ -7,7 +7,7 @@ import {
   Trash2,
   MoreVertical,
   Box,
-} from 'lucide-react';
+} from "@/components/ui/icon-compat";
 import { ExtractedIcon } from '../types';
 import { sanitizeSvg } from '@/lib/sanitize-svg';
 

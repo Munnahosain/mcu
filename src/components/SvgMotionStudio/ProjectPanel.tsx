@@ -13,7 +13,7 @@ import {
   Search,
   Trash2,
   Video,
-} from 'lucide-react';
+} from "@/components/ui/icon-compat";
 import { ProjectItem, ProjectState } from './types';
 
 export type ProjectSort = { key: 'name' | 'type' | 'size'; direction: 'asc' | 'desc' };

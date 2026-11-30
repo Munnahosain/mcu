@@ -2,8 +2,9 @@
 
 import NextImage from "next/image";
 import { useState, useRef, useEffect } from "react";
-import { Upload, Image as ImageIcon, Download, Trash2, Eraser, X, CheckCircle2, Cpu, Cloud, HardDrive, ShieldCheck } from "lucide-react";
+import { Upload, Image as ImageIcon, Download, Trash2, Eraser, X, CheckCircle2, Cpu, Cloud, HardDrive, ShieldCheck, ArrowRight, RefreshCw } from "@/components/ui/icon-compat";
 import { motion, AnimatePresence } from "framer-motion";
+import Icon from "@/components/ui/Icon";
 
 import { ensureAccessToken } from "@/lib/auth";
 import { usePersistentState } from "@/lib/usePersistentState";
@@ -173,12 +174,9 @@ export default function BackgroundRemoverPage() {
     <div className="w-full max-w-7xl mx-auto pb-20 pt-2 px-1 sm:px-2">
       {/* Header */}
       <div className="flex items-center gap-4 mb-8">
-        <div className="w-12 h-12 border border-primary/20 bg-primary/5 rounded-2xl flex items-center justify-center shrink-0 shadow-sm text-primary">
-          <Eraser className="w-6 h-6 text-primary" strokeWidth={2.5} />
-        </div>
+        <span className="inline-flex flex-none items-center justify-center h-12 w-12 shrink-0 rounded-2xl"><Icon name="eraser" palette="red" className="h-6 w-6" /></span>
         <div>
           <h1 className="text-2xl font-bold text-primary tracking-tight">Background Remover</h1>
-          <p className="text-primary/75 text-sm font-semibold">Bulk remove backgrounds from images instantly</p>
         </div>
       </div>
 
@@ -391,27 +389,5 @@ export default function BackgroundRemoverPage() {
         </div>
       </div>
     </div>
-  );
-}
-
-function ArrowRight() {
-  return (
-    <div className="text-primary/40">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="M5 12H19" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
-        <path d="M12 5L19 12L12 19" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
-      </svg>
-    </div>
-  );
-}
-
-function RefreshCw({ className }: { className?: string }) {
-  return (
-    <svg className={className} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
-      <path d="M21 3v5h-5" />
-      <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
-      <path d="M3 21v-5h5" />
-    </svg>
   );
 }

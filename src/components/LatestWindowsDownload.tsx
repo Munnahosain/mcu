@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, Download, ExternalLink, LoaderCircle, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Download, ExternalLink, LoaderCircle, ShieldCheck } from "@/components/ui/icon-compat";
 
 const RELEASES_PAGE = "https://github.com/Munnahosain/mcu/releases/latest";
 const RELEASE_DOWNLOAD_BASE = "https://github.com/Munnahosain/mcu/releases/download/";

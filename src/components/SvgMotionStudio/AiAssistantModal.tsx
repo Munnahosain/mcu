@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Clock3, LoaderCircle, Repeat, RotateCcw, Send, Sparkles, X } from 'lucide-react';
+import { Check, Clock3, LoaderCircle, Repeat, RotateCcw, Send, Sparkles, X } from "@/components/ui/icon-compat";
 import { SvgElementNode } from './types';
 import { AiAnimationPlan, generateAiAnimation } from './aiAssistant';
 

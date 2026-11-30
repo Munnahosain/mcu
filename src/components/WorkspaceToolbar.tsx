@@ -11,7 +11,7 @@ import {
   ChevronDown,
   Sparkles,
   Box,
-} from 'lucide-react';
+} from "@/components/ui/icon-compat";
 
 interface WorkspaceToolbarProps {
   totalCount: number;

@@ -14,7 +14,7 @@ import {
   Eye,
   Ruler,
   Magnet,
-} from 'lucide-react';
+} from "@/components/ui/icon-compat";
 
 interface ToolbarProps {
   toolMode: ToolMode;

@@ -25,8 +25,9 @@ import {
   ZoomOut,
   X,
   ArrowLeftRight,
-} from "lucide-react";
+} from "@/components/ui/icon-compat";
 import { motion, AnimatePresence } from "framer-motion";
+import Icon, { type IconName } from "@/components/ui/Icon";
 import { usePersistentState } from "@/lib/usePersistentState";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
 import { GridConfig, GridType, BgMode, CompositionScores, LayoutGuideZone, ReferenceAnalysis } from "@/lib/grid/types";
@@ -43,16 +44,16 @@ import {
   generateCssGridCode,
 } from "@/lib/grid/engine";
 
-const GRID_TYPE_ITEMS: { id: GridType; label: string; desc: string; icon: string }[] = [
-  { id: "smart", label: "Smart Grid", desc: "Adaptive modular system with auto-harmony", icon: "✨" },
-  { id: "golden", label: "Golden Ratio", desc: "Phi 1.618 logarithmic spiral & whirling squares", icon: "🌀" },
-  { id: "fibonacci", label: "Fibonacci", desc: "Harmonic recursive progression arcs", icon: "📐" },
-  { id: "thirds", label: "Rule of Thirds", desc: "3×3 power grid with 4 focal vertices", icon: "🎯" },
-  { id: "modular", label: "Modular Grid", desc: "Custom rows, columns, and gutter tracks", icon: "🧱" },
-  { id: "columns", label: "Column System", desc: "12 / 16-column editorial web framework", icon: "🏛️" },
-  { id: "isometric", label: "Isometric Mesh", desc: "30° isometric lattice for 3D & iconography", icon: "🧊" },
-  { id: "diagonal", label: "Dynamic Symmetry", desc: "Root harmonics and reciprocal diagonals", icon: "⚡" },
-  { id: "baseline", label: "Baseline Grid", desc: "Typographic vertical rhythm guides", icon: "📝" },
+const GRID_TYPE_ITEMS: { id: GridType; label: string; desc: string; icon: IconName }[] = [
+  { id: "smart", label: "Smart Grid", desc: "Adaptive modular system with auto-harmony", icon: "sparkles" },
+  { id: "golden", label: "Golden Ratio", desc: "Phi 1.618 logarithmic spiral & whirling squares", icon: "circle" },
+  { id: "fibonacci", label: "Fibonacci", desc: "Harmonic recursive progression arcs", icon: "ruler" },
+  { id: "thirds", label: "Rule of Thirds", desc: "3×3 power grid with 4 focal vertices", icon: "crosshair" },
+  { id: "modular", label: "Modular Grid", desc: "Custom rows, columns, and gutter tracks", icon: "grid" },
+  { id: "columns", label: "Column System", desc: "12 / 16-column editorial web framework", icon: "layout" },
+  { id: "isometric", label: "Isometric Mesh", desc: "30° isometric lattice for 3D & iconography", icon: "box" },
+  { id: "diagonal", label: "Dynamic Symmetry", desc: "Root harmonics and reciprocal diagonals", icon: "zap" },
+  { id: "baseline", label: "Baseline Grid", desc: "Typographic vertical rhythm guides", icon: "file-text" },
 ];
 
 const ASPECT_RATIO_PRESETS = [
@@ -814,7 +815,7 @@ export default function GridStudio() {
               options={GRID_TYPE_ITEMS.map((item) => ({
                 id: item.id,
                 label: item.label,
-                icon: <span>{item.icon}</span>,
+                icon: <Icon name={item.icon} className="h-4 w-4" />,
                 ariaLabel: item.desc,
               }))}
               value={config.type}
@@ -1150,7 +1151,7 @@ export default function GridStudio() {
                 {/* Mouse Scroll Zoom & Focal Hint & Zoom Buttons */}
                 <div className="flex items-center gap-3">
                   <span className="hidden md:inline text-[11px] text-primary/80 font-medium flex items-center gap-1.5 bg-primary/10 px-2.5 py-1 rounded-full border border-primary/20">
-                    🖱️ Mouse scroll to Zoom In / Out
+                    <Icon name="mouse-pointer2" palette="blue" className="h-3.5 w-3.5" /> Mouse scroll to Zoom In / Out
                   </span>
 
                   <span className="hidden sm:inline text-[11px] text-foreground/50 italic flex items-center gap-1">

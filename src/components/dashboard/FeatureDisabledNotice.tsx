@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, CircleOff, ShieldAlert } from "lucide-react";
+import { ArrowLeft, CircleOff, ShieldAlert } from "@/components/ui/icon-compat";
 
 export default function FeatureDisabledNotice({
   feature,

@@ -17,7 +17,7 @@ import {
   FastForward,
   Rewind,
   Zap,
-} from 'lucide-react';
+} from "@/components/ui/icon-compat";
 import {
   ProjectState,
   AnimProperty,

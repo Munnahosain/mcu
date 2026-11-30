@@ -9,7 +9,7 @@ import {
   FolderArchive,
   Loader2,
   Layers,
-} from 'lucide-react';
+} from "@/components/ui/icon-compat";
 import { ProjectState } from './types';
 import {
   generateAnimatedSvg,

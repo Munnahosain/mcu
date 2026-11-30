@@ -12,7 +12,7 @@ import {
   History,
   XCircle,
   Loader2,
-} from "lucide-react";
+} from "@/components/ui/icon-compat";
 
 interface IBillingData {
   user?: {

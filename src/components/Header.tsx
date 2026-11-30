@@ -25,7 +25,7 @@ import {
   ChevronDown,
   Sun,
   Moon,
-} from 'lucide-react';
+} from "@/components/ui/icon-compat";
 
 interface HeaderProps {
   activeTab: ActiveTab;

@@ -8,7 +8,7 @@ import {
   FileSpreadsheet,
   Ruler,
   Compass,
-} from 'lucide-react';
+} from "@/components/ui/icon-compat";
 
 interface FabricSpecViewProps {
   elements: DesignElement[];

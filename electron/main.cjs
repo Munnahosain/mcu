@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, shell } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, shell, session } = require("electron");
 const { exiftool } = require("exiftool-vendored");
 const { autoUpdater } = require("electron-updater");
 const fs = require("node:fs/promises");
@@ -283,6 +283,24 @@ app.on("open-url", (event, value) => {
 
 app.whenReady().then(() => {
   if (!gotSingleInstanceLock) return;
+
+  const allowedAppPermissions = new Set(["local-fonts", "fullscreen", "clipboard-sanitized-write"]);
+  const canGrantAppPermission = (permission, origin) =>
+    allowedAppPermissions.has(permission) && origin === getAppWebOrigin();
+
+  // Keep browser permissions scoped to the app origin and features the UI uses.
+  session.defaultSession.setPermissionCheckHandler((_webContents, permission, requestingOrigin) =>
+    canGrantAppPermission(permission, requestingOrigin)
+  );
+  session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    try {
+      const requestingUrl = details?.requestingUrl || webContents.getURL();
+      callback(canGrantAppPermission(permission, new URL(requestingUrl).origin));
+    } catch {
+      callback(false);
+    }
+  });
+
   createWindow();
   if (process.platform === "win32") {
     const protocolUrl = process.argv.find((value) => value.startsWith("mcustock://"));

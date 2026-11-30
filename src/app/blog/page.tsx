@@ -1,7 +1,7 @@
 import { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight, Calendar } from 'lucide-react';
+import { ArrowRight, Calendar } from "@/components/ui/icon-compat";
 
 export const metadata: Metadata = {
   title: 'Blog | MCUSTOCK AI',

@@ -24,7 +24,7 @@ import {
   ArrowLeft,
   Palette,
   Shuffle,
-} from 'lucide-react';
+} from "@/components/ui/icon-compat";
 import Link from 'next/link';
 
 interface HeaderProps {

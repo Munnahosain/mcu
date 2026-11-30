@@ -22,7 +22,7 @@ import {
   Check,
   FileJson,
   ChevronDown
-} from "lucide-react";
+} from "@/components/ui/icon-compat";
 import { motion, AnimatePresence } from "framer-motion";
 import { ensureAccessToken, getAuthUser, AuthUser } from "@/lib/auth";
 import { AI_DEFAULT_MODELS, AI_PROVIDERS, AI_PROVIDER_NAMES } from "@/lib/ai-models";

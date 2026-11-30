@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, DownloadCloud, Heart, Sparkles, MapPin, Tag, Plus, X, Globe, Image as ImageIcon, Search, Copy, Check, ClipboardCopy } from "lucide-react";
+import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, DownloadCloud, Heart, Sparkles, MapPin, Tag, Plus, X, Globe, Image as ImageIcon, Search, Copy, Check, ClipboardCopy } from "@/components/ui/icon-compat";
 import { motion, AnimatePresence } from "framer-motion";
 import { getAllEvents, CalendarEvent, EventCategory } from "@/data/events2026";
 import { getActiveProvider, getProviderModels, syncProviderKeys } from "@/lib/ai-settings";
@@ -299,10 +299,10 @@ export default function EventCalendarPage() {
   };
 
   return (
-    <div className="dashboard-liquid-page flex flex-col w-full bg-[#fafaf8] dark:bg-[#0f0d0b] p-4 sm:p-6 lg:p-10 font-sans min-h-full">
+    <div className="dashboard-liquid-page flex min-h-full w-full flex-col bg-[#fafaf8] px-3 pb-4 pt-3 font-sans sm:px-5 sm:pb-5 sm:pt-4">
       
       {/* Page Header */}
-      <div className="max-w-6xl mx-auto w-full flex flex-col items-center justify-center text-center space-y-4 mb-10 pt-4 relative">
+      <div className="mx-auto mb-5 flex w-full max-w-6xl flex-col items-center justify-center space-y-3 pt-1 text-center relative">
         <div className="order-first flex flex-col items-center gap-4">
           <button
             onClick={() => setAddCustomModalOpen(true)}
@@ -315,12 +315,11 @@ export default function EventCalendarPage() {
             <span className="text-sm font-semibold text-gray-800 dark:text-gray-200 tracking-wide">AI Event Planner</span>
           </div>
         </div>
-        <h1 className="max-w-full break-words px-2 text-3xl font-extrabold leading-tight tracking-tight text-gray-900 dark:text-white sm:text-4xl md:text-5xl">Event Calendar {currentYear}</h1>
-        <p className="max-w-lg px-3 text-sm font-medium leading-relaxed text-gray-500 dark:text-gray-400 md:px-0 md:text-base">Discover important events globally and generate smart stock concepts using AI.</p>
+        <h1 className="max-w-full break-words px-2 text-2xl font-extrabold leading-tight tracking-tight text-gray-900 dark:text-white sm:text-3xl">Event Calendar {currentYear}</h1>
         
       </div>
 
-      <div className="max-w-6xl mx-auto w-full flex flex-col items-center">
+      <div className="mx-auto flex w-full max-w-[1500px] flex-col items-center">
         
         {/* Main Interface Layout */}
         <div className="event-panels-grid w-full grid grid-cols-1 min-[760px]:grid-cols-2 gap-6 lg:gap-8 items-stretch">

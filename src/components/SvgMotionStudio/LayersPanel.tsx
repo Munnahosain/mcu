@@ -22,7 +22,7 @@ import {
   Type,
   Image as ImageIcon,
   Edit2,
-} from 'lucide-react';
+} from "@/components/ui/icon-compat";
 import { SvgElementNode, SvgTagName, AnimationTrack } from './types';
 
 interface LayersPanelProps {

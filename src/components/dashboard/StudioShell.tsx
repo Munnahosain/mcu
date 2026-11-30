@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { Download, ChevronDown } from "lucide-react";
+import { Download, ChevronDown } from "@/components/ui/icon-compat";
 import { motion, AnimatePresence } from "framer-motion";
 
 export interface ExportOption {
@@ -52,19 +52,19 @@ export default function StudioShell({
       </div>
 
       <div className="bento-workspace-row flex flex-1 min-h-0 lg:flex-row flex-col overflow-hidden overscroll-none">
-        <div className="relative flex min-h-[360px] min-w-0 flex-1 overflow-auto overscroll-none bg-background p-6 lg:flex-[0_0_calc(100%_-_360px)]">
+        <div className="relative flex min-h-[360px] min-w-0 flex-1 overflow-auto overscroll-none bg-background p-3 sm:p-4 lg:flex-[0_0_calc(100%_-_340px)]">
           {/* m-auto centres short content but lets tall content scroll from the top */}
           <div className="m-auto flex w-full justify-center">{canvas}</div>
         </div>
 
-        <aside className="bento-settings-panel bento-settings-solid dashboard-liquid-panel w-full shrink-0 min-h-0 max-h-[45vh] flex flex-col overflow-hidden rounded-none border-t border-primary/20 bg-background overscroll-none lg:h-full lg:max-h-none lg:w-[360px] lg:border-l lg:border-t-0" style={{ background: "var(--background)", backgroundImage: "none", backdropFilter: "none" }}>
+        <aside className="bento-settings-panel bento-settings-solid dashboard-liquid-panel w-full shrink-0 min-h-0 max-h-[45vh] flex flex-col overflow-hidden rounded-none border-t border-primary/20 bg-background overscroll-none lg:h-full lg:max-h-none lg:w-[340px] lg:border-l lg:border-t-0" style={{ background: "var(--background)", backgroundImage: "none", backdropFilter: "none" }}>
           <div onWheel={(e) => e.stopPropagation()} className="bento-settings-scroll flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-scroll overscroll-contain custom-scrollbar">
-            <div className="px-6 py-8 space-y-4">
+            <div className="px-4 py-5 space-y-3">
               <div className="flex items-center justify-between gap-3 pr-24 lg:pr-28">
-                <h2 className="text-[20px] font-bold text-primary">Settings</h2>
+                <h2 className="text-base font-bold text-primary">Settings</h2>
               </div>
               {modeSwitch}
-              <p className="text-[13px] text-primary/60">{subtitle}</p>
+              <p className="text-xs text-primary/60">{subtitle}</p>
             </div>
             <div className="flex-1 pb-12">{children}</div>
           </div>

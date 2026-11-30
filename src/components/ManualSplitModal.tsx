@@ -4,7 +4,7 @@ import {
   Scissors,
   Trash2,
   Check,
-} from 'lucide-react';
+} from "@/components/ui/icon-compat";
 import { EPSDocument, ExtractedIcon, ManualRegion, BoundingBox } from '../types';
 import { buildIconSvg, buildIconEPS } from '../services/epsParser';
 import { sanitizeSvg } from '@/lib/sanitize-svg';

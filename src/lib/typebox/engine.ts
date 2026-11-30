@@ -28,9 +28,9 @@ export function getFontFamilyCSS(fontFamily: string, customFontName: string | nu
     case "Caveat":
       return "'Caveat', cursive";
     case "Custom":
-      return customFontName ? `'${customFontName}', sans-serif` : "sans-serif";
+      return customFontName ? `${JSON.stringify(customFontName)}, sans-serif` : "sans-serif";
     default:
-      return "'Pretendard', sans-serif";
+      return `${JSON.stringify(fontFamily)}, sans-serif`;
   }
 }
 

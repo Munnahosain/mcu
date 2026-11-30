@@ -60,7 +60,7 @@ import {
   CheckCircle,
   AlertTriangle,
   Info,
-} from 'lucide-react';
+} from "@/components/ui/icon-compat";
 
 const LOCAL_STORAGE_KEY = 'mcu_svg_motion_last_project';
 const WORKSPACE_LAYOUT_KEY = 'mcu_svg_motion_workspace';

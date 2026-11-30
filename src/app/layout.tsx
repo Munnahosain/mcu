@@ -33,7 +33,14 @@ export default function RootLayout({
             __html: `
               (function() {
                 try {
-                  var theme = localStorage.getItem('mcustock_theme') || 'dark';
+                  var theme = localStorage.getItem('mcustock_theme') === 'light' ? 'light' : 'dark';
+                  var palette = localStorage.getItem('mcustock_theme_palette') || 'emerald';
+                  var darkPalette = localStorage.getItem('mcustock_theme_palette_dark') || palette;
+                  var lightPalette = localStorage.getItem('mcustock_theme_palette_light') || palette;
+                  var allowedPalettes = ['emerald', 'ocean', 'violet', 'sunset', 'rose'];
+                  document.documentElement.dataset.themePalette = allowedPalettes.indexOf(palette) >= 0 ? palette : 'emerald';
+                  document.documentElement.dataset.themePaletteDark = allowedPalettes.indexOf(darkPalette) >= 0 ? darkPalette : 'emerald';
+                  document.documentElement.dataset.themePaletteLight = allowedPalettes.indexOf(lightPalette) >= 0 ? lightPalette : 'emerald';
                   document.documentElement.classList.remove('dark', 'light');
                   document.documentElement.classList.add(theme);
                 } catch(e) {

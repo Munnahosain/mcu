@@ -7,7 +7,7 @@ import {
   AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart,
   Circle, Copy, Download, Eye, EyeOff, GripVertical, Grid3x3, Group, Hand, Hash, Image as ImageIcon, LayoutGrid, Lock, LockOpen,
   Minus, Pencil, Plus, Maximize, Redo2, Shuffle, Square, Star, Trash2, Triangle, Type, Ungroup, Undo2, X,
-} from "lucide-react";
+} from "@/components/ui/icon-compat";
 import type { ExtractedIcon } from "@/types";
 import { triggerDownload } from "@/services/exportEngine";
 import { gridLayout, renderIconAt, renderLayer, renderPageBackground, renderSheetSvg, styledIconSvg } from "@/lib/presentation/render";

@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Sparkles, MousePointer, Scissors, ArrowRightLeft } from 'lucide-react';
+import { X, Sparkles, MousePointer, Scissors, ArrowRightLeft } from "@/components/ui/icon-compat";
 
 interface HelpModalProps {
   isOpen: boolean;

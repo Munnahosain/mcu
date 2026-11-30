@@ -1,6 +1,6 @@
 "use client";
 
-import { PenTool } from "lucide-react";
+import { PenTool } from "@/components/ui/icon-compat";
 import EmbeddedStudio from "../../../components/EmbeddedStudio";
 
 const STUDIO_NAME = "Mata Pattern Studio";
