@@ -136,7 +136,7 @@ export default function MarketingChrome({
                 className="h-5 w-5 object-contain transition-transform duration-500 group-hover:scale-110 sm:h-6 sm:w-6"
               />
             </span>
-            <span className="hidden sm:block">
+            <span className="liquid-brand-copy hidden sm:block">
               <span className="block text-[9px] font-bold uppercase tracking-[0.38em] text-white/40">
                 Stock Creator AI
               </span>
@@ -147,7 +147,11 @@ export default function MarketingChrome({
           </Link>
 
           {/* Desktop Nav */}
-          <div className="desktop-nav hidden items-center lg:flex">
+          <div
+            className="desktop-nav hidden items-center lg:flex"
+            aria-hidden={isCompact}
+            inert={isCompact}
+          >
             <div className="nav-segment-shell">
               {NAV_ITEMS.map((item) => {
                 const isActive = displayPath === item.match;
@@ -183,7 +187,11 @@ export default function MarketingChrome({
           </div>
 
           {/* Actions */}
-          <div className="flex items-center justify-end gap-2 sm:gap-3">
+          <div
+            className="liquid-nav-actions flex items-center justify-end gap-2 sm:gap-3"
+            aria-hidden={isCompact}
+            inert={isCompact}
+          >
             <div className="hidden sm:block">
               <ThemeToggle />
             </div>
