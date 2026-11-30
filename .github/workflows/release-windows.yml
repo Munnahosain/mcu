@@ -32,6 +32,10 @@ jobs:
       - name: Install packages
         run: npm ci --ignore-scripts
 
+      # build/ is gitignored, so the installer icon has to be generated on the runner.
+      - name: Generate Windows icon
+        run: npm run icon:windows
+
       - name: Prepare the Windows runtime
         run: |
           node node_modules/electron/install.js
