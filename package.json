@@ -115,6 +115,9 @@
     },
     "@electron/universal": {
       "minimatch": "^11.0.9"
+    },
+    "filelist": {
+      "minimatch": "^5.1.9"
     }
   }
 }
