@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, Download, ExternalLink, LoaderCircle, ShieldCheck } from "lucide-react";
 
 const RELEASES_PAGE = "https://github.com/Munnahosain/mcu/releases/latest";
+const RELEASE_DOWNLOAD_BASE = "https://github.com/Munnahosain/mcu/releases/download/";
+const CURRENT_RELEASE_TAG = "v0.1.2";
 
 type Release = {
   tag_name: string;
@@ -30,7 +32,8 @@ export default function LatestWindowsDownload() {
       .then(async (response) => {
         if (!response.ok) throw new Error("The latest release is not available yet.");
         const data = (await response.json()) as Release;
-        if (!data.html_url?.startsWith("https://github.com/Munnahosain/mcu/releases/")) {
+        const releaseUrl = data.html_url ? new URL(data.html_url) : null;
+        if (releaseUrl?.hostname !== "github.com" || !releaseUrl.pathname.toLowerCase().startsWith("/munnahosain/mcu/releases/")) {
           throw new Error("Release source was not recognized.");
         }
         setRelease(data);
@@ -46,6 +49,10 @@ export default function LatestWindowsDownload() {
 
   const installer = release?.assets.find((asset) => /\.exe$/i.test(asset.name));
   const version = release?.name?.trim() || release?.tag_name || "Latest release";
+  const fallbackTag = release?.tag_name || CURRENT_RELEASE_TAG;
+  const fallbackName = `MCUSTOCK-AI-Setup-${fallbackTag.replace(/^v/i, "")}.exe`;
+  const downloadUrl = installer?.browser_download_url
+    || `${RELEASE_DOWNLOAD_BASE}${encodeURIComponent(fallbackTag)}/${encodeURIComponent(fallbackName)}`;
 
   return (
     <section className="mx-auto w-full max-w-5xl px-4 pb-24 pt-16 sm:px-6 sm:pt-24 lg:px-8">
@@ -60,21 +67,19 @@ export default function LatestWindowsDownload() {
           <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
             {loading ? (
               <div className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-primary/15 px-6 text-sm font-bold text-primary"><LoaderCircle className="h-4 w-4 animate-spin" /> Checking latest version…</div>
-            ) : installer ? (
-              <a href={installer.browser_download_url} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-bold text-[#06110f] shadow-[0_10px_30px_rgba(16,185,129,.24)] transition-transform hover:-translate-y-0.5 active:translate-y-0">
-                <Download className="h-4 w-4" /> Download for Windows <span className="text-[#06110f]/65">· {formatSize(installer.size)}</span>
-              </a>
             ) : (
-              <a href={RELEASES_PAGE} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-bold text-[#06110f] transition-transform hover:-translate-y-0.5"><Download className="h-4 w-4" /> Open official downloads</a>
+              <a href={downloadUrl} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-bold text-[#06110f] shadow-[0_10px_30px_rgba(16,185,129,.24)] transition-transform hover:-translate-y-0.5 active:translate-y-0">
+                <Download className="h-4 w-4" /> Download for Windows {installer ? <span className="text-[#06110f]/65">· {formatSize(installer.size)}</span> : null}
+              </a>
             )}
             <a href={RELEASES_PAGE} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-foreground/15 bg-foreground/[0.03] px-5 text-sm font-semibold text-foreground/75 transition-colors hover:border-primary/40 hover:text-primary">Release notes <ExternalLink className="h-3.5 w-3.5" /></a>
           </div>
 
           <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-xs font-semibold text-foreground/55">
-            <span className="inline-flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-primary" />{loading ? "Loading release details" : installer ? version : "Release details unavailable"}</span>
+            <span className="inline-flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-primary" />{loading ? "Loading release details" : version !== "Latest release" ? version : `Windows installer · ${fallbackTag}`}</span>
             {release?.published_at ? <span>Released {new Date(release.published_at).toLocaleDateString()}</span> : null}
           </div>
-          {!loading && !installer ? <p className="mt-5 max-w-xl text-xs leading-relaxed text-foreground/50">The latest release does not currently include a Windows installer asset. The release page has the full download list.</p> : null}
+          {!loading && !installer ? <p className="mt-5 max-w-xl text-xs leading-relaxed text-foreground/50">The download button uses the direct Windows installer link for {fallbackTag}.</p> : null}
         </div>
       </div>
 

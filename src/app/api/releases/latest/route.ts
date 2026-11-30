@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 export const dynamic = "force-dynamic";
 
 const RELEASE_URL = "https://api.github.com/repos/Munnahosain/mcu/releases/latest";
-const RELEASE_ASSET_PREFIX = "https://github.com/Munnahosain/mcu/releases/download/";
+const RELEASE_ASSET_BASE = "https://github.com/Munnahosain/mcu/releases/download/";
 
 type GitHubRelease = {
   tag_name?: string;
@@ -17,29 +17,33 @@ export async function GET() {
   try {
     const response = await fetch(RELEASE_URL, {
       headers: { Accept: "application/vnd.github+json" },
-      next: { revalidate: 120 },
+      cache: "no-store",
     });
     if (!response.ok) {
       return NextResponse.json({ error: "Latest release is not available." }, { status: 502 });
     }
 
     const release = (await response.json()) as GitHubRelease;
-    if (!release.tag_name || !release.html_url?.startsWith("https://github.com/Munnahosain/mcu/releases/")) {
+    const releasePage = release.html_url ? new URL(release.html_url) : null;
+    if (!release.tag_name || releasePage?.hostname !== "github.com" || !releasePage.pathname.toLowerCase().startsWith("/munnahosain/mcu/releases/")) {
       return NextResponse.json({ error: "Latest release information was invalid." }, { status: 502 });
     }
 
     const assets = (release.assets || [])
       .filter((asset) => asset.name && /\.exe$/i.test(asset.name))
-      .filter((asset) => asset.browser_download_url?.startsWith(RELEASE_ASSET_PREFIX))
-      .map((asset) => ({ name: asset.name, size: asset.size || 0, browser_download_url: asset.browser_download_url }));
+      .map((asset) => ({
+        name: asset.name!,
+        size: asset.size || 0,
+        browser_download_url: `${RELEASE_ASSET_BASE}${encodeURIComponent(release.tag_name!)}/${encodeURIComponent(asset.name!)}`,
+      }));
 
     return NextResponse.json({
       tag_name: release.tag_name,
       name: release.name || "",
-      html_url: release.html_url,
+      html_url: releasePage.toString(),
       published_at: release.published_at || null,
       assets,
-    });
+    }, { headers: { "Cache-Control": "no-store, max-age=0, must-revalidate" } });
   } catch {
     return NextResponse.json({ error: "Could not check the latest release." }, { status: 502 });
   }

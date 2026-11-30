@@ -8,8 +8,8 @@ const crypto = require("node:crypto");
 // In development, load the local Next.js app so the desktop preload and the
 // current source code are exercised together. Packaged builds use production.
 const APP_URL = process.env.MCUSTOCK_APP_URL || (app.isPackaged
-  ? "https://mcumetadata.vercel.app/dashboard/generator"
-  : "http://localhost:3000/dashboard/generator");
+  ? "https://mcumetadata.vercel.app/dashboard"
+  : "http://localhost:3000/dashboard");
 const DOWNLOAD_PAGE_URL = new URL("/download", APP_URL).toString();
 const WRITABLE_EXTENSIONS = new Set([
   ".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp", ".gif", ".pdf", ".ai", ".eps", ".epsf", ".mp4", ".m4v", ".mov",

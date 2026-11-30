@@ -65,6 +65,7 @@
   "build": {
     "appId": "com.mcustock.ai",
     "productName": "MCUSTOCK AI",
+    "artifactName": "MCUSTOCK-AI-Setup-${version}.${ext}",
     "directories": {
       "app": "electron",
       "output": "release"
