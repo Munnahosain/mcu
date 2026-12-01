@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  CalendarDays,
-  Check,
-  Plus,
-} from "@/components/ui/icon-compat";
 import { ensureAccessToken, getAuthUser, getDownloadsKey } from "@/lib/auth";
 import Icon, { IconName, IconPalette } from "@/components/ui/Icon";
+import {
+  InspectorSection,
+  StudioHud,
+  StudioInspector,
+  StudioTopbarActions,
+  StudioTopbarBadge,
+  StudioTopbarCenter,
+} from "@/components/studio/StudioSlots";
 
 type WorkRecord = {
   _id: string;
@@ -21,38 +23,57 @@ type WorkRecord = {
   createdAt: string;
 };
 
+type CsvExport = { id: string; fileName: string; date: string; itemCount: number };
+
 type DashboardData = {
   credits: number | null;
+  creditsTotal: number | null;
+  plan: string | null;
+  exportsList: CsvExport[];
   recentWork: WorkRecord[];
   csvExports: number;
   historyUnavailable: boolean;
 };
 
 const studios = [
-  { label: "Metadata Studio", detail: "Generate marketplace-ready metadata", href: "/dashboard/generator", icon: "sparkles", palette: "purple" },
-  { label: "Photo Studio", detail: "Prepare and edit product images", href: "/dashboard/photo-studio", icon: "image", palette: "blue" },
-  { label: "Prompt Extractor", detail: "Turn references into useful prompts", href: "/dashboard/prompts", icon: "wand-sparkles", palette: "yellow" },
-  { label: "Background Remover", detail: "Create clean transparent cutouts", href: "/dashboard/bg-remover", icon: "eraser", palette: "red" },
-  { label: "Mata Pattern Studio", detail: "Build seamless textile patterns", href: "/dashboard/vector-editor", icon: "grid3-x3", palette: "teal" },
-  { label: "3D Icon Studio", detail: "Create dimensional icon artwork", href: "/dashboard/3d-icon-studio", icon: "box", palette: "orange" },
-  { label: "SVG Motion", detail: "Animate vector artwork", href: "/dashboard/svg-motion", icon: "film", palette: "pink" },
-  { label: "Bento & Grid", detail: "Compose layouts and grid assets", href: "/dashboard/bento", icon: "layers3", palette: "blue" },
+  { label: "Metadata Studio", detail: "Stock metadata", href: "/dashboard/generator", icon: "sparkles", palette: "purple" },
+  { label: "Photo Studio", detail: "Product editor", href: "/dashboard/photo-studio", icon: "image", palette: "blue" },
+  { label: "Prompt Extractor", detail: "Image to prompt", href: "/dashboard/prompts", icon: "wand-sparkles", palette: "yellow" },
+  { label: "BG Remover", detail: "Clean cutouts", href: "/dashboard/bg-remover", icon: "eraser", palette: "red" },
+  { label: "Mata Pattern", detail: "Seamless textiles", href: "/dashboard/vector-editor", icon: "grid3-x3", palette: "teal" },
+  { label: "3D Icon Studio", detail: "3D SVG icons", href: "/dashboard/3d-icon-studio", icon: "box", palette: "orange" },
+  { label: "SVG Motion", detail: "Animate vectors", href: "/dashboard/svg-motion", icon: "film", palette: "pink" },
+  { label: "Bento & Grid", detail: "Compose layouts", href: "/dashboard/bento", icon: "layers3", palette: "blue" },
 ] as const;
 
-const summaryCards = [
-  { label: "Recent metadata", key: "metadata" as const, icon: "file-image", palette: "green" },
-  { label: "CSV exports", key: "exports" as const, icon: "download", palette: "blue" },
-  { label: "Available studios", key: "studios" as const, icon: "folder-open", palette: "purple" },
-  { label: "Credit balance", key: "credits" as const, icon: "activity", palette: "yellow" },
+const quickLaunch = [
+  { label: "Metadata Generator", href: "/dashboard/generator" },
+  { label: "3D Icon Studio", href: "/dashboard/3d-icon-studio" },
+  { label: "Typebox Engine", href: "/dashboard/typebox" },
+  { label: "Raster Lab", href: "/dashboard/ascii" },
 ] as const;
 
 function formatDate(value: string) {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+function timeAgo(value: string) {
+  const time = new Date(value).getTime();
+  if (Number.isNaN(time)) return "";
+  const hours = Math.floor((Date.now() - time) / 3_600_000);
+  if (hours < 1) return "Just now";
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? "Yesterday" : `${days}d ago`;
+}
+
+function scrollToSection(id: string) {
+  document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 export default function DashboardOverview() {
-  const [data, setData] = useState<DashboardData>({ credits: null, recentWork: [], csvExports: 0, historyUnavailable: false });
+  const [data, setData] = useState<DashboardData>({ credits: null, creditsTotal: null, plan: null, exportsList: [], recentWork: [], csvExports: 0, historyUnavailable: false });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -65,11 +86,15 @@ export default function DashboardOverview() {
         fetch("/api/history/list", { credentials: "include", headers }),
       ]);
       let credits: number | null = null;
+      let creditsTotal: number | null = null;
+      let plan: string | null = null;
       let recentWork: WorkRecord[] = [];
       let historyUnavailable = true;
       if (creditsResult.status === "fulfilled" && creditsResult.value.ok) {
-        const payload = await creditsResult.value.json().catch(() => null) as { credits?: { remaining?: number } } | null;
+        const payload = await creditsResult.value.json().catch(() => null) as { credits?: { remaining?: number; total?: number }; plan?: string } | null;
         if (typeof payload?.credits?.remaining === "number") credits = payload.credits.remaining;
+        if (typeof payload?.credits?.total === "number") creditsTotal = payload.credits.total;
+        if (typeof payload?.plan === "string") plan = payload.plan;
       }
       if (historyResult.status === "fulfilled" && historyResult.value.ok) {
         const payload = await historyResult.value.json().catch(() => null) as { history?: WorkRecord[] } | null;
@@ -79,90 +104,179 @@ export default function DashboardOverview() {
         }
       }
       let csvExports = 0;
+      let exportsList: CsvExport[] = [];
       try {
         const raw = localStorage.getItem(getDownloadsKey(getAuthUser()?.email));
         const saved = raw ? JSON.parse(raw) as unknown : [];
-        csvExports = Array.isArray(saved) ? saved.length : 0;
+        if (Array.isArray(saved)) {
+          csvExports = saved.length;
+          exportsList = (saved as CsvExport[]).slice(0, 2);
+        }
       } catch {
         csvExports = 0;
       }
       if (!cancelled) {
-        setData({ credits, recentWork, csvExports, historyUnavailable });
+        setData({ credits, creditsTotal, plan, exportsList, recentWork, csvExports, historyUnavailable });
         setLoading(false);
       }
     })();
     return () => { cancelled = true; };
   }, []);
 
-  const values: Record<(typeof summaryCards)[number]["key"], string> = {
-    metadata: loading ? "…" : data.historyUnavailable ? "—" : data.recentWork.length.toLocaleString(),
-    exports: loading ? "…" : data.csvExports.toLocaleString(),
-    studios: studios.length.toString(),
-    credits: loading ? "…" : data.credits === null ? "—" : data.credits.toLocaleString(),
-  };
+  const recent = useMemo(() => data.recentWork.slice(0, 8), [data.recentWork]);
+  const creditText = loading ? "…" : data.credits === null ? "—" : data.credits.toLocaleString();
+  const meter = data.credits !== null && data.creditsTotal ? Math.max(0, Math.min(100, (data.credits / data.creditsTotal) * 100)) : 0;
+  const planLabel = (data.plan || "free").toUpperCase();
+
+  const summary = [
+    { label: "Recent metadata", value: loading ? "…" : data.historyUnavailable ? "—" : data.recentWork.length.toLocaleString(), icon: "file-text", palette: "green" },
+    { label: "CSV exports", value: loading ? "…" : data.csvExports.toLocaleString(), icon: "download", palette: "blue" },
+    { label: "Available studios", value: studios.length.toString(), icon: "layers3", palette: "purple" },
+    { label: "Credit balance", value: creditText, icon: "coins", palette: "yellow", accent: true },
+  ] as const;
 
   return (
-    <div className="mx-auto w-full max-w-[1920px] space-y-4 pb-3">
-      <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">MCUSTOCK · WORKSPACE</p>
-          <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-[28px]">Workspace</h1>
-          <p className="mt-1 text-xs text-foreground/50">Your tools, recent work, and balance.</p>
-        </div>
-        <Link href="/dashboard/generator" className="inline-flex min-h-10 items-center justify-center gap-2 self-start rounded-xl bg-primary px-4 py-2 text-sm font-bold text-[#06251b] shadow-sm transition hover:shadow-md sm:self-auto">
-          <Plus className="h-4 w-4" /> New batch
-        </Link>
-      </section>
+    <div className="flex min-h-[calc(100dvh-52px)] w-full flex-col bg-[var(--s-surface-lowest)]">
+      <StudioTopbarBadge>
+        <span className="studio-chip">Workspace</span>
+      </StudioTopbarBadge>
+      <StudioTopbarCenter>
+        <button type="button" className="studio-hbtn" data-active="true" onClick={() => scrollToSection("studios")}>All Studios</button>
+        <button type="button" className="studio-hbtn" onClick={() => scrollToSection("recent-work")}>Recent Work</button>
+        <Link href="/dashboard/downloads" className="studio-hbtn">Exports</Link>
+      </StudioTopbarCenter>
+      <StudioTopbarActions>
+        <Link href="/dashboard/generator" className="studio-btn-primary">New Batch</Link>
+      </StudioTopbarActions>
 
-      <section aria-label="Workspace summary" className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3">
-        {summaryCards.map(({ label, key, icon, palette }) => (
-          <article key={key} className="min-w-0 rounded-xl border border-foreground/[0.09] bg-background/80 px-3 py-3 shadow-[0_3px_12px_rgba(20,50,35,.035)] sm:px-4 sm:py-3.5">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center"><Icon name={icon as IconName} palette={palette as IconPalette} className="h-[18px] w-[18px]" /></span>
-              <div className="min-w-0"><p className="truncate text-[10px] font-semibold leading-tight text-foreground/55 sm:text-[11px]">{label}</p><p className="mt-0.5 truncate text-xl font-black tabular-nums">{values[key]}</p></div>
-            </div>
-          </article>
-        ))}
-      </section>
-
-      <section>
-        <div className="mb-2.5 flex items-center justify-between gap-3">
-          <div><h2 className="text-base font-extrabold tracking-tight">Studios</h2><p className="text-[11px] text-foreground/50">Pick up where your next idea starts.</p></div>
-          <Link href="/tools" className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline">All tools <ArrowRight className="h-3.5 w-3.5" /></Link>
-        </div>
-        <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
-          {studios.map(({ label, detail, href, icon, palette }, index) => (
-            <Link key={href} href={href} aria-label={`${label}: ${detail}`} className="group flex min-h-[68px] min-w-0 items-center gap-2.5 rounded-xl border border-foreground/[0.09] bg-background/80 px-2.5 py-2.5 shadow-[0_3px_12px_rgba(20,50,35,.03)] transition duration-150 hover:border-primary/35 hover:shadow-md sm:min-h-[72px] sm:px-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center"><Icon name={icon as IconName} palette={palette as IconPalette} className="h-[18px] w-[18px]" /></span>
-              <span className="min-w-0 flex-1"><span className="block truncate text-[11px] font-bold sm:text-xs">{label}</span><span className="mt-0.5 block truncate text-[10px] text-foreground/50">{detail}</span></span>
-              <span className="hidden shrink-0 text-[9px] font-bold tabular-nums text-foreground/35 sm:block">{String(index + 1).padStart(2, "0")}</span>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      <section className="overflow-hidden rounded-2xl border border-foreground/[0.09] bg-background/80 shadow-[0_4px_18px_rgba(20,50,35,.04)]">
-        <div className="flex items-center justify-between gap-4 border-b border-foreground/[0.08] px-4 py-3 sm:px-4">
-          <div><p className="text-[10px] font-bold uppercase tracking-[0.15em] text-primary">Your activity</p><h2 className="mt-0.5 text-base font-extrabold">Recent work</h2></div>
-          <Link href="/dashboard/downloads" className="flex h-9 w-9 items-center justify-center rounded-full border border-foreground/10 text-foreground/60 transition hover:border-primary/30 hover:text-primary" aria-label="View all recent work" title="View all recent work"><ArrowRight className="h-4 w-4" /></Link>
-        </div>
-        {loading ? <p className="px-5 py-10 text-center text-sm text-foreground/50">Loading your recent work…</p> : data.historyUnavailable ? (
-          <div className="px-5 py-6 text-center"><p className="text-sm font-semibold">Recent work unavailable</p><Link href="/dashboard/downloads" className="mt-2 inline-flex text-xs font-bold text-primary hover:underline">Open history</Link></div>
-        ) : data.recentWork.length === 0 ? (
-          <div className="px-5 py-6 text-center"><span className="mx-auto flex h-10 w-10 items-center justify-center rounded-[14px] bg-primary/10 text-primary"><Icon name="clock3" palette="teal" className="h-5 w-5" /></span><p className="mt-2 text-sm font-bold">No recent work</p><Link href="/dashboard/generator" aria-label="Create metadata" title="Create metadata" className="mt-3 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-[#06251b] shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"><Icon name="sparkles" palette="purple" className="h-4 w-4" /></Link></div>
-        ) : (
+      <StudioHud
+        left={
           <>
-            <div className="hidden overflow-x-auto sm:block">
-              <table className="w-full min-w-[640px] text-left text-sm">
-                <thead className="bg-foreground/[0.025] text-[10px] font-bold uppercase tracking-wide text-foreground/45"><tr><th className="px-5 py-3">Project</th><th className="px-4 py-3">Category</th><th className="px-4 py-3">Keywords</th><th className="px-4 py-3">Saved</th><th className="px-5 py-3 text-right">Status</th></tr></thead>
-                <tbody>{data.recentWork.slice(0, 5).map((item) => <tr key={item._id} className="border-t border-foreground/[0.07] transition hover:bg-primary/[0.025]"><td className="max-w-[300px] px-5 py-3.5"><p className="truncate text-xs font-bold">{item.title || item.filename}</p><p className="mt-0.5 truncate text-[10px] text-foreground/45">{item.filename}</p></td><td className="px-4 py-3.5 text-xs text-foreground/60">{item.category || "—"}</td><td className="px-4 py-3.5 text-xs tabular-nums text-foreground/60">{item.keywords?.length ?? 0}</td><td className="px-4 py-3.5 text-xs text-foreground/55">{formatDate(item.createdAt)}</td><td className="px-5 py-3.5 text-right"><span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300"><Check className="h-3 w-3" /> Saved</span></td></tr>)}</tbody>
+            <span className="studio-hud-label">Workspace Overview</span>
+            <span className="studio-chip tabular-nums text-[var(--s-on-surface)]">{studios.length} Studios Active</span>
+            <span className="studio-mono hidden text-[12px] tabular-nums text-[var(--primary)] lg:inline">{creditText} Credits</span>
+          </>
+        }
+        right={<button type="button" className="studio-hbtn studio-hbtn-strong" onClick={() => scrollToSection("studios")}>All Tools</button>}
+      />
+
+      <div className="flex-1 space-y-5 p-5">
+        <section aria-label="Workspace summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {summary.map((cell) => (
+            <article key={cell.label} className="studio-panel flex items-center gap-3 p-3.5" style={{ borderRadius: 12 }}>
+              <span className="studio-iconbox"><Icon name={cell.icon} palette={cell.palette} className="h-5 w-5" /></span>
+              <div className="min-w-0">
+                <p className="studio-hud-label truncate">{cell.label}</p>
+                <p className={`studio-metric ${"accent" in cell ? "text-[var(--primary)]" : "text-[var(--s-on-surface)]"}`}>{cell.value}</p>
+              </div>
+            </article>
+          ))}
+        </section>
+
+        <section id="studios" className="space-y-3 scroll-mt-4" aria-label="Studios">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="studio-title">Studios</h2>
+            <Link href="/tools" className="studio-hud-label !text-[var(--primary)] hover:underline">All tools →</Link>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+            {studios.map(({ label, detail, href, icon, palette }, index) => (
+              <Link key={href} href={href} className="studio-panel flex items-center gap-2.5 p-3 transition-colors hover:border-[color-mix(in_srgb,var(--primary)_50%,transparent)] hover:bg-[var(--s-surface-container)]">
+                <span className="studio-iconbox"><Icon name={icon as IconName} palette={palette as IconPalette} className="h-5 w-5" /></span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[12px] font-semibold leading-4 tracking-[0.2px] text-[var(--s-on-surface)]">{label}</p>
+                  <p className="studio-hud-label truncate">{detail}</p>
+                </div>
+                <span className="studio-mono text-[12px] tabular-nums text-[var(--s-on-surface-variant)]">{String(index + 1).padStart(2, "0")}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        <section id="recent-work" className="studio-panel scroll-mt-4 overflow-hidden" aria-label="Recent work">
+          <div className="flex items-center justify-between gap-4 border-b border-[var(--s-outline-variant)] px-4 py-3">
+            <h2 className="studio-title">Recent work</h2>
+            <Link href="/dashboard/downloads" className="studio-hud-label !text-[var(--primary)] hover:underline">View all history →</Link>
+          </div>
+          {loading ? (
+            <p className="px-4 py-8 text-center text-[13px] text-[var(--s-on-surface-variant)]">Loading your recent work…</p>
+          ) : data.historyUnavailable ? (
+            <p className="px-4 py-8 text-center text-[13px] text-[var(--s-on-surface-variant)]">Recent work unavailable. <Link href="/dashboard/downloads" className="text-[var(--primary)] hover:underline">Open history</Link></p>
+          ) : recent.length === 0 ? (
+            <p className="px-4 py-8 text-center text-[13px] text-[var(--s-on-surface-variant)]">No recent work yet. Generated metadata will show up here.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left">
+                <thead className="border-b border-[var(--s-outline-variant)] bg-[color-mix(in_srgb,var(--s-surface-container)_60%,transparent)]">
+                  <tr className="studio-hud-label uppercase">
+                    <th className="px-4 py-2.5 font-medium">Project</th>
+                    <th className="px-4 py-2.5 font-medium">Category</th>
+                    <th className="px-4 py-2.5 font-medium">Keywords</th>
+                    <th className="px-4 py-2.5 font-medium">Saved</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--s-outline-variant)]">
+                  {recent.map((item) => (
+                    <tr key={item._id} className="hover:bg-[color-mix(in_srgb,var(--s-surface-container)_50%,transparent)]">
+                      <td className="max-w-[320px] px-4 py-3">
+                        <p className="truncate text-[12px] font-semibold leading-4 tracking-[0.2px] text-[var(--s-on-surface)]">{item.title || "Untitled"}</p>
+                        <p className="studio-mono truncate text-[12px] text-[var(--s-on-surface-variant)]">{item.filename}</p>
+                      </td>
+                      <td className="px-4 py-3 text-[13px] text-[var(--s-on-surface-variant)]">{item.category || "—"}</td>
+                      <td className="studio-mono px-4 py-3 text-[12px] tabular-nums text-[var(--s-on-surface)]">{item.keywords?.length ?? 0}</td>
+                      <td className="studio-mono px-4 py-3 text-[12px] tabular-nums text-[var(--s-on-surface-variant)]">{formatDate(item.createdAt)}</td>
+                      <td className="px-4 py-3 text-right">
+                        <span className="inline-flex items-center rounded-full border border-[color-mix(in_srgb,var(--primary)_30%,transparent)] bg-[color-mix(in_srgb,var(--primary)_15%,transparent)] px-2.5 py-0.5 text-[12px] font-medium tracking-[0.3px] text-[var(--primary)]">Saved</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
               </table>
             </div>
-            <div className="divide-y divide-foreground/[0.07] sm:hidden">{data.recentWork.slice(0, 5).map((item) => <article key={item._id} className="flex min-w-0 items-start gap-3 px-4 py-3.5"><span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"><Icon name="file-image" palette="orange" className="h-4 w-4" /></span><div className="min-w-0 flex-1"><p className="truncate text-xs font-bold">{item.title || item.filename}</p><p className="mt-1 truncate text-[10px] text-foreground/50">{item.filename}</p><div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-foreground/55"><span>{item.category || "Uncategorized"}</span><span>{item.keywords?.length ?? 0} keywords</span><span className="inline-flex items-center gap-1"><CalendarDays className="h-3 w-3" />{formatDate(item.createdAt)}</span></div></div></article>)}</div>
-            <div className="border-t border-foreground/[0.07] px-4 py-3 text-center sm:px-5"><Link href="/dashboard/downloads" className="text-xs font-bold text-primary hover:underline">View all history & downloads</Link></div>
-          </>
-        )}
-      </section>
+          )}
+        </section>
+      </div>
+
+      <div className="px-5 pb-6 lg:contents">
+        <StudioInspector
+          chip="Overview"
+          footer={<Link href="/dashboard/generator" className="studio-btn-primary w-full">New Batch</Link>}
+        >
+          <InspectorSection title="Studio Balance" aside={planLabel}>
+            <div className="studio-well space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="studio-hud-label">Monthly Credits</span>
+                <span className="studio-mono text-[12px] tabular-nums text-[var(--s-on-surface)]">{creditText}{data.creditsTotal ? ` / ${data.creditsTotal.toLocaleString()}` : ""}</span>
+              </div>
+              <div className="studio-meter"><span style={{ width: `${meter}%` }} /></div>
+            </div>
+          </InspectorSection>
+          <InspectorSection title="Quick Launch">
+            <div className="space-y-2">
+              {quickLaunch.map((item) => (
+                <Link key={item.href} href={item.href} className="studio-row-btn">
+                  <span>{item.label}</span>
+                  <span className="studio-mono text-[var(--s-on-surface-variant)]">→</span>
+                </Link>
+              ))}
+            </div>
+          </InspectorSection>
+          <InspectorSection title="Recent CSV Exports">
+            {data.exportsList.length === 0 ? (
+              <p className="studio-hud-label">{loading ? "Loading…" : "No exports yet."}</p>
+            ) : (
+              <div className="space-y-2.5">
+                {data.exportsList.map((item) => (
+                  <div key={item.id} className="studio-well !p-2.5 space-y-1">
+                    <p className="studio-mono truncate text-[12px] text-[var(--s-on-surface)]">{item.fileName}</p>
+                    <p className="studio-hud-label tabular-nums">{item.itemCount} assets · {timeAgo(item.date)}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </InspectorSection>
+        </StudioInspector>
+      </div>
     </div>
   );
 }
