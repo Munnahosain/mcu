@@ -33,7 +33,7 @@ const studios = [
   { label: "Photo Studio", detail: "Prepare and edit product images", href: "/dashboard/photo-studio", icon: "image", palette: "blue" },
   { label: "Prompt Extractor", detail: "Turn references into useful prompts", href: "/dashboard/prompts", icon: "wand-sparkles", palette: "yellow" },
   { label: "Background Remover", detail: "Create clean transparent cutouts", href: "/dashboard/bg-remover", icon: "eraser", palette: "red" },
-  { label: "Mata Pattern Studio", detail: "Build seamless textile patterns", href: "/dashboard/vector-editor", icon: "grid2-x2", palette: "teal" },
+  { label: "Mata Pattern Studio", detail: "Build seamless textile patterns", href: "/dashboard/vector-editor", icon: "grid3-x3", palette: "teal" },
   { label: "3D Icon Studio", detail: "Create dimensional icon artwork", href: "/dashboard/3d-icon-studio", icon: "box", palette: "orange" },
   { label: "SVG Motion", detail: "Animate vector artwork", href: "/dashboard/svg-motion", icon: "film", palette: "pink" },
   { label: "Bento & Grid", detail: "Compose layouts and grid assets", href: "/dashboard/bento", icon: "layers3", palette: "blue" },

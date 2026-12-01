@@ -37,11 +37,9 @@ jobs:
         run: npm run icon:windows
 
       - name: Prepare the Windows runtime
-        run: node node_modules/electron/install.js
-
-      - name: Select 7-Zip architecture
-        working-directory: node_modules/electron-winstaller
-        run: node script/select-7z-arch.js
+        run: |
+          node node_modules/electron/install.js
+          node node_modules/electron-winstaller/script/select-7z-arch.js
 
       - name: Build and publish installer
         run: npx electron-builder --win nsis --publish always

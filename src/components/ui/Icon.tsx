@@ -50,7 +50,11 @@ export default function Icon({
   strokeMiterlimit: _strokeMiterlimit,
   ...props
 }: IconProps) {
-  const shapes = ICON_PATHS[name];
+  // Fall back to a neutral glyph so one unknown name can never crash a whole page.
+  const shapes = ICON_PATHS[name] ?? ICON_PATHS.grid;
+  if (process.env.NODE_ENV !== "production" && !ICON_PATHS[name]) {
+    console.warn(`[Icon] Unknown icon name "${String(name)}"`);
+  }
   const palette = getPalette(name, paletteOverride);
   const safeClassName = (className ?? "")
     .split(/\s+/)
@@ -66,6 +70,7 @@ export default function Icon({
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
+      data-icon=""
       viewBox="0 0 24 24"
       width={size}
       height={size}
@@ -74,8 +79,8 @@ export default function Icon({
       style={safeStyle}
       {...props}
     >
-      {shapes.detail.map((d, index) => <path key={`detail-${index}`} d={d} transform="scale(0.09375)" fill={`var(--c-${palette}-2)`} />)}
-      {shapes.body.map((d, index) => <path key={`body-${index}`} d={d} transform="scale(0.09375)" fill={`var(--c-${palette})`} />)}
+      {shapes.detail.map((d, index) => <path key={`detail-${index}`} d={d} transform="scale(0.09375)" fill={`var(--c-${palette}-2)`} data-tone="detail" />)}
+      {shapes.body.map((d, index) => <path key={`body-${index}`} d={d} transform="scale(0.09375)" fill={`var(--c-${palette})`} data-tone="body" />)}
     </svg>
   );
 }
