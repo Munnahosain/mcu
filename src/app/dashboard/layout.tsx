@@ -300,7 +300,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <nav className="dashboard-rail-links mt-4 flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto px-2 pb-2" aria-label="Workspace tools">
             {navLinks.map((link) => {
               const active = isDashboardNavActive(pathname, link.href);
-              return <Link key={link.href} href={link.href} scroll={false} onMouseEnter={() => router.prefetch(link.href)} aria-current={active ? "page" : undefined} aria-label={link.name} title={link.name} className={`dashboard-rail-link group relative flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] transition-all duration-200 ${active ? "is-active" : ""}`} style={{ "--rail-color": link.color } as React.CSSProperties}>
+              return <Link key={link.href} href={link.href} scroll={false} onMouseEnter={() => router.prefetch(link.href)} aria-current={active ? "page" : undefined} aria-label={link.name} title={link.name} className={`dashboard-rail-link group relative flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] transition-all duration-200 ${active ? "is-active" : ""}`} style={{ "--rail-color": `var(--c-${link.color})` } as React.CSSProperties}>
                 {active ? <motion.span layoutId="dashboard-rail-active" className="absolute inset-0 rounded-[15px]" transition={{ duration: .24, ease: [0.22, 1, .36, 1] }} /> : null}
                 <Icon name={link.icon} palette={link.color} className="h-[19px] w-[19px] transition-transform duration-200 group-hover:scale-110" />
                 <span className="dashboard-rail-tooltip">{link.name}</span>
@@ -308,7 +308,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             })}
           </nav>
           <div className="dashboard-rail-bottom flex w-full flex-col items-center gap-1 border-t px-2 py-3">
-            <Link href="/dashboard/settings" aria-label="Settings" title="Settings" className={`dashboard-rail-link group flex h-11 w-11 items-center justify-center rounded-[15px] ${isDashboardNavActive(pathname, "/dashboard/settings") ? "is-active" : ""}`} style={{ "--rail-color": "#c084fc" } as React.CSSProperties}><Icon name="settings" palette="purple" className="h-[19px] w-[19px]" /><span className="dashboard-rail-tooltip">Settings</span></Link>
+            <Link href="/dashboard/settings" aria-label="Settings" title="Settings" className={`dashboard-rail-link group flex h-11 w-11 items-center justify-center rounded-[15px] ${isDashboardNavActive(pathname, "/dashboard/settings") ? "is-active" : ""}`} style={{ "--rail-color": "var(--c-purple)" } as React.CSSProperties}><Icon name="settings" palette="purple" className="h-[19px] w-[19px]" /><span className="dashboard-rail-tooltip">Settings</span></Link>
           </div>
           </motion.div>
         </aside>
@@ -626,12 +626,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     aria-current={isActive ? "page" : undefined}
                     aria-label={link.name}
                     title={link.name}
-                    className={`relative flex h-11 w-11 items-center justify-center rounded-full transition-colors duration-200 ${isActive ? "text-[#063b2c]" : "text-foreground/55 hover:text-foreground"}`}
+                    className={`relative flex h-11 w-11 items-center justify-center rounded-full transition-colors duration-200 ${isActive ? "text-primary" : "text-foreground/55 hover:text-foreground"}`}
                   >
                     {isActive && (
                       <motion.span
                         layoutId="dashboard-nav-active-pill-mobile"
-                        className="absolute inset-0 rounded-full bg-primary shadow-[0_4px_14px_rgba(22,199,132,0.3)]"
+                        className="absolute inset-0 rounded-full bg-primary/15 ring-1 ring-primary/35"
                         transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                         aria-hidden="true"
                       />

@@ -7737,22 +7737,24 @@ html[data-theme-palette="rose"] { --brand-mint: #db2777; --brand-mint-bright: #f
 html.dark[data-theme-palette="rose"] { --primary: #f472b6; --primary-hover: #f9a8d4; --secondary: #f0b6d1; --hover-bg: rgba(244,114,182,.09); --hover-bg-strong: rgba(244,114,182,.16); }
 html.light[data-theme-palette="rose"] { --primary: #be185d; --primary-hover: #9d174d; --secondary: #725562; --hover-bg: rgba(219,39,119,.08); --hover-bg-strong: rgba(219,39,119,.14); }
 
-/* Two-tone icon palette: the same bright pairs remain legible in either theme. */
-:root {
-  --c-orange:#FF7A1A; --c-orange-2:#FFC24D;
-  --c-blue:#2F80FF; --c-blue-2:#8CC4FF;
-  --c-pink:#FF4F8B; --c-pink-2:#FFA3C4;
-  --c-purple:#7B4DFF; --c-purple-2:#BBA2FF;
-  --c-teal:#14B8A6; --c-teal-2:#7FE3D6;
-  --c-yellow:#FFB800; --c-yellow-2:#FFE066;
-  --c-green:#22B34C; --c-green-2:#8BE3A0;
-  --c-red:#F0483E; --c-red-2:#FF9A92;
+/* Two-tone icon palette. Light theme uses deeper tones so every icon body keeps
+   at least 3:1 contrast on the light background; dark theme keeps the bright pairs. */
+:root,
+html.light {
+  --c-orange:#D9600A; --c-orange-2:#FFB066;
+  --c-blue:#1F66E0; --c-blue-2:#7FB3FF;
+  --c-pink:#D92E6E; --c-pink-2:#FF8FB6;
+  --c-purple:#6A3AF0; --c-purple-2:#A98CFF;
+  --c-teal:#0D8C7E; --c-teal-2:#5FD3C4;
+  --c-yellow:#B37F00; --c-yellow-2:#F5C531;
+  --c-green:#178A39; --c-green-2:#6FD488;
+  --c-red:#D2332A; --c-red-2:#FF8A80;
 }
 html.dark {
   --c-orange:#FF7A1A; --c-orange-2:#FFC24D;
   --c-blue:#2F80FF; --c-blue-2:#8CC4FF;
   --c-pink:#FF4F8B; --c-pink-2:#FFA3C4;
-  --c-purple:#7B4DFF; --c-purple-2:#BBA2FF;
+  --c-purple:#9D7BFF; --c-purple-2:#C9B6FF;
   --c-teal:#14B8A6; --c-teal-2:#7FE3D6;
   --c-yellow:#FFB800; --c-yellow-2:#FFE066;
   --c-green:#22B34C; --c-green-2:#8BE3A0;
@@ -7845,3 +7847,8 @@ html.light[data-theme-palette-light="rose"] { --brand-mint:#db2777; --brand-mint
     transition: none !important;
   }
 }
+
+/* Two-tone icons sitting on a solid accent fill (primary buttons) would blend into it,
+   so they switch to a single tone that follows the element's text color. */
+.bg-primary > svg[data-icon] [data-tone="body"] { fill: currentColor; }
+.bg-primary > svg[data-icon] [data-tone="detail"] { fill: currentColor; fill-opacity: .22; }

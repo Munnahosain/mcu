@@ -178,7 +178,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <nav className="admin-rail-links mt-4 flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto px-2 pb-2" aria-label="Admin navigation">
             {navigation.map((item) => {
               const active = pathname === item.href || (item.href !== '/meraj4781' && pathname?.startsWith(`${item.href}/`) === true);
-              return <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined} aria-label={item.label} title={item.label} className={`admin-rail-link group relative flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] transition-all duration-200 ${active ? 'is-active' : ''}`} style={{ '--rail-color': item.color } as React.CSSProperties}>
+              return <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined} aria-label={item.label} title={item.label} className={`admin-rail-link group relative flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] transition-all duration-200 ${active ? 'is-active' : ''}`} style={{ '--rail-color': `var(--c-${item.color})` } as React.CSSProperties}>
                 {active ? <span className="admin-rail-active absolute inset-0 rounded-[15px]" aria-hidden="true" /> : null}
                 <Icon name={item.icon} palette={item.color} className="relative z-10 h-[19px] w-[19px] transition-transform duration-200 group-hover:scale-110" />
                 <span className="admin-rail-tooltip">{item.label}</span>
