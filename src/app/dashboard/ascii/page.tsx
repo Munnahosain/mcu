@@ -605,6 +605,7 @@ export default function RetroRasterStudioPage() {
     else showToast("Drop an image file to import it", "error");
   };
 
+  const imageReady = Boolean(image) && !isProcessing && imageSize.width > 0;
   const asciiGenerationKey = JSON.stringify([image, asciiOptions]);
   const asciiReady = Boolean(image) && !isGeneratingAscii && coloredIRows.length > 0 && generatedAsciiKey === asciiGenerationKey;
   const asciiColors = getAsciiRenderColors(asciiOptions, isLightTheme);
@@ -649,7 +650,7 @@ export default function RetroRasterStudioPage() {
           </div>
         }
         exportOptions={[{ label: "Download PNG", onClick: downloadCurrent }]}
-        exportDisabled={!image || (activeStudioMode === "ascii" && !asciiReady)}
+        exportDisabled={!imageReady || (activeStudioMode === "ascii" && !asciiReady)}
         hudLeft={
           <>
             <span className="text-[12px] font-semibold text-[var(--s-on-surface-variant)]">Raster Output</span>
@@ -1198,21 +1199,21 @@ export default function RetroRasterStudioPage() {
 
                       <button
                         onClick={handleDownloadHalftonePNG}
-                        disabled={!image}
+                        disabled={!imageReady}
                         className="w-full py-2.5 bg-[#16c784] hover:bg-[#27e39a] disabled:opacity-40 text-[#07080b] font-black text-xs rounded-xl shadow-md transition"
                       >
                         Download PNG
                       </button>
                       <button
                         onClick={handleDownloadHalftoneSVG}
-                        disabled={!image}
+                        disabled={!imageReady}
                         className="w-full py-2 bg-[#20242a] hover:bg-[#30363e] disabled:opacity-40 text-gray-300 border border-[#30363e] text-xs font-semibold rounded-xl transition"
                       >
                         Download SVG (Vector)
                       </button>
                       <button
                         onClick={handleCopyHalftoneToClipboard}
-                        disabled={!image}
+                        disabled={!imageReady}
                         className="w-full py-2 bg-[#20242a] hover:bg-[#30363e] disabled:opacity-40 text-gray-300 border border-[#30363e] text-xs font-semibold rounded-xl transition"
                       >
                         Copy to Clipboard
@@ -1603,21 +1604,21 @@ export default function RetroRasterStudioPage() {
 
                       <button
                         onClick={handleDownloadDitherPNG}
-                        disabled={!image}
+                        disabled={!imageReady}
                         className="w-full py-2.5 bg-[#16c784] hover:bg-[#27e39a] disabled:opacity-40 text-[#07080b] font-black text-xs rounded-xl shadow-md transition"
                       >
                         Download PNG
                       </button>
                       <button
                         onClick={handleDownloadDitherSVG}
-                        disabled={!image}
+                        disabled={!imageReady}
                         className="w-full py-2 bg-[#20242a] hover:bg-[#30363e] disabled:opacity-40 text-gray-300 border border-[#30363e] text-xs font-semibold rounded-xl transition"
                       >
                         Download SVG (Vector)
                       </button>
                       <button
                         onClick={handleCopyDitherToClipboard}
-                        disabled={!image}
+                        disabled={!imageReady}
                         className="w-full py-2 bg-[#20242a] hover:bg-[#30363e] disabled:opacity-40 text-gray-300 border border-[#30363e] text-xs font-semibold rounded-xl transition"
                       >
                         Copy to Clipboard
