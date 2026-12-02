@@ -70,7 +70,7 @@ const getSliderProgress = (value: number, min: number, max: number) =>
   `${((value - min) / (max - min)) * 100}%`;
 
 function getAsciiRenderColors(options: Pick<ASCIIOptions, "backgroundColor" | "textColor">) {
-  const isLight = document.documentElement.classList.contains("light");
+  const isLight = typeof document !== "undefined" && document.documentElement.classList.contains("light");
   return {
     background:
       options.backgroundColor === "transparent"
