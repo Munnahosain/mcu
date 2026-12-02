@@ -2,9 +2,9 @@
 
 import NextImage from "next/image";
 import { useState, useRef, useEffect } from "react";
-import { Upload, Image as ImageIcon, Download, Trash2, Eraser, X, CheckCircle2, Cpu, Cloud, HardDrive, ShieldCheck, ArrowRight, RefreshCw } from "@/components/ui/icon-compat";
+import { RefreshCw } from "@/components/ui/icon-compat";
 import { motion, AnimatePresence } from "framer-motion";
-import Icon from "@/components/ui/Icon";
+import StudioWorkspace from "@/components/studio/StudioWorkspace";
 
 import { ensureAccessToken } from "@/lib/auth";
 import { usePersistentState } from "@/lib/usePersistentState";
@@ -170,224 +170,138 @@ export default function BackgroundRemoverPage() {
     doneImages.forEach(downloadImage);
   };
 
+  const doneCount = images.filter((i) => i.status === "done").length;
+  const pendingCount = images.filter((i) => i.status === "pending" || i.status === "error").length;
+  const canProcess = !isProcessing && !(processingMode === "offline" && !offlineModelReady) && pendingCount > 0;
+
   return (
-    <div className="w-full max-w-7xl mx-auto pb-20 pt-2 px-1 sm:px-2">
-      {/* Header */}
-      <div className="flex items-center gap-4 mb-8">
-        <span className="inline-flex flex-none items-center justify-center h-12 w-12 shrink-0 rounded-2xl"><Icon name="eraser" palette="red" className="h-6 w-6" /></span>
-        <div>
-          <h1 className="text-2xl font-bold text-primary tracking-tight">Background Remover</h1>
+    <StudioWorkspace
+      badge={<span className="studio-chip">{images.length} {images.length === 1 ? "image" : "images"}</span>}
+      centerActions={
+        <>
+          <button type="button" className="studio-hbtn" onClick={processImages} disabled={!canProcess}>
+            {isProcessing ? "Processing..." : "Remove BG"}
+          </button>
+          <button type="button" className="studio-hbtn" onClick={() => setImages([])} disabled={isProcessing || images.length === 0}>
+            Clear All
+          </button>
+        </>
+      }
+      exportOptions={[{ label: "Download All", onClick: downloadAll }]}
+      exportDisabled={doneCount === 0}
+      hudLeft={
+        <>
+          <span className="text-[12px] font-semibold text-[var(--s-on-surface-variant)]">Image Queue</span>
+          <span className="studio-chip studio-mono">{images.length} Images · {doneCount} Done · {pendingCount} Pending</span>
+          <span className="studio-mono hidden text-[12px] text-[var(--primary)] sm:inline">{processingMode === "online" ? "Online · Cloud Engine" : "Offline · Local Engine"}</span>
+        </>
+      }
+      inspectorChip="BG Remover"
+      inspector={
+        <div className="studio-legacy">
+          <section className="space-y-3">
+            <span className="studio-section-title block">Processing Engine</span>
+            <p className="text-[11px] text-[var(--s-on-surface-variant)]">Choose cloud processing or run a downloaded model on this device.</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" className="studio-row-btn" data-active={processingMode === "online"} onClick={() => setProcessingMode("online")}>Online (Cloud)</button>
+              <button type="button" className="studio-row-btn" data-active={processingMode === "offline"} onClick={() => setProcessingMode("offline")} disabled={!offlineModelReady} title={!offlineModelReady ? "Download the model first" : undefined}>Offline (Local)</button>
+            </div>
+          </section>
+          <section className="space-y-3">
+            <span className="studio-section-title block">BiRefNet Lite · local inference</span>
+            <p className="text-[11px] text-[var(--s-on-surface-variant)]">About 115 MB with WebGPU, or about 224 MB on CPU. Download once; later inference runs locally with no per-image API call or credits. Images stay on this device in offline mode. Online mode keeps using the configured API.</p>
+            {offlineModelReady ? (
+              <div className="space-y-2">
+                <p className="text-[11px] font-semibold text-[var(--primary)]">Downloaded{offlineModelBytes ? ` · ${formatModelBytes(offlineModelBytes)}` : ""}</p>
+                <button type="button" className="studio-row-btn" onClick={removeDownloadedModel} disabled={isProcessing}>Remove model</button>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <button type="button" className="studio-row-btn" onClick={downloadOfflineModel} disabled={isDownloadingModel || !supportsOfflineBgModel()}>{isDownloadingModel ? "Downloading…" : "Download Model"}</button>
+                {offlineModelBytes > 0 && <button type="button" className="studio-row-btn" onClick={removeDownloadedModel} disabled={isDownloadingModel}>Delete partial ({formatModelBytes(offlineModelBytes)})</button>}
+              </div>
+            )}
+            {isDownloadingModel && (
+              <div>
+                <div className="mb-1 flex justify-between text-[10px] text-[var(--s-on-surface-variant)]"><span>{modelProgressLabel || "Downloading model and preparing local engine…"}</span><span>{modelDownloadProgress}%</span></div>
+                <div className="studio-meter"><span style={{ width: `${modelDownloadProgress}%` }} /></div>
+              </div>
+            )}
+            {modelError && <p role="alert" className="text-xs text-red-500">{modelError}</p>}
+            {!offlineModelReady && <p className="text-[10px] text-[var(--s-on-surface-variant)]">First download requires internet. Model weights are MIT-licensed; <a href="/THIRD_PARTY_NOTICES.md" target="_blank" rel="noreferrer" className="underline">review the commercial licensing note</a> before launching the offline model to customers.</p>}
+          </section>
+          <section className="space-y-2">
+            <span className="studio-section-title block">Output Settings</span>
+            <div className="studio-well space-y-1.5 p-3 text-[12px]">
+              <div className="flex justify-between"><span className="text-[var(--s-on-surface-variant)]">Session Limit</span><span className="studio-mono">{images.length} / 500</span></div>
+              <div className="flex justify-between"><span className="text-[var(--s-on-surface-variant)]">Cutouts Ready</span><span className="studio-mono text-[var(--primary)]">{doneCount} Files</span></div>
+            </div>
+          </section>
         </div>
-      </div>
-
-      <div className="space-y-6">
-        <section className="rounded-2xl border border-primary/20 bg-primary/[0.025] p-4 md:p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div><h2 className="text-sm font-bold text-primary">Processing engine</h2><p className="mt-1 text-xs text-primary/65">Choose cloud processing or run a downloaded model on this device.</p></div>
-            <div className="flex gap-2">
-              <button type="button" onClick={() => setProcessingMode("online")} className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold ${processingMode === "online" ? "border-primary bg-primary text-background" : "border-primary/20 text-primary"}`}><Cloud className="h-4 w-4"/>Online</button>
-              <button type="button" onClick={() => setProcessingMode("offline")} disabled={!offlineModelReady} title={!offlineModelReady ? "Download the model first" : undefined} className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold disabled:opacity-40 ${processingMode === "offline" ? "border-primary bg-primary text-background" : "border-primary/20 text-primary"}`}><Cpu className="h-4 w-4"/>Offline</button>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/15 bg-background/60 p-3">
-            <div className="flex items-start gap-3"><div className="rounded-lg bg-primary/10 p-2 text-primary"><HardDrive className="h-4 w-4"/></div><div><p className="text-xs font-bold text-primary">BiRefNet Lite · local inference</p><p className="mt-1 text-[10px] text-primary/60">About 115 MB with WebGPU, or about 224 MB on CPU. Download once; later inference runs locally with no per-image API call or credits.</p><p className="mt-1 text-[10px] text-primary/60"><ShieldCheck className="mr-1 inline h-3 w-3"/>Images stay on this device in offline mode. Online mode keeps using the configured API.</p></div></div>
-            <div className="flex items-center gap-2">
-              {offlineModelReady ? <><span className="text-[10px] font-bold text-primary">Downloaded{offlineModelBytes ? ` · ${formatModelBytes(offlineModelBytes)}` : ""}</span><button type="button" onClick={removeDownloadedModel} disabled={isProcessing} className="rounded-lg border border-primary/25 px-3 py-2 text-[10px] font-bold text-primary disabled:opacity-50">Remove model</button></> : <><button type="button" onClick={downloadOfflineModel} disabled={isDownloadingModel || !supportsOfflineBgModel()} className="rounded-lg bg-primary px-3 py-2 text-[10px] font-bold text-background disabled:opacity-50">{isDownloadingModel ? "Downloading…" : "Download model"}</button>{offlineModelBytes > 0 && <button type="button" onClick={removeDownloadedModel} disabled={isDownloadingModel} className="rounded-lg border border-primary/25 px-3 py-2 text-[10px] font-bold text-primary">Delete partial ({formatModelBytes(offlineModelBytes)})</button>}</>}
-            </div>
-          </div>
-          {isDownloadingModel && <div><div className="mb-1 flex justify-between text-[10px] text-primary/70"><span>{modelProgressLabel || "Downloading model and preparing local engine…"}</span><span>{modelDownloadProgress}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-primary/10"><div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${modelDownloadProgress}%` }}/></div></div>}
-          {modelError && <p role="alert" className="text-xs text-red-500">{modelError}</p>}
-          {!offlineModelReady && <p className="text-[10px] text-primary/55">First download requires internet. The app page itself still needs internet to open and sign in. Model weights are MIT-licensed; <a href="/THIRD_PARTY_NOTICES.md" target="_blank" rel="noreferrer" className="underline">review the commercial licensing note</a> before launching the offline model to customers.</p>}
-        </section>
-        {/* Upload Card */}
-        <div className="border border-primary/20 rounded-3xl p-6 md:p-8 bg-background">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="p-2 border border-primary/20 bg-primary/5 rounded-lg text-primary">
-              <Upload className="w-4 h-4" strokeWidth={2.5} />
-            </div>
-            <h2 className="font-bold text-sm text-primary uppercase tracking-widest">Upload Images</h2>
-          </div>
-
+      }
+      canvas={
+        <div className="min-h-[calc(100dvh-170px)] w-full max-w-[1100px] space-y-4 max-lg:min-h-0">
           <div
-            className={`border-2 border-dashed rounded-3xl py-16 px-6 flex flex-col items-center justify-center text-center transition-colors cursor-pointer group ${
-              isDragging
-                ? "border-primary bg-primary/5"
-                : "border-primary/20 hover:border-primary/40 hover:bg-primary/5 bg-background"
-            }`}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setIsDragging(true);
-            }}
+            className={`flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-[10px] border border-dashed px-4 py-3 transition-colors ${isDragging ? "border-[var(--primary)] bg-[var(--s-surface-high)]" : "border-[var(--s-outline-variant)] bg-[var(--s-surface-low)]"}`}
+            onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
             onDragLeave={() => setIsDragging(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setIsDragging(false);
-              handleFiles(e.dataTransfer.files);
-            }}
+            onDrop={(e) => { e.preventDefault(); setIsDragging(false); handleFiles(e.dataTransfer.files); }}
             onClick={() => fileInputRef.current?.click()}
           >
-            <input
-              ref={fileInputRef}
-              type="file"
-              className="hidden"
-              multiple
-              accept="image/*"
-              onChange={(e) => { handleFiles(e.target.files); e.target.value = ''; }}
-            />
-            
-            <div className="w-16 h-16 bg-primary/5 rounded-2xl shadow-sm border border-primary/10 flex items-center justify-center mb-6 group-hover:-translate-y-1 transition-transform duration-300 text-primary">
-               <ImageIcon className="w-7 h-7 text-primary" />
+            <input ref={fileInputRef} type="file" className="hidden" multiple accept="image/*" onChange={(e) => { handleFiles(e.target.files); e.target.value = ""; }} />
+            <div>
+              <p className="text-[13px] font-medium text-[var(--s-on-surface)]">Drop images to remove background</p>
+              <p className="studio-mono text-[11px] text-[var(--s-on-surface-variant)]">PNG · WEBP · JPG · Up to 500 per session</p>
             </div>
-            <div className="flex flex-wrap justify-center gap-2 mb-5 text-[10px] font-bold text-primary">
-              <span className="px-3.5 py-1.5 border border-primary/25 bg-primary/5 rounded-full shadow-sm">PNG</span>
-              <span className="px-3.5 py-1.5 border border-primary/25 bg-primary/5 rounded-full shadow-sm">WEBP</span>
-              <span className="px-3.5 py-1.5 border border-primary/25 bg-primary/5 rounded-full shadow-sm">JPG</span>
-              <span className="px-3.5 py-1.5 border border-primary/25 bg-primary/5 rounded-full shadow-sm">JPEG</span>
-            </div>
-            <h3 className="font-bold text-[15px] text-primary mb-2">
-              Drag & drop images, or <span className="underline decoration-primary/30 underline-offset-4 cursor-pointer hover:text-primary transition-colors">browse</span>
-            </h3>
-            <p className="text-xs text-primary/60 font-medium">Up to 500 images per session — bulk background removal (free to use)</p>
+            <button type="button" className="studio-hbtn" onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click(); }}>Upload Images</button>
           </div>
-        </div>
 
-        {/* Action Bar (Only show if images exist) */}
-        {images.length > 0 && (
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 py-2 border-b border-primary/10 pb-4">
-            <span className="text-xs font-bold text-primary">
-              {images.length} {images.length === 1 ? "Image" : "Images"} Ready
-            </span>
-            <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
-              <button
-                onClick={() => setImages([])}
-                disabled={isProcessing}
-                className="px-4 py-2 bg-transparent border border-primary/30 rounded-xl text-xs font-bold text-primary hover:bg-primary/5 disabled:opacity-50 transition-all flex items-center gap-1.5"
-              >
-                <Trash2 className="w-3.5 h-3.5" /> Clear All
-              </button>
-              <button
-                onClick={processImages}
-                disabled={isProcessing || (processingMode === "offline" && !offlineModelReady) || images.filter(i => i.status === 'pending' || i.status === 'error').length === 0}
-                className="px-5 py-2 bg-primary text-background rounded-xl text-xs font-bold hover:bg-primary-hover disabled:opacity-40 transition-all flex items-center gap-1.5"
-              >
-                {isProcessing ? (
-                  <>
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    Processing...
-                  </>
-                ) : (
-                  <>
-                    <Eraser className="w-3.5 h-3.5" /> Remove BG
-                  </>
-                )}
-              </button>
-              {images.some((i) => i.status === "done") && (
-                <button
-                  onClick={downloadAll}
-                  className="px-4 py-2 bg-primary text-background rounded-xl text-xs font-bold hover:bg-primary-hover transition-all flex items-center gap-1.5"
-                >
-                  <Download className="w-3.5 h-3.5" /> Download All
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Results Area */}
-        <div className="border border-primary/20 rounded-3xl p-6 md:p-8 bg-background min-h-[400px]">
           {images.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center py-16">
-              <div className="w-16 h-16 border border-primary/20 bg-primary/5 rounded-2xl flex items-center justify-center mb-6 text-primary">
-                <Eraser className="w-8 h-8" />
-              </div>
-              <h3 className="font-bold text-lg text-primary mb-2">No images yet</h3>
-              <p className="text-primary/75 text-sm max-w-sm mb-10 leading-relaxed font-semibold">
-                Upload images above to remove backgrounds in bulk. Supports PNG, JPG, WEBP formats.
-              </p>
-              
-              {/* Stepper visual */}
-              <div className="flex items-center justify-center gap-4 text-primary/40 font-bold">
-                 <div className="flex flex-col items-center gap-2">
-                    <div className="w-12 h-12 border border-primary/20 bg-primary/5 rounded-xl flex items-center justify-center text-primary"><Upload className="w-5 h-5"/></div>
-                    <span className="text-[10px] uppercase tracking-wider">Upload</span>
-                 </div>
-                 <ArrowRight />
-                 <div className="flex flex-col items-center gap-2">
-                    <div className="w-12 h-12 border border-primary/20 bg-primary/5 rounded-xl flex items-center justify-center text-primary"><Eraser className="w-5 h-5"/></div>
-                    <span className="text-[10px] uppercase tracking-wider text-primary">Remove BG</span>
-                 </div>
-                 <ArrowRight />
-                 <div className="flex flex-col items-center gap-2">
-                    <div className="w-12 h-12 border border-primary/20 bg-primary/5 rounded-xl flex items-center justify-center text-primary"><Download className="w-5 h-5"/></div>
-                    <span className="text-[10px] uppercase tracking-wider">Download</span>
-                 </div>
-              </div>
-            </div>
+            <p className="py-16 text-center text-[13px] text-[var(--s-on-surface-variant)]">No images yet. Upload images above to remove backgrounds in bulk.</p>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <AnimatePresence>
                 {images.map((img) => (
                   <motion.div
                     layout
-                    initial={{ opacity: 0, scale: 0.9 }}
+                    initial={{ opacity: 0, scale: 0.95 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.9 }}
+                    exit={{ opacity: 0, scale: 0.95 }}
                     key={img.id}
-                    className="group relative bg-primary/5 rounded-2xl overflow-hidden border border-primary/15 aspect-square flex items-center justify-center"
+                    className="overflow-hidden rounded-[10px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-low)]"
                   >
-                    {/* Checkered pattern background using primary color */}
-                    <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMCIgaGVpZ2h0PSIyMCI+Cgo8cmVjdCB3aWR0aD0iMTAiIGhlaWdodD0iMTAiIGZpbGw9IiMwMEU1RkYiIGZpbGwtb3BhY2l0eT0iMC4xNSIvPgo8cmVjdCB4PSIxMCIgeT0iMTAiIHdpZHRoPSIxMCIgaGVpZ2h0PSIxMCIgZmlsbD0iIzAwRTVGRiIgZmlsbC1vcGFjaXR5PSIwLjE1Ii8+Cjwvc3ZnPg==')] opacity-0 transition-opacity duration-300 pointer-events-none group-hover:opacity-100 z-0"></div>
-
-                    {img.status === "processing" ? (
-                      <div className="absolute inset-0 bg-background/70 backdrop-blur-sm z-20 flex flex-col items-center justify-center gap-3">
-                        <RefreshCw className="w-6 h-6 animate-spin text-primary" />
-                        <span className="text-[10px] font-bold text-primary uppercase tracking-widest">Processing</span>
-                      </div>
-                    ) : img.status === "error" ? (
-                      <div className="absolute inset-0 bg-primary/5 backdrop-blur-sm z-20 flex flex-col items-center justify-center gap-2 p-4 text-center">
-                        <X className="w-8 h-8 text-primary" />
-                        <span className="text-[10px] font-bold text-primary capitalize">{img.error || "Failed"}</span>
-                      </div>
-                    ) : null}
-
-                    <div className="relative w-full h-full p-2 z-10 flex items-center justify-center transition-transform duration-300 group-hover:scale-110">
+                    <div className="relative aspect-square w-full bg-[repeating-conic-gradient(var(--s-surface-high)_0%_25%,transparent_0%_50%)] [background-size:20px_20px]">
+                      <span className="studio-chip studio-mono absolute left-2 top-2 z-10 !text-[10px] uppercase">{img.status === "done" ? "Done" : img.status === "processing" ? "Processing" : img.status === "error" ? "Error" : "Pending"}</span>
                       <NextImage
                         src={img.resultPreview || img.preview}
-                        alt="Background removal preview"
+                        alt={img.file.name}
                         fill
                         unoptimized
-                        className={`object-contain p-2 ${img.status === 'processing' ? 'opacity-50' : 'opacity-100'}`}
+                        className={`object-contain p-3 ${img.status === "processing" ? "opacity-50" : ""}`}
                       />
+                      {img.status === "processing" && (
+                        <div className="absolute inset-0 z-10 flex items-center justify-center"><RefreshCw className="h-6 w-6 animate-spin text-[var(--primary)]" /></div>
+                      )}
+                      {img.status === "error" && (
+                        <div className="absolute inset-x-0 bottom-0 z-10 bg-[var(--s-surface-low)]/90 p-2 text-center text-[11px] text-[var(--s-on-surface)]">{img.error || "Failed"}</div>
+                      )}
                     </div>
-
-                    {img.status === "done" && (
-                      <div className="absolute top-2 left-2 z-20 bg-background border border-primary/30 text-primary rounded-full p-1 shadow-md">
-                        <CheckCircle2 className="w-4 h-4" />
+                    <div className="flex items-center justify-between gap-2 p-3">
+                      <p className="min-w-0 truncate text-[12px] font-medium text-[var(--s-on-surface)]">{img.file.name}</p>
+                      <div className="flex shrink-0 gap-2">
+                        <button type="button" className="studio-hbtn" onClick={() => setImages((prev) => prev.filter((i) => i.id !== img.id))}>Remove</button>
+                        {img.status === "done" && img.resultPreview && (
+                          <button type="button" className="studio-hbtn" data-active="true" onClick={() => downloadImage(img)}>Save PNG</button>
+                        )}
                       </div>
-                    )}
-
-                    <button
-                      onClick={() => setImages((prev) => prev.filter((i) => i.id !== img.id))}
-                      className="absolute top-2 right-2 z-20 bg-background border border-primary/20 text-primary p-1.5 rounded-full shadow-md transition-colors opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-
-                    {img.status === "done" && img.resultPreview && (
-                      <button
-                        onClick={() => downloadImage(img)}
-                        className="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 bg-primary text-background px-4 py-1.5 rounded-full text-[10px] font-bold tracking-wider shadow-lg opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0 transition-all flex items-center gap-1.5"
-                      >
-                        <Download className="w-3.5 h-3.5" /> Save
-                      </button>
-                    )}
+                    </div>
                   </motion.div>
                 ))}
               </AnimatePresence>
             </div>
           )}
         </div>
-      </div>
-    </div>
+      }
+    />
   );
 }

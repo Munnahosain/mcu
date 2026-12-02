@@ -29,6 +29,7 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import Icon, { type IconName } from "@/components/ui/Icon";
 import { usePersistentState } from "@/lib/usePersistentState";
+import StudioWorkspace from "@/components/studio/StudioWorkspace";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
 import { GridConfig, GridType, BgMode, CompositionScores, LayoutGuideZone, ReferenceAnalysis } from "@/lib/grid/types";
 import { GRID_COLOR_PALETTES } from "@/lib/grid/presets";
@@ -603,96 +604,57 @@ export default function GridStudio() {
     : false;
 
   return (
-    <div className="min-h-full w-full text-foreground font-sans space-y-4 pb-12">
-      {/* 1. TOP HEADER BANNER */}
-      <header className="rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-3.5 shadow-xl backdrop-blur-md flex flex-wrap items-center justify-between gap-3">
-        {/* Left Brand info */}
-        <div className="flex items-center gap-3">
-          <Link
-            href="/dashboard/generator"
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--input-bg)] text-[var(--text-secondary)] hover:text-primary transition-all border border-[var(--card-border)]"
-            aria-label="Home"
-          >
-            <Home className="h-4 w-4" />
-          </Link>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-primary/70">
-                Composition Studio PRO
-              </span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-primary/10 text-primary border border-primary/25">
-                {config.seed}
-              </span>
-            </div>
-            <h1 className="text-lg font-black tracking-tight flex items-center gap-2">
-              AI Smart Grid <span className="text-primary font-bold">& Composition</span>
-            </h1>
-          </div>
-        </div>
-
-        <SegmentedToggle<"generate" | "analyze">
-          options={[
-            { id: "generate", label: "Grid Composer", icon: <Sparkles className="h-3.5 w-3.5" /> },
-            { id: "analyze", label: "AI Analyzer", icon: <Search className="h-3.5 w-3.5" /> },
-          ]}
-          value={mode}
-          onChange={(val) => setMode(val)}
-          size="sm"
-          className="w-auto min-w-[280px]"
-          ariaLabel="Grid studio mode"
-        />
-
-        {/* Action Buttons */}
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => handleGenerateNew()}
-            title="Generate Random Harmonized Grid"
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border border-primary/30 bg-primary/10 text-primary hover:bg-primary/20 transition-all"
-          >
-            <RefreshCw className="h-3.5 w-3.5" /> Next Seed
-          </button>
-          <button
-            onClick={() => setShowLayoutGuides((visible) => !visible)}
-            title={showLayoutGuides ? "Hide layout guides" : "Show layout guides"}
-            aria-pressed={showLayoutGuides}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-all ${
-              showLayoutGuides
-                ? "border-[#f5c451]/40 bg-[#f5c451]/10 text-[#f5c451]"
-                : "border-foreground/10 bg-foreground/5 text-foreground/70 hover:bg-foreground/10"
-            }`}
-          >
-            {showLayoutGuides ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-            Layout Guides
-          </button>
-          <button
-            onClick={() => setShowCodeModal(true)}
-            title="View & Copy CSS Grid Code"
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border border-foreground/10 bg-foreground/5 hover:bg-foreground/10 transition-colors text-foreground/80"
-          >
-            <Code className="h-3.5 w-3.5" /> CSS Code
-          </button>
-          <button
-            onClick={handleCopySvg}
-            title="Copy SVG to Clipboard"
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border border-foreground/10 bg-foreground/5 hover:bg-foreground/10 transition-colors text-foreground/80"
-          >
-            <Copy className="h-3.5 w-3.5" /> SVG
-          </button>
-          <button
-            onClick={handleExportSvg}
-            title="Download Vector SVG file"
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-primary text-background hover:bg-primary-hover transition-colors shadow-lg shadow-primary/20"
-          >
-            <Download className="h-3.5 w-3.5 stroke-[2.5]" /> Export
-          </button>
-        </div>
-      </header>
-
-      {/* 2. MAIN 2-COLUMN WORKSPACE: LEFT SETTINGS (ALL SETTINGS + SCORES + PRESETS) & RIGHT PREVIEW */}
-      <div className="grid gap-4 xl:grid-cols-[380px_minmax(0,1fr)] items-start">
-        
-        {/* LEFT SETTINGS SIDEBAR (Scores & Presets at Top + All controls) */}
-        <aside className="space-y-4 xl:max-h-[calc(100vh-8.5rem)] xl:overflow-y-auto xl:pr-2 custom-scrollbar">
+    <>
+      <StudioWorkspace
+        badge={<span className="studio-chip">{width} × {height} · {(width / height).toFixed(2)}:1</span>}
+        centerActions={
+          <>
+            <button type="button" className="studio-hbtn" data-active="true" onClick={() => handleGenerateNew()} title="Generate Random Harmonized Grid">Regenerate Seed</button>
+            <button type="button" className="studio-hbtn" aria-pressed={showLayoutGuides} data-active={showLayoutGuides} onClick={() => setShowLayoutGuides((visible) => !visible)}>Layout Guides</button>
+            <button type="button" className="studio-hbtn" onClick={() => setShowCodeModal(true)} title="View & Copy CSS Grid Code">Copy CSS Grid</button>
+            <button type="button" className="studio-hbtn" onClick={handleCopySvg} title="Copy SVG to Clipboard">Copy SVG</button>
+          </>
+        }
+        exportOptions={[
+          { label: "Export SVG", onClick: handleExportSvg },
+          { label: "Export PNG", onClick: handleExportPng },
+        ]}
+        canvasRef={canvasContainerRef}
+        canvasClassName={mode === "generate" ? "select-none cursor-crosshair" : ""}
+        canvasProps={mode === "generate" ? { onMouseDown: handleCanvasMouseDown, onMouseMove: handleCanvasMouseMove, onMouseUp: handleCanvasMouseUp, onMouseLeave: handleCanvasMouseUp } : undefined}
+        hudLeft={
+          <>
+            <span className="studio-hud-label">Composition</span>
+            <span className="studio-chip text-[var(--s-on-surface)]">{config.seed}</span>
+            <span className="studio-mono hidden text-[12px] tabular-nums text-[var(--primary)] sm:inline">Harmony {scores.overallScore}%</span>
+          </>
+        }
+        hudRight={
+          <>
+            <SegmentedToggle<"generate" | "analyze">
+              options={[
+                { id: "generate", label: "Generate" },
+                { id: "analyze", label: "Analyze" },
+              ]}
+              value={mode}
+              onChange={(val) => setMode(val)}
+              size="sm"
+              className="studio-hud-toggle"
+              ariaLabel="Grid studio mode"
+            />
+            {mode === "generate" ? (
+              <div className="flex items-center gap-1 rounded-[8px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] px-1">
+                <button type="button" onClick={() => setZoom((z) => Math.max(0.2, Number((z - 0.1).toFixed(2))))} className="studio-hbtn !border-0 !bg-transparent !px-1.5" aria-label="Zoom out">-</button>
+                <span className="studio-mono w-10 text-center text-[12px] tabular-nums text-[var(--s-on-surface)]">{Math.round(zoom * 100)}%</span>
+                <button type="button" onClick={() => setZoom((z) => Math.min(3.0, Number((z + 0.1).toFixed(2))))} className="studio-hbtn !border-0 !bg-transparent !px-1.5" aria-label="Zoom in">+</button>
+                <button type="button" onClick={() => setZoom(1.0)} className="studio-hbtn !border-0 !bg-transparent !px-1.5 !text-[var(--primary)]">Fit</button>
+              </div>
+            ) : null}
+          </>
+        }
+        inspectorChip="Smart Grid"
+        inspector={
+          <div className="studio-legacy">
           
           {/* 1. AI COMPOSITION SCORE & METRICS (TOP PRIORITY) */}
           <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-4 space-y-3 shadow-lg">
@@ -1127,77 +1089,12 @@ export default function GridStudio() {
               />
             </div>
           </div>
-        </aside>
 
-        {/* RIGHT MAIN PREVIEW PANEL: HUGE DISTRACTION-FREE CANVAS WORKSPACE */}
-        <main className="flex-1 min-w-0 space-y-3">
-          {mode === "generate" ? (
-            <div className="rounded-2xl border border-[var(--sidebar-border)] bg-[var(--sidebar-bg)] overflow-hidden shadow-2xl flex flex-col min-h-[calc(100vh-10rem)]">
-              {/* Canvas Action Bar */}
-              <div className="p-3 border-b border-foreground/10 bg-black/20 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-foreground/45">
-                    Live Canvas:
-                  </span>
-                  <span className="font-bold text-primary">
-                    {width} × {height} px
-                  </span>
-                  <span className="text-foreground/40">·</span>
-                  <span className="text-foreground/70 text-[11px] font-mono">
-                    Ratio: {(width / height).toFixed(2)}:1
-                  </span>
-                </div>
-
-                {/* Mouse Scroll Zoom & Focal Hint & Zoom Buttons */}
-                <div className="flex items-center gap-3">
-                  <span className="hidden md:inline text-[11px] text-primary/80 font-medium flex items-center gap-1.5 bg-primary/10 px-2.5 py-1 rounded-full border border-primary/20">
-                    <Icon name="mouse-pointer2" palette="blue" className="h-3.5 w-3.5" /> Mouse scroll to Zoom In / Out
-                  </span>
-
-                  <span className="hidden sm:inline text-[11px] text-foreground/50 italic flex items-center gap-1">
-                    <Move className="h-3 w-3" /> Click/drag canvas to move Focal Target
-                  </span>
-
-                  {/* Zoom controls */}
-                  <div className="flex items-center gap-1 bg-foreground/[0.05] p-1 rounded-xl border border-foreground/10">
-                    <button
-                      onClick={() => setZoom((z) => Math.max(0.2, Number((z - 0.1).toFixed(2))))}
-                      className="p-1 rounded-lg hover:bg-foreground/10 text-foreground/70"
-                      title="Zoom Out"
-                    >
-                      <ZoomOut className="h-3.5 w-3.5" />
-                    </button>
-                    <span className="px-1 text-[10px] font-mono font-bold text-foreground/80">
-                      {Math.round(zoom * 100)}%
-                    </span>
-                    <button
-                      onClick={() => setZoom((z) => Math.min(3.0, Number((z + 0.1).toFixed(2))))}
-                      className="p-1 rounded-lg hover:bg-foreground/10 text-foreground/70"
-                      title="Zoom In"
-                    >
-                      <ZoomIn className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      onClick={() => setZoom(1.0)}
-                      className="px-2 py-0.5 rounded text-[10px] font-bold text-primary hover:bg-primary/10"
-                    >
-                      Fit
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Large Live Canvas Viewport Container */}
-              <div
-                ref={canvasContainerRef}
-                className={`relative flex-1 min-h-[580px] flex items-center justify-center p-6 overflow-hidden select-none cursor-crosshair ${
-                  config.bgMode === "transparent" ? "bg-[radial-gradient(#ffffff15_1px,transparent_1px)] [background-size:16px_16px] bg-[#090b0e]" : "bg-[#070a0e]"
-                }`}
-                onMouseDown={handleCanvasMouseDown}
-                onMouseMove={handleCanvasMouseMove}
-                onMouseUp={handleCanvasMouseUp}
-                onMouseLeave={handleCanvasMouseUp}
-              >
+          </div>
+        }
+        canvas={
+          mode === "generate" ? (
+            <div className="flex flex-col items-center gap-3">
                 {/* Scaled Responsive Canvas Box */}
                 <div
                   ref={canvasFrameRef}
@@ -1234,51 +1131,19 @@ export default function GridStudio() {
                     </div>
                   )}
                 </div>
-              </div>
-
-              {/* Bottom Quick Tools Bar */}
-              <div className="p-3 border-t border-foreground/10 bg-black/30 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div className="flex items-center gap-3 text-[11px] text-foreground/60 font-mono">
-                  <span>Focal X: <b className="text-primary">{config.focalX}%</b></span>
-                  <span>Focal Y: <b className="text-primary">{config.focalY}%</b></span>
-                  <span>Margins: <b className="text-foreground/90">{config.margin}%</b></span>
-                  <span>Gutters: <b className="text-foreground/90">{config.gutter}px</b></span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={handleSaveGrid}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-primary/30 bg-primary/10 text-primary text-xs font-bold hover:bg-primary/20 transition-all"
-                  >
-                    <Save className="h-3.5 w-3.5" /> Save Preset
-                  </button>
-                  <label className="flex items-center gap-1.5 px-2 text-[11px] font-semibold text-foreground/65 cursor-pointer" title="Export PNG with a transparent background">
-                    <input
-                      type="checkbox"
-                      checked={transparentPng}
-                      onChange={(event) => setTransparentPng(event.target.checked)}
-                      className="accent-primary h-3.5 w-3.5 rounded cursor-pointer"
-                    />
-                    Transparent
-                  </label>
-                  <button
-                    onClick={handleExportPng}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-foreground/10 bg-foreground/5 hover:bg-foreground/10 text-xs font-bold transition-all text-foreground/80"
-                  >
-                    <Download className="h-3.5 w-3.5" /> PNG
-                  </button>
-                  <button
-                    onClick={handleExportSvg}
-                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-primary text-background hover:bg-primary-hover transition-colors shadow-lg shadow-primary/20"
-                  >
-                    <Download className="h-3.5 w-3.5 stroke-[2.5]" /> SVG
-                  </button>
-                </div>
+              <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 studio-mono text-[12px] text-[var(--s-on-surface-variant)]">
+                <span>Focal {config.focalX}% / {config.focalY}%</span>
+                <span>Margins {config.margin}%</span>
+                <span>Gutters {config.gutter}px</span>
+                <button type="button" onClick={handleSaveGrid} className="studio-hbtn">Save Preset</button>
+                <label className="flex cursor-pointer items-center gap-1.5" title="Export PNG with a transparent background">
+                  <input type="checkbox" checked={transparentPng} onChange={(event) => setTransparentPng(event.target.checked)} className="accent-[var(--primary)]" />
+                  Transparent PNG
+                </label>
               </div>
             </div>
           ) : (
-            /* ANALYZE REFERENCE VIEW */
-            <div className="rounded-2xl border border-[var(--sidebar-border)] bg-[var(--sidebar-bg)] p-5 space-y-4 shadow-2xl min-h-[calc(100vh-10rem)]">
+<div className="w-full max-w-5xl rounded-[12px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-low)] p-5 space-y-4">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -1371,9 +1236,9 @@ export default function GridStudio() {
                 </div>
               )}
             </div>
-          )}
-        </main>
-      </div>
+          )
+        }
+      />
 
       {/* 3. CSS & TAILWIND CODE MODAL */}
       <AnimatePresence>
@@ -1448,7 +1313,8 @@ export default function GridStudio() {
           <Sparkles className="h-4 w-4 text-primary" /> {toast}
         </div>
       )}
-    </div>
+
+    </>
   );
 }
 
