@@ -19,6 +19,9 @@ export interface ExportOption {
 
 function ExportMenu({ options, disabled, busy }: { options: ExportOption[]; disabled?: boolean; busy?: boolean }) {
   const [open, setOpen] = useState(false);
+  if (options.length === 1) {
+    return <button type="button" className="studio-btn-primary" disabled={disabled} onClick={() => void options[0].onClick()}>{busy ? "Exporting..." : options[0].label}</button>;
+  }
   return (
     <div className="relative">
       <button type="button" className="studio-btn-primary" disabled={disabled} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
@@ -60,6 +63,7 @@ export default function StudioWorkspace({
   canvasRef,
   canvasClassName = "",
   canvasStyle,
+  subbar,
 }: {
   active?: boolean;
   badge?: ReactNode;
@@ -75,6 +79,7 @@ export default function StudioWorkspace({
   canvasRef?: Ref<HTMLDivElement>;
   canvasClassName?: string;
   canvasStyle?: CSSProperties;
+  subbar?: ReactNode;
 }) {
   const contextActive = useContext(StudioActiveContext);
   const active = activeProp ?? contextActive;
@@ -100,6 +105,7 @@ export default function StudioWorkspace({
           </>
         }
       />
+      {subbar ? <div className="studio-subbar">{subbar}</div> : null}
       <div ref={canvasRef} className={`studio-canvas relative flex min-h-[360px] min-w-0 flex-1 overflow-auto overscroll-none ${canvasClassName}`} style={canvasStyle}>
         <div className="m-auto flex w-full justify-center p-6">{canvas}</div>
       </div>
