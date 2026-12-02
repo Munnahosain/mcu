@@ -69,8 +69,7 @@ const CHAR_SETS: Record<Exclude<CharSet, "custom">, string> = {
 const getSliderProgress = (value: number, min: number, max: number) =>
   `${((value - min) / (max - min)) * 100}%`;
 
-function getAsciiRenderColors(options: Pick<ASCIIOptions, "backgroundColor" | "textColor">) {
-  const isLight = typeof document !== "undefined" && document.documentElement.classList.contains("light");
+function getAsciiRenderColors(options: Pick<ASCIIOptions, "backgroundColor" | "textColor">, isLight: boolean) {
   return {
     background:
       options.backgroundColor === "transparent"
@@ -136,15 +135,25 @@ export default function RetroRasterStudioPage() {
     backgroundColor: "transparent",
   });
   const [settingsHydrated, setSettingsHydrated] = useState(false);
+  const [isLightTheme, setIsLightTheme] = useState(false);
   const [asciiArt, setAsciiArt] = useState<string>("");
   const [coloredIRows, setColoredIRows] = useState<{ char: string; color: string }[][]>([]);
   const [isGeneratingAscii, setIsGeneratingAscii] = useState(false);
+  const [generatedAsciiKey, setGeneratedAsciiKey] = useState("");
 
   // Refs
   const fileInputRef = useRef<HTMLInputElement>(null);
   const halftoneCanvasRef = useRef<HTMLCanvasElement>(null);
   const ditherCanvasRef = useRef<HTMLCanvasElement>(null);
   const sourceImgRef = useRef<HTMLImageElement | null>(null);
+
+  useEffect(() => {
+    const updateTheme = () => setIsLightTheme(document.documentElement.classList.contains("light"));
+    updateTheme();
+    const observer = new MutationObserver(updateTheme);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     try {
@@ -305,7 +314,9 @@ export default function RetroRasterStudioPage() {
     }
 
     let cancelled = false;
+    const generationKey = JSON.stringify([image, asciiOptions]);
     setIsGeneratingAscii(true);
+    setGeneratedAsciiKey("");
     setAsciiArt("");
     setColoredIRows([]);
     const img = new Image();
@@ -361,6 +372,7 @@ export default function RetroRasterStudioPage() {
         if (!cancelled) {
           setAsciiArt(rows.join("\n"));
           setColoredIRows(processedRows);
+          setGeneratedAsciiKey(generationKey);
           setIsGeneratingAscii(false);
         }
       } catch {
@@ -525,7 +537,7 @@ export default function RetroRasterStudioPage() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
 
-    const colors = getAsciiRenderColors(asciiOptions);
+    const colors = getAsciiRenderColors(asciiOptions, isLightTheme);
     const scale = exportScale;
     const charWidth = asciiOptions.fontSize * 0.6 * scale;
     const charHeight = asciiOptions.fontSize * asciiOptions.lineHeight * scale;
@@ -593,8 +605,9 @@ export default function RetroRasterStudioPage() {
     else showToast("Drop an image file to import it", "error");
   };
 
-  const asciiReady = Boolean(image) && !isGeneratingAscii && coloredIRows.length > 0;
-  const asciiColors = getAsciiRenderColors(asciiOptions);
+  const asciiGenerationKey = JSON.stringify([image, asciiOptions]);
+  const asciiReady = Boolean(image) && !isGeneratingAscii && coloredIRows.length > 0 && generatedAsciiKey === asciiGenerationKey;
+  const asciiColors = getAsciiRenderColors(asciiOptions, isLightTheme);
   const modeLabel = activeStudioMode === "halftone" ? "Halftone" : activeStudioMode === "dither" ? "Dither" : "ASCII";
   const downloadCurrent = () => {
     if (activeStudioMode === "halftone") return handleDownloadHalftonePNG();
