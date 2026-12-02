@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode, type Ref } from "react";
+import { createContext, useContext, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import {
   StudioHud,
   StudioInspector,
@@ -19,6 +19,9 @@ export interface ExportOption {
 
 function ExportMenu({ options, disabled, busy }: { options: ExportOption[]; disabled?: boolean; busy?: boolean }) {
   const [open, setOpen] = useState(false);
+  if (options.length === 1) {
+    return <button type="button" className="studio-btn-primary" disabled={disabled} onClick={() => void options[0].onClick()}>{busy ? "Exporting..." : options[0].label}</button>;
+  }
   return (
     <div className="relative">
       <button type="button" className="studio-btn-primary" disabled={disabled} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
@@ -59,6 +62,8 @@ export default function StudioWorkspace({
   canvas,
   canvasRef,
   canvasClassName = "",
+  canvasStyle,
+  subbar,
 }: {
   active?: boolean;
   badge?: ReactNode;
@@ -73,6 +78,8 @@ export default function StudioWorkspace({
   canvas: ReactNode;
   canvasRef?: Ref<HTMLDivElement>;
   canvasClassName?: string;
+  canvasStyle?: CSSProperties;
+  subbar?: ReactNode;
 }) {
   const contextActive = useContext(StudioActiveContext);
   const active = activeProp ?? contextActive;
@@ -98,7 +105,8 @@ export default function StudioWorkspace({
           </>
         }
       />
-      <div ref={canvasRef} className={`studio-canvas relative flex min-h-[360px] min-w-0 flex-1 overflow-auto overscroll-none ${canvasClassName}`}>
+      {subbar ? <div className="studio-subbar">{subbar}</div> : null}
+      <div ref={canvasRef} className={`studio-canvas relative flex min-h-[360px] min-w-0 flex-1 overflow-auto overscroll-none ${canvasClassName}`} style={canvasStyle}>
         <div className="m-auto flex w-full justify-center p-6">{canvas}</div>
       </div>
       {active ? <StudioInspector title="Properties" chip={inspectorChip}>{inspector}</StudioInspector> : null}
