@@ -88,7 +88,7 @@ const commandLinks = [
 const railLinks = navLinks;
 
 /** Pages that draw their own edge-to-edge canvas header inside the studio shell. */
-const FLUSH_ROUTES = new Set(["/dashboard/grid-generator", "/dashboard/trading", "/dashboard/typebox", "/dashboard/bento", "/dashboard", "/dashboard/generator", "/dashboard/settings", "/dashboard/bg-remover", "/dashboard/3d-icon-studio"]);
+const FLUSH_ROUTES = new Set(["/dashboard/grid-generator", "/dashboard/trading", "/dashboard/typebox", "/dashboard/bento", "/dashboard", "/dashboard/generator", "/dashboard/settings", "/dashboard/bg-remover", "/dashboard/3d-icon-studio", "/dashboard/ascii"]);
 
 function getRouteTitle(pathname: string | null): string {
   if (!pathname) return "Workspace";
@@ -268,7 +268,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const isSvgMotion = pathname?.startsWith('/dashboard/svg-motion');
   const isVectorEditor = pathname === '/dashboard/vector-editor';
-  const isRasterLab = pathname === '/dashboard/ascii';
   const isPhotoStudio = pathname === '/dashboard/photo-studio';
 
   const currentFeatureGate = getDashboardFeatureGate(pathname);
@@ -283,7 +282,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
 
   const isFlush = FLUSH_ROUTES.has(pathname || "");
-  const isCanvasRoute = isSvgMotion || isVectorEditor || isRasterLab || isPhotoStudio;
+  const isCanvasRoute = isSvgMotion || isVectorEditor || isPhotoStudio;
   const routeTitle = getRouteTitle(pathname);
   const showInspector = hasInspector && !isCanvasRoute && inspectorOpen;
 

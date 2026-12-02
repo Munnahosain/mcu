@@ -14,9 +14,6 @@ import {
   ChevronUp,
   Palette,
   FileText,
-  ZoomOut,
-  ZoomIn,
-  Maximize2,
   Image as ImageIcon,
   Sparkles,
   Sliders,
@@ -25,12 +22,12 @@ import {
   Cpu,
   Download,
   Check,
-  Binary,
 } from "@/components/ui/icon-compat";
 import { motion, AnimatePresence } from "framer-motion";
 import { consumeFeatureCredit } from "@/lib/feature-credits";
 import { usePersistentState } from "@/lib/usePersistentState";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import StudioWorkspace from "@/components/studio/StudioWorkspace";
 import {
   HalftoneOptions,
   DEFAULT_HALFTONE_OPTIONS,
@@ -566,8 +563,16 @@ export default function RetroRasterStudioPage() {
     else showToast("Drop an image file to import it", "error");
   };
 
+  const modeLabel = activeStudioMode === "halftone" ? "Halftone" : activeStudioMode === "dither" ? "Dither" : "ASCII";
+  const downloadCurrent = () => {
+    if (activeStudioMode === "halftone") return handleDownloadHalftonePNG();
+    if (activeStudioMode === "dither") return handleDownloadDitherPNG();
+    return handleDownloadAsciiPNG();
+  };
+
   return (
-    <div className="retro-raster-studio flex flex-col h-auto min-h-0 lg:h-full w-full min-w-0 bg-[#07080b] text-[#f1f5f9] overflow-x-hidden lg:overflow-hidden">
+    <>
+      <div className="retro-raster-studio !bg-transparent">
       {/* Toast Notification */}
       <AnimatePresence>
         {toast && (
@@ -586,100 +591,48 @@ export default function RetroRasterStudioPage() {
           </motion.div>
         )}
       </AnimatePresence>
-
-      {/* Top 3-Way Mode Switcher Header */}
-      <div className="h-16 px-4 sm:px-6 border-b border-[#252a31] bg-[#17191e]/90 backdrop-blur-xl flex flex-wrap items-center justify-between gap-3 shrink-0 z-30">
-        {/* Studio Branding */}
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-[#16c784]/15 flex items-center justify-center border border-[#16c784]/30 shadow-sm">
-            {activeStudioMode === "halftone" && <CircleDot size={18} className="text-[#16c784]" />}
-            {activeStudioMode === "dither" && <Cpu size={18} className="text-[#16c784]" />}
-            {activeStudioMode === "ascii" && <Binary size={18} className="text-[#16c784]" />}
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-sm font-bold tracking-tight text-white flex items-center gap-1.5">
-                Raster Lab
-              </h1>
-            </div>
-            <p className="text-[10.5px] text-gray-400">
-              Halftone · Dither · ASCII
-            </p>
-          </div>
-        </div>
-
-        {/* The 3-Toggle Switch (Halftone, Dither, ASCII) */}
-        <div className="flex items-center p-1 bg-[#131720] border border-[#232936] rounded-xl shadow-inner">
-          <button
-            onClick={() => setActiveStudioMode("halftone")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-              activeStudioMode === "halftone"
-                ? "bg-[#16c784] text-[#07080b] shadow-md font-bold"
-                : "text-gray-400 hover:text-white hover:bg-white/5"
-            }`}
-          >
-            <CircleDot size={13} />
-            <span>Halftone</span>
-          </button>
-          <button
-            onClick={() => setActiveStudioMode("dither")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-              activeStudioMode === "dither"
-                ? "bg-[#16c784] text-[#07080b] shadow-md font-bold"
-                : "text-gray-400 hover:text-white hover:bg-white/5"
-            }`}
-          >
-            <Cpu size={13} />
-            <span>Dither</span>
-          </button>
-          <button
-            onClick={() => setActiveStudioMode("ascii")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-              activeStudioMode === "ascii"
-                ? "bg-[#16c784] text-[#07080b] shadow-md font-bold"
-                : "text-gray-400 hover:text-white hover:bg-white/5"
-            }`}
-          >
-            <Terminal size={13} />
-            <span>ASCII</span>
-          </button>
-        </div>
-
-        {/* Global Zoom */}
-        <div className="flex items-center gap-2 text-xs">
-          <div className="flex items-center gap-1.5 bg-[#17191e] border border-[#252a31] rounded-xl px-2.5 py-1">
-            <button
-              onClick={() => setZoom(prev => Math.max(10, prev - 10))}
-              className="p-1 text-gray-400 hover:text-[#16c784] transition"
-              title="Zoom Out"
-            >
-              <ZoomOut size={14} />
-            </button>
-            <span className="w-10 text-center font-mono text-[11px] text-gray-200">{zoom}%</span>
-            <button
-              onClick={() => setZoom(prev => Math.min(400, prev + 10))}
-              className="p-1 text-gray-400 hover:text-[#16c784] transition"
-              title="Zoom In"
-            >
-              <ZoomIn size={14} />
-            </button>
-            <div className="w-px h-3 bg-gray-700 mx-1" />
-            <button
-              onClick={() => setZoom(84)}
-              className="p-1 text-gray-400 hover:text-[#16c784] transition"
-              title="Reset Zoom"
-            >
-              <Maximize2 size={13} />
-            </button>
-          </div>
-        </div>
       </div>
-
-      {/* Main Studio Body: Sidebar + Viewport */}
-      <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden relative">
-        {/* Left Sidebar */}
-        <div className="w-full lg:w-[320px] xl:w-[340px] border-b lg:border-b-0 lg:border-r border-[#252a31] bg-[#17191e] flex flex-col shrink-0 overflow-hidden">
-          <div className="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-3">
+      <StudioWorkspace
+        badge={<span className="studio-chip">{sourceImage?.name ?? "No image"}</span>}
+        centerActions={
+          <div className="studio-hud-toggle flex items-center gap-1">
+            {(["halftone", "dither", "ascii"] as StudioMode[]).map((mode) => (
+              <button key={mode} type="button" className="studio-hbtn" data-active={activeStudioMode === mode} onClick={() => setActiveStudioMode(mode)}>
+                {mode === "halftone" ? "Halftone" : mode === "dither" ? "Dither" : "ASCII"}
+              </button>
+            ))}
+          </div>
+        }
+        exportOptions={[{ label: "Download PNG", onClick: downloadCurrent }]}
+        exportDisabled={!image}
+        hudLeft={
+          <>
+            <span className="text-[12px] font-semibold text-[var(--s-on-surface-variant)]">Raster Output</span>
+            <span className="studio-chip studio-mono">{modeLabel}</span>
+            <span className="studio-mono hidden text-[12px] text-[var(--primary)] sm:inline">{imageSize.width > 0 ? `${imageSize.width} × ${imageSize.height} px` : "No image"}</span>
+          </>
+        }
+        hudRight={
+          <>
+            <div className="flex items-center gap-1">
+              <button type="button" className="studio-hbtn" onClick={() => setZoom((prev) => Math.max(10, prev - 10))} title="Zoom Out">-</button>
+              <span className="studio-mono w-10 text-center text-[12px]">{zoom}%</span>
+              <button type="button" className="studio-hbtn" onClick={() => setZoom((prev) => Math.min(400, prev + 10))} title="Zoom In">+</button>
+              <button type="button" className="studio-hbtn" onClick={() => setZoom(84)} title="Reset Zoom">Fit</button>
+            </div>
+            <button type="button" className="studio-hbtn !hidden sm:!inline-flex" onClick={() => fileInputRef.current?.click()}>Upload Image</button>
+          </>
+        }
+        inspectorChip={modeLabel}
+        inspector={
+          <div className="retro-raster-studio space-y-3">
+            <div className="grid grid-cols-3 gap-2 lg:hidden">
+              {(["halftone", "dither", "ascii"] as StudioMode[]).map((mode) => (
+                <button key={mode} type="button" className="studio-row-btn text-center" data-active={activeStudioMode === mode} onClick={() => setActiveStudioMode(mode)}>
+                  {mode === "halftone" ? "Halftone" : mode === "dither" ? "Dither" : "ASCII"}
+                </button>
+              ))}
+            </div>
             {/* Section: Import Image */}
             <div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
               <button
@@ -1811,23 +1764,9 @@ export default function RetroRasterStudioPage() {
               </>
             )}
           </div>
-
-        </div>
-
-        {/* Center Canvas / Preview Area */}
-        <div className="flex-1 flex flex-col min-w-0 bg-[#101114] relative overflow-hidden">
-          {/* Subtle Studio Blueprint Grid Background */}
-          <div
-            className="retro-raster-grid absolute inset-0 pointer-events-none opacity-20"
-            style={{
-              backgroundImage:
-                "linear-gradient(to right, #252b3b 1px, transparent 1px), linear-gradient(to bottom, #252b3b 1px, transparent 1px)",
-              backgroundSize: "40px 40px",
-            }}
-          />
-
-          {/* Viewport Content */}
-          <div className="flex-1 overflow-auto p-4 sm:p-8 flex items-center justify-center custom-scrollbar relative z-10">
+        }
+        canvas={
+          <div className="flex min-h-[calc(100dvh-170px)] w-full items-center justify-center max-lg:min-h-[320px]">
             {!image ? (
               <div className="flex flex-col items-center gap-4 text-center max-w-sm">
                 <div className="w-20 h-20 rounded-3xl bg-[#16c784]/10 border border-dashed border-[#16c784]/30 flex items-center justify-center text-[#16c784]">
@@ -1922,37 +1861,8 @@ export default function RetroRasterStudioPage() {
               </div>
             )}
           </div>
-
-          {/* Bottom Floating Status Bar (matching screenshot layout) */}
-          <div className="h-10 px-4 border-t border-[#252a31] bg-[#17191e]/90 backdrop-blur-md flex items-center justify-between text-[11px] text-gray-400 shrink-0 z-20">
-            <div className="flex items-center gap-3 font-mono">
-              <span>
-                Zoom: <strong className="text-white">{zoom}%</strong>
-              </span>
-              <span className="text-gray-600">|</span>
-              <span>
-                Mode:{" "}
-                <strong className="text-[#16c784] capitalize">
-                  {activeStudioMode === "halftone"
-                    ? "Halftone"
-                    : activeStudioMode === "dither"
-                    ? "Dithered"
-                    : "ASCII Grid"}
-                </strong>
-              </span>
-            </div>
-
-            <div className="flex items-center gap-3 font-mono">
-              <span>
-                Dimensions:{" "}
-                <strong className="text-white">
-                  {imageSize.width > 0 ? `${imageSize.width} × ${imageSize.height}` : "No image"}
-                </strong>
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+        }
+      />
+    </>
   );
 }
