@@ -22,6 +22,7 @@ import { markets, MockMarketDataProvider } from "@/lib/trading/marketData";
 import { chartCategories, chartTemplates, defaultTemplate } from "@/lib/trading/chartTemplates";
 import { calculateIndicators, heikinAshi } from "@/lib/trading/indicators";
 import { buildChartSvg, downloadSvg } from "@/lib/trading/svgExporter";
+import StudioWorkspace from "@/components/studio/StudioWorkspace";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
 import Icon, { type IconName } from "@/components/ui/Icon";
 import ThemedSelect from "@/components/ui/ThemedSelect";
@@ -234,186 +235,38 @@ export default function TradingStudio({ active = true }: { active?: boolean }) {
   const displayCandle = hoveredCandle || current;
 
   return (
-    <div className="space-y-5 pb-8">
-      {/* Top Header */}
-      <header className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-        <div>
-          <div className="flex items-center gap-2 mb-2">
-            <span className="liquid-chip w-fit text-xs font-bold">
-              <Activity className="h-3.5 w-3.5 text-primary" /> Realtime Terminal
-            </span>
-            <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-primary/30 bg-primary/10 text-primary">
-              <span className={`h-2 w-2 rounded-full ${isPaused ? "bg-amber-400" : "bg-primary animate-pulse"}`} />
-              {isPaused ? "FEED PAUSED" : "LIVE TICK"}
-            </span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight flex items-center gap-3">
-            Live Trading Studio
-          </h1>
-          <p className="mt-1 text-xs sm:text-sm text-foreground/60">
-            Professional multi-style vector market charts with real-time indicators
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={() => setIsPaused((value) => !value)}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-colors ${
-              isPaused
-                ? "bg-amber-500/10 border-amber-500/30 text-amber-400 hover:bg-amber-500/20"
-                : "bg-foreground/5 border-foreground/10 text-foreground/80 hover:bg-foreground/10"
-            }`}
-          >
-            {isPaused ? <Play className="h-3.5 w-3.5 fill-current" /> : <Pause className="h-3.5 w-3.5" />}
-            {isPaused ? "Resume Live Feed" : "Pause Feed"}
-          </button>
-          <button
-            onClick={copySvg}
-            title="Copy vector SVG to clipboard"
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border border-foreground/10 bg-foreground/5 hover:bg-foreground/10 transition-colors text-foreground/80"
-          >
-            <Copy className="h-3.5 w-3.5" /> Copy SVG
-          </button>
-          <button
-            onClick={exportSvg}
-            title="Download SVG vector file"
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-primary text-background hover:bg-primary-hover transition-colors shadow-lg shadow-primary/20"
-          >
-            <Download className="h-3.5 w-3.5 stroke-[2.5]" /> Export SVG
-          </button>
-        </div>
-      </header>
-
-      {/* Main Terminal Bar (Markets, Timeframes, Chart Styles) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl border border-[var(--sidebar-border)] bg-[var(--sidebar-bg)]">
-        {/* Market Selector */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-          <span className="text-[10px] font-extrabold uppercase tracking-widest text-foreground/45 shrink-0 pl-1">
-            Symbol:
-          </span>
-          <ThemedSelect
-            value={symbol}
-            onChange={(value) => setSymbol(value as MarketSymbol)}
-            ariaLabel="Market symbol"
-            className="w-32 shrink-0"
-            portalMenu
-            options={markets.map((market) => ({ value: market, label: market }))}
-          />
-
-          <div className="h-5 w-[1px] bg-foreground/10 mx-1 shrink-0" />
-
-          {/* Timeframe Interval Buttons */}
-          <span className="text-[10px] font-extrabold uppercase tracking-widest text-foreground/45 shrink-0">
-            Time:
-          </span>
+    <>
+      <StudioWorkspace
+        badge={<span className="studio-chip">{symbol} · {interval}</span>}
+        centerActions={
+          <>
+            <button type="button" className="studio-hbtn" data-active={!isPaused} onClick={() => setIsPaused((value) => !value)}>
+              {isPaused ? "Resume Feed" : "Live Feed"}
+            </button>
+            <button type="button" className="studio-hbtn" onClick={copySvg} title="Copy vector SVG to clipboard">Copy SVG</button>
+            <button type="button" className="studio-hbtn" onClick={saveTemplate} title="Save current chart settings as custom template">Save Template</button>
+          </>
+        }
+        exportOptions={[{ label: "Export SVG", onClick: exportSvg }]}
+        hudLeft={
+          <>
+            <span className="studio-mono text-[13px] font-semibold tabular-nums text-[var(--s-on-surface)]">{formatPrice(current?.close ?? 0)}</span>
+            <span className={`studio-chip tabular-nums ${sessionChange >= 0 ? "!text-[var(--primary)]" : "!text-[#e5484d]"}`}>{sessionChange >= 0 ? "+" : ""}{sessionChangePercent.toFixed(2)}%</span>
+            <span className="studio-mono hidden text-[12px] tabular-nums text-[var(--s-on-surface-variant)] lg:inline">H {formatPrice(high)} · L {formatPrice(low)} · Vol {formatVolume(totalVolume)}</span>
+          </>
+        }
+        hudRight={
           <SegmentedToggle<CandleInterval>
             options={(["1s", "5s", "15s", "1m", "5m", "15m", "1h", "4h", "1D"] as CandleInterval[])}
             value={interval}
             onChange={(val) => setInterval(val)}
             size="sm"
-            className="w-auto min-w-[420px]"
+            className="studio-hud-toggle"
             ariaLabel="Chart timeframe"
           />
-        </div>
-
-        {/* Chart Types & Indicator controls */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-          {/* Chart Style Switcher */}
-          <SegmentedToggle<ChartType>
-            options={CHART_TYPES.slice(0, 5).map((ct) => ({
-              id: ct.id,
-              label: ct.label,
-              icon: <Icon name={ct.icon} className="h-4 w-4" />,
-            }))}
-            value={chartType}
-            onChange={(val) => setChartType(val)}
-            size="sm"
-            className="w-auto min-w-[420px]"
-            ariaLabel="Chart style"
-          />
-
-          <button
-            onClick={() => setShowSettings((v) => !v)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors ${
-              showSettings
-                ? "bg-primary/20 border-primary text-primary"
-                : "bg-foreground/[0.04] border-foreground/10 text-foreground/70 hover:text-foreground"
-            }`}
-          >
-            <Sliders className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Indicators & Colors</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Main Grid: Chart Panel + Sidebar Templates (Responsive side-by-side layout) */}
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
-        {/* Left / Center: The Live Trading Chart */}
-        <main className="min-w-0 space-y-4">
-          <section
-            className="rounded-2xl border border-[var(--sidebar-border)] overflow-hidden shadow-2xl transition-all"
-            style={{ background: template.background }}
-          >
-            {/* Top Market Bar & OHLC HUD */}
-            <div className="p-4 border-b border-foreground/10 bg-black/20 flex flex-wrap items-center justify-between gap-4">
-              {/* Live Price & Symbol */}
-              <div className="flex items-center gap-4">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xl font-black tracking-tight" style={{ color: template.textColor }}>
-                      {symbol}
-                    </span>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-primary/20 text-primary border border-primary/30">
-                      {interval}
-                    </span>
-                    <span className="text-xs text-foreground/45 font-semibold">
-                      {template.name} ({chartType})
-                    </span>
-                  </div>
-                  <div className="flex items-baseline gap-2.5 mt-0.5">
-                    <span className="text-2xl sm:text-3xl font-black tracking-tight" style={{ color: template.textColor }}>
-                      {formatPrice(current?.close ?? 0)}
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-0.5 text-xs font-bold px-2 py-0.5 rounded-md ${
-                        sessionChange >= 0
-                          ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
-                          : "bg-rose-500/20 text-rose-400 border border-rose-500/30"
-                      }`}
-                    >
-                      {sessionChange >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-                      {sessionChange >= 0 ? "+" : ""}
-                      {sessionChangePercent.toFixed(2)}% ({sessionChange >= 0 ? "+" : ""}
-                      {formatPrice(sessionChange)})
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* 24h Stats Bar */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-1 text-xs">
-                <div>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-foreground/45 block">24h High</span>
-                  <span className="font-bold text-foreground/90">{formatPrice(high)}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-foreground/45 block">24h Low</span>
-                  <span className="font-bold text-foreground/90">{formatPrice(low)}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-foreground/45 block">24h Vol (USD)</span>
-                  <span className="font-bold text-foreground/90">{formatVolume(totalVolume)}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-foreground/45 block">Active Bars</span>
-                  <span className="font-bold text-foreground/90">{candles.length}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Candle OHLC HUD Overlay Bar */}
-            {displayCandle && (
-              <div className="px-4 py-2 border-b border-foreground/5 bg-black/10 flex flex-wrap items-center gap-x-5 gap-y-1 text-[11px] font-mono">
+        }
+        subbar={displayCandle ? (
+<div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[12px] studio-mono">
                 <span className="text-foreground/50">
                   Time: <b className="text-foreground/80">{new Date(displayCandle.time).toLocaleTimeString()}</b>
                 </span>
@@ -456,115 +309,42 @@ export default function TradingStudio({ active = true }: { active?: boolean }) {
                   </span>
                 )}
               </div>
-            )}
 
-            {/* SVG Interactive Canvas */}
-            <div
-              className="relative overflow-x-auto custom-scrollbar select-none"
-              onMouseMove={(e) => {
-                const rect = e.currentTarget.getBoundingClientRect();
-                const mouseX = e.clientX - rect.left;
-                const mouseY = e.clientY - rect.top;
-                const padding = { top: 30, right: 80, bottom: template.showVolume ? 100 : 40, left: 15 };
-                const plotWidth = (chartWidth - padding.left - padding.right) / zoom;
-                const candleWidthWithGap = plotWidth / Math.max(activeCandles.length, 1);
-                const candleIdx = Math.floor((mouseX - padding.left) / candleWidthWithGap);
-                if (candleIdx >= 0 && candleIdx < activeCandles.length) {
-                  setHoveredCandle(activeCandles[candleIdx]);
-                  setCrosshair({
-                    x: padding.left + candleIdx * candleWidthWithGap + candleWidthWithGap / 2,
-                    y: mouseY,
-                    price: 0,
-                    time: activeCandles[candleIdx].time,
-                  });
-                }
-              }}
-              onMouseLeave={() => {
-                setHoveredCandle(null);
-                setCrosshair(null);
-              }}
-            >
-              <TradingChartCanvas
-                candles={activeCandles}
-                template={activeConfig}
-                chartType={chartType}
-                zoom={zoom}
-                indicators={indicators}
-                indicatorValues={indicatorValues}
-                crosshair={crosshair}
+        ) : null}
+        inspectorChip="Trading"
+        inspector={
+          <div className="studio-legacy">
+            <section className="space-y-3">
+              <span className="studio-section-title block">Market Pair</span>
+              <label className="studio-label">Symbol</label>
+              <ThemedSelect
+                value={symbol}
+                onChange={(value) => setSymbol(value as MarketSymbol)}
+                ariaLabel="Market symbol"
+                className="w-full"
+                portalMenu
+                options={markets.map((market) => ({ value: market, label: market }))}
               />
-            </div>
-
-            {/* Bottom Status & Zoom bar */}
-            <div className="p-3 border-t border-foreground/10 bg-black/30 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-3 text-foreground/55 text-[11px]">
-                <span className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                  Live Binance Feed Simulator
-                </span>
-                <span>·</span>
-                <span>Ticks: {tickInterval}</span>
-                <span>·</span>
-                <span>Zoom: {(zoom * 100).toFixed(0)}%</span>
-              </div>
-
-              {/* Indicator Quick Toggles */}
-              <div className="flex items-center gap-1.5">
-                {(["sma20", "sma50", "bollinger", "rsi", "macd"] as IndicatorKey[]).map((key) => (
-                  <button
-                    key={key}
-                    onClick={() => setIndicators((prev) => ({ ...prev, [key]: !prev[key] }))}
-                    className={`px-2 py-0.5 rounded text-[10px] font-extrabold tracking-wider transition-colors ${
-                      indicators[key]
-                        ? "bg-primary/25 text-primary border border-primary/40"
-                        : "bg-foreground/5 text-foreground/40 hover:text-foreground border border-transparent"
-                    }`}
-                  >
-                    {key.toUpperCase()}
-                  </button>
-                ))}
-
-                <div className="h-4 w-[1px] bg-foreground/10 mx-1" />
-
-                {/* Zoom Controls */}
-                <button
-                  onClick={() => setZoom((z) => Math.max(0.6, z - 0.2))}
-                  className="px-2 py-0.5 rounded bg-foreground/10 hover:bg-foreground/20 text-xs font-bold"
-                  title="Zoom Out"
-                >
-                  −
-                </button>
-                <button
-                  onClick={() => setZoom(1)}
-                  className="px-2 py-0.5 rounded bg-foreground/10 hover:bg-foreground/20 text-[10px] font-bold"
-                  title="Reset Zoom"
-                >
-                  <RotateCcw className="h-3 w-3 inline" /> 100%
-                </button>
-                <button
-                  onClick={() => setZoom((z) => Math.min(2.5, z + 0.2))}
-                  className="px-2 py-0.5 rounded bg-foreground/10 hover:bg-foreground/20 text-xs font-bold"
-                  title="Zoom In"
-                >
-                  +
-                </button>
-              </div>
-            </div>
-          </section>
-
-          {/* Indicator Settings Panel (Collapsible) */}
-          {showSettings && (
+            </section>
+            <section className="space-y-3">
+              <span className="studio-section-title block">Chart Style</span>
+              <SegmentedToggle<ChartType>
+                options={CHART_TYPES.slice(0, 5).map((ct) => ({ id: ct.id, label: ct.label }))}
+                value={chartType}
+                onChange={(val) => setChartType(val)}
+                size="sm"
+                columns={3}
+                className="w-full"
+                ariaLabel="Chart style"
+              />
+            </section>
             <SettingsPanel
               template={template}
               setTemplate={setTemplate}
               indicators={indicators}
               setIndicators={setIndicators}
             />
-          )}
-        </main>
-
-        {/* Right Sidebar: Rich Template Gallery */}
-        <aside className="rounded-2xl border border-[var(--sidebar-border)] bg-[var(--sidebar-bg)] flex flex-col p-4 space-y-4">
+          <section className="space-y-3">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="font-black text-sm tracking-wide flex items-center gap-2">
@@ -658,16 +438,117 @@ export default function TradingStudio({ active = true }: { active?: boolean }) {
               );
             })}
           </div>
-        </aside>
-      </div>
+          </section>
+          </div>
+        }
+        canvas={
+          <section
+            className="w-full max-w-[1100px] overflow-hidden rounded-[12px] border border-[var(--s-outline-variant)] shadow-xl transition-all"
+            style={{ background: template.background }}
+          >
+            {/* SVG Interactive Canvas */}
+            <div
+              className="relative overflow-x-auto custom-scrollbar select-none"
+              onMouseMove={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                const mouseX = e.clientX - rect.left;
+                const mouseY = e.clientY - rect.top;
+                const padding = { top: 30, right: 80, bottom: template.showVolume ? 100 : 40, left: 15 };
+                const plotWidth = (chartWidth - padding.left - padding.right) / zoom;
+                const candleWidthWithGap = plotWidth / Math.max(activeCandles.length, 1);
+                const candleIdx = Math.floor((mouseX - padding.left) / candleWidthWithGap);
+                if (candleIdx >= 0 && candleIdx < activeCandles.length) {
+                  setHoveredCandle(activeCandles[candleIdx]);
+                  setCrosshair({
+                    x: padding.left + candleIdx * candleWidthWithGap + candleWidthWithGap / 2,
+                    y: mouseY,
+                    price: 0,
+                    time: activeCandles[candleIdx].time,
+                  });
+                }
+              }}
+              onMouseLeave={() => {
+                setHoveredCandle(null);
+                setCrosshair(null);
+              }}
+            >
+              <TradingChartCanvas
+                candles={activeCandles}
+                template={activeConfig}
+                chartType={chartType}
+                zoom={zoom}
+                indicators={indicators}
+                indicatorValues={indicatorValues}
+                crosshair={crosshair}
+              />
+            </div>
+
+            {/* Bottom Status & Zoom bar */}
+            <div className="p-3 border-t border-foreground/10 bg-black/30 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-3 text-white/60 text-[11px]">
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                  Live Binance Feed Simulator
+                </span>
+                <span>·</span>
+                <span>Ticks: {tickInterval}</span>
+                <span>·</span>
+                <span>Zoom: {(zoom * 100).toFixed(0)}%</span>
+              </div>
+
+              {/* Indicator Quick Toggles */}
+              <div className="flex items-center gap-1.5">
+                {(["sma20", "sma50", "bollinger", "rsi", "macd"] as IndicatorKey[]).map((key) => (
+                  <button
+                    key={key}
+                    onClick={() => setIndicators((prev) => ({ ...prev, [key]: !prev[key] }))}
+                    className={`px-2 py-0.5 rounded text-[10px] font-extrabold tracking-wider transition-colors ${
+                      indicators[key]
+                        ? "bg-primary/25 text-primary border border-primary/40"
+                        : "bg-foreground/5 text-foreground/40 hover:text-foreground border border-transparent"
+                    }`}
+                  >
+                    {key.toUpperCase()}
+                  </button>
+                ))}
+
+                <div className="h-4 w-[1px] bg-foreground/10 mx-1" />
+
+                {/* Zoom Controls */}
+                <button
+                  onClick={() => setZoom((z) => Math.max(0.6, z - 0.2))}
+                  className="px-2 py-0.5 rounded bg-foreground/10 hover:bg-foreground/20 text-xs font-bold"
+                  title="Zoom Out"
+                >
+                  −
+                </button>
+                <button
+                  onClick={() => setZoom(1)}
+                  className="px-2 py-0.5 rounded bg-foreground/10 hover:bg-foreground/20 text-[10px] font-bold"
+                  title="Reset Zoom"
+                >
+                  <RotateCcw className="h-3 w-3 inline" /> 100%
+                </button>
+                <button
+                  onClick={() => setZoom((z) => Math.min(2.5, z + 0.2))}
+                  className="px-2 py-0.5 rounded bg-foreground/10 hover:bg-foreground/20 text-xs font-bold"
+                  title="Zoom In"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+          </section>
+        }
+      />
 
       {/* Floating Toast Notification */}
       {toast && (
-        <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-foreground px-4 py-2.5 text-xs font-bold text-background shadow-2xl animate-fade-in border border-foreground/20">
+        <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-[8px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-highest)] px-4 py-2 text-[12px] font-medium text-[var(--s-on-surface)] shadow-xl">
           {toast}
         </div>
       )}
-    </div>
+    </>
   );
 }
 
@@ -1339,12 +1220,10 @@ function SettingsPanel({
   setIndicators: (value: (prev: Record<IndicatorKey, boolean>) => Record<IndicatorKey, boolean>) => void;
 }) {
   return (
-    <section className="p-4 rounded-2xl border border-[var(--sidebar-border)] bg-[var(--sidebar-bg)] space-y-4">
-      <h3 className="text-xs font-black uppercase tracking-wider text-primary flex items-center gap-2">
-        <Sliders className="h-4 w-4" /> Customize Indicators & Appearance
-      </h3>
+    <section className="space-y-3">
+      <span className="studio-section-title block">Indicators</span>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-2">
         {/* Colors */}
         <label className="flex items-center justify-between text-xs font-bold text-foreground/80 bg-foreground/[0.04] p-2.5 rounded-xl border border-foreground/10">
           <span>Bullish Candle</span>
