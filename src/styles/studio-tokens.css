@@ -703,3 +703,15 @@ html.light .studio-popover { box-shadow: 0 12px 32px rgba(22, 29, 25, 0.12); }
   box-shadow: none !important;
 }
 .studio-hud .toggle-option.active { background: var(--s-surface-high) !important; color: var(--s-on-surface) !important; }
+.studio-inspector .studio-legacy > div[class*="rounded-"],
+.studio-inspector-inline .studio-legacy > div[class*="rounded-"] {
+  border-radius: 0 !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--s-outline-variant) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 16px !important;
+  backdrop-filter: none !important;
+}
+.studio-legacy h2,
+.studio-legacy h3 { color: var(--s-on-surface) !important; }

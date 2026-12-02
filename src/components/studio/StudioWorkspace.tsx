@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, type CSSProperties, type ReactNode, type Ref } from "react";
+import { createContext, useContext, useState, type CSSProperties, type HTMLAttributes, type ReactNode, type Ref } from "react";
 import {
   StudioHud,
   StudioInspector,
@@ -64,6 +64,7 @@ export default function StudioWorkspace({
   canvasClassName = "",
   canvasStyle,
   subbar,
+  canvasProps,
 }: {
   active?: boolean;
   badge?: ReactNode;
@@ -80,6 +81,7 @@ export default function StudioWorkspace({
   canvasClassName?: string;
   canvasStyle?: CSSProperties;
   subbar?: ReactNode;
+  canvasProps?: HTMLAttributes<HTMLDivElement>;
 }) {
   const contextActive = useContext(StudioActiveContext);
   const active = activeProp ?? contextActive;
@@ -106,7 +108,7 @@ export default function StudioWorkspace({
         }
       />
       {subbar ? <div className="studio-subbar">{subbar}</div> : null}
-      <div ref={canvasRef} className={`studio-canvas relative flex min-h-[360px] min-w-0 flex-1 overflow-auto overscroll-none ${canvasClassName}`} style={canvasStyle}>
+      <div ref={canvasRef} className={`studio-canvas relative flex min-h-[360px] min-w-0 flex-1 overflow-auto overscroll-none ${canvasClassName}`} style={canvasStyle} {...canvasProps}>
         <div className="m-auto flex w-full justify-center p-6">{canvas}</div>
       </div>
       {active ? <StudioInspector title="Properties" chip={inspectorChip}>{inspector}</StudioInspector> : null}
