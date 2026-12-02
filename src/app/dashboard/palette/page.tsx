@@ -2,8 +2,7 @@
 
 import NextImage from "next/image";
 import { useState, useRef, useEffect } from "react";
-import { Upload, Download, RefreshCw, Palette, ImagePlus, ChevronDown, Copy, CheckCircle2 } from "@/components/ui/icon-compat";
-import { motion, AnimatePresence } from "framer-motion";
+import StudioWorkspace from "@/components/studio/StudioWorkspace";
 import { downloadText, downloadJson } from "@/lib/downloadHelper";
 import { consumeFeatureCredit } from "@/lib/feature-credits";
 import ThemedSelect from "@/components/ui/ThemedSelect";
@@ -119,7 +118,6 @@ export default function ColorPalettePage() {
   const [isProcessing, setIsProcessing] = useState(false);
   
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
-  const [exportMenuOpen, setExportMenuOpen] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -308,202 +306,150 @@ export default function ColorPalettePage() {
     downloadText(svg, `palette-swatches-${Date.now()}.svg`, "image/svg+xml;charset=utf-8");
   };
 
+  const hasPalette = palette.length > 0;
+  const clearImage = () => { setSourceFile(null); setImagePreview(null); setPalette([]); setPickedColor(null); };
+
   return (
-    <div className="w-full max-w-7xl mx-auto pb-20 pt-2 px-1 sm:px-2 bg-background text-primary">
-      {/* Hidden canvas for pixel picking */}
-      <canvas ref={canvasRef} className="hidden" />
-
-      {/* Header */}
-      <div className="flex items-center justify-between mb-8 border-b border-primary/20 pb-6">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 bg-primary/10 rounded-2xl flex items-center justify-center shrink-0 border border-primary/20 shadow-sm">
-            <Palette className="w-6 h-6 text-primary" strokeWidth={2.5} />
-          </div>
-          <div>
-            <h1 className="text-[22px] font-bold text-primary tracking-tight leading-tight">Color palette</h1>
-          </div>
+    <StudioWorkspace
+      badge={<span className="studio-chip">{sourceFile?.name || "No image"}</span>}
+      centerActions={
+        <>
+          <button type="button" className="studio-hbtn" data-active="true" onClick={() => imagePreview && processImage(imagePreview, colorsCount)} disabled={!imagePreview}>Re-extract</button>
+          <button type="button" className="studio-hbtn" onClick={pickColorNative} disabled={!imagePreview}>Pick Color</button>
+          <button type="button" className="studio-hbtn" onClick={exportAsCSS} disabled={!hasPalette}>Copy CSS</button>
+        </>
+      }
+      exportOptions={[
+        { label: "Copy CSS Variables", onClick: exportAsCSS },
+        { label: "Download .CSS File", onClick: downloadCssFile },
+        { label: "Download .JSON File", onClick: downloadJsonFile },
+        { label: "Download SVG Swatches", onClick: downloadSvgSwatches },
+      ]}
+      exportDisabled={!hasPalette}
+      hudLeft={
+        <>
+          <span className="hidden text-[12px] font-semibold text-[var(--s-on-surface-variant)] sm:inline">Color Extraction</span>
+          <span className="studio-chip studio-mono">{colorsCount} Swatches · K-Means</span>
+          {imagePreview ? <span className="studio-mono hidden text-[12px] text-[var(--primary)] sm:inline">Click image to sample pixel</span> : null}
+        </>
+      }
+      hudRight={imagePreview ? <button type="button" className="studio-hbtn" onClick={clearImage}>Upload New Image</button> : null}
+      inspectorChip="Palette"
+      inspector={
+        <div className="studio-legacy">
+          <section className="space-y-3">
+            <span className="studio-section-title block">Extraction</span>
+            <div className="flex items-center justify-between gap-3">
+              <span className="studio-label">Color Count</span>
+              <ThemedSelect
+                value={String(colorsCount)}
+                onChange={(value) => setColorsCount(Number(value))}
+                ariaLabel="Number of colors"
+                className="w-32"
+                portalMenu
+                options={[2, 3, 4, 5, 6, 7, 8].map((count) => ({ value: String(count), label: `${count} Colors` }))}
+              />
+            </div>
+          </section>
+          {pickedColor ? (
+            <section className="space-y-3">
+              <span className="studio-section-title block">Picked Sample</span>
+              <div className="studio-well flex items-center gap-3 p-3">
+                <span className="h-9 w-9 shrink-0 rounded-md border border-[var(--s-outline-variant)]" style={{ backgroundColor: pickedColor.hex }} />
+                <div className="studio-mono text-[12px]">
+                  <div>{pickedColor.hex}</div>
+                  <div className="text-[var(--s-on-surface-variant)]">hsl({pickedColor.hsl.h}, {pickedColor.hsl.s}%, {pickedColor.hsl.l}%)</div>
+                </div>
+              </div>
+              <button type="button" className="studio-row-btn" onClick={() => copyToClipboard(pickedColor.hex, -1)}>{copiedIndex === -1 ? "Copied" : "Copy HEX Value"}</button>
+            </section>
+          ) : null}
+          <section className="space-y-2">
+            <span className="studio-section-title block">Export Formats</span>
+            <button type="button" className="studio-row-btn flex justify-between" onClick={exportAsCSS} disabled={!hasPalette}><span>Copy CSS Variables</span><span className="studio-mono text-[var(--s-on-surface-variant)]">:root</span></button>
+            <button type="button" className="studio-row-btn flex justify-between" onClick={downloadCssFile} disabled={!hasPalette}><span>Download .CSS File</span><span className="studio-mono text-[var(--s-on-surface-variant)]">.css</span></button>
+            <button type="button" className="studio-row-btn flex justify-between" onClick={downloadJsonFile} disabled={!hasPalette}><span>Download .JSON File</span><span className="studio-mono text-[var(--s-on-surface-variant)]">.json</span></button>
+            <button type="button" className="studio-row-btn flex justify-between" onClick={downloadSvgSwatches} disabled={!hasPalette}><span>Download SVG Swatches</span><span className="studio-mono text-[var(--s-on-surface-variant)]">.svg</span></button>
+          </section>
         </div>
-        
-        {palette.length > 0 && (
-          <div className="relative">
-            <button 
-                onClick={() => setExportMenuOpen(!exportMenuOpen)}
-                className="flex items-center gap-2 px-4 py-2 bg-primary text-background rounded-lg text-sm font-bold shadow-md hover:bg-primary-hover transition-colors"
+      }
+      canvas={
+        <div className="min-h-[calc(100dvh-170px)] w-full max-w-[1100px] space-y-5 max-lg:min-h-0">
+          <canvas ref={canvasRef} className="hidden" />
+          {!imagePreview ? (
+            <div
+              className={`flex min-h-[min(52vh,460px)] w-full cursor-pointer flex-col items-center justify-center rounded-[10px] border border-dashed p-8 text-center transition-colors ${isDragging ? "border-[var(--primary)] bg-[var(--s-surface-high)]" : "border-[var(--s-outline-variant)] bg-[var(--s-surface-low)]"}`}
+              onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={(e) => { e.preventDefault(); setIsDragging(false); handleFiles(e.dataTransfer.files); }}
+              onClick={() => fileInputRef.current?.click()}
             >
-              <Download className="w-4 h-4" /> Export palette <ChevronDown className="w-3.5 h-3.5 ml-1" />
-            </button>
-            {exportMenuOpen && (
-               <div className="absolute top-12 right-0 bg-background border border-primary/20 shadow-2xl rounded-xl py-2 w-56 z-50 overflow-hidden text-xs">
-                  <button onClick={() => { exportAsCSS(); setExportMenuOpen(false); }} className="w-full text-left px-4 py-2 font-bold text-foreground hover:bg-primary/10">Copy CSS Variables</button>
-                  <button onClick={() => { downloadCssFile(); setExportMenuOpen(false); }} className="w-full text-left px-4 py-2 font-bold text-foreground hover:bg-primary/10">Download .CSS File</button>
-                  <button onClick={() => { downloadJsonFile(); setExportMenuOpen(false); }} className="w-full text-left px-4 py-2 font-bold text-foreground hover:bg-primary/10">Download .JSON File</button>
-                  <button onClick={() => { downloadSvgSwatches(); setExportMenuOpen(false); }} className="w-full text-left px-4 py-2 font-bold text-foreground hover:bg-primary/10">Download SVG Swatches</button>
-               </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      {!imagePreview ? (
-        // Hero & Dropzone for Empty State
-        <div className="w-full py-16 sm:py-24 text-center">
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-primary tracking-tight mb-5">Pick a palette</h2>
-            
-            <div 
-               className={`w-full min-h-[min(52vh,460px)] border border-dashed rounded-[20px] p-8 sm:p-10 flex flex-col items-center justify-center bg-primary/5 transition-all cursor-pointer hover:bg-primary/10 ${isDragging ? 'border-primary bg-primary/15' : 'border-primary/20'}`}
-               onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
-               onDragLeave={() => setIsDragging(false)}
-               onDrop={(e) => { e.preventDefault(); setIsDragging(false); handleFiles(e.dataTransfer.files); }}
-               onClick={() => fileInputRef.current?.click()}
-             >
-               <input ref={fileInputRef} type="file" className="hidden" accept="image/*" onChange={(e) => { handleFiles(e.target.files); e.target.value = ''; }} />
-               <div className="w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center mb-6 shadow-sm border border-primary/20">
-                   <Upload className="w-7 h-7 text-primary stroke-[2]" />
-               </div>
-               <h3 className="text-lg font-bold text-primary mb-2">Drop your image here</h3>
-               <p className="text-sm font-medium text-primary/60">or click to browse</p>
+              <input ref={fileInputRef} type="file" className="hidden" accept="image/*" onChange={(e) => { handleFiles(e.target.files); e.target.value = ""; }} />
+              <h3 className="text-[15px] font-semibold text-[var(--s-on-surface)]">Drop your image here</h3>
+              <p className="mt-1 text-[12px] text-[var(--s-on-surface-variant)]">or click to browse</p>
             </div>
-        </div>
-      ) : (
-        // Results Area
-        <div className="flex flex-col lg:flex-row gap-6 mt-6">
-            
-            {/* LEFT SIDE: Image Viewer */}
-            <div className="w-full lg:flex-[1.2] flex flex-col gap-4">
-                <div className="bg-background rounded-[24px] p-2 sm:p-4 shadow-sm border border-primary/20 relative group min-h-[300px] flex items-center justify-center overflow-hidden">
-                    <div className="relative z-10 h-full max-h-[500px] w-full">
-                        <NextImage 
-                            ref={imgRef}
-                            src={imagePreview} 
-                            alt="Uploaded for palette" 
-                            fill
-                            unoptimized
-                            onLoad={(e) => {
-                                // Setup canvas silently when loaded so clicking works instantly
-                                const c = canvasRef.current;
-                                if (c && e.currentTarget) {
-                                    c.width = e.currentTarget.naturalWidth;
-                                    c.height = e.currentTarget.naturalHeight;
-                                    const ctx = c.getContext("2d");
-                                    if (ctx) ctx.drawImage(e.currentTarget, 0, 0);
-                                }
-                            }}
-                            onClick={handleImageClick}
-                            className="object-contain rounded-[18px] cursor-crosshair shadow-sm transition-transform duration-300"
-                        />
+          ) : (
+            <>
+              <div className="relative h-[min(52vh,420px)] w-full overflow-hidden rounded-[10px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-low)]">
+                <NextImage
+                  ref={imgRef}
+                  src={imagePreview}
+                  alt="Uploaded for palette"
+                  fill
+                  unoptimized
+                  onLoad={(e) => {
+                    const c = canvasRef.current;
+                    if (c && e.currentTarget) {
+                      c.width = e.currentTarget.naturalWidth;
+                      c.height = e.currentTarget.naturalHeight;
+                      const ctx = c.getContext("2d");
+                      if (ctx) ctx.drawImage(e.currentTarget, 0, 0);
+                    }
+                  }}
+                  onClick={handleImageClick}
+                  className="cursor-crosshair object-contain"
+                />
+                {isProcessing && (
+                  <div className="absolute inset-0 z-20 flex items-center justify-center bg-[var(--s-surface-low)]/80">
+                    <span className="studio-mono text-[12px] text-[var(--s-on-surface)]">Extracting Colors…</span>
+                  </div>
+                )}
+                {pickedColor && (
+                  <div className="absolute left-3 top-3 z-30 flex items-center gap-3 rounded-[10px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-low)] p-2 pr-4 shadow-lg">
+                    <span className="h-9 w-9 rounded-md border border-[var(--s-outline-variant)]" style={{ backgroundColor: pickedColor.hex }} />
+                    <div className="flex flex-col">
+                      <span className="studio-mono text-[12px] text-[var(--s-on-surface)]">{pickedColor.hex}</span>
+                      <span className="text-[10px] text-[var(--s-on-surface-variant)]">Picked Color</span>
                     </div>
-                    
-                    {isProcessing && (
-                         <div className="absolute inset-0 bg-background/80 backdrop-blur-sm z-20 flex flex-col items-center justify-center gap-3">
-                            <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-                            <span className="text-xs font-bold text-primary uppercase tracking-widest">Extracting Colors</span>
-                          </div>
-                    )}
+                  </div>
+                )}
+              </div>
 
-                    <button 
-                        onClick={pickColorNative} 
-                        className="absolute bottom-6 left-6 z-30 flex items-center gap-2 px-4 py-2.5 bg-background border border-primary/25 rounded-full shadow-lg text-sm font-bold text-primary hover:bg-primary/5 transition-colors"
-                    >
-                        <span className="w-3 h-3 rounded-full border border-primary/30 bg-primary"></span> Click to pick a color
-                    </button>
-                    
-                    {pickedColor && (
-                        <div className="absolute top-6 left-6 z-30 flex items-center p-2 pr-4 bg-background rounded-2xl shadow-xl border border-primary/20 gap-3 animate-in slide-in-from-top-4">
-                             <div className="w-10 h-10 rounded-xl border border-primary/30 shadow-inner" style={{ backgroundColor: pickedColor.hex }} />
-                             <div className="flex flex-col">
-                                 <span className="text-sm font-bold text-primary uppercase leading-tight">{pickedColor.hex}</span>
-                                 <span className="text-[10px] font-semibold text-primary/60">Picked Color</span>
-                             </div>
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-[12px] font-semibold text-[var(--s-on-surface)]">Extracted Palette</span>
+                  <span className="studio-mono text-[11px] text-[var(--s-on-surface-variant)]">Sorted by lightness</span>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {palette.map((color, i) => (
+                    <div key={i} className="overflow-hidden rounded-[10px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-low)]">
+                      <div className="h-20 w-full" style={{ backgroundColor: color.hex }} />
+                      <div className="flex items-center justify-between gap-2 p-3">
+                        <div className="studio-mono min-w-0 text-[11px]">
+                          <div className="text-[var(--s-on-surface)]">{color.hex}</div>
+                          <button type="button" className="block max-w-full truncate text-left text-[var(--s-on-surface-variant)]" onClick={() => copyToClipboard(`rgb(${color.r}, ${color.g}, ${color.b})`, i)}>rgb({color.r}, {color.g}, {color.b})</button>
+                          <button type="button" className="block max-w-full truncate text-left text-[var(--s-on-surface-variant)]" onClick={() => copyToClipboard(`hsl(${color.hsl.h}, ${color.hsl.s}%, ${color.hsl.l}%)`, i)}>hsl({color.hsl.h}, {color.hsl.s}%, {color.hsl.l}%)</button>
                         </div>
-                    )}
-                </div>
-
-                <div 
-                    onClick={() => { setSourceFile(null); setImagePreview(null); setPalette([]); setPickedColor(null); }}
-                    className="flex items-center gap-3 px-6 py-4 bg-primary/5 hover:bg-primary/10 border border-dashed border-primary/20 rounded-2xl cursor-pointer text-primary/70 transition-colors"
-                >
-                    <ImagePlus className="w-5 h-5 opacity-60" />
-                    <span className="text-sm font-semibold">Click or drop to change image</span>
-                </div>
-            </div>
-
-            {/* RIGHT SIDE: Extracted Palette */}
-            <div className="w-full lg:flex-1 flex flex-col gap-6">
-                
-                {/* Palette Controls / Swatch Row Header */}
-                <div className="flex flex-col gap-5 p-6 bg-background rounded-[24px] shadow-sm border border-primary/20">
-                    <div className="flex items-center justify-between">
-                         <div className="flex items-center gap-3">
-                             <span className="text-sm font-bold text-primary/80">Colors</span>
-                             <ThemedSelect
-                                 value={String(colorsCount)} 
-                               onChange={(value) => setColorsCount(Number(value))}
-                               ariaLabel="Number of colors"
-                               className="w-14"
-                               options={[2, 3, 4, 5, 6, 7, 8].map((count) => ({ value: String(count), label: String(count) }))}
-                             />
-                         </div>
-                         <button onClick={() => processImage(imagePreview, colorsCount)} className="p-2 hover:bg-primary/5 rounded-lg text-primary/70 transition-colors" title="Regenerate Palette">
-                             <RefreshCw className="w-4 h-4" />
-                         </button>
+                        <button type="button" className="studio-hbtn shrink-0" onClick={() => copyToClipboard(color.hex, i)}>{copiedIndex === i ? "Copied" : "Copy"}</button>
+                      </div>
                     </div>
-
-                    {/* Single continuous bar of colors */}
-                    <div className="flex w-full h-10 rounded-xl overflow-hidden border border-primary/20 shadow-inner">
-                        {palette.map((c, i) => (
-                           <div key={i} className="flex-1 h-full font-bold text-[10px] uppercase text-white tracking-widest items-center justify-center bg-black/10" style={{ backgroundColor: c.hex }}></div>
-                        ))}
-                    </div>
+                  ))}
                 </div>
-
-                <div className="flex flex-col mb-2">
-                    <h3 className="text-[11px] font-bold text-primary/60 uppercase tracking-widest pl-1">Extracted Palette</h3>
-                </div>
-
-                {/* Color Cards Grid */}
-                <div className="grid grid-cols-2 lg:grid-cols-2 xl:grid-cols-2 gap-4 pb-10">
-                    <AnimatePresence>
-                        {palette.map((color, i) => (
-                            <motion.div
-                                layout
-                                initial={{ opacity: 0, scale: 0.95 }}
-                                animate={{ opacity: 1, scale: 1 }}
-                                transition={{ delay: i * 0.05 }}
-                                key={i}
-                                className="group relative bg-background border border-primary/20 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow flex flex-col"
-                            >
-                                {/* Color Block */}
-                                <div className="h-28 w-full p-4 flex items-end justify-between relative" style={{ backgroundColor: color.hex }}>
-                                     {/* Darken/Lighten text based on color luminosity */}
-                                     {(() => {
-                                         const isLight = color.hsl.l > 60;
-                                         return <span className={`text-[15px] font-bold uppercase tracking-wider ${isLight ? 'text-black/70' : 'text-white/90'}`}>{color.hex}</span>
-                                     })()}
-
-                                     <button 
-                                        onClick={() => copyToClipboard(color.hex, i)}
-                                        className={`absolute top-3 right-3 p-2 rounded-xl bg-primary/15 hover:bg-primary/30 backdrop-blur-md opacity-0 group-hover:opacity-100 transition-all ${color.hsl.l > 60 ? 'text-black/70' : 'text-white/90'}`}
-                                     >
-                                         {copiedIndex === i ? <CheckCircle2 className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                                     </button>
-                                </div>
-                                {/* Details */}
-                                <div className="p-4 flex flex-col gap-2">
-                                     <div className="flex items-center justify-between group/rgb cursor-pointer" onClick={() => copyToClipboard(`rgb(${color.r}, ${color.g}, ${color.b})`, i)}>
-                                         <code className="text-[11px] font-bold text-primary/70">rgb({color.r}, {color.g}, {color.b})</code>
-                                     </div>
-                                     <div className="flex items-center justify-between group/hsl cursor-pointer" onClick={() => copyToClipboard(`hsl(${color.hsl.h}, ${color.hsl.s}%, ${color.hsl.l}%)`, i)}>
-                                         <code className="text-[11px] font-bold text-primary/70">hsl({color.hsl.h}, {color.hsl.s}%, {color.hsl.l}%)</code>
-                                     </div>
-                                </div>
-                            </motion.div>
-                        ))}
-                    </AnimatePresence>
-                </div>
-
-            </div>
+              </div>
+            </>
+          )}
         </div>
-      )}
-    </div>
+      }
+    />
   );
 }
