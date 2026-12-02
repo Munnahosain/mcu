@@ -537,3 +537,169 @@ html.light .studio-popover { box-shadow: 0 12px 32px rgba(22, 29, 25, 0.12); }
 .studio-hud > div:first-child { min-width: 0; overflow: hidden; }
 @media (max-width: 640px) { .studio-hud > div:first-child > :nth-child(n+2) { display: none; } }
 .studio-app main.dashboard-workspace:not([data-flush="true"]):not([data-canvas="true"]) { padding-top: 16px; }
+
+/* ---- Tool workspace canvas + inspector controls ---- */
+.studio-canvas {
+  background-color: var(--s-surface-lowest);
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--s-outline-variant) 45%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--s-outline-variant) 45%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.studio-inspector .toggle,
+.studio-inspector-inline .toggle {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 8px !important;
+  border: 1px solid var(--s-outline-variant);
+  background: var(--s-surface-container) !important;
+  box-shadow: none !important;
+}
+.studio-inspector .toggle-thumb,
+.studio-inspector-inline .toggle-thumb { display: none; }
+.studio-inspector .toggle-option,
+.studio-inspector-inline .toggle-option {
+  min-height: 0;
+  padding: 6px 8px !important;
+  border-radius: 6px;
+  font-size: 12px !important;
+  font-weight: 500;
+  letter-spacing: 0.3px;
+  color: var(--s-on-surface-variant) !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  box-shadow: none !important;
+}
+.studio-inspector .toggle-option:hover,
+.studio-inspector-inline .toggle-option:hover { color: var(--s-on-surface); }
+.studio-inspector .toggle-option.active,
+.studio-inspector-inline .toggle-option.active {
+  background: var(--s-surface-high) !important;
+  color: var(--s-on-surface) !important;
+  border-color: color-mix(in srgb, var(--primary) 45%, transparent) !important;
+}
+.studio-field {
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid var(--s-outline-variant);
+  background: var(--s-surface-container);
+  padding: 6px 10px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--s-on-surface);
+  outline: none;
+}
+.studio-field:focus { border-color: var(--primary); }
+.studio-inspector .sidebar-range-pro { height: 4px; }
+.studio-app .studio-inspector .sidebar-range-pro,
+.studio-app .studio-inspector-inline .sidebar-range-pro { height: 16px; margin: 0; }
+.studio-app .studio-inspector .sidebar-range-pro::-webkit-slider-runnable-track,
+.studio-app .studio-inspector-inline .sidebar-range-pro::-webkit-slider-runnable-track {
+  height: 6px !important;
+  border: 0 !important;
+  border-radius: 9999px;
+  box-shadow: none !important;
+  background: linear-gradient(90deg, var(--primary) var(--range-progress), var(--s-surface-highest) var(--range-progress)) !important;
+}
+.studio-app .studio-inspector .sidebar-range-pro::-moz-range-track,
+.studio-app .studio-inspector-inline .sidebar-range-pro::-moz-range-track {
+  height: 6px !important;
+  border: 0 !important;
+  border-radius: 9999px;
+  box-shadow: none !important;
+  background: linear-gradient(90deg, var(--primary) var(--range-progress), var(--s-surface-highest) var(--range-progress)) !important;
+}
+.studio-app .studio-inspector .sidebar-range-pro::-webkit-slider-thumb,
+.studio-app .studio-inspector-inline .sidebar-range-pro::-webkit-slider-thumb {
+  width: 12px !important;
+  height: 12px !important;
+  margin-top: -3px !important;
+  border: 0 !important;
+  background: var(--primary) !important;
+  box-shadow: none !important;
+}
+.studio-app .studio-inspector .sidebar-range-pro::-moz-range-thumb,
+.studio-app .studio-inspector-inline .sidebar-range-pro::-moz-range-thumb {
+  width: 12px !important;
+  height: 12px !important;
+  border: 0 !important;
+  background: var(--primary) !important;
+  box-shadow: none !important;
+}
+
+/* Legacy tool sections (cards) rendered inside the inspector */
+.studio-inspector .studio-legacy > section,
+.studio-inspector-inline .studio-legacy > section {
+  border-radius: 0 !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--s-outline-variant) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 16px !important;
+  backdrop-filter: none !important;
+}
+.studio-legacy h2 {
+  font-family: var(--font-display);
+  font-size: 12px !important;
+  line-height: 16px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.2px !important;
+  color: var(--s-on-surface);
+}
+.studio-legacy h2 svg { display: none; }
+.studio-legacy h2 + p { display: none; }
+.studio-legacy textarea,
+.studio-legacy input[type="text"],
+.studio-legacy input[type="number"],
+.studio-legacy select {
+  border-radius: 8px !important;
+  background: var(--s-surface-container) !important;
+  border-color: var(--s-outline-variant) !important;
+  font-size: 13px;
+}
+.studio-legacy [class*="uppercase"] {
+  text-transform: none !important;
+  letter-spacing: 0.3px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+}
+
+.studio-subbar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 16px;
+  border-bottom: 1px solid var(--s-outline-variant);
+  background: var(--s-surface-lowest);
+  color: var(--s-on-surface-variant);
+  overflow-x: auto;
+}
+.studio-hud .toggle,
+.studio-hud-toggle {
+  display: inline-grid;
+  grid-auto-flow: column;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px !important;
+  border: 1px solid var(--s-outline-variant);
+  background: var(--s-surface-container) !important;
+  box-shadow: none !important;
+  width: auto !important;
+  min-width: 0 !important;
+}
+.studio-hud .toggle-thumb { display: none; }
+.studio-hud .toggle-option {
+  min-height: 0;
+  padding: 2px 8px !important;
+  border-radius: 6px;
+  font-family: var(--font-mono-studio);
+  font-size: 12px !important;
+  color: var(--s-on-surface-variant) !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+.studio-hud .toggle-option.active { background: var(--s-surface-high) !important; color: var(--s-on-surface) !important; }
