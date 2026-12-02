@@ -665,3 +665,41 @@ html.light .studio-popover { box-shadow: 0 12px 32px rgba(22, 29, 25, 0.12); }
   font-size: 12px !important;
   font-weight: 500 !important;
 }
+
+.studio-subbar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 16px;
+  border-bottom: 1px solid var(--s-outline-variant);
+  background: var(--s-surface-lowest);
+  color: var(--s-on-surface-variant);
+  overflow-x: auto;
+}
+.studio-hud .toggle,
+.studio-hud-toggle {
+  display: inline-grid;
+  grid-auto-flow: column;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px !important;
+  border: 1px solid var(--s-outline-variant);
+  background: var(--s-surface-container) !important;
+  box-shadow: none !important;
+  width: auto !important;
+  min-width: 0 !important;
+}
+.studio-hud .toggle-thumb { display: none; }
+.studio-hud .toggle-option {
+  min-height: 0;
+  padding: 2px 8px !important;
+  border-radius: 6px;
+  font-family: var(--font-mono-studio);
+  font-size: 12px !important;
+  color: var(--s-on-surface-variant) !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+.studio-hud .toggle-option.active { background: var(--s-surface-high) !important; color: var(--s-on-surface) !important; }
