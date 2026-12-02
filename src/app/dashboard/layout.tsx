@@ -88,7 +88,7 @@ const commandLinks = [
 const railLinks = navLinks;
 
 /** Pages that draw their own edge-to-edge canvas header inside the studio shell. */
-const FLUSH_ROUTES = new Set(["/dashboard/grid-generator", "/dashboard/trading", "/dashboard/typebox", "/dashboard/bento", "/dashboard", "/dashboard/generator", "/dashboard/settings", "/dashboard/bg-remover"]);
+const FLUSH_ROUTES = new Set(["/dashboard/grid-generator", "/dashboard/trading", "/dashboard/typebox", "/dashboard/bento", "/dashboard", "/dashboard/generator", "/dashboard/settings", "/dashboard/bg-remover", "/dashboard/3d-icon-studio"]);
 
 function getRouteTitle(pathname: string | null): string {
   if (!pathname) return "Workspace";

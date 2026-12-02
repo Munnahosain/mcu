@@ -10,17 +10,11 @@ import {
   useRef,
   useState,
 } from "react";
-import Link from "next/link";
 import {
-  Box,
   Check,
-  Download,
   FileArchive,
-  FileImage,
-  Home,
   Image as ImageIcon,
   Loader2,
-  Maximize2,
   Palette,
   Play,
   Sparkles,
@@ -28,9 +22,6 @@ import {
   Trash2,
   Upload,
   X,
-  Zap,
-  Copy,
-  CheckCheck,
   Video,
   Move,
   Gauge,
@@ -49,6 +40,7 @@ import { downloadBlob, downloadText, copyBlobToClipboard } from "@/lib/downloadH
 import { consumeFeatureCredit } from "@/lib/feature-credits";
 import { idbGet, idbGetSync, idbSet, idbRemove, readSessionValue, removeSessionValue, writeSessionValue } from "@/lib/safeStorage";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
+import StudioWorkspace from "@/components/studio/StudioWorkspace";
 
 export type MaterialKind = "glass" | "plastic" | "glossy" | "frosted" | "metallic" | "iridescent";
 export type Resolution = "1K" | "2K" | "4K" | "8K";
@@ -2184,83 +2176,55 @@ export default function IconStudio() {
   };
 
   return (
-    <div className="min-h-full min-w-0 overflow-x-hidden text-foreground font-sans transition-colors duration-200 pb-3">
-      {/* 1. TOP HEADER BANNER */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-3 shadow-xl backdrop-blur-md">
-        <div className="flex min-w-0 items-center gap-3">
-          <Link
-            href="/dashboard/generator"
-            className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--input-bg)] text-[var(--text-secondary)] hover:text-primary transition-all duration-200 border border-[var(--card-border)] hover:scale-105"
-            aria-label="Home"
-          >
-            <Home className="h-5 w-5" />
-          </Link>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-primary">3D Icon Studio Pro</p>
-              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-bold text-primary border border-primary/20">
-                Ultra-HD 360°
-              </span>
-            </div>
-            <h1 className="truncate text-base font-extrabold text-foreground">
-              {selectedAsset?.name || "Select or Upload an SVG"}
-            </h1>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
+    <StudioWorkspace
+      badge={<span className="studio-chip">{selectedAsset?.name || "No SVG"}</span>}
+      centerActions={
+        <>
+          <button type="button" className="studio-hbtn" onClick={() => router.push("/dashboard/splitter")} title="Open Vector Sheet Splitter">
+            Icon Splitter
+          </button>
           <button
             type="button"
-            onClick={() => router.push("/dashboard/splitter")}
-            className="!transform-none flex h-10 items-center gap-1.5 rounded-full border border-transparent bg-primary px-4 text-[10px] font-extrabold uppercase tracking-[0.1em] text-white shadow-[0_4px_16px_rgba(22,199,132,0.3)] transition-[background-color,box-shadow,transform] duration-200 hover:!transform-none hover:border-transparent hover:bg-primary-hover hover:shadow-[0_5px_18px_rgba(22,199,132,0.42)]"
-            title="Open Vector Sheet Splitter"
+            className="studio-hbtn"
+            data-active={controls.fastPreview}
+            onClick={() => updateControl("fastPreview", !controls.fastPreview)}
+            title="Fast Preview: 60 FPS viewport. Exports still render ultra high-quality."
           >
-            <Box className="h-4 w-4" />
-            <span>Icon Splitter</span>
+            Fast Preview
           </button>
-
-          <div className="flex items-center gap-2" title="Fast Preview: 60 FPS viewport. Exports still render ultra high-quality.">
-            <Zap className={`h-4 w-4 ${controls.fastPreview ? "text-primary" : "text-[var(--text-secondary)]"}`} />
-            <span className="hidden sm:inline text-xs font-bold text-[var(--text-secondary)]">Fast Preview</span>
-            <SegmentedToggle<"on" | "off">
-              options={[
-                { id: "on", label: "ON" },
-                { id: "off", label: "OFF" },
-              ]}
-              value={controls.fastPreview ? "on" : "off"}
-              onChange={(val) => updateControl("fastPreview", val === "on")}
-              size="sm"
-              className="w-[132px]"
-              ariaLabel="Fast preview"
-            />
-          </div>
-
-          {/* Quick Copy to Clipboard */}
-          <button
-            type="button"
-            onClick={() => void copyImageToClipboard()}
-            disabled={!selectedAsset}
-            className="flex h-11 items-center gap-2 rounded-2xl border border-[var(--card-border)] bg-[var(--input-bg)] px-3.5 text-xs font-bold text-[var(--text-secondary)] hover:text-primary hover:border-primary/40 transition-all duration-200 disabled:opacity-40"
-          >
-            {copySuccess ? <CheckCheck className="h-4 w-4 text-primary" /> : <Copy className="h-4 w-4" />}
-            <span>{copySuccess ? "Copied!" : "Copy PNG"}</span>
+          <button type="button" className="studio-hbtn" onClick={() => void copyImageToClipboard()} disabled={!selectedAsset}>
+            {copySuccess ? "Copied!" : "Copy PNG"}
           </button>
-
-          {/* High-Q Download Button */}
-          <button
-            onClick={() => void exportCurrent("png")}
-            disabled={!selectedAsset}
-            className="flex h-11 items-center gap-2 rounded-2xl bg-primary px-4.5 text-sm font-bold text-white shadow-[0_4px_16px_rgba(22,199,132,0.35)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary-hover active:scale-95 disabled:opacity-40"
-          >
-            <Download className="h-4 w-4" /> Download PNG ({controls.resolution})
+        </>
+      }
+      exportOptions={[
+        { label: `Download PNG (${controls.resolution})`, onClick: () => exportCurrent("png") },
+        { label: "WebP", onClick: () => exportCurrent("webp") },
+        { label: "3D GLB", onClick: () => exportCurrent("gltf") },
+        { label: "OBJ", onClick: () => exportCurrent("obj") },
+        { label: `${controls.videoDuration}s Video (${controls.videoResolution})`, onClick: () => exportCurrent("mp4") },
+        { label: `ZIP (${selectedIds.length ? `${selectedIds.length} Selected` : `All ${assets.length}`})`, onClick: () => exportBatch() },
+        { label: `Videos (${selectedIds.length})`, onClick: () => exportSelectedVideos() },
+      ]}
+      exportDisabled={!selectedAsset || videoRecording || batch.running}
+      hudLeft={
+        <>
+          <span className="text-[12px] font-semibold text-[var(--s-on-surface-variant)]">Viewport</span>
+          <span className="studio-chip studio-mono">{controls.resolution}</span>
+          <span className="studio-mono text-[12px] text-[var(--primary)]">{controls.fastPreview ? "60 FPS" : "HQ"}</span>
+        </>
+      }
+      hudRight={
+        batch.running ? (
+          <button type="button" className="studio-hbtn" onClick={() => { cancelBatch.current = true; }}>
+            Cancel Batch
           </button>
-        </div>
-      </div>
+        ) : null
+      }
+      inspectorChip="3D Mesh"
+      inspector={
+        <div className="studio-legacy">
 
-      {/* 2. MAIN 2-COLUMN WORKSPACE */}
-      <div className="grid min-h-[calc(100dvh-12.5rem)] min-w-0 grid-cols-1 gap-3 xl:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]">
-        {/* LEFT SIDEBAR: CONTROLS */}
-        <aside className="order-2 min-w-0 space-y-3 xl:order-1 xl:max-h-[calc(100dvh-11rem)] xl:overflow-y-auto xl:pr-1 custom-scrollbar">
           {/* UPLOAD SVG & SAMPLES */}
           <section className="rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 space-y-2.5 shadow-lg">
             <div className="flex items-center justify-between gap-2">
@@ -2814,87 +2778,10 @@ export default function IconStudio() {
               ariaLabel="Export resolution"
             />
           </section>
-        </aside>
-
-        {/* RIGHT MAIN PANEL: 3D VIEWPORT & DOWNLOAD EXPORTS */}
-        <main className="order-1 flex min-h-[min(68vh,640px)] min-w-0 flex-col rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-3 shadow-lg xl:sticky xl:top-3 xl:order-2 xl:h-[calc(100dvh-12.5rem)] xl:min-h-[520px]">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 shrink-0">
-            <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--input-bg)] text-primary border border-[var(--card-border)]">
-                <Box className="h-5 w-5" />
-              </span>
-              <div>
-                <h2 className="font-extrabold text-sm text-foreground">3D Preview</h2>
-                <p className="hidden text-xs text-[var(--text-secondary)] 2xl:block">
-                  Rotate, pan & animate with real-time studio lighting.
-                </p>
-              </div>
-            </div>
-
-            {/* All Download Format Options */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                onClick={() => void exportCurrent("mp4")}
-                disabled={!selectedAsset || videoRecording}
-                className="flex items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/10 hover:bg-primary/20 px-3 py-2 text-xs font-bold text-primary transition-all disabled:opacity-40 shadow-sm"
-                title={`Download ${controls.videoDuration}s ${VIDEO_RESOLUTION_PROFILES[controls.videoResolution]?.label || controls.videoResolution} video @ ${controls.videoFps} FPS (H.264/MP4)`}
-              >
-                {videoRecording ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Video className="h-3.5 w-3.5" />}
-                <span>{controls.videoDuration}s Video ({controls.videoResolution})</span>
-              </button>
-              <button
-                onClick={() => void exportCurrent("webp")}
-                disabled={!selectedAsset}
-                className="flex items-center gap-1.5 rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] hover:bg-primary/10 hover:text-primary px-3 py-2 text-xs font-bold transition-all disabled:opacity-40"
-              >
-                <FileImage className="h-3.5 w-3.5 text-primary" /> WebP
-              </button>
-              <button
-                onClick={() => void exportCurrent("gltf")}
-                disabled={!selectedAsset}
-                className="flex items-center gap-1.5 rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] hover:bg-primary/10 hover:text-primary px-3 py-2 text-xs font-bold transition-all disabled:opacity-40"
-                title="Download 3D Model in GLB format"
-              >
-                <Box className="h-3.5 w-3.5 text-primary" /> 3D GLB
-              </button>
-              <button
-                onClick={() => void exportCurrent("obj")}
-                disabled={!selectedAsset}
-                className="flex items-center gap-1.5 rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] hover:bg-primary/10 hover:text-primary px-3 py-2 text-xs font-bold transition-all disabled:opacity-40"
-                title="Download 3D OBJ file"
-              >
-                <Maximize2 className="h-3.5 w-3.5 text-primary" /> OBJ
-              </button>
-              <button
-                onClick={() => void exportBatch()}
-                disabled={!assets.length || batch.running}
-                className="flex items-center gap-1.5 rounded-xl border border-primary/35 bg-primary/10 hover:bg-primary/20 px-3 py-2 text-xs font-bold text-primary transition-all disabled:opacity-40"
-              >
-                {batch.running ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileArchive className="h-3.5 w-3.5" />}
-                <span>ZIP ({selectedIds.length ? `${selectedIds.length} Selected` : `All ${assets.length}`}) [{controls.resolution}]</span>
-              </button>
-              <button
-                onClick={() => void exportSelectedVideos()}
-                disabled={!selectedIds.length || batch.running || videoRecording}
-                className="flex items-center gap-1.5 rounded-xl border border-primary/35 bg-primary/10 px-3 py-2 text-xs font-bold text-primary transition-all hover:bg-primary/20 disabled:opacity-40"
-                title={`Download selected icons as individual ${controls.videoResolution} @ ${controls.videoFps} FPS videos`}
-              >
-                {videoRecording ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Video className="h-3.5 w-3.5" />}
-                <span>Videos ({selectedIds.length}) [{controls.videoResolution}]</span>
-              </button>
-              {batch.running && (
-                <button
-                  onClick={() => {
-                    cancelBatch.current = true;
-                  }}
-                  className="flex items-center gap-1 rounded-xl border border-red-500/30 bg-red-500/10 px-2.5 py-2 text-xs font-bold text-red-300"
-                >
-                  <Trash2 className="h-3.5 w-3.5" /> Cancel
-                </button>
-              )}
-            </div>
-          </div>
-
+        </div>
+      }
+      canvas={
+        <div className="flex h-[calc(100dvh-170px)] min-h-[420px] w-full min-w-0 flex-col max-lg:h-[62vh]">
           {/* 3D WebGL Viewport Container */}
           <div
             className="relative flex-1 w-full overflow-hidden rounded-[24px] border border-dashed border-primary/20 flex items-center justify-center transition-colors duration-300"
@@ -2912,8 +2799,8 @@ export default function IconStudio() {
             ) : (
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6">
                 <ImageIcon className="mb-4 h-16 w-16 text-[var(--text-muted)]" />
-                <h3 className="text-lg font-extrabold text-foreground">Upload an SVG to begin</h3>
-                <p className="mt-1 max-w-sm text-xs text-[var(--text-secondary)]">
+                <h3 className="text-lg font-extrabold text-white">Upload an SVG to begin</h3>
+                <p className="mt-1 max-w-sm text-xs text-white/60">
                   Your photorealistic 3D render with position controls & kinetic animations will appear here.
                 </p>
               </div>
@@ -3001,8 +2888,8 @@ export default function IconStudio() {
               </div>
             </div>
           )}
-        </main>
-      </div>
-    </div>
+        </div>
+      }
+    />
   );
 }
