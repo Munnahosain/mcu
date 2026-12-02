@@ -1,11 +1,6 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
-import { 
-  Download,
-  ChevronDown,
-  RotateCcw
-} from "@/components/ui/icon-compat";
 import { motion, AnimatePresence } from "framer-motion";
 import * as htmlToImage from 'html-to-image';
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
@@ -25,6 +20,7 @@ import {
   readableOn,
 } from "./bentoLogo";
 import { CollapsibleSection, CompactSidebarSlider } from "./StudioControls";
+import StudioWorkspace, { StudioActiveContext } from "@/components/studio/StudioWorkspace";
 import LogoGridView from "./LogoGridView";
 import IconAuditView from "./IconAuditView";
 import LockupView from "./LockupView";
@@ -217,7 +213,6 @@ export default function BentoBuilder({ active = true }: { active?: boolean }) {
   const gridRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
   const [isExporting, setIsExporting] = useState(false);
-  const [showExportMenu, setShowExportMenu] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -437,7 +432,7 @@ export default function BentoBuilder({ active = true }: { active?: boolean }) {
   const exportLayout = async (format: 'png' | 'jpg' | 'svg') => {
     if (!gridRef.current) return;
     await consumeFeatureCredit("bento_generation");
-    setIsExporting(true); setShowExportMenu(false);
+    setIsExporting(true);
     try {
       let dataUrl = '';
       const isDark = document.documentElement.classList.contains('dark');
@@ -677,7 +672,7 @@ ${rectangles}
 
   const logoSection = (
   <CollapsibleSection title="Logo" isCollapsed={collapsedSections["Logo"]} onToggle={() => toggleSection("Logo")}>
-    <div className="space-y-5">
+    <div className="space-y-3">
       <input
         ref={logoInputRef}
         type="file"
@@ -690,48 +685,40 @@ ${rectangles}
         }}
       />
       {logo ? (
-        <div className="flex items-center gap-3">
-          <div className="h-12 w-12 shrink-0 rounded-[10px] border border-primary/20 bg-white p-1.5">
+        <div className="studio-well flex items-center gap-3 !p-2">
+          <div className="h-10 w-10 shrink-0 rounded-[8px] border border-[var(--s-outline-variant)] bg-white p-1">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={logo.src} alt="" className="h-full w-full object-contain" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[13px] font-medium text-primary">{logo.name}</p>
-            <div className="mt-1.5 flex gap-1">
+            <p className="truncate text-[12px] font-medium text-[var(--s-on-surface)]">{logo.name}</p>
+            <div className="mt-1 flex gap-1">
               {logo.colors.map((c) => (
-                <span key={c} title={c} className="h-3.5 w-3.5 rounded-full border border-primary/20" style={{ backgroundColor: c }} />
+                <span key={c} title={c} className="h-2.5 w-2.5 rounded-full border border-[var(--s-outline-variant)]" style={{ backgroundColor: c }} />
               ))}
             </div>
           </div>
-          <button onClick={() => logoInputRef.current?.click()} className="text-[12px] font-semibold text-primary/70 hover:text-primary">Replace</button>
-          <button onClick={() => { setLogo(null); setWidgets(prev => prev.map(w => ({ ...w, content: undefined }))); }} className="text-[12px] font-semibold text-primary/50 hover:text-primary">Remove</button>
+          <button type="button" onClick={() => logoInputRef.current?.click()} className="text-[12px] font-medium text-[var(--primary)] hover:underline">Replace</button>
+          <button type="button" onClick={() => { setLogo(null); setWidgets(prev => prev.map(w => ({ ...w, content: undefined }))); }} className="text-[12px] font-medium text-[var(--s-on-surface-variant)] hover:text-[var(--s-on-surface)]">Remove</button>
         </div>
       ) : (
         <button
+          type="button"
           onClick={() => logoInputRef.current?.click()}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) handleLogoUpload(f); }}
-          className="w-full rounded-[12px] border border-dashed border-primary/30 px-4 py-6 text-center hover:bg-primary/5 transition-colors"
+          className="w-full rounded-[8px] border border-dashed border-[var(--s-outline-variant)] px-4 py-5 text-center transition-colors hover:bg-[var(--s-surface-container)]"
         >
-          <span className="block text-[13px] font-semibold text-primary">Upload logo</span>
-          <span className="mt-1 block text-[11px] text-primary/50">SVG, PNG, JPG or WebP — fills the grid with brand cells</span>
+          <span className="block text-[12px] font-semibold text-[var(--s-on-surface)]">Upload logo</span>
+          <span className="mt-1 block text-[12px] text-[var(--s-on-surface-variant)]">SVG, PNG, JPG or WebP</span>
         </button>
       )}
       {logoError && <p className="text-[12px] text-red-500">{logoError}</p>}
       {logo && (
-        <>
-          <div className="flex items-center gap-4">
-            <span className="text-[13px] font-medium text-primary/60 w-20 shrink-0">Brand name</span>
-            <input
-              value={brandName}
-              onChange={(e) => setBrandName(e.target.value)}
-              className="min-w-0 flex-1 rounded-[10px] border border-primary/20 bg-transparent px-3 py-2 text-[13px] text-primary outline-none focus:border-primary/50"
-            />
-          </div>
-          <button onClick={() => setWidgets(prev => withAutoContent(prev))} className="dashboard-liquid-ghost w-full py-3 rounded-[12px] text-[13px] font-bold text-primary hover:bg-primary/5 transition-colors">
-            Auto fill cells
-          </button>
-        </>
+        <div className="space-y-1.5">
+          <label htmlFor="bento-brand-name" className="studio-label">Brand Name</label>
+          <input id="bento-brand-name" value={brandName} onChange={(e) => setBrandName(e.target.value)} className="studio-field" />
+        </div>
       )}
     </div>
   </CollapsibleSection>
@@ -751,7 +738,7 @@ ${rectangles}
 
   if (mode === "icons" || mode === "lockup") {
     return (
-      <div className="dashboard-liquid-page flex h-full min-h-0 flex-col overflow-hidden bg-background font-sans text-primary sm:-m-6 lg:-m-10">
+      <StudioActiveContext.Provider value={active}>
         {mode === "icons" ? (
           <IconAuditView
             logo={logo}
@@ -773,13 +760,13 @@ ${rectangles}
             logoSection={logoSection}
           />
         )}
-      </div>
+      </StudioActiveContext.Provider>
     );
   }
 
   if (mode === "grid") {
     return (
-      <div className="dashboard-liquid-page flex h-full min-h-0 flex-col overflow-hidden bg-background font-sans text-primary sm:-m-6 lg:-m-10">
+      <StudioActiveContext.Provider value={active}>
         <LogoGridView
           parsed={parsedLogo}
           status={parseStatus}
@@ -793,173 +780,154 @@ ${rectangles}
           modeSwitch={modeSwitch}
           logoSection={logoSection}
         />
-      </div>
+      </StudioActiveContext.Provider>
     );
   }
 
   return (
-    <div className="dashboard-liquid-page flex h-full min-h-0 flex-col overflow-hidden bg-background font-sans text-primary sm:-m-6 lg:-m-10">
-      
-      <div className="bento-actions flex w-full shrink-0 items-center justify-end gap-2 px-4 py-3 sm:px-8 lg:absolute lg:right-0 lg:top-0 lg:z-50 lg:w-[360px] lg:px-6">
-        <div className="flex w-full sm:w-auto items-center justify-end gap-2 sm:gap-3">
-             <div className="relative group">
-              <div className="dashboard-liquid-ghost flex items-center gap-0 text-primary rounded-[10px] overflow-hidden shadow-sm shadow-primary/5">
-                <button onClick={() => setShowExportMenu(!showExportMenu)} className="px-3 sm:px-3.5 py-1.5 text-[11px] font-bold flex items-center gap-1.5 hover:bg-primary/5 transition-colors"><Download className="w-3.5 h-3.5" /> {isExporting ? 'Exporting...' : 'Export'}</button>
-                <div className="w-[1px] h-6 bg-primary/20 my-auto" />
-                <button onClick={() => setShowExportMenu(!showExportMenu)} className="px-2 py-1.5 hover:bg-primary/5 transition-colors"><ChevronDown className="w-3.5 h-3.5 transition-transform" /></button>
-              </div>
-              <AnimatePresence>
-                {showExportMenu && (
-                  <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }} className="absolute top-full mt-2 right-0 z-[100] w-48 bg-background p-2" style={{ backgroundColor: 'var(--background)', backgroundImage: 'none' }}>
-                    {(['png', 'jpg', 'svg'] as const).map((fmt) => (
-                      <button key={fmt} onClick={() => exportLayout(fmt)} className="bento-export-option w-full text-left px-4 py-3 text-[11px] font-black uppercase tracking-widest text-primary/80 hover:bg-primary/5 rounded-xl transition-all">Download as {fmt.toUpperCase()}</button>
+    <StudioWorkspace
+      active={active}
+      badge={<span className="studio-chip">bento-brand-01</span>}
+      centerActions={
+        <>
+          <button type="button" className="studio-hbtn" data-active="true" onClick={() => generateRandomGrid()}>Randomize Grid</button>
+          {logo ? <button type="button" className="studio-hbtn" onClick={() => setWidgets(prev => withAutoContent(prev))}>Auto Fill Cells</button> : null}
+        </>
+      }
+      exportOptions={(['png', 'jpg', 'svg'] as const).map((fmt) => ({ label: `Download as ${fmt.toUpperCase()}`, onClick: () => exportLayout(fmt) }))}
+      isExporting={isExporting}
+      canvasRef={workspaceRef}
+      hudLeft={
+        <>
+          <span className="studio-hud-label">Artboard</span>
+          <span className="studio-chip tabular-nums text-[var(--s-on-surface)]">{settings.cols} × {settings.rows} · {widgets.length} Cells</span>
+          <span className="studio-mono text-[12px] tabular-nums text-[var(--primary)]">{Math.round(zoom * 100)}%</span>
+        </>
+      }
+      hudRight={<span className="studio-hud-label hidden md:inline">Drag across cells to merge</span>}
+      inspectorChip="Bento"
+      canvas={
+        <div style={{ transform: `scale(${zoom})`, transformOrigin: 'center', transition: isExporting ? 'none' : 'transform 0.2s cubic-bezier(0.19, 1, 0.22, 1)' }} className="flex items-center justify-center">
+          <div ref={gridRef} onContextMenu={(e) => e.preventDefault()} onClick={() => setSelectedId(null)} className="relative select-none touch-none overflow-hidden rounded-[12px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-low)] shadow-[0_24px_60px_rgba(0,0,0,0.12)]"
+            style={{ width: `${settings.canvasWidth}px`, height: `${settings.canvasHeight}px`, transition: 'all 0.4s cubic-bezier(0.19, 1, 0.22, 1)' }}>
+            {mounted && (
+              <>
+                {/* Grid Guides */}
+                <div className="pointer-events-none absolute inset-0 opacity-[0.05] dark:opacity-[0.08]" style={{ padding: `${settings.margins}px` }}>
+                  <div className="relative h-full w-full">
+                    {Array.from({ length: settings.cols - 1 }).map((_, i) => {
+                      const colWidth = (settings.canvasWidth - 2 * settings.margins - (settings.cols - 1) * settings.gap) / settings.cols;
+                      return (
+                        <div key={`col-${i}`} className="absolute bottom-0 top-0 border-r border-dashed border-primary"
+                          style={{ left: `${(i + 1) * colWidth + i * settings.gap + settings.gap / 2}px` }} />
+                      );
+                    })}
+                    {Array.from({ length: settings.rows - 1 }).map((_, i) => (
+                      <div key={`row-${i}`} className="absolute left-0 right-0 border-b border-dashed border-primary"
+                        style={{ top: `${(i + 1) * rowHeight + i * settings.gap + settings.gap / 2}px` }} />
                     ))}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-           </div>
-        </div>
-        </div>
-
-      <div className="bento-workspace-row flex flex-1 min-h-0 lg:flex-row flex-col overflow-hidden overscroll-none">
-        <div ref={workspaceRef} className="relative flex min-h-[360px] min-w-0 flex-1 items-center justify-center overflow-auto overscroll-none bg-background p-6 lg:flex-[0_0_calc(100%_-_360px)]">
-          <div style={{ transform: `scale(${zoom})`, transformOrigin: 'center', transition: isExporting ? 'none' : 'transform 0.2s cubic-bezier(0.19, 1, 0.22, 1)' }} className="flex items-center justify-center">
-            <div ref={gridRef} onContextMenu={(e) => e.preventDefault()} onClick={() => setSelectedId(null)} className="dashboard-liquid-card bg-background border border-primary/20 shadow-[0_40px_100px_rgba(0,0,0,0.08)] rounded-[12px] overflow-hidden relative select-none touch-none"
-              style={{ width: `${settings.canvasWidth}px`, height: `${settings.canvasHeight}px`, transition: 'all 0.4s cubic-bezier(0.19, 1, 0.22, 1)' }}>
-              {mounted && (
-                <>
-                  {/* Grid Guides */}
-                  <div className="absolute inset-0 pointer-events-none opacity-[0.05] dark:opacity-[0.08]" style={{ padding: `${settings.margins}px` }}>
-                    <div className="w-full h-full relative">
-                      {Array.from({ length: settings.cols - 1 }).map((_, i) => {
-                        const colWidth = (settings.canvasWidth - 2 * settings.margins - (settings.cols - 1) * settings.gap) / settings.cols;
-                        return (
-                          <div key={`col-${i}`} className="absolute top-0 bottom-0 border-r border-primary border-dashed"
-                            style={{ left: `${(i + 1) * colWidth + i * settings.gap + settings.gap / 2}px` }} />
-                        );
-                      })}
-                      {Array.from({ length: settings.rows - 1 }).map((_, i) => {
-                        return (
-                          <div key={`row-${i}`} className="absolute left-0 right-0 border-b border-primary border-dashed"
-                            style={{ top: `${(i + 1) * rowHeight + i * settings.gap + settings.gap / 2}px` }} />
-                        );
-                      })}
-                    </div>
                   </div>
+                </div>
 
-                  {/* Drag-to-Fill Preview Overlay */}
-                  <AnimatePresence>
-                    {previewRect && (
-                      <motion.div 
-                        initial={{ opacity: 0 }} 
-                        animate={{ opacity: 1 }} 
-                        exit={{ opacity: 0 }}
-                        className="absolute bg-primary/20 border-2 border-primary z-[60] pointer-events-none transition-all duration-200 ease-out"
-                        style={{ 
-                           left: `${previewRect.left}px`, 
-                           top: `${previewRect.top}px`, 
-                           width: `${previewRect.width}px`, 
-                           height: `${previewRect.height}px`,
-                           borderRadius: `${settings.radius}px`
-                        }}
-                      >
-                        <div className="absolute inset-0 flex items-center justify-center">
-                           <div className="bg-primary text-background text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-widest shadow-lg">Fill Area</div>
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+                {/* Drag-to-Fill Preview Overlay */}
+                <AnimatePresence>
+                  {previewRect && (
+                    <motion.div
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      className="pointer-events-none absolute z-[60] border-2 border-primary bg-primary/20 transition-all duration-200 ease-out"
+                      style={{
+                        left: `${previewRect.left}px`,
+                        top: `${previewRect.top}px`,
+                        width: `${previewRect.width}px`,
+                        height: `${previewRect.height}px`,
+                        borderRadius: `${settings.radius}px`
+                      }}
+                    />
+                  )}
+                </AnimatePresence>
 
-                  <div className="absolute inset-0">
-                    {gridItems}
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <aside className="bento-settings-panel bento-settings-solid dashboard-liquid-panel w-full shrink-0 min-h-0 max-h-[45vh] flex flex-col overflow-hidden rounded-none border-t border-primary/20 bg-background overscroll-none lg:h-full lg:max-h-none lg:w-[360px] lg:border-l lg:border-t-0" style={{ background: 'var(--background)', backgroundImage: 'none', backdropFilter: 'none' }}>
-          <div onWheel={(e) => e.stopPropagation()} className="bento-settings-scroll flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-scroll overscroll-contain custom-scrollbar">
-          <div className="px-6 py-8 space-y-2">
-            <div className="flex items-center justify-between gap-3 pr-24 lg:pr-28">
-              <h2 className="text-[20px] font-bold text-primary">Settings</h2>
-            </div>
-            <div className="pt-2">{modeSwitch}</div>
-            <p className="text-[13px] text-primary/60">Drag to paint and fill the grid</p>
-          </div>
-
-          <div className="flex-1 pb-12">
-            {logoSection}
-
-            {logo && (
-              <CollapsibleSection title="Cell content" isCollapsed={collapsedSections["Cell content"]} onToggle={() => toggleSection("Cell content")}>
-                {selectedWidget ? (
-                  <SegmentedToggle<CellContent>
-                    options={CELL_CONTENT_OPTIONS}
-                    value={selectedWidget.content ?? 'empty'}
-                    onChange={(val) => setCellContent(selectedWidget.id, val)}
-                    columns={2}
-                    size="md"
-                    className="w-full"
-                    ariaLabel="Cell content"
-                  />
-                ) : (
-                  <p className="text-[13px] text-primary/50">Click a cell on the canvas to change what it shows.</p>
-                )}
-              </CollapsibleSection>
+                <div className="absolute inset-0">
+                  {gridItems}
+                </div>
+              </>
             )}
-
-            <CollapsibleSection title="Grid style" isCollapsed={collapsedSections["Grid style"]} onToggle={() => toggleSection("Grid style")}>
-              <SegmentedToggle<string>
-                options={GRID_STYLES}
-                value={settings.gridStyle}
-                onChange={(val) => updateSetting('gridStyle', val)}
-                columns={2}
-                size="md"
-                className="w-full"
-                ariaLabel="Grid style"
-              />
-            </CollapsibleSection>
-
-            <CollapsibleSection title="Dimensions" isCollapsed={collapsedSections["Dimensions"]} onToggle={() => toggleSection("Dimensions")}>
-               <div className="space-y-6">
-                 <CompactSidebarSlider label="Width" value={settings.canvasWidth} min={200} max={1200} step={10} onChange={(v) => updateSetting('canvasWidth', v)} />
-                 <CompactSidebarSlider label="Height" value={settings.canvasHeight} min={200} max={1200} step={10} onChange={(v) => updateSetting('canvasHeight', v)} />
-               </div>
-            </CollapsibleSection>
-
-            <CollapsibleSection title="Grid layout" isCollapsed={collapsedSections["Grid layout"]} onToggle={() => toggleSection("Grid layout")}>
-               <div className="space-y-6">
-                 <CompactSidebarSlider label="Columns" value={settings.cols} min={1} max={12} step={1} onChange={(v) => updateSetting('cols', v)} />
-                 <CompactSidebarSlider label="Rows" value={settings.rows} min={1} max={12} step={1} onChange={(v) => updateSetting('rows', v)} />
-                 <button onClick={() => generateRandomGrid()} className="liquid-button-primary w-full flex items-center justify-center gap-2 py-3.5 text-background rounded-[12px] text-[14px] font-bold shadow-lg leading-none">
-                   <RotateCcw className="w-4 h-4" /> Randomize grid
-                 </button>
-               </div>
-            </CollapsibleSection>
-
-            <CollapsibleSection title="Spacing & corners" isCollapsed={collapsedSections["Spacing & corners"]} onToggle={() => toggleSection("Spacing & corners")}>
-               <div className="space-y-6">
-                 <CompactSidebarSlider label="Gap" value={settings.gap} min={0} max={40} step={1} onChange={(v) => updateSetting('gap', v)} />
-                 <CompactSidebarSlider label="Margins" value={settings.margins} min={0} max={60} step={1} onChange={(v) => updateSetting('margins', v)} />
-                 <CompactSidebarSlider label="Radius" value={settings.radius} min={0} max={60} step={1} onChange={(v) => updateSetting('radius', v)} />
-               </div>
-            </CollapsibleSection>
-
-            <CollapsibleSection title="Advanced" isCollapsed={collapsedSections["Advanced"]} onToggle={() => toggleSection("Advanced")}>
-               <div className="space-y-6">
-                 <CompactSidebarSlider label="Complexity" value={settings.complexity} min={0} max={100} step={1} onChange={(v) => updateSetting('complexity', v)} />
-                 <CompactSidebarSlider label="Horizontal bias" value={settings.hBias} min={0} max={100} step={1} onChange={(v) => updateSetting('hBias', v)} />
-                 <CompactSidebarSlider label="Max col span" value={settings.maxColSpan} min={1} max={12} step={1} onChange={(v) => updateSetting('maxColSpan', v)} />
-                 <CompactSidebarSlider label="Max row span" value={settings.maxRowSpan} min={1} max={12} step={1} onChange={(v) => updateSetting('maxRowSpan', v)} />
-               </div>
-            </CollapsibleSection>
           </div>
+        </div>
+      }
+      inspector={
+        <>
+          <div className="space-y-3 p-4">
+            <span className="studio-section-title block">Studio Mode</span>
+            {modeSwitch}
           </div>
-        </aside>
-      </div>
-    </div>
+
+          {logoSection}
+
+          {logo && (
+            <CollapsibleSection title="Cell content" isCollapsed={collapsedSections["Cell content"]} onToggle={() => toggleSection("Cell content")}>
+              {selectedWidget ? (
+                <SegmentedToggle<CellContent>
+                  options={CELL_CONTENT_OPTIONS}
+                  value={selectedWidget.content ?? 'empty'}
+                  onChange={(val) => setCellContent(selectedWidget.id, val)}
+                  columns={2}
+                  size="md"
+                  className="w-full"
+                  ariaLabel="Cell content"
+                />
+              ) : (
+                <p className="studio-hud-label !whitespace-normal">Click a cell on the canvas to change what it shows.</p>
+              )}
+            </CollapsibleSection>
+          )}
+
+          <CollapsibleSection title="Grid style" isCollapsed={collapsedSections["Grid style"]} onToggle={() => toggleSection("Grid style")}>
+            <SegmentedToggle<string>
+              options={GRID_STYLES}
+              value={settings.gridStyle}
+              onChange={(val) => updateSetting('gridStyle', val)}
+              columns={2}
+              size="md"
+              className="w-full"
+              ariaLabel="Grid style"
+            />
+          </CollapsibleSection>
+
+          <CollapsibleSection title="Dimensions" isCollapsed={collapsedSections["Dimensions"]} onToggle={() => toggleSection("Dimensions")}>
+            <div className="space-y-3">
+              <CompactSidebarSlider label="Width" value={settings.canvasWidth} min={200} max={1200} step={10} onChange={(v) => updateSetting('canvasWidth', v)} />
+              <CompactSidebarSlider label="Height" value={settings.canvasHeight} min={200} max={1200} step={10} onChange={(v) => updateSetting('canvasHeight', v)} />
+            </div>
+          </CollapsibleSection>
+
+          <CollapsibleSection title="Grid layout" isCollapsed={collapsedSections["Grid layout"]} onToggle={() => toggleSection("Grid layout")}>
+            <div className="space-y-3">
+              <CompactSidebarSlider label="Columns" value={settings.cols} min={1} max={12} step={1} onChange={(v) => updateSetting('cols', v)} />
+              <CompactSidebarSlider label="Rows" value={settings.rows} min={1} max={12} step={1} onChange={(v) => updateSetting('rows', v)} />
+            </div>
+          </CollapsibleSection>
+
+          <CollapsibleSection title="Spacing & corners" isCollapsed={collapsedSections["Spacing & corners"]} onToggle={() => toggleSection("Spacing & corners")}>
+            <div className="space-y-3">
+              <CompactSidebarSlider label="Gap" value={settings.gap} min={0} max={40} step={1} onChange={(v) => updateSetting('gap', v)} />
+              <CompactSidebarSlider label="Margins" value={settings.margins} min={0} max={60} step={1} onChange={(v) => updateSetting('margins', v)} />
+              <CompactSidebarSlider label="Radius" value={settings.radius} min={0} max={60} step={1} onChange={(v) => updateSetting('radius', v)} />
+            </div>
+          </CollapsibleSection>
+
+          <CollapsibleSection title="Advanced" isCollapsed={collapsedSections["Advanced"]} onToggle={() => toggleSection("Advanced")}>
+            <div className="space-y-3">
+              <CompactSidebarSlider label="Complexity" value={settings.complexity} min={0} max={100} step={1} onChange={(v) => updateSetting('complexity', v)} />
+              <CompactSidebarSlider label="Horizontal bias" value={settings.hBias} min={0} max={100} step={1} onChange={(v) => updateSetting('hBias', v)} />
+              <CompactSidebarSlider label="Max col span" value={settings.maxColSpan} min={1} max={12} step={1} onChange={(v) => updateSetting('maxColSpan', v)} />
+              <CompactSidebarSlider label="Max row span" value={settings.maxRowSpan} min={1} max={12} step={1} onChange={(v) => updateSetting('maxRowSpan', v)} />
+            </div>
+          </CollapsibleSection>
+        </>
+      }
+    />
   );
 }
 

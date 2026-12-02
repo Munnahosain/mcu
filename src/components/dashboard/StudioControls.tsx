@@ -1,7 +1,6 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
-import { ChevronDown } from "@/components/ui/icon-compat";
 import { motion, AnimatePresence } from "framer-motion";
 
 const getSliderProgress = (value: number, min: number, max: number) =>
@@ -14,15 +13,15 @@ export function CollapsibleSection({ title, isCollapsed, onToggle, children }: {
   children: ReactNode;
 }) {
   return (
-    <div className="border-t border-primary/20 first:border-t-0">
-      <button onClick={onToggle} className="w-full flex items-center justify-between px-6 py-6 hover:bg-primary/5 transition-colors group">
-        <span className="text-[14px] font-bold text-primary uppercase tracking-wider">{title}</span>
-        <ChevronDown className={`w-5 h-5 text-primary/60 group-hover:text-primary transition-transform duration-300 ${isCollapsed ? '-rotate-90' : ''}`} />
+    <div className="border-t border-[var(--s-outline-variant)] first:border-t-0">
+      <button type="button" onClick={onToggle} aria-expanded={!isCollapsed} className="flex w-full items-center justify-between px-4 pt-4 pb-1 text-left">
+        <span className="text-[12px] font-semibold leading-4 tracking-[0.2px] text-[var(--s-on-surface)]">{title}</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`h-4 w-4 text-[var(--s-on-surface-variant)] transition-transform duration-200 ${isCollapsed ? '-rotate-90' : ''}`}><path d="m6 9 6 6 6-6" /></svg>
       </button>
       <AnimatePresence initial={false}>
         {!isCollapsed && (
-          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.3, ease: 'easeInOut' }} className="overflow-hidden">
-            <div className="px-6 pb-8">
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2, ease: 'easeInOut' }} className="overflow-hidden">
+            <div className="px-4 pb-4 pt-2">
               {children}
             </div>
           </motion.div>
@@ -43,18 +42,17 @@ export function CompactSidebarSlider({ label, value, min, max, step, onChange, t
 }) {
   const percentage = getSliderProgress(value, min, max);
   return (
-    <div className="space-y-2">
-      <div className="flex items-center gap-4">
-         <span className="text-[13px] font-medium text-primary/60 w-20 shrink-0 capitalize">{label}</span>
-         <div className="flex-1 relative h-6 flex items-center">
-            <input type="range" min={min} max={max} step={step} value={value}
-              onInput={(e) => onChange(Number((e.target as HTMLInputElement).value))}
-              onChange={() => {}}
-              className="w-full sidebar-range-pro" style={{ '--range-progress': percentage } as CSSProperties} />
-         </div>
+    <div className="space-y-1">
+      <div className="flex items-center justify-between">
+        <span className="text-[12px] font-medium leading-4 tracking-[0.3px] text-[var(--s-on-surface-variant)]">{label}</span>
+        <span className="font-mono text-[12px] tabular-nums text-[var(--s-on-surface-variant)]" style={{ fontFamily: "var(--font-mono-studio)" }}>{value}</span>
       </div>
+      <input type="range" min={min} max={max} step={step} value={value} aria-label={label}
+        onInput={(e) => onChange(Number((e.target as HTMLInputElement).value))}
+        onChange={() => {}}
+        className="w-full sidebar-range-pro" style={{ '--range-progress': percentage } as CSSProperties} />
       {tooltip && (
-        <p className="text-[11px] text-primary/50 leading-relaxed pl-24">{tooltip}</p>
+        <p className="text-[12px] leading-4 text-[var(--s-on-surface-variant)]">{tooltip}</p>
       )}
     </div>
   );
@@ -75,8 +73,8 @@ export function SidebarSwitch({ label, checked, onChange, disabled }: {
       onClick={() => onChange(!checked)}
       className="flex w-full items-center justify-between py-1.5 disabled:opacity-40"
     >
-      <span className="text-[13px] font-medium text-primary/70">{label}</span>
-      <span className={`relative h-5 w-9 rounded-full transition-colors ${checked ? 'bg-primary' : 'bg-primary/20'}`}>
+      <span className="text-[12px] font-medium tracking-[0.3px] text-[var(--s-on-surface-variant)]">{label}</span>
+      <span className={`relative h-5 w-9 rounded-full transition-colors ${checked ? 'bg-[var(--primary)]' : 'bg-[var(--s-surface-highest)]'}`}>
         <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-background transition-transform ${checked ? 'translate-x-[18px]' : 'translate-x-0.5'}`} />
       </span>
     </button>
