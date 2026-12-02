@@ -1190,6 +1190,7 @@ export default function RetroRasterStudioPage() {
                           options={[
                             { value: "1", label: "1x Scale" },
                             { value: "2", label: "2x Scale" },
+                            { value: "3", label: "3x Scale" },
                             { value: "4", label: "4x Scale" },
                           ]}
                         />
@@ -1594,6 +1595,7 @@ export default function RetroRasterStudioPage() {
                           options={[
                             { value: "1", label: "1x Scale" },
                             { value: "2", label: "2x Scale" },
+                            { value: "3", label: "3x Scale" },
                             { value: "4", label: "4x Scale" },
                           ]}
                         />
@@ -1778,6 +1780,7 @@ export default function RetroRasterStudioPage() {
                           options={[
                             { value: "1", label: "1x Scale" },
                             { value: "2", label: "2x Scale" },
+                            { value: "3", label: "3x Scale" },
                             { value: "4", label: "4x Scale" },
                           ]}
                         />
