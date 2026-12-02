@@ -1,17 +1,12 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import Link from "next/link";
+import StudioWorkspace from "@/components/studio/StudioWorkspace";
 import {
-  ArrowLeft,
   Type as TypeIcon,
-  FileCode2,
   RotateCcw,
   Sparkles,
-  Download,
   Shuffle,
-  ZoomIn,
-  ZoomOut,
   Maximize2,
   Upload,
   Layers,
@@ -22,11 +17,7 @@ import {
   Scissors,
   Bomb,
   Radio,
-  Instagram,
-  Youtube,
-  Home,
   Move,
-  MousePointer,
 } from "@/components/ui/icon-compat";
 import Icon from "@/components/ui/Icon";
 import { downloadDataUrl, downloadText } from "@/lib/downloadHelper";
@@ -547,34 +538,12 @@ export default function TypeboxStudio() {
   };
 
   return (
-    <div className="min-h-full w-full text-foreground font-sans selection:bg-primary selection:text-background">
-      {/* 1. TOP HEADER BANNER (3D Icon Studio Style) */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[24px] border border-[var(--card-border)] bg-[var(--card-bg)] p-3.5 shadow-2xl backdrop-blur-md">
-        <div className="flex min-w-0 items-center gap-3">
-          <Link
-            href="/dashboard"
-            className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--input-bg)] text-[var(--text-secondary)] hover:text-primary transition-all border border-[var(--card-border)]"
-            aria-label="Home"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </Link>
-          <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--text-muted)]">
-              TODOTOOL Studio
-            </p>
-            <h1 className="truncate text-lg font-extrabold flex items-center gap-2">
-              Typebox <span className="text-primary">Graphic Engine</span>
-              <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/30">
-                v2.0 PRO
-              </span>
-            </h1>
-          </div>
-        </div>
-
-        {/* Quick Actions & Export */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Quick Preset Buttons */}
-          <div className="hidden sm:flex items-center gap-1 mr-1">
+    <>
+    <StudioWorkspace
+      badge={<span className="studio-chip">{state.artboardWidth}×{state.artboardHeight}</span>}
+      centerActions={
+        <>
+          <div className="contents">
             <button
               onClick={() => {
                 setState((prev) => ({
@@ -585,9 +554,9 @@ export default function TypeboxStudio() {
                   fontSize: 110,
                 }));
               }}
-              className="px-3 py-1.5 rounded-xl bg-[var(--input-bg)] hover:bg-primary/15 hover:text-primary text-[var(--text-secondary)] text-xs font-bold border border-[var(--card-border)] transition-all"
+              className="studio-hbtn" data-active={state.activeEffect === "dither"}
             >
-              ✦ Halftone
+              Halftone
             </button>
             <button
               onClick={() => {
@@ -599,9 +568,9 @@ export default function TypeboxStudio() {
                   fontSize: 120,
                 }));
               }}
-              className="px-3 py-1.5 rounded-xl bg-[var(--input-bg)] hover:bg-primary/15 hover:text-primary text-[var(--text-secondary)] text-xs font-bold border border-[var(--card-border)] transition-all"
+              className="studio-hbtn"
             >
-              ✦ Glitch Slice
+              Glitch Slice
             </button>
             <button
               onClick={() => {
@@ -612,73 +581,46 @@ export default function TypeboxStudio() {
                   boom: { ...prev.boom, shape: "triangle", spread: 80, shardSize: 16, seed: Math.random() * 100 },
                 }));
               }}
-              className="px-3 py-1.5 rounded-xl bg-[var(--input-bg)] hover:bg-primary/15 hover:text-primary text-[var(--text-secondary)] text-xs font-bold border border-[var(--card-border)] transition-all"
+              className="studio-hbtn"
             >
-              ✦ Shard Boom
+              Shard Boom
             </button>
           </div>
-
-          {/* Quick Color Samples Swatches */}
-          <div className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-2xl border border-[var(--card-border)] bg-[var(--input-bg)]">
-            <Palette className="h-3.5 w-3.5 text-primary mr-1 shrink-0" />
-            <span className="text-[10px] font-bold text-[var(--text-secondary)] mr-0.5">Colors:</span>
-            {TYPEBOX_COLOR_PRESETS.slice(0, 8).map((preset) => (
-              <button
-                key={preset.name}
-                onClick={() => {
-                  setState((prev) => ({
-                    ...prev,
-                    color: {
-                      ...prev.color,
-                      textColor: preset.textColor,
-                      bgColor: preset.bgColor,
-                    },
-                  }));
-                }}
-                className={`h-5 w-5 rounded-full border transition-all hover:scale-115 relative overflow-hidden ${
-                  state.color.textColor === preset.textColor
-                    ? "ring-2 ring-primary scale-110 border-white"
-                    : "border-white/20 opacity-85 hover:opacity-100"
-                }`}
-                style={{ backgroundColor: preset.textColor }}
-                title={`Apply ${preset.name} (${preset.textColor})`}
-              />
-            ))}
-          </div>
-
-          <label className="flex h-11 items-center gap-2 rounded-2xl border border-[var(--card-border)] bg-[var(--input-bg)] px-3 text-xs font-bold text-[var(--text-secondary)] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={state.color.transparent}
-              onChange={(e) => updateNested("color", "transparent", e.target.checked)}
-              className="accent-primary cursor-pointer"
-            />
-            Alpha (Transparent)
-          </label>
-
-          <button
-            onClick={handleSaveSvg}
-            className="flex h-11 items-center gap-2 rounded-2xl border border-[var(--card-border)] bg-[var(--input-bg)] hover:bg-[var(--card-bg)] px-3.5 text-xs font-bold text-foreground transition-all"
-          >
-            <FileCode2 className="h-4 w-4 text-primary" /> Vector SVG
-          </button>
-
-          <button
-            onClick={handleSavePng}
-            disabled={isExporting}
-            className="flex h-11 items-center gap-2 rounded-2xl bg-primary hover:bg-primary/90 px-4 text-xs font-bold text-background disabled:opacity-40 shadow-[0_0_15px_rgba(22,199,132,0.3)] transition-all active:scale-[0.98]"
-          >
-            <Download className="h-4 w-4" /> {isExporting ? "Rendering..." : `Download PNG (${state.exportScale}×)`}
-          </button>
+        </>
+      }
+      exportOptions={[
+        { label: isExporting ? "Rendering..." : `Download PNG (${state.exportScale}×)`, onClick: handleSavePng },
+        { label: "Download Vector SVG", onClick: handleSaveSvg },
+      ]}
+      exportDisabled={isExporting}
+      isExporting={isExporting}
+      canvasRef={previewBoxRef}
+      canvasStyle={{
+        backgroundColor: state.color.transparent ? "#14171d" : undefined,
+        backgroundImage: state.color.transparent
+          ? "linear-gradient(45deg, rgba(255,255,255,0.06) 25%, transparent 25%), linear-gradient(-45deg, rgba(255,255,255,0.06) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(255,255,255,0.06) 75%), linear-gradient(-45deg, transparent 75%, rgba(255,255,255,0.06) 75%)"
+          : undefined,
+        backgroundPosition: "0 0, 0 12px, 12px -12px, -12px 0px",
+        backgroundSize: "24px 24px",
+      }}
+      hudLeft={
+        <>
+          <span className="studio-hud-label">Live Preview</span>
+          <span className="studio-chip text-[var(--s-on-surface)]">{state.activeEffect}</span>
+          <span className="studio-mono hidden text-[12px] tabular-nums text-[var(--primary)] sm:inline">X: {state.transform.x}px | Y: {state.transform.y}px</span>
+        </>
+      }
+      hudRight={
+        <div className="flex items-center gap-1 rounded-[8px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] px-1">
+          <button type="button" onClick={() => setZoom((z) => Math.max(0.15, Number((z - 0.1).toFixed(2))))} className="studio-hbtn !border-0 !bg-transparent !px-1.5" aria-label="Zoom out">-</button>
+          <span className="studio-mono w-10 text-center text-[12px] tabular-nums text-[var(--s-on-surface)]">{Math.round(zoom * 100)}%</span>
+          <button type="button" onClick={() => setZoom((z) => Math.min(2.5, Number((z + 0.1).toFixed(2))))} className="studio-hbtn !border-0 !bg-transparent !px-1.5" aria-label="Zoom in">+</button>
+          <button type="button" onClick={handleFitToScreen} className="studio-hbtn !border-0 !bg-transparent !px-1.5 !text-[var(--primary)]">Fit</button>
         </div>
-      </div>
-
-      {/* 2. MAIN 2-COLUMN LAYOUT: SIDEBAR SETTINGS (LEFT) + INTERACTIVE PREVIEW (RIGHT) */}
-      <div className="grid min-h-[calc(100vh-12rem)] grid-cols-1 gap-5 xl:grid-cols-[400px_minmax(0,1fr)]">
-        {/* ============================================================ */}
-        {/* LEFT SIDEBAR: SCROLLABLE SETTINGS CARDS */}
-        {/* ============================================================ */}
-        <aside className="order-2 space-y-4 xl:order-1 xl:max-h-[calc(100vh-8.5rem)] xl:overflow-y-auto xl:pr-2 custom-scrollbar">
+      }
+      inspectorChip="Typebox"
+      inspector={
+        <div className="studio-legacy">
           {/* SECTION 1: SOURCE */}
           <section className="rounded-[24px] border border-[var(--card-border)] bg-[var(--card-bg)] p-5 space-y-4 shadow-xl">
             <div className="flex items-center justify-between">
@@ -1375,73 +1317,17 @@ export default function TypeboxStudio() {
               })}
             </div>
           </section>
-        </aside>
 
-        {/* ============================================================ */}
-        {/* RIGHT MAIN PANEL: INTERACTIVE LIVE PREVIEW CANVAS (STICKY) */}
-        {/* ============================================================ */}
-        <main className="order-1 flex min-h-[580px] flex-col rounded-[28px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 shadow-2xl xl:sticky xl:top-4 xl:order-2 xl:h-[calc(100vh-8.5rem)]">
-          {/* Preview Header Controls */}
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 shrink-0">
-            <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--input-bg)] text-primary">
-                <MousePointer className="h-5 w-5" />
-              </span>
-              <div>
-                <h2 className="font-extrabold text-sm sm:text-base">Interactive Live Preview</h2>
-                <p className="text-xs text-[var(--text-secondary)]">Click & drag on canvas to reposition in real-time.</p>
-              </div>
-            </div>
-
-            {/* Position HUD & Zoom Controls */}
-            <div className="flex items-center gap-2">
-              <div className="hidden sm:flex items-center gap-1.5 bg-[var(--input-bg)] px-3 py-1.5 rounded-2xl border border-[var(--card-border)] text-xs font-mono font-bold text-foreground">
-                <span className="text-primary">X:</span> {state.transform.x}px
-                <span className="text-[var(--text-muted)]">|</span>
-                <span className="text-primary">Y:</span> {state.transform.y}px
-              </div>
-
-              <div className="flex items-center gap-1 bg-[var(--input-bg)] p-1 rounded-2xl border border-[var(--card-border)]">
-                <button
-                  onClick={() => setZoom((z) => Math.max(0.15, Number((z - 0.1).toFixed(2))))}
-                  className="p-1.5 hover:bg-[var(--card-bg)] rounded-xl text-[var(--text-secondary)] hover:text-foreground transition-colors"
-                  title="Zoom Out"
-                >
-                  <ZoomOut className="h-4 w-4" />
-                </button>
-                <span className="font-mono text-xs font-bold text-foreground w-10 text-center">
-                  {Math.round(zoom * 100)}%
-                </span>
-                <button
-                  onClick={() => setZoom((z) => Math.min(2.5, Number((z + 0.1).toFixed(2))))}
-                  className="p-1.5 hover:bg-[var(--card-bg)] rounded-xl text-[var(--text-secondary)] hover:text-foreground transition-colors"
-                  title="Zoom In"
-                >
-                  <ZoomIn className="h-4 w-4" />
-                </button>
-                <button
-                  onClick={handleFitToScreen}
-                  className="px-2 py-1 hover:bg-primary/20 rounded-xl text-xs font-extrabold text-primary transition-colors"
-                >
-                  Fit
-                </button>
-              </div>
-            </div>
+          <div className="p-4">
+            <label className="studio-row-btn cursor-pointer">
+              <span>Transparent Background</span>
+              <input type="checkbox" checked={state.color.transparent} onChange={(e) => updateNested("color", "transparent", e.target.checked)} className="accent-[var(--primary)]" />
+            </label>
           </div>
-
-          {/* Canvas Viewport Box */}
-          <div
-            ref={previewBoxRef}
-            className="relative flex-1 w-full overflow-hidden rounded-[24px] border border-dashed border-[var(--card-border)] flex items-center justify-center select-none"
-            style={{
-              backgroundColor: state.color.transparent ? "#14171d" : undefined,
-              backgroundImage: state.color.transparent
-                ? "linear-gradient(45deg, rgba(255,255,255,0.06) 25%, transparent 25%), linear-gradient(-45deg, rgba(255,255,255,0.06) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(255,255,255,0.06) 75%), linear-gradient(-45deg, transparent 75%, rgba(255,255,255,0.06) 75%)"
-                : undefined,
-              backgroundPosition: "0 0, 0 12px, 12px -12px, -12px 0px",
-              backgroundSize: "24px 24px",
-            }}
-          >
+        </div>
+      }
+      canvas={
+        <div className="flex flex-col items-center gap-3">
             <div
               className={`transition-shadow duration-150 relative overflow-hidden flex items-center justify-center rounded-xl shadow-2xl ${
                 isDragging ? "cursor-grabbing ring-2 ring-primary" : "cursor-grab hover:ring-1 hover:ring-primary/40"
@@ -1467,35 +1353,16 @@ export default function TypeboxStudio() {
                 className="block select-none"
               />
             </div>
-          </div>
-
-          {/* Toast Notification */}
-          {copiedNotification && (
-            <div className="absolute bottom-6 left-6 bg-primary text-background font-extrabold text-xs px-4 py-2 rounded-2xl shadow-2xl backdrop-blur-md flex items-center gap-2 z-30 animate-bounce">
-              <Check className="h-4 w-4" />
-              {copiedNotification}
-            </div>
-          )}
-
-          {/* Footer Bar */}
-          <div className="mt-3 flex items-center justify-between text-xs text-[var(--text-muted)] font-bold px-1 shrink-0">
-            <span>
-              Artboard: {state.artboardWidth} × {state.artboardHeight} px ({state.exportScale}× Output: {state.artboardWidth * state.exportScale} × {state.artboardHeight * state.exportScale} px)
-            </span>
-            <div className="flex items-center gap-3 text-[var(--text-secondary)]">
-              <a href="https://instagram.com" target="_blank" rel="noreferrer" className="hover:text-primary transition-colors">
-                <Instagram className="h-4 w-4" />
-              </a>
-              <a href="https://youtube.com" target="_blank" rel="noreferrer" className="hover:text-primary transition-colors">
-                <Youtube className="h-4 w-4" />
-              </a>
-              <Link href="/dashboard" className="hover:text-primary transition-colors">
-                <Home className="h-4 w-4" />
-              </Link>
-            </div>
-          </div>
-        </main>
+          <span className="studio-mono text-[12px] text-[var(--s-on-surface-variant)]">Artboard: {state.artboardWidth} × {state.artboardHeight} px ({state.exportScale}× Output: {state.artboardWidth * state.exportScale} × {state.artboardHeight * state.exportScale} px)</span>
+        </div>
+      }
+    />
+    {copiedNotification && (
+      <div className="fixed bottom-6 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-[8px] bg-[var(--primary)] px-4 py-2 text-[12px] font-semibold text-[var(--s-on-accent)] shadow-xl">
+        <Check className="h-4 w-4" />
+        {copiedNotification}
       </div>
-    </div>
+    )}
+    </>
   );
 }
