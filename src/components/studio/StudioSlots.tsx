@@ -120,6 +120,7 @@ export function StudioInspector({
   );
 
   if (usePortal && context?.inspectorEl) return createPortal(content, context.inspectorEl);
+  if (context && !isDesktop && !context.inspectorOpen) return null;
   return <div className="studio-inspector-inline">{content}</div>;
 }
 

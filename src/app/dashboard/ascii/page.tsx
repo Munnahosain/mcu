@@ -69,6 +69,18 @@ const CHAR_SETS: Record<Exclude<CharSet, "custom">, string> = {
 const getSliderProgress = (value: number, min: number, max: number) =>
   `${((value - min) / (max - min)) * 100}%`;
 
+function getAsciiRenderColors(options: Pick<ASCIIOptions, "backgroundColor" | "textColor">, isLight: boolean) {
+  return {
+    background:
+      options.backgroundColor === "transparent"
+        ? (isLight ? "#f8fafc" : "#020617")
+        : options.backgroundColor,
+    text: options.textColor === "inherit"
+      ? (isLight ? "#0f172a" : "#38bdf8")
+      : options.textColor,
+  };
+}
+
 export default function RetroRasterStudioPage() {
   // Mode selection: Halftone, Dither, or ASCII
   const [activeStudioMode, setActiveStudioMode] = useState<StudioMode>("halftone");
@@ -123,14 +135,25 @@ export default function RetroRasterStudioPage() {
     backgroundColor: "transparent",
   });
   const [settingsHydrated, setSettingsHydrated] = useState(false);
+  const [isLightTheme, setIsLightTheme] = useState(false);
   const [asciiArt, setAsciiArt] = useState<string>("");
   const [coloredIRows, setColoredIRows] = useState<{ char: string; color: string }[][]>([]);
+  const [isGeneratingAscii, setIsGeneratingAscii] = useState(false);
+  const [generatedAsciiKey, setGeneratedAsciiKey] = useState("");
 
   // Refs
   const fileInputRef = useRef<HTMLInputElement>(null);
   const halftoneCanvasRef = useRef<HTMLCanvasElement>(null);
   const ditherCanvasRef = useRef<HTMLCanvasElement>(null);
   const sourceImgRef = useRef<HTMLImageElement | null>(null);
+
+  useEffect(() => {
+    const updateTheme = () => setIsLightTheme(document.documentElement.classList.contains("light"));
+    updateTheme();
+    const observer = new MutationObserver(updateTheme);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     try {
@@ -285,58 +308,84 @@ export default function RetroRasterStudioPage() {
 
   // --- ASCII Generation ---
   useEffect(() => {
-    if (!image || activeStudioMode !== "ascii") return;
+    if (!image || activeStudioMode !== "ascii") {
+      setIsGeneratingAscii(false);
+      return;
+    }
 
     let cancelled = false;
+    const generationKey = JSON.stringify([image, asciiOptions]);
+    setIsGeneratingAscii(true);
+    setGeneratedAsciiKey("");
+    setAsciiArt("");
+    setColoredIRows([]);
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = () => {
-      const canvas = document.createElement("canvas");
-      const ctx = canvas.getContext("2d");
-      if (!ctx || cancelled) return;
-
-      const aspect = img.height / img.width;
-      const width = asciiOptions.gridWidth;
-      const height = Math.floor(width * aspect * 0.55);
-      canvas.width = width;
-      canvas.height = height;
-
-      ctx.drawImage(img, 0, 0, width, height);
-      const imageData = ctx.getImageData(0, 0, width, height);
-      const pixels = imageData.data;
-
-      const charset =
-        asciiOptions.charSet === "custom"
-          ? asciiOptions.customChars || " "
-          : CHAR_SETS[asciiOptions.charSet];
-      const rows: string[] = [];
-      const processedRows: { char: string; color: string }[][] = [];
-
-      for (let y = 0; y < height; y++) {
-        let row = "";
-        const coloredRow: { char: string; color: string }[] = [];
-        for (let x = 0; x < width; x++) {
-          const i = (y * width + x) * 4;
-          const r = pixels[i];
-          const g = pixels[i + 1];
-          const b = pixels[i + 2];
-
-          let gray = 0.299 * r + 0.587 * g + 0.114 * b;
-          if (asciiOptions.invert) gray = 255 - gray;
-
-          const charIndex = Math.floor((gray / 255) * (charset.length - 1));
-          const char = charset[charIndex] || " ";
-
-          row += char;
-          coloredRow.push({ char, color: `rgb(${r},${g},${b})` });
+      try {
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+        if (!ctx || cancelled) {
+          if (!cancelled) setIsGeneratingAscii(false);
+          return;
         }
-        rows.push(row);
-        processedRows.push(coloredRow);
-      }
 
+        const aspect = img.height / img.width;
+        const width = asciiOptions.gridWidth;
+        const height = Math.max(1, Math.floor(width * aspect * 0.55));
+        canvas.width = width;
+        canvas.height = height;
+
+        ctx.drawImage(img, 0, 0, width, height);
+        const imageData = ctx.getImageData(0, 0, width, height);
+        const pixels = imageData.data;
+
+        const charset =
+          asciiOptions.charSet === "custom"
+            ? asciiOptions.customChars || " "
+            : CHAR_SETS[asciiOptions.charSet];
+        const rows: string[] = [];
+        const processedRows: { char: string; color: string }[][] = [];
+
+        for (let y = 0; y < height; y++) {
+          let row = "";
+          const coloredRow: { char: string; color: string }[] = [];
+          for (let x = 0; x < width; x++) {
+            const i = (y * width + x) * 4;
+            const r = pixels[i];
+            const g = pixels[i + 1];
+            const b = pixels[i + 2];
+
+            let gray = 0.299 * r + 0.587 * g + 0.114 * b;
+            if (asciiOptions.invert) gray = 255 - gray;
+
+            const charIndex = Math.floor((gray / 255) * (charset.length - 1));
+            const char = charset[charIndex] || " ";
+
+            row += char;
+            coloredRow.push({ char, color: `rgb(${r},${g},${b})` });
+          }
+          rows.push(row);
+          processedRows.push(coloredRow);
+        }
+
+        if (!cancelled) {
+          setAsciiArt(rows.join("\n"));
+          setColoredIRows(processedRows);
+          setGeneratedAsciiKey(generationKey);
+          setIsGeneratingAscii(false);
+        }
+      } catch {
+        if (!cancelled) {
+          setIsGeneratingAscii(false);
+          showToast("Could not generate ASCII preview", "error");
+        }
+      }
+    };
+    img.onerror = () => {
       if (!cancelled) {
-        setAsciiArt(rows.join("\n"));
-        setColoredIRows(processedRows);
+        setIsGeneratingAscii(false);
+        showToast("Could not load image for ASCII preview", "error");
       }
     };
     img.src = image;
@@ -344,7 +393,7 @@ export default function RetroRasterStudioPage() {
     return () => {
       cancelled = true;
     };
-  }, [image, asciiOptions, activeStudioMode]);
+  }, [image, asciiOptions, activeStudioMode, showToast]);
 
   // --- Handlers: Halftone ---
   const handleResetHalftone = () => {
@@ -488,34 +537,26 @@ export default function RetroRasterStudioPage() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
 
-    const isLight = document.documentElement.classList.contains("light");
-    const resolvedBg =
-      asciiOptions.backgroundColor === "transparent"
-        ? (isLight ? "#f8fafc" : "#020617")
-        : asciiOptions.backgroundColor;
-    const resolvedText =
-      asciiOptions.textColor === "inherit"
-        ? (isLight ? "#0f172a" : "#38bdf8")
-        : asciiOptions.textColor;
-
-    const charWidth = asciiOptions.fontSize * 0.6;
-    const charHeight = asciiOptions.fontSize * asciiOptions.lineHeight;
+    const colors = getAsciiRenderColors(asciiOptions, isLightTheme);
+    const scale = exportScale;
+    const charWidth = asciiOptions.fontSize * 0.6 * scale;
+    const charHeight = asciiOptions.fontSize * asciiOptions.lineHeight * scale;
     const width = asciiOptions.gridWidth * charWidth;
     const height = coloredIRows.length * charHeight;
 
-    canvas.width = width + 40;
-    canvas.height = height + 40;
+    canvas.width = Math.ceil(width + 40 * scale);
+    canvas.height = Math.ceil(height + 40 * scale);
 
-    ctx.fillStyle = resolvedBg;
+    ctx.fillStyle = colors.background;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    ctx.font = `${asciiOptions.fontSize}px monospace`;
+    ctx.font = `${asciiOptions.fontSize * scale}px monospace`;
     ctx.textBaseline = "top";
 
     coloredIRows.forEach((row, y) => {
       row.forEach((cell, x) => {
-        ctx.fillStyle = asciiOptions.colored ? cell.color : resolvedText;
-        ctx.fillText(cell.char, 20 + x * charWidth, 20 + y * charHeight);
+        ctx.fillStyle = asciiOptions.colored ? cell.color : colors.text;
+        ctx.fillText(cell.char, 20 * scale + x * charWidth, 20 * scale + y * charHeight);
       });
     });
 
@@ -523,6 +564,7 @@ export default function RetroRasterStudioPage() {
   };
 
   const handleDownloadAsciiPNG = async () => {
+    if (!asciiReady) return;
     await consumeFeatureCredit("ascii_generation");
     const canvas = await getAsciiCanvas();
     if (!canvas) return;
@@ -563,6 +605,10 @@ export default function RetroRasterStudioPage() {
     else showToast("Drop an image file to import it", "error");
   };
 
+  const imageReady = Boolean(image) && !isProcessing && imageSize.width > 0;
+  const asciiGenerationKey = JSON.stringify([image, asciiOptions]);
+  const asciiReady = Boolean(image) && !isGeneratingAscii && coloredIRows.length > 0 && generatedAsciiKey === asciiGenerationKey;
+  const asciiColors = getAsciiRenderColors(asciiOptions, isLightTheme);
   const modeLabel = activeStudioMode === "halftone" ? "Halftone" : activeStudioMode === "dither" ? "Dither" : "ASCII";
   const downloadCurrent = () => {
     if (activeStudioMode === "halftone") return handleDownloadHalftonePNG();
@@ -604,7 +650,7 @@ export default function RetroRasterStudioPage() {
           </div>
         }
         exportOptions={[{ label: "Download PNG", onClick: downloadCurrent }]}
-        exportDisabled={!image}
+        exportDisabled={!imageReady || (activeStudioMode === "ascii" && !asciiReady)}
         hudLeft={
           <>
             <span className="text-[12px] font-semibold text-[var(--s-on-surface-variant)]">Raster Output</span>
@@ -626,7 +672,7 @@ export default function RetroRasterStudioPage() {
         inspectorChip={modeLabel}
         inspector={
           <div className="retro-raster-studio space-y-3">
-            <div className="grid grid-cols-3 gap-2 lg:hidden">
+            <div className="grid grid-cols-3 gap-2 md:hidden">
               {(["halftone", "dither", "ascii"] as StudioMode[]).map((mode) => (
                 <button key={mode} type="button" className="studio-row-btn text-center" data-active={activeStudioMode === mode} onClick={() => setActiveStudioMode(mode)}>
                   {mode === "halftone" ? "Halftone" : mode === "dither" ? "Dither" : "ASCII"}
@@ -1145,6 +1191,7 @@ export default function RetroRasterStudioPage() {
                           options={[
                             { value: "1", label: "1x Scale" },
                             { value: "2", label: "2x Scale" },
+                            { value: "3", label: "3x Scale" },
                             { value: "4", label: "4x Scale" },
                           ]}
                         />
@@ -1152,21 +1199,21 @@ export default function RetroRasterStudioPage() {
 
                       <button
                         onClick={handleDownloadHalftonePNG}
-                        disabled={!image}
+                        disabled={!imageReady}
                         className="w-full py-2.5 bg-[#16c784] hover:bg-[#27e39a] disabled:opacity-40 text-[#07080b] font-black text-xs rounded-xl shadow-md transition"
                       >
                         Download PNG
                       </button>
                       <button
                         onClick={handleDownloadHalftoneSVG}
-                        disabled={!image}
+                        disabled={!imageReady}
                         className="w-full py-2 bg-[#20242a] hover:bg-[#30363e] disabled:opacity-40 text-gray-300 border border-[#30363e] text-xs font-semibold rounded-xl transition"
                       >
                         Download SVG (Vector)
                       </button>
                       <button
                         onClick={handleCopyHalftoneToClipboard}
-                        disabled={!image}
+                        disabled={!imageReady}
                         className="w-full py-2 bg-[#20242a] hover:bg-[#30363e] disabled:opacity-40 text-gray-300 border border-[#30363e] text-xs font-semibold rounded-xl transition"
                       >
                         Copy to Clipboard
@@ -1549,6 +1596,7 @@ export default function RetroRasterStudioPage() {
                           options={[
                             { value: "1", label: "1x Scale" },
                             { value: "2", label: "2x Scale" },
+                            { value: "3", label: "3x Scale" },
                             { value: "4", label: "4x Scale" },
                           ]}
                         />
@@ -1556,21 +1604,21 @@ export default function RetroRasterStudioPage() {
 
                       <button
                         onClick={handleDownloadDitherPNG}
-                        disabled={!image}
+                        disabled={!imageReady}
                         className="w-full py-2.5 bg-[#16c784] hover:bg-[#27e39a] disabled:opacity-40 text-[#07080b] font-black text-xs rounded-xl shadow-md transition"
                       >
                         Download PNG
                       </button>
                       <button
                         onClick={handleDownloadDitherSVG}
-                        disabled={!image}
+                        disabled={!imageReady}
                         className="w-full py-2 bg-[#20242a] hover:bg-[#30363e] disabled:opacity-40 text-gray-300 border border-[#30363e] text-xs font-semibold rounded-xl transition"
                       >
                         Download SVG (Vector)
                       </button>
                       <button
                         onClick={handleCopyDitherToClipboard}
-                        disabled={!image}
+                        disabled={!imageReady}
                         className="w-full py-2 bg-[#20242a] hover:bg-[#30363e] disabled:opacity-40 text-gray-300 border border-[#30363e] text-xs font-semibold rounded-xl transition"
                       >
                         Copy to Clipboard
@@ -1722,10 +1770,26 @@ export default function RetroRasterStudioPage() {
 
                   {openSections.export && (
                     <div className="p-3 border-t border-[#252a31] space-y-2 text-xs">
+                      <div className="space-y-1">
+                        <label className="text-[11px] text-gray-400">PNG Scale</label>
+                        <ThemedSelect
+                          value={String(exportScale)}
+                          onChange={(value) => setExportScale(Number(value))}
+                          ariaLabel="ASCII PNG scale"
+                          portalMenu
+                          className="w-full"
+                          options={[
+                            { value: "1", label: "1x Scale" },
+                            { value: "2", label: "2x Scale" },
+                            { value: "3", label: "3x Scale" },
+                            { value: "4", label: "4x Scale" },
+                          ]}
+                        />
+                      </div>
                       <div className="grid grid-cols-2 gap-2">
                         <button
                           onClick={handleCopyAsciiText}
-                          disabled={!image}
+                          disabled={!asciiReady}
                           className="py-2 px-2.5 rounded-lg bg-[#20242a] hover:bg-[#30363e] text-gray-300 border border-[#30363e] font-medium flex items-center justify-center gap-1.5 transition"
                         >
                           <Copy size={13} />
@@ -1733,7 +1797,7 @@ export default function RetroRasterStudioPage() {
                         </button>
                         <button
                           onClick={handleDownloadAsciiTxt}
-                          disabled={!image}
+                          disabled={!asciiReady}
                           className="py-2 px-2.5 rounded-lg bg-[#20242a] hover:bg-[#30363e] text-gray-300 border border-[#30363e] font-medium flex items-center justify-center gap-1.5 transition"
                         >
                           <FileText size={13} />
@@ -1743,7 +1807,7 @@ export default function RetroRasterStudioPage() {
                       <div className="grid grid-cols-2 gap-2">
                         <button
                           onClick={handleDownloadAsciiPNG}
-                          disabled={!image}
+                          disabled={!asciiReady}
                           className="py-2 px-2.5 rounded-lg bg-[#16c784] hover:bg-[#27e39a] text-[#07080b] font-bold flex items-center justify-center gap-1.5 transition"
                         >
                           <FileImage size={13} />
@@ -1751,7 +1815,7 @@ export default function RetroRasterStudioPage() {
                         </button>
                         <button
                           onClick={handleCopyAsciiPNG}
-                          disabled={!image}
+                          disabled={!asciiReady}
                           className="py-2 px-2.5 rounded-lg bg-[#20242a] hover:bg-[#30363e] text-gray-300 border border-[#30363e] font-medium flex items-center justify-center gap-1.5 transition"
                         >
                           <Layers size={13} />
@@ -1774,7 +1838,7 @@ export default function RetroRasterStudioPage() {
                 </div>
                 <div>
                   <h3 className="text-[var(--s-on-surface)] font-bold text-base mb-1">No Image Loaded</h3>
-                  <p className="text-xs text-gray-400 mb-4">
+                  <p className="text-xs text-[var(--s-on-surface-variant)] mb-4">
                     Import an image from the sidebar to start creating.
                   </p>
                 </div>
@@ -1814,7 +1878,8 @@ export default function RetroRasterStudioPage() {
                       damping: 24,
                       mass: 0.8,
                     }}
-                    className="p-6 rounded-2xl bg-[#030712] border border-white/10 shadow-2xl overflow-hidden"
+                    className="p-6 rounded-2xl border border-white/10 shadow-2xl overflow-hidden"
+                    style={{ backgroundColor: asciiColors.background }}
                   >
                     <motion.pre
                       layout
@@ -1833,7 +1898,7 @@ export default function RetroRasterStudioPage() {
                         whiteSpace: "pre",
                         color:
                           asciiOptions.textColor === "inherit"
-                            ? "#16c784"
+                            ? asciiColors.text
                             : asciiOptions.textColor,
                       }}
                     >
