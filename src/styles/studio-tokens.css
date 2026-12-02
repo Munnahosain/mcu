@@ -716,3 +716,29 @@ html.light .studio-popover { box-shadow: 0 12px 32px rgba(22, 29, 25, 0.12); }
 }
 .studio-legacy h2,
 .studio-legacy h3 { color: var(--s-on-surface) !important; }
+
+
+/* Keep the compact Studio HUD usable on narrow phones. */
+@media (max-width: 640px) {
+  .studio-hud {
+    height: auto;
+    min-height: 40px;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    padding: 6px 10px;
+  }
+  .studio-hud > div:first-child {
+    flex: 1 1 120px;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .studio-hud > div:last-child {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  .studio-hud .studio-hbtn {
+    padding: 4px 7px;
+  }
+}
