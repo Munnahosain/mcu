@@ -3,13 +3,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { motion } from "framer-motion";
-import { User, Key, Moon, Shield, ExternalLink, Plus, X, ArrowRight, CheckCircle2 } from "@/components/ui/icon-compat";
-import { AuthUser, getAuthUser } from "@/lib/auth";
+import { AuthUser, ensureAccessToken, getAuthUser } from "@/lib/auth";
+import { InspectorSection, StudioHud, StudioInspector, StudioTopbarBadge, StudioTopbarCenter } from "@/components/studio/StudioSlots";
 import { applyThemePaletteToDocument, isThemePaletteId, THEME_PALETTES, ThemePaletteId } from "@/lib/theme-palettes";
 import { AI_PROVIDERS, AI_DEFAULT_MODELS, AI_PROVIDER_NAMES } from "@/lib/ai-models";
 import { StoredProviderKey, getActiveProvider, getProviderKeys, getProviderModels, syncProviderKeys, saveActiveProvider, saveProviderKeys, saveProviderModel, saveRemoteProviderKey, deleteRemoteProviderKey } from "@/lib/ai-settings";
-import Icon from "@/components/ui/Icon";
 
 const PROVIDER_KEY_URLS: Record<string, string> = {
   Groq: "https://console.groq.com/keys",
@@ -20,7 +18,9 @@ const PROVIDER_KEY_URLS: Record<string, string> = {
 };
 
 export default function SettingsPage() {
-  const [activeTab, setActiveTab] = useState("api");
+  const [activeTab, setActiveTab] = useState<"general" | "keys" | "shortcuts">("general");
+  const [credits, setCredits] = useState<{ remaining: number | null; total: number | null }>({ remaining: null, total: null });
+  const [editing, setEditing] = useState<string | null>(null);
   const [account] = useState<AuthUser | null>(() => getAuthUser());
 
   // API Key Management State
@@ -47,6 +47,17 @@ export default function SettingsPage() {
     return getProviderModels()[provider] || AI_DEFAULT_MODELS[provider];
   });
   
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const token = await ensureAccessToken();
+      const response = await fetch("/api/account/credits", { credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : undefined }).catch(() => null);
+      const payload = response?.ok ? await response.json().catch(() => null) as { credits?: { remaining?: number; total?: number } } | null : null;
+      if (!cancelled && payload) setCredits({ remaining: payload.credits?.remaining ?? null, total: payload.credits?.total ?? null });
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
   // Theme State
   const [theme, setTheme] = useState<"dark" | "light">(() => {
     if (typeof window === "undefined") return "dark";
@@ -107,251 +118,198 @@ export default function SettingsPage() {
     if (removed) void deleteRemoteProviderKey(removed.id);
   };
 
-  // Save Model
   const saveModel = (model: string) => {
     setSelectedModel(model);
     saveProviderModel(activeProvider, model);
   };
 
+  const selectProvider = (provider: string) => {
+    setActiveProvider(provider);
+    setApiKeys(getProviderKeys().filter((item) => item.provider === provider));
+    setSelectedModel(getProviderModels()[provider] || AI_DEFAULT_MODELS[provider]);
+    saveActiveProvider(provider);
+    setNewApiKey("");
+    setSaveError("");
+  };
+
+  const resetDefaults = () => {
+    updateThemePalette("emerald");
+  };
+
+  const planName = account?.plan?.name || "Free plan";
+  const creditText = credits.remaining === null ? "—" : credits.remaining.toLocaleString();
+  const meter = credits.remaining !== null && credits.total ? Math.max(0, Math.min(100, (credits.remaining / credits.total) * 100)) : 0;
+  const initials = (account?.name || account?.email || "MC").slice(0, 2).toUpperCase();
+  const connectedCount = AI_PROVIDER_NAMES.filter((provider) => getProviderKeys().some((item) => item.provider === provider) || (provider === activeProvider && apiKeys.length > 0)).length;
+  const tabs = [
+    { id: "general", label: "General" },
+    { id: "keys", label: "AI & Keys" },
+    { id: "shortcuts", label: "Shortcuts" },
+  ] as const;
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">Workspace preferences</p>
-          <h2 className="mt-1 text-3xl font-bold tracking-tight">Settings</h2>
-        </div>
-        <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/[0.06] px-3 py-2 text-xs font-semibold text-primary">
-          <CheckCircle2 className="h-4 w-4" fill="currentColor" fillOpacity={0.85} strokeWidth={1.7} />
-        </div>
-      </div>
+    <div className="flex min-h-[calc(100dvh-52px)] w-full flex-col bg-[var(--s-surface-lowest)]">
+      <StudioTopbarBadge><span className="studio-chip">Preferences</span></StudioTopbarBadge>
+      <StudioTopbarCenter>
+        {tabs.map((tab) => (
+          <button key={tab.id} type="button" role="tab" aria-selected={activeTab === tab.id} data-active={activeTab === tab.id} className="studio-hbtn" onClick={() => setActiveTab(tab.id)}>{tab.label}</button>
+        ))}
+      </StudioTopbarCenter>
 
-      <div className="flex flex-col md:flex-row gap-4 mt-4">
-        
-        {/* Settings Nav */}
-        <aside className="grid w-full shrink-0 grid-cols-2 gap-1 md:flex md:w-56 md:flex-col md:space-y-1">
-           {[
-             { id: "account", label: "Account Profile", icon: <Icon name="user" palette="blue" className="h-4 w-4" /> },
-             { id: "api", label: "API Keys", icon: <Icon name="key" palette="yellow" className="h-4 w-4" /> },
-             { id: "appearance", label: "Appearance", icon: <Icon name="moon" palette="purple" className="h-4 w-4" /> },
-             { id: "billing", label: "Billing & Plan", icon: <Icon name="shield" palette="green" className="h-4 w-4" /> },
-            ].map(tab => {
-              const isActive = activeTab === tab.id;
-              return (
-                <button 
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`relative w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors duration-200 ${
-                    isActive ? "text-primary font-semibold" : "text-foreground/60 hover:text-primary hover:bg-primary/5"
-                  }`}
-                >
-                  {isActive && (
-                    <motion.div
-                      layoutId="activeSettingsTabPill"
-                      className="absolute inset-0 rounded-xl bg-primary/15 border border-primary/40 shadow-[0_0_12px_rgba(22,199,132,0.12)] -z-0"
-                      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                    />
-                  )}
-                  <span className="relative z-10 flex items-center gap-3">
-                    {tab.icon} {tab.label}
-                  </span>
-                </button>
-              );
-            })}
-        </aside>
+      <StudioHud
+        left={
+          <>
+            <span className="studio-hud-label">Workspace Settings</span>
+            <span className="studio-chip tabular-nums text-[var(--s-on-surface)]">{planName} · {creditText} Credits</span>
+          </>
+        }
+        right={<button type="button" className="studio-hbtn studio-hbtn-strong" onClick={resetDefaults}>Reset Defaults</button>}
+      />
 
-        {/* Settings Content */}
-        <div className="flex-1 glass-card p-4 md:p-5 min-h-[min(68vh,500px)]">
-           {activeTab === "account" && (
-             <div className="space-y-6 max-w-xl">
-               <div>
-                 <h3 className="text-lg font-semibold mb-1">Account profile</h3>
-                 <p className="text-sm text-foreground/55">Your signed-in identity and workspace plan.</p>
-               </div>
-               <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-foreground/10 bg-foreground/[0.025] p-5">
-                 <div className="relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-primary to-[#27e39a] text-xl font-black text-[#071b17]">
-                   {(account?.name || account?.email || "MC").slice(0, 2).toUpperCase()}
-                   {account?.avatarUrl ? <Image src={account.avatarUrl} alt="" width={128} height={128} unoptimized className="absolute inset-0 h-full w-full object-cover" /> : null}
-                 </div>
-                 <div className="min-w-0 flex-1">
-                   <p className="truncate text-base font-bold">{account?.name || "Signed-in account"}</p>
-                   <p className="mt-1 truncate text-sm text-foreground/55">{account?.email || "Account details are loading"}</p>
-                 </div>
-                 <span className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-primary">Active account</span>
-               </div>
-               <div className="grid gap-3 sm:grid-cols-2">
-                 <div className="rounded-2xl border border-foreground/10 p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-foreground/45">Access</p><p className="mt-2 text-sm font-semibold capitalize">{(account?.role || "user").replaceAll("_", " ")}</p></div>
-                 <div className="rounded-2xl border border-foreground/10 p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-foreground/45">Current plan</p><p className="mt-2 text-sm font-semibold">{account?.plan?.name || "Free plan"}</p></div>
-               </div>
-               <Link href="/support" className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline">Need to update account details? Contact support <ArrowRight className="h-4 w-4" /></Link>
-             </div>
-           )}
-
-           {activeTab === "api" && (
-             <div className="space-y-6 max-w-xl">
-               <div>
-                 <h3 className="text-lg font-semibold mb-1">{activeProvider} API Configuration</h3>
-                 <p className="text-sm text-foreground/55">Manage the active provider, API keys, and model for AI generation.</p>
-               </div>
-
-               <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-5 space-y-3">
-                 <label className="text-sm font-semibold text-foreground">Active AI Provider</label>
-                 <select
-                   value={activeProvider}
-                   onChange={(e) => {
-                     const provider = e.target.value;
-                     setActiveProvider(provider);
-                     setApiKeys(getProviderKeys().filter((item) => item.provider === provider));
-                     setSelectedModel(getProviderModels()[provider] || AI_DEFAULT_MODELS[provider]);
-                     saveActiveProvider(provider);
-                   }}
-                   className="w-full rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
-                 >
-                   {AI_PROVIDER_NAMES.map((provider) => <option key={provider} value={provider}>{provider}</option>)}
-                 </select>
-               </div>
-               
-               {/* Vision Model Selection */}
-               <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-5 space-y-3">
-                  <div className="flex justify-between items-center">
-                    <label className="text-sm font-semibold text-foreground">{activeProvider} Model</label>
-                  </div>
-                  <p className="text-xs text-foreground/55">Select the AI model used for image analysis. Ensure your {activeProvider} account has access to the chosen model.</p>
-                  
-                  <select 
-                    value={selectedModel}
-                    onChange={(e) => saveModel(e.target.value)}
-                    className="w-full rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
-                  >
-                    {(AI_PROVIDERS[activeProvider] || []).map((model) => (
-                      <option key={model.id} value={model.id}>{model.label}{model.badge ? ` - ${model.badge}` : ""}</option>
-                    ))}
-                  </select>
-               </div>
-
-               {/* API Key Management */}
-               <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-5 space-y-4">
-                  <div className="flex justify-between items-center">
-                    <label className="text-sm font-semibold text-foreground">API Keys Rotation List</label>
-                    <a href={PROVIDER_KEY_URLS[activeProvider]} target="_blank" rel="noreferrer" className="text-xs text-primary hover:underline flex items-center gap-1">
-                      Configure {activeProvider} key <ExternalLink className="w-3 h-3" />
-                    </a>
-                  </div>
-
-                    <p className="text-xs text-foreground/55">Add multiple keys to automatically fail over if one hits a rate limit.</p>
-                    {saveError && <p className="text-xs text-red-400">{saveError}</p>}
-                  
-                  <div className="flex items-center gap-2">
-                      <input
-                      type="password"
-                      placeholder={`${activeProvider} API key...`}
-                      value={newApiKey}
-                      onChange={(e) => setNewApiKey(e.target.value)}
-                      onKeyDown={(e) => e.key === 'Enter' && addKey()}
-                      className="w-full rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] px-4 py-2.5 text-sm text-foreground outline-none transition-colors placeholder:text-foreground/40 focus:border-primary"
-                    />
-                    <button onClick={addKey} className="px-4 py-2.5 bg-primary/20 text-primary font-semibold rounded-lg hover:bg-primary/30 transition-colors flex items-center gap-2">
-                      <Plus className="w-5 h-5" /> Add Key
-                    </button>
-                  </div>
-
-                  <div className="flex flex-col gap-2 mt-4">
-                    {apiKeys.length === 0 && (
-                      <p className="rounded-xl border border-dashed border-[var(--card-border)] py-4 text-center text-sm text-foreground/50">No active API keys found.</p>
-                    )}
-                    {apiKeys.map((k, i) => (
-                      <div key={i} className="group flex items-center justify-between rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] px-4 py-3 text-sm transition-colors hover:border-primary/30">
-                        <div className="flex items-center gap-3">
-                          <span className="w-2.5 h-2.5 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.5)]"></span>
-                          <span className="font-mono text-foreground/80">
-                             {k.key ? `${k.key.substring(0, 6)}••••••••••••••••${k.key.slice(-4)}` : `••••••••••••••••••••••••${k.lastFour || ''}`}
-                          </span>
-                        </div>
-                        <button onClick={() => removeKey(i)} aria-label={`Remove ${activeProvider} API key ending ${k.lastFour || k.key?.slice(-4) || 'unknown'}`} className="rounded-lg p-2 text-foreground/45 transition-colors hover:bg-red-500/10 hover:text-red-500 md:opacity-0 md:group-hover:opacity-100">
-                          <X className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-               </div>
-
-             </div>
-           )}
-
-           {activeTab === "appearance" && (
-             <div className="space-y-6 max-w-xl">
-               <div>
-                 <h3 className="text-lg font-semibold mb-1">Theme Preferences</h3>
-                 <p className="text-sm text-gray-400">Customize the look and feel of the dashboard.</p>
-               </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <button
-                    type="button"
-                    onClick={() => updateTheme("dark")}
-                    aria-pressed={theme === "dark"}
-                    className={`w-full border-2 rounded-xl p-4 flex flex-col items-center gap-3 cursor-pointer transition-all ${
-                      theme === "dark" ? "border-primary bg-primary/5" : "border-transparent bg-white/5 hover:bg-white/10"
-                    }`}
-                  >
-                     <div className="w-full h-24 bg-black rounded-lg border border-white/10 flex flex-col p-2 gap-2 overflow-hidden">
-                        <div className="w-full h-4 bg-white/10 rounded"></div>
-                        <div className="w-3/4 h-3 bg-white/5 rounded"></div>
-                     </div>
-                     <span className={`text-sm font-semibold ${theme === "dark" ? "text-primary" : "text-gray-400"}`}>Dark Mode {theme === "dark" && "(Active)"}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => updateTheme("light")}
-                    aria-pressed={theme === "light"}
-                    className={`w-full border-2 rounded-xl p-4 flex flex-col items-center gap-3 cursor-pointer transition-all ${
-                      theme === "light" ? "border-primary bg-primary/20 shadow-lg" : "border-transparent bg-white/10 hover:bg-white/20"
-                    }`}
-                  >
-                     <div className="w-full h-24 bg-white rounded-lg border border-gray-200 flex flex-col p-2 gap-2 overflow-hidden shadow-inner">
-                        <div className="w-full h-4 bg-gray-200 rounded"></div>
-                        <div className="w-3/4 h-3 bg-gray-100 rounded"></div>
-                     </div>
-                     <span className={`text-sm font-semibold ${theme === "light" ? "text-primary font-bold" : "text-gray-400"}`}>Light Mode {theme === "light" && "(Active)"}</span>
-                  </button>
+      <div className="flex-1 p-5">
+        <div className="mx-auto max-w-4xl space-y-5">
+          <section aria-label="Account profile" className="studio-panel flex flex-wrap items-center justify-between gap-4 p-4">
+            <div className="flex min-w-0 items-center gap-3.5">
+              <span className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--primary)] text-[13px] font-semibold text-[var(--s-on-accent)]">
+                {initials}
+                {account?.avatarUrl ? <Image src={account.avatarUrl} alt="" width={88} height={88} unoptimized className="absolute inset-0 h-full w-full object-cover" /> : null}
+              </span>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h1 className="studio-title truncate">{account?.name || "Signed-in account"}</h1>
+                  <span className="studio-chip !border-[color-mix(in_srgb,var(--primary)_40%,transparent)] !bg-[color-mix(in_srgb,var(--primary)_15%,transparent)] !text-[var(--primary)]">{(account?.plan?.name || "Free").split(" ")[0].toUpperCase()}</span>
                 </div>
-                <div className="space-y-3 pt-2">
-                  <div>
-                    <h4 className="text-sm font-semibold">{theme === "dark" ? "Dark theme accent" : "Light theme accent"}</h4>
-                    <p className="mt-1 text-xs text-foreground/55">Choose an accent color for {theme} mode. Dark and light mode keep separate choices on this device.</p>
+                <p className="studio-mono truncate text-[12px] text-[var(--s-on-surface-variant)]">{account?.email || "Account details are loading"}</p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Link href="/support" className="studio-hbtn studio-hbtn-strong !px-3 !py-1.5">Edit Profile</Link>
+              <Link href="/dashboard/billing" className="studio-hbtn !px-3 !py-1.5 !border-[color-mix(in_srgb,var(--primary)_40%,transparent)] !text-[var(--primary)]">Manage Plan</Link>
+            </div>
+          </section>
+
+          {activeTab === "general" && (
+            <section aria-label="Appearance and workspace" className="studio-panel overflow-hidden">
+              <div className="flex items-center justify-between border-b border-[var(--s-outline-variant)] px-4 py-3">
+                <h2 className="studio-title">Appearance &amp; Workspace</h2>
+                <span className="studio-mono text-[12px] text-[var(--s-on-surface-variant)]">UI &amp; Layout</span>
+              </div>
+              <div className="divide-y divide-[var(--s-outline-variant)]">
+                <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3.5">
+                  <span className="studio-label !text-[var(--s-on-surface)]">Theme Mode</span>
+                  <div role="tablist" aria-label="Theme mode" className="grid grid-cols-2 gap-1 rounded-[8px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] p-1">
+                    {(["dark", "light"] as const).map((mode) => (
+                      <button key={mode} type="button" role="tab" aria-selected={theme === mode} onClick={() => updateTheme(mode)} className={`rounded-[6px] px-3 py-1 text-[12px] font-medium tracking-[0.3px] capitalize ${theme === mode ? "bg-[var(--s-surface-high)] text-[var(--s-on-surface)]" : "text-[var(--s-on-surface-variant)] hover:text-[var(--s-on-surface)]"}`} style={{ minHeight: 0, minWidth: 64 }}>{mode}</button>
+                    ))}
                   </div>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                </div>
+                <div className="space-y-2.5 px-4 py-3.5">
+                  <div className="flex items-center justify-between">
+                    <span className="studio-label !text-[var(--s-on-surface)]">Studio Theme</span>
+                    <span className="studio-mono text-[12px] capitalize text-[var(--primary)]">{themePalette} · {theme}</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Studio theme preset">
                     {THEME_PALETTES.map((palette) => (
-                      <button
-                        key={palette.id}
-                        type="button"
-                        onClick={() => updateThemePalette(palette.id)}
-                        aria-pressed={themePalette === palette.id}
-                        className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-colors ${themePalette === palette.id ? "border-primary bg-primary/10" : "border-foreground/10 bg-foreground/[0.03] hover:border-primary/40"}`}
-                      >
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ background: `linear-gradient(145deg, ${palette.swatch}, color-mix(in srgb, ${palette.swatch} 55%, white))` }}>
-                          <span className="h-3 w-3 rounded-full bg-white/90 shadow-sm" />
+                      <button key={palette.id} type="button" role="radio" aria-checked={themePalette === palette.id} onClick={() => updateThemePalette(palette.id)} className={`rounded-[8px] border p-2.5 text-left transition-colors ${themePalette === palette.id ? "border-[var(--primary)] bg-[var(--s-surface-high)]" : "border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] hover:bg-[var(--s-surface-high)]"}`} style={{ minHeight: 0 }}>
+                        <span className="mb-1.5 flex items-center gap-1.5" aria-hidden="true">
+                          <span className="h-3 w-3 rounded-full border border-[var(--s-outline-variant)]" style={{ background: "var(--s-surface)" }} />
+                          <span className="h-3 w-3 rounded-full" style={{ background: palette.swatch }} />
                         </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-semibold">{palette.name}</span>
-                          <span className="block truncate text-[11px] text-foreground/55">{palette.description}</span>
-                        </span>
-                        {themePalette === palette.id ? <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" /> : null}
+                        <span className="block text-[12px] font-medium tracking-[0.3px] text-[var(--s-on-surface)]">{palette.name}</span>
                       </button>
                     ))}
                   </div>
                 </div>
-             </div>
-           )}
-           
-           {activeTab === "billing" && (
-              <div className="flex h-full min-h-[380px] flex-col items-start justify-center">
-                 <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10 text-primary"><Shield className="h-5 w-5" /></div>
-                 <h3 className="mt-5 text-xl font-bold">Plan and usage</h3>
-                 <p className="mt-2 max-w-lg text-sm leading-6 text-foreground/55">Review your current plan, credit balance, invoices, and payment options in the billing workspace.</p>
-                 <Link href="/dashboard/billing" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-[#06110f] transition-transform hover:-translate-y-0.5">Open billing &amp; usage <ArrowRight className="h-4 w-4" /></Link>
               </div>
-           )}
+            </section>
+          )}
+
+          {activeTab === "keys" && (
+            <section aria-label="AI providers and API keys" className="studio-panel overflow-hidden">
+              <div className="flex items-center justify-between border-b border-[var(--s-outline-variant)] px-4 py-3">
+                <h2 className="studio-title">AI Providers &amp; API Keys</h2>
+                <span className="studio-mono text-[12px] text-[var(--primary)]">{connectedCount} Connected</span>
+              </div>
+              <div className="divide-y divide-[var(--s-outline-variant)]">
+                {AI_PROVIDER_NAMES.map((provider) => {
+                  const isActive = provider === activeProvider;
+                  const keys = isActive ? apiKeys : getProviderKeys().filter((item) => item.provider === provider);
+                  const first = keys[0];
+                  const preview = first ? `${first.key ? first.key.slice(0, 3) : ""}••••••••${first.lastFour || first.key?.slice(-4) || ""}` : "Not set";
+                  const open = editing === provider;
+                  return (
+                    <div key={provider} className="space-y-3 px-4 py-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-4">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="studio-label !w-24 !text-[var(--s-on-surface)]">{provider}</span>
+                          <span className="studio-mono text-[12px] tabular-nums text-[var(--s-on-surface-variant)]">{preview}</span>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2.5">
+                          {isActive ? <span className="studio-chip">Active</span> : null}
+                          <span className={`studio-chip ${keys.length ? "!border-[color-mix(in_srgb,var(--primary)_30%,transparent)] !bg-[color-mix(in_srgb,var(--primary)_15%,transparent)] !text-[var(--primary)]" : ""}`}>{keys.length ? `${keys.length} Connected` : "Not connected"}</span>
+                          <button type="button" className="studio-hbtn studio-hbtn-strong" onClick={() => { if (open) { setEditing(null); } else { selectProvider(provider); setEditing(provider); } }}>{open ? "Close" : "Edit"}</button>
+                        </div>
+                      </div>
+                      {open && (
+                        <div className="space-y-3 pt-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <input type="password" placeholder={`Enter ${provider} API key...`} aria-label={`${provider} API key`} value={newApiKey} onChange={(e) => setNewApiKey(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void addKey()} className="min-w-48 flex-1 rounded-[8px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-lowest)] px-2.5 py-1.5 text-[12px] text-[var(--s-on-surface)] outline-none focus:border-[var(--primary)]" style={{ fontFamily: "var(--font-mono-studio)" }} />
+                            <button type="button" onClick={() => void addKey()} className="studio-btn-primary !px-3 !py-1.5">Save</button>
+                            <button type="button" onClick={() => { setEditing(null); setNewApiKey(""); }} className="studio-hbtn">Cancel</button>
+                          </div>
+                          {saveError ? <p className="text-[12px] text-[var(--s-error,#ef4444)]">{saveError}</p> : null}
+                          {keys.length > 0 && (
+                            <ul className="space-y-1.5">
+                              {keys.map((k, i) => (
+                                <li key={k.id || i} className="flex items-center justify-between rounded-[8px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] px-2.5 py-1.5">
+                                  <span className="studio-mono text-[12px] text-[var(--s-on-surface-variant)]">{k.key ? `${k.key.slice(0, 6)}••••••••${k.key.slice(-4)}` : `••••••••${k.lastFour || ""}`}</span>
+                                  <button type="button" onClick={() => removeKey(i)} aria-label={`Remove ${provider} API key ending ${k.lastFour || k.key?.slice(-4) || "unknown"}`} className="studio-hbtn">Remove</button>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <label className="studio-label" htmlFor="provider-model">{provider} Model</label>
+                            <select id="provider-model" value={selectedModel} onChange={(e) => saveModel(e.target.value)} className="min-w-56 rounded-[8px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] px-2.5 py-1.5 text-[12px] text-[var(--s-on-surface)] outline-none focus:border-[var(--primary)]">
+                              {(AI_PROVIDERS[provider] || []).map((model) => <option key={model.id} value={model.id}>{model.label}{model.badge ? ` - ${model.badge}` : ""}</option>)}
+                            </select>
+                          </div>
+                          {PROVIDER_KEY_URLS[provider] ? <a href={PROVIDER_KEY_URLS[provider]} target="_blank" rel="noreferrer" className="studio-hud-label !text-[var(--primary)] hover:underline">Get a {provider} key →</a> : null}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {activeTab === "shortcuts" && (
+            <section aria-label="Keyboard shortcuts" className="studio-panel overflow-hidden">
+              <div className="border-b border-[var(--s-outline-variant)] px-4 py-3"><h2 className="studio-title">Shortcuts</h2></div>
+              <div className="flex items-center justify-between px-4 py-3.5">
+                <span className="studio-label !text-[var(--s-on-surface)]">Command Search</span>
+                <kbd className="studio-kbd">⌘K</kbd>
+              </div>
+            </section>
+          )}
         </div>
       </div>
+
+      <StudioInspector chip="Settings">
+        <InspectorSection title="Active Plan" aside={planName.toUpperCase()}>
+          <div className="studio-well space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="studio-hud-label">Monthly Credits</span>
+              <span className="studio-mono text-[12px] tabular-nums text-[var(--s-on-surface)]">{creditText}{credits.total ? ` / ${credits.total.toLocaleString()}` : ""}</span>
+            </div>
+            <div className="studio-meter"><span style={{ width: `${meter}%` }} /></div>
+          </div>
+        </InspectorSection>
+        <InspectorSection title="Shortcuts">
+          <div className="studio-row-btn"><span>Command Search</span><kbd className="studio-kbd">⌘K</kbd></div>
+        </InspectorSection>
+      </StudioInspector>
     </div>
   );
 }
