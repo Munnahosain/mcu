@@ -376,6 +376,7 @@ html.light .studio-chip[data-tone="accent"] { color: var(--primary); }
   transition: background-color 120ms ease-out;
 }
 .studio-row-btn:hover { background: var(--s-surface-high); }
+.studio-row-btn[data-active="true"] { border-color: color-mix(in srgb, var(--primary) 40%, transparent); color: var(--primary); }
 
 /* Workspace HUD bar */
 .studio-hud {
