@@ -1,7 +1,7 @@
 "use client";
 
 import NextImage from "next/image";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import StudioWorkspace from "@/components/studio/StudioWorkspace";
 import { downloadText, downloadJson } from "@/lib/downloadHelper";
 import { consumeFeatureCredit } from "@/lib/feature-credits";
@@ -105,6 +105,8 @@ interface ExtractedColor {
   hex: string;
   hsl: { h: number; s: number; l: number };
 }
+type SortOrder = "light" | "dark" | "hue" | "saturation";
+const SORT_LABELS: Record<SortOrder, string> = { light: "Light to Dark", dark: "Dark to Light", hue: "Hue", saturation: "Saturation" };
 const PALETTE_SETTINGS_KEY = "mcustock_palette_settings";
 
 export default function ColorPalettePage() {
@@ -113,7 +115,16 @@ export default function ColorPalettePage() {
   const [isDragging, setIsDragging] = useState(false);
   const [colorsCount, setColorsCount] = useState<number>(6);
   const [settingsHydrated, setSettingsHydrated] = useState(false);
-  const [palette, setPalette] = useState<ExtractedColor[]>([]);
+  const [rawPalette, setPalette] = useState<ExtractedColor[]>([]);
+  const [sortOrder, setSortOrder] = useState<SortOrder>("light");
+  const palette = useMemo(() => {
+    const list = [...rawPalette];
+    if (sortOrder === "light") list.sort((a, b) => b.hsl.l - a.hsl.l);
+    else if (sortOrder === "dark") list.sort((a, b) => a.hsl.l - b.hsl.l);
+    else if (sortOrder === "hue") list.sort((a, b) => a.hsl.h - b.hsl.h);
+    else list.sort((a, b) => b.hsl.s - a.hsl.s);
+    return list;
+  }, [rawPalette, sortOrder]);
   const [pickedColor, setPickedColor] = useState<ExtractedColor | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   
@@ -350,6 +361,17 @@ export default function ColorPalettePage() {
                 options={[2, 3, 4, 5, 6, 7, 8].map((count) => ({ value: String(count), label: `${count} Colors` }))}
               />
             </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="studio-label">Sort Order</span>
+              <ThemedSelect
+                value={sortOrder}
+                onChange={(value) => setSortOrder(value as SortOrder)}
+                ariaLabel="Palette sort order"
+                className="w-40"
+                portalMenu
+                options={(Object.keys(SORT_LABELS) as SortOrder[]).map((key) => ({ value: key, label: SORT_LABELS[key] }))}
+              />
+            </div>
           </section>
           {pickedColor ? (
             <section className="space-y-3">
@@ -428,7 +450,7 @@ export default function ColorPalettePage() {
               <div>
                 <div className="mb-2 flex items-center justify-between">
                   <span className="text-[12px] font-semibold text-[var(--s-on-surface)]">Extracted Palette</span>
-                  <span className="studio-mono text-[11px] text-[var(--s-on-surface-variant)]">Sorted by lightness</span>
+                  <span className="studio-mono text-[11px] text-[var(--s-on-surface-variant)]">{SORT_LABELS[sortOrder]}</span>
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {palette.map((color, i) => (
