@@ -17,7 +17,7 @@ import { StoredProviderKey, getActiveProvider, getProviderKeys, getProviderModel
 import { DEFAULT_STUDIO_SHORTCUTS, formatStudioShortcut, getStudioShortcut, resetStudioShortcuts, setStudioShortcut, shortcutFromKeyboardEvent, STUDIO_SHORTCUTS, type StudioShortcutId } from "@/lib/studio-shortcuts";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 
-const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "0.1.6";
+const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "0.1.7";
 
 const PROVIDER_KEY_URLS: Record<string, string> = {
   Groq: "https://console.groq.com/keys",
