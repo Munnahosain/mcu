@@ -675,6 +675,7 @@ export default function GeneratorPage() {
         <>
           <span className="hidden text-[12px] font-semibold text-[var(--s-on-surface-variant)] sm:inline">Asset Queue</span>
           <span className="studio-chip studio-mono">{images.length} Assets · {images.filter(image => image.status === 'done').length} Ready · {images.filter(image => image.status === 'pending').length} Pending</span>
+          <span className="studio-mono hidden text-[12px] text-[var(--primary)] md:inline">{activeProvider} · {(AI_PROVIDERS[activeProvider] || []).find((model) => model.id === activeModel)?.label ?? activeModel}</span>
         </>
       }
       hudRight={

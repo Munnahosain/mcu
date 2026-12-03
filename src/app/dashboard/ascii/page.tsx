@@ -94,6 +94,7 @@ export default function RetroRasterStudioPage() {
   const imageName = sourceImage?.name ?? "untitled";
   const [imageSize, setImageSize] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
   const [zoom, setZoom] = useState(84);
+  const [compareSource, setCompareSource] = useState(false);
   const [exportScale, setExportScale] = useState<number>(1);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isImageDragOver, setIsImageDragOver] = useState(false);
@@ -666,6 +667,7 @@ export default function RetroRasterStudioPage() {
               <button type="button" className="studio-hbtn" onClick={() => setZoom((prev) => Math.min(400, prev + 10))} title="Zoom In">+</button>
               <button type="button" className="studio-hbtn" onClick={() => setZoom(84)} title="Reset Zoom">Fit</button>
             </div>
+            <button type="button" className="studio-hbtn" data-active={compareSource} aria-pressed={compareSource} onClick={() => setCompareSource((v) => !v)} disabled={!image} title="Show the source image next to the output">Compare</button>
             <button type="button" className="studio-hbtn !hidden sm:!inline-flex" onClick={() => fileInputRef.current?.click()}>Upload Image</button>
           </>
         }
@@ -1850,8 +1852,15 @@ export default function RetroRasterStudioPage() {
                   transformOrigin: "center center",
                   transition: "transform 0.15s ease-out",
                 }}
-                className="flex items-center justify-center"
+                className="flex items-center justify-center gap-4"
               >
+                {compareSource && image ? (
+                  <div className="flex shrink-0 flex-col items-center gap-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={image} alt="Source" className="max-h-[70dvh] max-w-[40vw] rounded-lg border border-white/10 object-contain shadow-2xl" />
+                    <span className="studio-chip studio-mono !text-[10px]">Source</span>
+                  </div>
+                ) : null}
                 {/* 1. Halftone Studio Canvas */}
                 <div className={activeStudioMode === "halftone" ? "block" : "hidden"}>
                   <canvas
