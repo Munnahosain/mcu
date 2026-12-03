@@ -178,8 +178,21 @@ ipcMain.handle("mcustock:write-metadata", async (event, requestedPath, metadata)
   return { embedded: true, fileName: path.basename(filePath), backupCreated: true };
 });
 
+ipcMain.handle("mcustock:set-titlebar", (event, options) => {
+  if (process.platform !== "win32" || event.senderFrame !== event.sender.mainFrame) return;
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!win || win !== mainWindow) return;
+  const color = typeof options?.color === "string" && /^#[0-9a-fA-F]{6}$/.test(options.color) ? options.color : "#f4f6f4";
+  const symbolColor = typeof options?.symbolColor === "string" && /^#[0-9a-fA-F]{6}$/.test(options.symbolColor) ? options.symbolColor : "#1a1c1a";
+  const height = Math.min(64, Math.max(32, Math.round(Number(options?.height) || 52)));
+  win.setTitleBarOverlay({ color, symbolColor, height });
+});
+
 function createWindow() {
   const window = new BrowserWindow({
+    ...(process.platform === "win32"
+      ? { titleBarStyle: "hidden", titleBarOverlay: { color: "#f4f6f4", symbolColor: "#1a1c1a", height: 52 } }
+      : {}),
     width: 1440,
     height: 940,
     minWidth: 980,

@@ -2,6 +2,8 @@ const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
 contextBridge.exposeInMainWorld("mcustockDesktop", {
   isDesktop: true,
+  customTitleBar: process.platform === "win32",
+  setTitleBar: (options) => ipcRenderer.invoke("mcustock:set-titlebar", options),
   openExternalLogin: (loginUrl) => ipcRenderer.invoke("mcustock:open-external-login", loginUrl),
   writeMetadata: (file, metadata) => {
     const filePath = webUtils.getPathForFile(file);

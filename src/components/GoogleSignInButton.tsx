@@ -41,6 +41,8 @@ declare global {
     google?: GoogleApi;
     mcustockDesktop?: {
       isDesktop: boolean;
+      customTitleBar?: boolean;
+      setTitleBar?: (options: { color: string; symbolColor: string; height: number }) => Promise<void>;
       openExternalLogin?: (loginUrl: string) => Promise<{ opened: boolean }>;
       writeMetadata?: (
         file: File,

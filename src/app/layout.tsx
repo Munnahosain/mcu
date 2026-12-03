@@ -1,3 +1,4 @@
+import DesktopTitleBar from "@/components/DesktopTitleBar";
 import type { Metadata } from "next";
 import "./globals.css";
 import { GlobalControlBehavior } from "@/components/ui/GlobalControlBehavior";
@@ -61,6 +62,7 @@ export default function RootLayout({
       </head>
       <body className="liquid-site antialiased bg-background text-foreground" suppressHydrationWarning>
         <GlobalControlBehavior />
+        <DesktopTitleBar />
         {children}
       </body>
     </html>
