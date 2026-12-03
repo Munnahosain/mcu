@@ -328,6 +328,17 @@ export default function TradingStudio({ active = true }: { active?: boolean }) {
               />
             </section>
             <section className="space-y-3">
+              <span className="studio-section-title block">Preset Theme</span>
+              <ThemedSelect
+                value={template.id}
+                onChange={(value) => { const t = allTemplates.find((x) => x.id === value); if (t) setTemplate(t); }}
+                ariaLabel="Preset theme"
+                className="w-full"
+                portalMenu
+                options={allTemplates.map((t) => ({ value: t.id, label: t.name }))}
+              />
+            </section>
+            <section className="space-y-3">
               <span className="studio-section-title block">Chart Style</span>
               <SegmentedToggle<ChartType>
                 options={CHART_TYPES.slice(0, 5).map((ct) => ({ id: ct.id, label: ct.label }))}

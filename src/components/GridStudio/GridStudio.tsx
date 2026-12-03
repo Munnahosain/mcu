@@ -396,6 +396,15 @@ export default function GridStudio() {
     notify(`Generated ${nextBlueprint.name} · ${nextType.toUpperCase()} grid`);
   };
 
+  const handleReset = () => {
+    const initial = createDefaultConfig("smart");
+    const idx = Math.floor(seedToFloat(initial.seed, 9) * LAYOUT_VARIANTS_PER_ORIENTATION);
+    setWidth(1080); setHeight(1080); setWidthInput("1080"); setHeightInput("1080");
+    setLayoutIndex(idx);
+    setConfig(alignFocalPointToVisual(initial, getLayoutBlueprint(1080, 1080, idx)));
+    notify("Grid reset");
+  };
+
   // Calculate scores
   const scores: CompositionScores = useMemo(() => {
     return calculateCompositionScores(config, width, height);
@@ -610,6 +619,7 @@ export default function GridStudio() {
         centerActions={
           <>
             <button type="button" className="studio-hbtn" data-active="true" onClick={() => handleGenerateNew()} title="Generate Random Harmonized Grid">Regenerate Seed</button>
+            <button type="button" className="studio-hbtn" onClick={handleReset}>Reset</button>
             <button type="button" className="studio-hbtn" aria-pressed={showLayoutGuides} data-active={showLayoutGuides} onClick={() => setShowLayoutGuides((visible) => !visible)}>Layout Guides</button>
             <button type="button" className="studio-hbtn" onClick={() => setShowCodeModal(true)} title="View & Copy CSS Grid Code">Copy CSS Grid</button>
             <button type="button" className="studio-hbtn" onClick={handleCopySvg} title="Copy SVG to Clipboard">Copy SVG</button>
