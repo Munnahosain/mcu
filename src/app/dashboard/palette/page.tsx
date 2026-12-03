@@ -4,6 +4,7 @@ import NextImage from "next/image";
 import { useState, useRef, useEffect, useMemo } from "react";
 import StudioWorkspace from "@/components/studio/StudioWorkspace";
 import { downloadText, downloadJson } from "@/lib/downloadHelper";
+import { UploadCloud } from "@/components/ui/icon-compat";
 import { consumeFeatureCredit } from "@/lib/feature-credits";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import { usePersistentState } from "@/lib/usePersistentState";
@@ -400,15 +401,16 @@ export default function ColorPalettePage() {
           <canvas ref={canvasRef} className="hidden" />
           {!imagePreview ? (
             <div
-              className={`flex min-h-[min(52vh,460px)] w-full cursor-pointer flex-col items-center justify-center rounded-[10px] border border-dashed p-8 text-center transition-colors ${isDragging ? "border-[var(--primary)] bg-[var(--s-surface-high)]" : "border-[var(--s-outline-variant)] bg-[var(--s-surface-low)]"}`}
+              className={`studio-empty-preview flex min-h-[min(52vh,460px)] w-full cursor-pointer flex-col items-center justify-center rounded-[10px] border p-8 text-center transition-colors ${isDragging ? "border-[var(--primary)]" : "border-transparent"}`}
+              data-dragging={isDragging}
               onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
               onDragLeave={() => setIsDragging(false)}
               onDrop={(e) => { e.preventDefault(); setIsDragging(false); handleFiles(e.dataTransfer.files); }}
               onClick={() => fileInputRef.current?.click()}
             >
               <input ref={fileInputRef} type="file" className="hidden" accept="image/*" onChange={(e) => { handleFiles(e.target.files); e.target.value = ""; }} />
-              <h3 className="text-[15px] font-semibold text-[var(--s-on-surface)]">Drop your image here</h3>
-              <p className="mt-1 text-[12px] text-[var(--s-on-surface-variant)]">or click to browse</p>
+              <UploadCloud className="mb-3 h-8 w-8 text-primary" />
+              <h3 className="text-[15px] font-semibold text-white">Upload or drop an image</h3>
             </div>
           ) : (
             <>

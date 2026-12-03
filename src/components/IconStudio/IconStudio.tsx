@@ -2828,7 +2828,7 @@ export default function IconStudio() {
               backgroundColor: selectedAsset ? (controls.alpha ? "#111317" : controls.bgColor) : "#241d17",
               backgroundImage: selectedAsset && controls.alpha
                 ? "linear-gradient(45deg, rgba(255,255,255,0.05) 25%, transparent 25%), linear-gradient(-45deg, rgba(255,255,255,0.05) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(255,255,255,0.05) 75%), linear-gradient(-45deg, transparent 75%, rgba(255,255,255,0.05) 75%)"
-                : "none",
+                : selectedAsset ? "none" : "radial-gradient(circle, color-mix(in srgb, var(--primary) 18%, transparent) 1px, transparent 1px)",
               backgroundPosition: "0 0, 0 12px, 12px -12px, -12px 0px",
               backgroundSize: "24px 24px",
             }}

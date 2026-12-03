@@ -21,6 +21,7 @@ export interface GeneratorImageFile {
   };
   metadataEmbedStatus?: "embedded" | "unavailable" | "failed";
   metadataEmbedError?: string;
+  metadataEmbedFileName?: string;
   prompt?: string;
   generationDurationMs?: number;
   generationServerTiming?: Record<string, number>;

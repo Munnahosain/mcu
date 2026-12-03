@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { ArrowLeft, Send } from "@/components/ui/icon-compat";
 import ThemedSelect from '@/components/ui/ThemedSelect';
 
@@ -9,6 +10,7 @@ type Category = { _id: string; name: string };
 type Payment = { _id: string; paymentId: string; amount: number; status: string };
 
 export default function NewSupportTicketPage() {
+  const supportRoot = usePathname()?.startsWith('/dashboard/support') ? '/dashboard/support' : '/support';
   const [categories, setCategories] = useState<Category[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [subject, setSubject] = useState('');
@@ -50,7 +52,7 @@ export default function NewSupportTicketPage() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Unable to create ticket.');
-      window.location.href = `/support/tickets/${data.ticket.ticketId}`;
+      window.location.href = `${supportRoot}/tickets/${data.ticket.ticketId}`;
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to create ticket.');
       setSaving(false);
@@ -76,7 +78,7 @@ export default function NewSupportTicketPage() {
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-3xl px-4 pb-20 pt-8 sm:px-6">
-      <Link href="/support" className="inline-flex items-center gap-2 text-xs font-bold text-foreground/60 hover:text-primary">
+      <Link href={supportRoot} className="inline-flex items-center gap-2 text-xs font-bold text-foreground/60 hover:text-primary">
         <ArrowLeft className="h-4 w-4" /> Support Center
       </Link>
 

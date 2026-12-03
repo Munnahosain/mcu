@@ -60,6 +60,7 @@ type Props = {
   apiKey?: string;
   hasStoredKey: boolean;
   storageScope: string;
+  compact?: boolean;
 };
 
 const MAX_LOCAL_FILE_BYTES = 20 * 1024 * 1024;
@@ -120,7 +121,7 @@ function getDefaultAction(element: AnalysisElement, actions: Record<string, Elem
   return 'keep';
 }
 
-export default function ReferenceTemplateGenerator({ provider, model, apiKey, hasStoredKey, storageScope }: Props) {
+export default function ReferenceTemplateGenerator({ provider, model, apiKey, hasStoredKey, storageScope, compact = false }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [referenceFile, setReferenceFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState('');
@@ -373,17 +374,17 @@ export default function ReferenceTemplateGenerator({ provider, model, apiKey, ha
   };
 
   return (
-    <section className="min-w-0 space-y-4 rounded-xl border border-[var(--s-outline-variant)] bg-[var(--s-surface-low)] p-3 sm:p-4" aria-labelledby="reference-template-title">
-      <header className="flex items-center justify-between gap-3">
+    <section className={`min-w-0 space-y-3 ${compact ? 'p-2' : 'rounded-xl border border-[var(--s-outline-variant)] bg-[var(--s-surface-low)] p-3 sm:p-4'}`} aria-label={compact ? "Advanced reference prompt settings" : undefined} aria-labelledby={compact ? undefined : "reference-template-title"}>
+      {!compact && <header className="flex items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 text-primary">
             <Sparkles className="h-4 w-4" />
             <h2 id="reference-template-title" className="text-sm font-semibold">Advanced Reference Template</h2>
           </div>
         </div>
-      </header>
+      </header>}
 
-      <div className="grid gap-3 xl:grid-cols-[minmax(240px,0.8fr)_minmax(0,1.2fr)]">
+      <div className={`grid gap-3 ${compact ? 'grid-cols-1' : 'xl:grid-cols-[minmax(240px,0.8fr)_minmax(0,1.2fr)]'}`}>
         <div className="space-y-3">
           <div
             className="rounded-2xl border border-dashed border-primary/30 bg-primary/[0.03] p-4"
@@ -407,7 +408,7 @@ export default function ReferenceTemplateGenerator({ provider, model, apiKey, ha
               <div className="space-y-3">
                 <div className="relative overflow-hidden rounded-xl border border-primary/10 bg-black/5">
                   {/* The user-selected image is shown locally and is not persisted with saved templates. */}
-                  <img src={previewUrl} alt="Selected reference preview" className="max-h-72 w-full object-contain" />
+                  <img src={previewUrl} alt="Selected reference preview" className={`${compact ? 'max-h-40' : 'max-h-72'} w-full object-contain`} />
                   <button
                     type="button"
                     onClick={() => {
@@ -507,7 +508,7 @@ export default function ReferenceTemplateGenerator({ provider, model, apiKey, ha
                   const action = getDefaultAction(element, actions, goal);
                   return (
                     <article key={element.id} className="rounded-xl border border-primary/10 bg-background/70 p-3">
-                      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                      <div className={`flex flex-col gap-2 ${compact ? '' : 'sm:flex-row sm:items-start sm:justify-between'}`}>
                         <div className="min-w-0">
                           <h4 className="text-xs font-bold text-foreground">{element.name}</h4>
                           <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-secondary)]">{element.details}</p>
@@ -519,7 +520,7 @@ export default function ReferenceTemplateGenerator({ provider, model, apiKey, ha
                         </div>
                       </div>
                       {action !== 'keep' && (
-                        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                        <div className={`mt-3 grid gap-2 ${compact ? 'grid-cols-1' : 'sm:grid-cols-2'}`}>
                           <label className="text-[10px] font-semibold text-primary/65">
                             {action === 'replace' ? `Replace with (${element.variable})` : `Modify (${element.variable})`}
                             <input value={replacements[element.id] || ''} onChange={(event) => { setReplacements((previous) => ({ ...previous, [element.id]: event.target.value })); clearGenerated(); }} placeholder={action === 'replace' ? 'Describe the new element' : 'Describe the change'} className="mt-1 w-full rounded-lg border border-primary/15 bg-background px-3 py-2 text-xs font-normal text-foreground outline-none focus:border-primary/40" />
@@ -549,7 +550,7 @@ export default function ReferenceTemplateGenerator({ provider, model, apiKey, ha
           <span>Optional Brand Kit</span><span className="text-primary">{showBrandKit ? '−' : '+'}</span>
         </button>
         {showBrandKit && (
-          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div className={`mt-3 grid gap-2 ${compact ? 'grid-cols-1' : 'sm:grid-cols-2 lg:grid-cols-3'}`}>
             {([
               ['name', 'Brand name'],
               ['colors', 'Brand colors'],
@@ -575,7 +576,7 @@ export default function ReferenceTemplateGenerator({ provider, model, apiKey, ha
       </button>
 
       {(templatePrompt || finalPrompt) && (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className={`grid gap-4 ${compact ? 'grid-cols-1' : 'lg:grid-cols-2'}`}>
           {([
             ['Template Prompt', templatePrompt, setTemplatePrompt],
             ['Final Prompt', finalPrompt, setFinalPrompt],
@@ -588,14 +589,14 @@ export default function ReferenceTemplateGenerator({ provider, model, apiKey, ha
               <textarea value={value} onChange={(event) => setter(event.target.value)} rows={13} className="w-full resize-y rounded-xl border border-primary/15 bg-background px-3 py-2 font-mono text-[11px] leading-relaxed text-foreground outline-none focus:border-primary/40" />
             </section>
           ))}
-          <section className="space-y-2 lg:col-span-2">
+          <section className={`space-y-2 ${compact ? '' : 'lg:col-span-2'}`}>
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-bold text-foreground">Negative Prompt</h3>
               <button type="button" onClick={() => void copyText(negativePrompt).then(() => setNotice('Negative prompt copied.')).catch((copyError) => setError(copyError instanceof Error ? copyError.message : 'Copy failed.'))} className="inline-flex items-center gap-1 rounded-lg border border-primary/15 px-2 py-1 text-[10px] font-semibold text-primary"><Copy className="h-3 w-3" />Copy</button>
             </div>
             <textarea value={negativePrompt} onChange={(event) => setNegativePrompt(event.target.value)} rows={3} maxLength={2000} className="w-full resize-y rounded-xl border border-primary/15 bg-background px-3 py-2 font-mono text-[11px] leading-relaxed text-foreground outline-none focus:border-primary/40" />
           </section>
-          <div className="flex flex-wrap items-center gap-2 lg:col-span-2">
+          <div className={`flex flex-wrap items-center gap-2 ${compact ? '' : 'lg:col-span-2'}`}>
             <input value={saveName} onChange={(event) => setSaveName(event.target.value)} placeholder="Template name (optional)" maxLength={80} className="min-w-0 flex-1 rounded-lg border border-primary/15 bg-background px-3 py-2 text-xs text-foreground" />
             <button type="button" onClick={() => void copyText(`TEMPLATE PROMPT\n${templatePrompt}\n\nFINAL PROMPT\n${finalPrompt}\n\nNEGATIVE PROMPT\n${negativePrompt}`).then(() => setNotice('All prompts copied.')).catch((copyError) => setError(copyError instanceof Error ? copyError.message : 'Copy failed.'))} className="inline-flex items-center gap-2 rounded-lg border border-primary/20 px-3 py-2 text-xs font-bold text-primary"><Copy className="h-3.5 w-3.5" />Copy all</button>
             <button type="button" onClick={() => exportPrompts(templatePrompt, finalPrompt, negativePrompt)} className="inline-flex items-center gap-2 rounded-lg border border-primary/20 px-3 py-2 text-xs font-bold text-primary">Export .txt</button>
@@ -607,7 +608,7 @@ export default function ReferenceTemplateGenerator({ provider, model, apiKey, ha
       {savedTemplates.length > 0 && (
         <section className="space-y-2 border-t border-primary/10 pt-4">
           <h3 className="text-xs font-bold text-foreground">Saved templates</h3>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className={`grid gap-2 ${compact ? 'grid-cols-1' : 'sm:grid-cols-2'}`}>
             {savedTemplates.map((item) => (
               <div key={item.id} className="flex min-w-0 items-center gap-2 rounded-xl border border-primary/10 bg-background/70 p-2">
                 <span className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">{item.name}</span>

@@ -19,6 +19,7 @@ let mainWindow = null;
 let externalLoginState = "";
 let updatePromptOpen = false;
 let updateDownloadInProgress = false;
+const renamedMetadataPaths = new Map();
 
 function getAppWebOrigin() {
   return new URL(APP_URL).origin;
@@ -58,6 +59,41 @@ async function createBackup(filePath) {
   const backupPath = path.join(backupDirectory, `${new Date().toISOString().replace(/[:.]/g, "-")}-${crypto.randomUUID()}-${path.basename(filePath)}`);
   await fs.copyFile(filePath, backupPath);
   return backupPath;
+}
+
+function safeMetadataBasename(title, extension) {
+  const cleaned = String(title || "").normalize("NFKC")
+    .replace(/[<>:"/\\|?*\x00-\x1F]/g, " ")
+    .replace(/[. ]+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i, "_$1")
+    .slice(0, 160);
+  return `${cleaned || "MCUSTOCK Asset"}${extension}`;
+}
+
+async function renameWithMetadataTitle(filePath, title) {
+  const directory = path.dirname(filePath);
+  const extension = path.extname(filePath);
+  const desiredName = safeMetadataBasename(title, extension);
+  if (desiredName.toLowerCase() === path.basename(filePath).toLowerCase()) return filePath;
+
+  const stem = path.basename(desiredName, extension);
+  let candidate = path.join(directory, desiredName);
+  let suffix = 2;
+  while (true) {
+    try {
+      await fs.access(candidate);
+      if (candidate.toLowerCase() === filePath.toLowerCase()) return filePath;
+      candidate = path.join(directory, `${stem} (${suffix++})${extension}`);
+    } catch {
+      break;
+    }
+  }
+  await fs.rename(filePath, candidate);
+  renamedMetadataPaths.set(filePath.toLowerCase(), candidate);
+  renamedMetadataPaths.set(candidate.toLowerCase(), candidate);
+  return candidate;
 }
 
 function senderOrigin(event) {
@@ -139,11 +175,18 @@ ipcMain.handle("mcustock:write-metadata", async (event, requestedPath, metadata)
     throw new Error("The generated metadata is incomplete.");
   }
 
-  const filePath = path.resolve(requestedPath);
+  const requestedResolvedPath = path.resolve(requestedPath);
+  const filePath = renamedMetadataPaths.get(requestedResolvedPath.toLowerCase()) || requestedResolvedPath;
   const extension = path.extname(filePath).toLowerCase();
   if (extension === ".svg") {
-    await embedSvg(filePath, metadata);
-    return { embedded: true, fileName: path.basename(filePath), backupCreated: true };
+    const backupPath = await embedSvg(filePath, metadata);
+    try {
+      const renamedPath = await renameWithMetadataTitle(filePath, metadata.title);
+      return { embedded: true, fileName: path.basename(renamedPath), backupCreated: true };
+    } catch (error) {
+      await fs.copyFile(backupPath, filePath).catch(() => undefined);
+      throw new Error(`Metadata was embedded, but the original file could not be renamed. The original was restored from backup. ${error instanceof Error ? error.message : ""}`);
+    }
   }
   if (!WRITABLE_EXTENSIONS.has(extension)) throw new Error(`Embedding is not enabled for ${extension || "this file type"}. The original file was not changed.`);
 
@@ -170,12 +213,12 @@ ipcMain.handle("mcustock:write-metadata", async (event, requestedPath, metadata)
     }
     const result = await exiftool.write(filePath, tags, ["-overwrite_original_in_place", "-P"]);
     if (result.errors?.length) throw new Error(result.errors.join("; "));
+    const renamedPath = await renameWithMetadataTitle(filePath, metadata.title);
+    return { embedded: true, fileName: path.basename(renamedPath), backupCreated: true };
   } catch (error) {
     await fs.copyFile(backupPath, filePath).catch(() => undefined);
-    throw new Error(`Could not embed metadata; the original was restored from backup. ${error instanceof Error ? error.message : ""}`);
+    throw new Error(`Could not embed metadata and rename the original file; it was restored from backup. ${error instanceof Error ? error.message : ""}`);
   }
-
-  return { embedded: true, fileName: path.basename(filePath), backupCreated: true };
 });
 
 function isMainWindowEvent(event) {
