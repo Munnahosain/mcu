@@ -114,6 +114,7 @@ function getInitials(nameOrEmail: string): string {
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const [chromeHidden, setChromeHidden] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(() => getAuthUser());
   const [canAccessAdmin, setCanAccessAdmin] = useState(() => {
     const u = getAuthUser();
@@ -303,13 +304,21 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <GeneratorStateProvider>
       <StudioSlotsProvider inspectorEl={inspectorEl} actionsEl={actionsEl} centerEl={centerEl} badgeEl={badgeEl} inspectorOpen={inspectorOpen} toggleInspector={toggleInspector} onInspectorChange={setHasInspector}>
-      <div className={`studio-app relative flex w-full flex-col ${isCanvasRoute ? "h-dvh overflow-hidden" : "min-h-dvh"}`}>
+      <div data-chrome={chromeHidden ? "collapsed" : "open"} className={`studio-app relative flex w-full flex-col ${isCanvasRoute ? "h-dvh overflow-hidden" : "min-h-dvh"}`}>
+        <button
+          type="button"
+          onClick={() => setChromeHidden((prev) => !prev)}
+          aria-label="Toggle topbar and sidebar"
+          aria-expanded={!chromeHidden}
+          title="Toggle workspace chrome"
+          className="studio-logo-trigger fixed left-3 top-2 z-[70] flex h-9 w-9 items-center justify-center rounded-full border border-transparent hover:bg-[var(--s-surface-container)]"
+        >
+          <Image src="/MCU-LOGO-0.2V-1.png" alt="MCUSTOCK" width={28} height={28} className="h-7 w-7 shrink-0 rounded-full object-contain" priority />
+        </button>
         {/* Topbar (52px) */}
-        <header className="studio-topbar sticky top-0 z-[60] flex w-full shrink-0 items-center justify-between gap-4 px-3">
+        <header className="studio-topbar studio-chrome-header sticky top-0 z-[60] flex w-full shrink-0 items-center justify-between gap-4 px-3">
           <div className="flex min-w-0 items-center gap-3">
-            <Link href="/dashboard" className="flex shrink-0 items-center rounded px-1.5 py-1 transition-colors hover:bg-[var(--s-surface-container)]" aria-label="MCUSTOCK Overview">
-              <Image src="/MCU-LOGO-0.2V-1.png" alt="MCUSTOCK" width={28} height={28} className="h-7 w-7 shrink-0 rounded-full object-contain" priority />
-            </Link>
+            <span className="block h-7 w-9 shrink-0" aria-hidden="true" />
             <span className="studio-divider-v" aria-hidden="true" />
             <div className="flex min-w-0 items-center gap-2">
               <span className="studio-title whitespace-nowrap">{routeTitle}</span>
@@ -365,7 +374,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </header>
 
         {/* Left rail (desktop, 68px) */}
-        <aside className="studio-rail fixed bottom-0 left-0 top-[52px] z-[55] hidden flex-col items-center justify-between py-2.5 lg:flex" aria-label="Workspace tools">
+        <aside className="studio-rail studio-chrome-rail fixed bottom-0 left-0 top-[var(--studio-chrome-top)] z-[55] hidden flex-col items-center justify-between py-2.5 lg:flex" aria-label="Workspace tools">
           <nav className="no-scrollbar flex w-full flex-col items-center gap-1 overflow-y-auto px-2">
             {railLinks.map((link) => {
               const active = isDashboardNavActive(pathname, link.href);
@@ -386,7 +395,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </aside>
 
         {/* Right inspector (desktop, 296px). Pages fill it through <StudioInspector>. */}
-        <aside ref={setInspectorEl} className={`studio-inspector fixed bottom-0 right-0 top-[52px] z-[50] ${showInspector ? "hidden lg:flex" : "hidden"}`} aria-label="Properties" />
+        <aside ref={setInspectorEl} className={`studio-inspector fixed bottom-0 right-0 top-[var(--studio-chrome-top)] z-[50] ${showInspector ? "hidden lg:flex" : "hidden"}`} aria-label="Properties" />
 
         {/* Mobile bottom navigation */}
         <nav className={`studio-mobile-nav fixed bottom-0 left-0 right-0 z-[60] lg:hidden ${isSvgMotion ? "hidden" : ""}`} aria-label="Mobile navigation">

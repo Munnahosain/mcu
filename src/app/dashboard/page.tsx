@@ -136,7 +136,7 @@ export default function DashboardOverview() {
   ] as const;
 
   return (
-    <div className="flex min-h-[calc(100dvh-52px)] w-full flex-col bg-[var(--s-surface-lowest)]">
+    <div className="flex min-h-[calc(100dvh-var(--studio-chrome-top))] w-full flex-col bg-[var(--s-surface-lowest)]">
       <StudioTopbarBadge>
         <span className="studio-chip">Workspace</span>
       </StudioTopbarBadge>

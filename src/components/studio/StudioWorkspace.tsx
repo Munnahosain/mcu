@@ -86,7 +86,7 @@ export default function StudioWorkspace({
   const contextActive = useContext(StudioActiveContext);
   const active = activeProp ?? contextActive;
   return (
-    <div className="flex h-[calc(100dvh-52px)] min-h-[520px] w-full flex-col bg-[var(--s-surface-lowest)] max-lg:h-auto">
+    <div className="flex h-[calc(100dvh-var(--studio-chrome-top))] min-h-[520px] w-full flex-col bg-[var(--s-surface-lowest)] max-lg:h-auto">
       {active ? (
         <>
           {badge ? <StudioTopbarBadge>{badge}</StudioTopbarBadge> : null}
