@@ -86,6 +86,7 @@ export function saveProviderKeys(keys: StoredProviderKey[]) {
   if (typeof window === "undefined") return;
   localStorage.setItem(getScopedKey(KEYS_STORAGE), JSON.stringify(keys));
   localStorage.setItem(getScopedKey(LEGACY_KEYS_STORAGE), JSON.stringify(keys));
+  window.dispatchEvent(new Event("mcustock-ai-settings-changed"));
 }
 
 export async function loadRemoteProviderKeys(): Promise<StoredProviderKey[] | null> {
@@ -210,6 +211,7 @@ export function getProviderModels(): Record<string, string> {
 export function saveProviderModel(provider: string, model: string) {
   if (typeof window === "undefined") return;
   localStorage.setItem(getScopedKey(MODELS_STORAGE), JSON.stringify({ ...getProviderModels(), [provider]: model }));
+  window.dispatchEvent(new Event("mcustock-ai-settings-changed"));
 }
 
 export function getActiveProvider(): string {
@@ -220,4 +222,5 @@ export function getActiveProvider(): string {
 export function saveActiveProvider(provider: string) {
   if (typeof window === "undefined") return;
   localStorage.setItem(getScopedKey(ACTIVE_PROVIDER_STORAGE), provider);
+  window.dispatchEvent(new Event("mcustock-ai-settings-changed"));
 }

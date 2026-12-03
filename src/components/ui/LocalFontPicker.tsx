@@ -51,9 +51,7 @@ export default function LocalFontPicker({
           ? "No installed fonts were returned. Built-in font choices are still available."
           : scanState === "error"
             ? "Could not read installed fonts. Check local-font permission and try opening this list again."
-            : scanState === "ready"
-              ? `${localFonts.length} installed font families found. Reopen this list after adding fonts to refresh it.`
-              : undefined;
+            : undefined;
 
   return (
     <ThemedSelect

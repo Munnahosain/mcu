@@ -7809,7 +7809,6 @@ html[data-icon-set="solid"] svg[data-icon] path[data-tone="detail"] { fill: var(
 html[data-icon-set="sharp"] svg[data-icon] { shape-rendering: crispEdges; }
 html[data-icon-set="sharp"] svg[data-icon] path[data-tone] { fill: currentColor; }
 html[data-icon-set="sharp"] svg[data-icon] path[data-tone="detail"] { display: none; }
-html[data-canvas-grid="off"] .studio-canvas { background-image: none !important; }
 
 /* Keep the Stitch-style marketing header overrides after shared nav themes. */
 .landing-editorial-nav > div:first-child { max-width: none; padding: 0 !important; }
@@ -7905,14 +7904,15 @@ input[type="color"] {
   appearance: none;
   -webkit-appearance: none;
   overflow: hidden;
+  padding: 0 !important;
   border: 1px solid var(--s-outline-variant, var(--card-border, #64748b));
   border-radius: 8px;
   background: var(--s-surface-container, var(--input-bg, #fff));
   cursor: pointer;
 }
-input[type="color"]::-webkit-color-swatch-wrapper { padding: 2px; }
-input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 5px; }
-input[type="color"]::-moz-color-swatch { border: 0; border-radius: 5px; }
+input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 7px; }
+input[type="color"]::-moz-color-swatch { border: 0; border-radius: 7px; }
 @media (max-width: 759px) {
   .event-planner-layout { gap: 12px; }
   .event-upcoming-panel { max-height: 62dvh; }

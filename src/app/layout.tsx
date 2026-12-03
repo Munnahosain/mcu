@@ -40,7 +40,6 @@ export default function RootLayout({
                   }
                   var iconSet = localStorage.getItem('mcustock_icon_set');
                   document.documentElement.dataset.iconSet = ['mono', 'solid', 'sharp'].indexOf(iconSet) >= 0 ? iconSet : 'two-tone';
-                  document.documentElement.dataset.canvasGrid = localStorage.getItem('mcustock_canvas_grid') === 'off' ? 'off' : 'on';
                   var palette = localStorage.getItem('mcustock_theme_palette') || 'emerald';
                   var darkPalette = localStorage.getItem('mcustock_theme_palette_dark') || palette;
                   var lightPalette = localStorage.getItem('mcustock_theme_palette_light') || palette;

@@ -2,10 +2,11 @@
 
 import { startTransition, useState, useRef, useEffect, useCallback } from "react";
 import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   UploadCloud,
   Download,
-  Lock,
   Wrench,
   X,
   Copy,
@@ -21,9 +22,9 @@ import {
 } from "@/components/ui/icon-compat";
 import { motion, AnimatePresence } from "framer-motion";
 import { ensureAccessToken, getAuthUser, AuthUser } from "@/lib/auth";
-import { AI_DEFAULT_MODELS, AI_PROVIDERS, AI_PROVIDER_NAMES } from "@/lib/ai-models";
+import { AI_DEFAULT_MODELS, AI_PROVIDERS } from "@/lib/ai-models";
 import PremiumSlider from "@/components/PremiumSlider";
-import { StoredProviderKey, getActiveProvider, getProviderKeys, getProviderModels, syncProviderKeys, saveActiveProvider, saveProviderKeys, saveProviderModel, deleteRemoteProviderKey } from "@/lib/ai-settings";
+import { StoredProviderKey, getActiveProvider, getProviderKeys, getProviderModels, syncProviderKeys } from "@/lib/ai-settings";
 import { useGeneratorState, GeneratorImageFile } from "../GeneratorStateContext";
 import { createVideoContactSheet, isVectorFile, isVideoFile, prepareImageForUpload } from "@/lib/client-image";
 import { downloadText, downloadJson } from "@/lib/downloadHelper";
@@ -79,15 +80,8 @@ type GeneratorSettings = {
   exportExtension: ExportExtension;
 };
 
-const PROVIDER_KEY_URLS: Record<string, string> = {
-  Groq: 'https://console.groq.com/keys',
-  'Google Gemini': 'https://aistudio.google.com/app/apikey',
-  OpenAI: 'https://platform.openai.com/api-keys',
-  'Mistral AI': 'https://console.mistral.ai/api-keys/',
-  OpenRouter: 'https://openrouter.ai/settings/keys',
-};
-
 export default function GeneratorPage() {
+  const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [activeTab, setActiveTab] = useState<"Metadata" | "Prompt">("Metadata");
   const [promptMode, setPromptMode] = useState<'Normal' | 'Advanced'>('Normal');
@@ -123,7 +117,6 @@ export default function GeneratorPage() {
   const [negativePromptText, setNegativePromptText] = useState("");
 
   // API Keys
-  const [isApiKeyModalOpen, setApiKeyModalOpen] = useState(false);
   const [activeProvider, setActiveProvider] = useState("Groq");
   const [apiKeys, setApiKeys] = useState<StoredProviderKey[]>([]);
   const [batchMode, setBatchMode] = useState(false);
@@ -161,6 +154,20 @@ export default function GeneratorPage() {
       })
       .finally(() => startTransition(() => setKeysLoaded(true)));
   }, [setImages]);
+
+  useEffect(() => {
+    const syncAiSettings = () => startTransition(() => {
+      setApiKeys(getProviderKeys());
+      setActiveProvider(getActiveProvider());
+      setSelectedModels(getProviderModels());
+    });
+    window.addEventListener("mcustock-ai-settings-changed", syncAiSettings);
+    window.addEventListener("storage", syncAiSettings);
+    return () => {
+      window.removeEventListener("mcustock-ai-settings-changed", syncAiSettings);
+      window.removeEventListener("storage", syncAiSettings);
+    };
+  }, []);
 
   useEffect(() => {
     startTransition(() => {
@@ -250,17 +257,6 @@ export default function GeneratorPage() {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
   }, [settingsHydrated, activeTab, promptMode, platform, titleLength, descriptionLength, keywordsCount, additionalKeywords, negativeTitleWords, negativeKeywords, autoCsvDownload, whiteBg, cameraParams, promptLength, usePrefix, prefixText, useSuffix, suffixText, useNegativePrompt, negativePromptText, batchMode, exportExtension]);
 
-  const removeKey = (id: string) => {
-    const target = apiKeys.find(k => k.id === id);
-    const newKeys = apiKeys.filter(k => k.id !== id);
-    setApiKeys(newKeys);
-    saveProviderKeys(newKeys);
-    if (target?.id) {
-      void deleteRemoteProviderKey(target.id);
-    }
-  };
-
-  const activeProviderKeyObj = apiKeys.find(k => k.provider === activeProvider);
   // Any saved key works: the server falls back to another provider when the selected one has none.
   const hasAnyKey = apiKeys.length > 0;
 
@@ -544,7 +540,7 @@ export default function GeneratorPage() {
       setIsGenerating(false);
     }
     if (knownKeys.length === 0) {
-      setApiKeyModalOpen(true);
+      router.push("/dashboard/settings");
       return;
     }
 
@@ -677,7 +673,7 @@ export default function GeneratorPage() {
         <>
           <span className="hidden text-[12px] font-semibold text-[var(--s-on-surface-variant)] sm:inline">Asset Queue</span>
           <span className="studio-chip studio-mono">{images.length} Assets · {images.filter(image => image.status === 'done').length} Ready · {images.filter(image => image.status === 'pending').length} Pending</span>
-          <span className="studio-mono hidden text-[12px] text-[var(--primary)] md:inline">{activeProvider} · {(AI_PROVIDERS[activeProvider] || []).find((model) => model.id === activeModel)?.label ?? activeModel}</span>
+          <span className="studio-mono max-w-[38vw] truncate text-[10px] text-[var(--primary)] sm:text-[11px] md:max-w-none md:text-[12px]">{activeProvider} · {(AI_PROVIDERS[activeProvider] || []).find((model) => model.id === activeModel)?.label ?? activeModel}</span>
         </>
       }
       hudRight={
@@ -703,12 +699,9 @@ export default function GeneratorPage() {
               <Wrench className="w-4 h-4 text-primary" />
               <h3 className="font-bold text-[11px] text-foreground uppercase tracking-[0.18em]">Parameters</h3>
             </div>
-            <button
-              onClick={() => setApiKeyModalOpen(true)}
-              className="px-3 py-1 border border-primary/30 rounded-xl text-[10px] font-bold text-primary hover:bg-primary/10 transition-colors"
-            >
+            <Link href="/dashboard/settings" className="px-3 py-1 border border-primary/30 rounded-xl text-[10px] font-bold text-primary hover:bg-primary/10 transition-colors">
               API keys
-            </button>
+            </Link>
           </div>
 
           <SegmentedToggle<"Metadata" | "Prompt">
@@ -738,44 +731,8 @@ export default function GeneratorPage() {
         </div>
 
         {/* Option Panel Controls */}
+        {(activeTab === "Metadata" || promptMode === "Normal") && (
         <div className="border border-[var(--card-border)] rounded-2xl p-4 space-y-5 bg-[var(--card-bg)]">
-          <div className="space-y-3">
-            <div>
-              <label className="block text-[10px] font-bold text-foreground/70 uppercase tracking-wider mb-1">AI Provider</label>
-              <ThemedSelect
-                value={activeProvider}
-                onChange={(value) => {
-                  setActiveProvider(value);
-                  saveActiveProvider(value);
-                }}
-                ariaLabel="AI provider"
-                options={AI_PROVIDER_NAMES.map((provider) => ({ value: provider, label: provider }))}
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-bold text-foreground/70 uppercase tracking-wider mb-1">Model</label>
-              <ThemedSelect
-                value={activeModel}
-                onChange={(value) => {
-                  setSelectedModels(prev => ({ ...prev, [activeProvider]: value }));
-                  saveProviderModel(activeProvider, value);
-                }}
-                ariaLabel="AI model"
-                options={(AI_PROVIDERS[activeProvider] || []).map((model) => ({ value: model.id, label: `${model.label}${model.badge ? ` - ${model.badge}` : ''}` }))}
-              />
-            </div>
-            {hasAnyKey ? (
-                <p className="text-[10px] font-bold text-primary flex items-center gap-1.5 pt-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
-                API Key Connected
-              </p>
-            ) : (
-                <p className="text-[10px] font-bold text-amber-500 flex items-center gap-1.5 pt-1">
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-500" /> API key required
-              </p>
-            )}
-          </div>
-
           {activeTab === "Metadata" ? (
             <div className="space-y-6 pt-4 border-t border-[var(--card-border)]">
               <div>
@@ -914,12 +871,9 @@ export default function GeneratorPage() {
                 </div>
               </div>
             </div>
-          ) : (
-            <div className="rounded-xl border border-primary/10 bg-primary/5 p-3 text-xs leading-relaxed text-[var(--text-secondary)]">
-              Advanced mode analyzes a reference image and builds editable, reusable prompt templates. Your normal prompt generator remains unchanged.
-            </div>
-          )}
+          ) : null}
         </div>
+        )}
 
         </div>
       }
@@ -1130,102 +1084,6 @@ export default function GeneratorPage() {
         </div>
       }
     />
-      {/* API Key Configure Modal */}
-      <AnimatePresence>
-        {isApiKeyModalOpen && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center px-4">
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setApiKeyModalOpen(false)} className="absolute inset-0 bg-background/80 backdrop-blur-md" />
-            <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="border border-primary/20 relative w-full max-w-[420px] overflow-hidden p-6 rounded-3xl bg-background shadow-xl space-y-4">
-              <div className="flex items-center justify-between border-b border-primary/10 pb-3">
-                <h3 className="font-bold text-sm text-primary flex items-center gap-1.5"><Lock className="w-4 h-4" /> Setup API Keys</h3>
-                <button onClick={() => setApiKeyModalOpen(false)} className="p-1 text-primary/65 hover:text-primary"><X className="w-4 h-4" /></button>
-              </div>
-
-              <div className="space-y-3 text-xs text-primary">
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {AI_PROVIDER_NAMES.map(provider => {
-                    const connected = apiKeys.some(key => key.provider === provider);
-                    return (
-                      <button
-                        key={provider}
-                        type="button"
-                        onClick={() => {
-                          setActiveProvider(provider);
-                          saveActiveProvider(provider);
-                        }}
-                        className={`rounded-xl border p-2 text-left transition-colors ${activeProvider === provider ? 'border-primary bg-primary/15' : 'border-primary/10 bg-primary/5 hover:border-primary/30'}`}
-                      >
-                        <span className="block truncate text-[10px] font-bold">{provider}</span>
-                        <span className={`mt-1 block text-[9px] font-semibold ${connected ? 'text-primary' : 'text-amber-500'}`}>
-                          {connected ? 'Connected' : 'Add key'}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold text-primary/60 uppercase tracking-wider mb-1">Select Provider</label>
-                  <ThemedSelect
-                    value={activeProvider}
-                    onChange={(value) => {
-                      setActiveProvider(value);
-                      saveActiveProvider(value);
-                    }}
-                    ariaLabel="Select provider"
-                    options={AI_PROVIDER_NAMES.map((provider) => ({ value: provider, label: provider }))}
-                  />
-                </div>
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/10 bg-primary/5 p-3">
-                  <span className="text-[11px] text-primary/80">API keys are added and removed in Settings.</span>
-                  <div className="flex shrink-0 items-center gap-3">
-                    <a href={PROVIDER_KEY_URLS[activeProvider]} target="_blank" rel="noreferrer" className="text-[10px] font-bold text-primary hover:underline">
-                      Get key
-                    </a>
-                    <a href="/dashboard/settings" className="text-[10px] font-bold text-primary hover:underline">
-                      Open Settings
-                    </a>
-                  </div>
-                </div>
-                <div className="rounded-xl border border-primary/10 bg-primary/5 p-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-primary/60">Active model</span>
-                    <span className="text-[10px] font-bold text-primary">{activeProviderKeyObj ? 'Ready' : hasAnyKey ? 'Uses another provider' : 'Needs API key'}</span>
-                  </div>
-                  <ThemedSelect
-                    value={activeModel}
-                    onChange={(value) => {
-                      setSelectedModels(prev => ({ ...prev, [activeProvider]: value }));
-                      saveProviderModel(activeProvider, value);
-                    }}
-                    ariaLabel="Active model"
-                    className="mt-2"
-                    options={(AI_PROVIDERS[activeProvider] || []).map((model) => ({ value: model.id, label: model.label }))}
-                  />
-                </div>
-
-                {apiKeys.length > 0 && (
-                  <div className="pt-3 border-t border-primary/10 space-y-1.5">
-                    <p className="text-[10px] font-bold text-primary/60 uppercase">Configured Keys:</p>
-                    {apiKeys.filter(key => key.provider === activeProvider).map((k, index) => (
-                      <div key={k.id} className="flex items-center justify-between text-xs border border-primary/10 rounded-xl p-2 bg-primary/5">
-                        <span className="font-bold text-primary">
-                          {k.provider} key {index + 1}
-                          {k.disabled && <span className="ml-1.5 font-normal text-red-600 dark:text-red-300">invalid, replace it</span>}
-                          {!k.disabled && k.cooldownUntil && (
-                            <span className="ml-1.5 font-normal text-amber-700 dark:text-amber-300">limit reached</span>
-                          )}
-                        </span>
-                        <button onClick={() => removeKey(k.id)} className="text-[10px] font-bold text-primary hover:underline">Remove</button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
       <AnimatePresence>
         {isCsvReadyModalOpen && (
           <div className="fixed inset-0 z-[110] flex items-center justify-center px-4 py-6">

@@ -133,7 +133,7 @@ export default function ThemedSelect({
     >
       {searchable ? <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search fonts…" aria-label="Search fonts" className="!mb-1 !h-9 !w-full !rounded-lg !px-2.5 !py-1.5 !text-xs" /> : null}
       {menuMessage ? <p role="status" className="px-2.5 py-2 text-[10px] leading-relaxed text-foreground/55">{menuMessage}</p> : null}
-      {searchable && matchingOptions.length > visibleOptions.length ? <p className="px-2.5 py-1 text-[10px] text-foreground/45">{query.trim() ? `Showing ${visibleOptions.length} of ${matchingOptions.length} results` : `Type to search all ${matchingOptions.length} options`}</p> : null}
+      {searchable && query.trim() && matchingOptions.length > visibleOptions.length ? <p className="px-2.5 py-1 text-[10px] text-foreground/45">Showing {visibleOptions.length} of {matchingOptions.length} results</p> : null}
       {visibleOptions.map((option, index) => {
         const isSelected = option.value === value;
         return (

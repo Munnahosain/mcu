@@ -9,8 +9,8 @@ import { applyThemePaletteToDocument, isThemePaletteId, THEME_PALETTES, ThemePal
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import {
   ICON_SETS, STARTUP_OPTIONS, type IconSet, type ThemeMode,
-  getCanvasGrid, getIconSet, getStartupWorkspace, getThemeMode, isAutosaveEnabled, markSystemTheme,
-  setAutosaveEnabled, setCanvasGrid, setIconSet, setStartupWorkspace, syncSystemThemeValue, systemTheme,
+  getIconSet, getStartupWorkspace, getThemeMode, isAutosaveEnabled, markSystemTheme,
+  setAutosaveEnabled, setIconSet, setStartupWorkspace, syncSystemThemeValue, systemTheme,
 } from "@/lib/studio-prefs";
 import { AI_PROVIDERS, AI_DEFAULT_MODELS, AI_PROVIDER_NAMES } from "@/lib/ai-models";
 import { StoredProviderKey, getActiveProvider, getProviderKeys, getProviderModels, syncProviderKeys, saveActiveProvider, saveProviderKeys, saveProviderModel, saveRemoteProviderKey, deleteRemoteProviderKey } from "@/lib/ai-settings";
@@ -141,7 +141,6 @@ export default function SettingsPage() {
   const [iconSet, setIconSetState] = useState<IconSet>(() => (typeof window === "undefined" ? "two-tone" : getIconSet()));
   const [startup, setStartup] = useState(() => (typeof window === "undefined" ? "/dashboard" : getStartupWorkspace()));
   const [autosave, setAutosave] = useState(() => (typeof window === "undefined" ? true : isAutosaveEnabled()));
-  const [canvasGrid, setCanvasGridState] = useState(() => (typeof window === "undefined" ? true : getCanvasGrid()));
   const [diag, setDiag] = useState<{ online: boolean; webgpu: boolean } | null>(null);
 
   useEffect(() => {
@@ -316,10 +315,6 @@ export default function SettingsPage() {
                     <span className="text-[11px] text-[var(--s-on-surface-variant)]">Bento, Typebox and Trading restore their last settings when opened.</span>
                   </div>
                   <SettingSwitch label="Auto-save tool presets" checked={autosave} onChange={(on) => { setAutosave(on); setAutosaveEnabled(on); }} />
-                </div>
-                <div className="flex items-center justify-between gap-4 px-4 py-3.5">
-                  <span className="studio-label !text-[var(--s-on-surface)]">Show Canvas Grid Guides</span>
-                  <SettingSwitch label="Show canvas grid guides" checked={canvasGrid} onChange={(on) => { setCanvasGridState(on); setCanvasGrid(on); }} />
                 </div>
                 <div className="space-y-2.5 px-4 py-3.5">
                   <div className="flex items-center justify-between">
