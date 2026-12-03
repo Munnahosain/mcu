@@ -1947,6 +1947,60 @@ export default function IconStudio() {
     setControls((prev) => ({ ...prev, bgColor, alpha: false }));
   };
 
+  // Undo / redo over control changes (debounced so a slider drag is one step)
+  const historyRef = useRef<{ stack: StudioControls[]; index: number; skip: boolean }>({ stack: [], index: -1, skip: false });
+  const [historyState, setHistoryState] = useState({ canUndo: false, canRedo: false });
+  useEffect(() => {
+    if (!controlsHydrated) return;
+    const h = historyRef.current;
+    if (h.skip) { h.skip = false; return; }
+    const timer = window.setTimeout(() => {
+      if (h.index >= 0 && JSON.stringify(h.stack[h.index]) === JSON.stringify(controls)) return;
+      h.stack = [...h.stack.slice(0, h.index + 1), controls].slice(-50);
+      h.index = h.stack.length - 1;
+      setHistoryState({ canUndo: h.index > 0, canRedo: false });
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [controls, controlsHydrated]);
+
+  const stepHistory = (direction: -1 | 1) => {
+    const h = historyRef.current;
+    const next = h.index + direction;
+    if (next < 0 || next >= h.stack.length) return;
+    h.index = next;
+    h.skip = true;
+    const snapshot = h.stack[next];
+    setControls(snapshot);
+    setHexDraft(snapshot.color);
+    setBgHexDraft(snapshot.bgColor);
+    setHistoryState({ canUndo: next > 0, canRedo: next < h.stack.length - 1 });
+  };
+
+  const stepHistoryRef = useRef(stepHistory);
+  useEffect(() => { stepHistoryRef.current = stepHistory; });
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") return;
+      event.preventDefault();
+      stepHistoryRef.current(event.shiftKey ? 1 : -1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const setViewPreset = (rotX: number, rotY: number, rotZ: number) => {
+    setControls((c) => ({ ...c, rotX, rotY, rotZ }));
+    previewRef.current?.resetView();
+  };
+
+  const resetView = () => {
+    setControls((c) => ({ ...c, rotX: defaultControls.rotX, rotY: defaultControls.rotY, rotZ: defaultControls.rotZ, posX: 0, posY: 0, posZ: 0, scale: defaultControls.scale }));
+    previewRef.current?.resetView();
+    previewRef.current?.centerObject();
+  };
+
   const centerAndAlignObject = () => {
     setControls((c) => ({
       ...c,
@@ -2180,6 +2234,13 @@ export default function IconStudio() {
       badge={<span className="studio-chip">{selectedAsset?.name || "No SVG"}</span>}
       centerActions={
         <>
+          <button type="button" className="studio-hbtn" onClick={() => stepHistory(-1)} disabled={!historyState.canUndo} title="Undo (Ctrl+Z)">Undo</button>
+          <button type="button" className="studio-hbtn" onClick={() => stepHistory(1)} disabled={!historyState.canRedo} title="Redo (Ctrl+Shift+Z)">Redo</button>
+          <button type="button" className="studio-hbtn" onClick={centerAndAlignObject} disabled={!selectedAsset}>Center</button>
+          <button type="button" className="studio-hbtn" onClick={resetView} disabled={!selectedAsset}>Reset View</button>
+          <button type="button" className="studio-hbtn" onClick={() => setViewPreset(-24, 34, 0)} disabled={!selectedAsset} title="Isometric view">Iso</button>
+          <button type="button" className="studio-hbtn" onClick={() => setViewPreset(0, 0, 0)} disabled={!selectedAsset} title="Front view">Front</button>
+          <button type="button" className="studio-hbtn" onClick={() => setViewPreset(-90, 0, 0)} disabled={!selectedAsset} title="Top view">Top</button>
           <button type="button" className="studio-hbtn" onClick={() => router.push("/dashboard/splitter")} title="Open Vector Sheet Splitter">
             Icon Splitter
           </button>
