@@ -180,31 +180,31 @@ export default function BillingPage() {
   const renewalLabel = getExpiryLabel(data.subscription?.currentPeriodEnd || data.subscription?.expiresAt || null);
 
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-8 pb-20 pt-2 font-sans">
+    <div className="studio-account-workspace w-full max-w-6xl mx-auto space-y-6 pb-20 pt-2 font-sans">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-foreground/10 pb-6">
         <div>
           <div className="inline-flex items-center gap-2 text-xs font-bold text-primary mb-1 uppercase tracking-wider">
             <CreditCard className="h-4 w-4" /> Account &amp; Billing
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-foreground">
-            Plan &amp; Usage Overview
+            <h1 className="text-2xl sm:text-3xl font-black text-foreground">
+            Billing &amp; Usage
           </h1>
           <p className="text-xs sm:text-sm text-foreground/60 mt-1">
-            Manage your MCUSTOCK subscription, monitor AI credit balance, and track transactions.
+            Manage your plan, credits, payment history, and renewals.
           </p>
         </div>
 
         <div className="flex items-center gap-3">
           <Link
-            href="/pricing"
+            href="/dashboard/pricing"
             className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-background shadow-md shadow-primary/20 hover:bg-primary-hover active:scale-[0.98] transition-all"
           >
             <Sparkles className="h-3.5 w-3.5" />
             <span>Upgrade / Change Plan</span>
           </Link>
           <Link
-            href="/support/tickets/new"
+            href="/dashboard/support"
             className="inline-flex items-center gap-2 rounded-xl border border-foreground/15 px-4 py-2.5 text-xs font-bold text-foreground/70 hover:border-primary/40 hover:text-primary transition-all"
           >
             Need help with a payment?
@@ -235,7 +235,7 @@ export default function BillingPage() {
             </div>
           </div>
           <Link
-            href="/pricing"
+            href="/dashboard/pricing"
             className="shrink-0 rounded-xl bg-red-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-600 transition-colors"
           >
             Upgrade Plan
@@ -251,7 +251,7 @@ export default function BillingPage() {
             </div>
           </div>
           <Link
-            href="/pricing"
+            href="/dashboard/pricing"
             className="shrink-0 rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-bold text-background hover:bg-amber-600 transition-colors"
           >
             View Plans
@@ -384,7 +384,7 @@ export default function BillingPage() {
               )
             )}
             <Link
-              href="/pricing"
+              href="/dashboard/pricing"
               className="w-full rounded-xl border border-foreground/10 bg-foreground/5 py-2 text-xs font-bold text-foreground/80 hover:bg-foreground/10 transition-all text-center"
             >
               Change Billing Plan

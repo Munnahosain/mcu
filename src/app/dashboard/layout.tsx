@@ -6,7 +6,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { getStartupWorkspace } from "@/lib/studio-prefs";
 import {
-  Crown,
   LogOut,
   ShieldCheck,
   CreditCard,
@@ -22,10 +21,10 @@ import ThemeToggle from "@/components/ThemeToggle";
 import DesktopWindowControls from "@/components/DesktopWindowControls";
 import Icon, { IconName, type IconPalette } from "@/components/ui/Icon";
 import { GeneratorStateProvider } from "./GeneratorStateContext";
-import CreditSummary, { prefetchCreditSummary } from "@/components/dashboard/CreditSummary";
+import { prefetchCreditSummary } from "@/components/dashboard/CreditSummary";
 import FeaturePageGate from "@/components/dashboard/FeaturePageGate";
 import { StudioSlotsProvider } from "@/components/studio/StudioSlots";
-import { formatStudioShortcut, getStudioShortcut, matchesStudioShortcut } from "@/lib/studio-shortcuts";
+import { formatStudioShortcut, getStudioShortcut, matchCustomStudioShortcut, matchesStudioShortcut } from "@/lib/studio-shortcuts";
 import PersistentBentoTab from "./PersistentBentoTab";
 import PersistentTradingTab from "./PersistentTradingTab";
 import PersistentTypeboxTab from "./PersistentTypeboxTab";
@@ -152,6 +151,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         if (target) {
           event.preventDefault();
           target.click();
+        }
+      } else {
+        const target = event.target;
+        const isEditing = target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+        if (isEditing) return;
+        const customShortcut = matchCustomStudioShortcut(event);
+        if (customShortcut) {
+          event.preventDefault();
+          router.push(customShortcut.href);
         }
       }
     };
@@ -360,7 +368,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           aria-label="Toggle topbar and sidebar"
           aria-expanded={!chromeHidden}
           title="Toggle workspace chrome"
-          className="studio-logo-trigger fixed left-3 top-2 z-[70] flex h-9 w-9 items-center justify-center rounded-full border border-transparent hover:bg-[var(--s-surface-container)]"
+          className="studio-logo-trigger fixed left-3 top-2 z-[90] flex h-9 w-9 items-center justify-center rounded-full border border-transparent hover:bg-[var(--s-surface-container)]"
         >
           <Image src="/MCU-LOGO-0.2V-1.png" alt="MCUSTOCK" width={28} height={28} className="h-7 w-7 shrink-0 rounded-full object-contain" priority />
         </button>
@@ -386,7 +394,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <ThemeToggle iconOnly className="studio-icon-btn" />
             <div ref={setActionsEl} className="hidden items-center gap-2 empty:hidden sm:flex" />
             <div className="relative" ref={profileRef}>
-              <button type="button" onClick={() => setIsProfileOpen((open) => !open)} className="flex items-center gap-2 rounded-full border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] py-1 pl-1 pr-2.5 transition-colors hover:bg-[var(--s-surface-high)]" aria-label={`Account menu, ${planLabel} plan`} aria-expanded={isProfileOpen}>
+              <button type="button" onClick={() => setIsProfileOpen((open) => !open)} className="studio-plan-card flex items-center gap-2 rounded-full border py-1 pl-1 pr-2.5" data-plan-tier={planTier} aria-label={`Account menu, ${planLabel} plan`} aria-expanded={isProfileOpen}>
                 <span className="relative flex h-6 w-6 items-center justify-center overflow-hidden rounded-full bg-[var(--primary)] text-[12px] font-bold text-[var(--s-on-accent)]">
                   {userInitials}
                   {user.avatarUrl ? <Image src={user.avatarUrl} alt="" width={48} height={48} unoptimized className="absolute inset-0 h-full w-full object-cover" /> : null}
@@ -404,12 +412,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       </div>
                       <span className="studio-chip studio-plan-badge" data-plan-tier={planTier}>{planLabel}</span>
                     </div>
-                    <CreditSummary compact />
                     <nav className="space-y-0.5" aria-label="Account">
-                      <Link href="/dashboard/settings" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><SettingsIcon className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Settings</Link>
-                      <Link href="/dashboard/billing" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><CreditCard className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Billing &amp; Usage</Link>
-                      <Link href="/pricing" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><Crown className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Pricing &amp; Plans</Link>
-                      <Link href="/support" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><LifeBuoy className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Support</Link>
+                      <Link href="/dashboard/billing" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><CreditCard className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Billing, Usage &amp; Plans</Link>
+                      <Link href="/dashboard/support" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><LifeBuoy className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Support</Link>
                       {canAccessAdmin ? <Link href="/meraj4781" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><ShieldCheck className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Admin Panel</Link> : null}
                     </nav>
                     <div className="mt-2 border-t border-[var(--s-outline-variant)] pt-2">
@@ -474,7 +479,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   </Link>
                 ))}
                 <Link href="/dashboard/settings" onClick={() => setIsMobileMoreOpen(false)} className="studio-menu-item min-h-11"><SettingsIcon className="h-4 w-4" /> Settings</Link>
-                <Link href="/dashboard/billing" onClick={() => setIsMobileMoreOpen(false)} className="studio-menu-item min-h-11"><CreditCard className="h-4 w-4" /> Billing &amp; Usage</Link>
+                <Link href="/dashboard/billing" onClick={() => setIsMobileMoreOpen(false)} className="studio-menu-item min-h-11"><CreditCard className="h-4 w-4" /> Billing &amp; Plans</Link>
+                <Link href="/dashboard/support" onClick={() => setIsMobileMoreOpen(false)} className="studio-menu-item min-h-11"><LifeBuoy className="h-4 w-4" /> Support</Link>
               </motion.div>
             ) : null}
           </AnimatePresence>

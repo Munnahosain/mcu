@@ -358,18 +358,20 @@ export default function DashboardPricingPage() {
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto space-y-12 pb-24 pt-2 font-sans">
+    <div className="studio-account-workspace w-full max-w-7xl mx-auto space-y-6 pb-24 pt-2 font-sans">
       {/* Header Banner */}
-      <div className="text-center space-y-4 max-w-3xl mx-auto pt-4">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-primary/30 bg-primary/10 text-primary text-xs font-bold uppercase tracking-widest shadow-sm">
-          <Crown className="h-4 w-4" /> Subscription &amp; Plans
+      <div className="flex flex-col gap-4 border-b border-foreground/10 pb-5 pt-1 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+        <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary">
+          <Crown className="h-4 w-4" /> Plans
         </div>
-        <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-foreground">
-          Supercharge Your Stock Portfolio with <span className="text-primary">MCUSTOCK AI</span>
+        <h1 className="mt-1 text-2xl font-black tracking-tight text-foreground sm:text-3xl">
+          Choose a plan
         </h1>
-        <p className="text-sm sm:text-base text-foreground/60 leading-relaxed font-medium">
-          Choose the plan that fits your production volume. Upgrade, downgrade, or switch anytime with zero lock-in.
+        <p className="mt-1 text-sm text-foreground/60">
+          Compare plans and submit payment securely in your workspace.
         </p>
+        </div>
 
         {feedbackMessage && (
           <div
@@ -384,7 +386,7 @@ export default function DashboardPricingPage() {
         )}
 
         {/* Monthly / Yearly Billing Toggle */}
-        <div className="pt-2 flex flex-col items-center justify-center gap-3">
+        <div className="flex flex-col items-start gap-3 sm:items-end">
           <div className="flex items-center justify-center gap-3">
             <SegmentedToggle<"monthly" | "yearly">
               options={[
@@ -397,14 +399,14 @@ export default function DashboardPricingPage() {
               className="w-auto min-w-[240px]"
               ariaLabel="Billing cycle selection"
             />
-            <span className="inline-flex items-center rounded-full bg-primary/15 border border-primary/30 px-3 py-1 text-xs font-bold text-primary animate-pulse">
+            <span className="inline-flex items-center rounded-full border border-primary/30 bg-primary/15 px-3 py-1 text-xs font-bold text-primary">
               Save up to 17% with yearly
             </span>
           </div>
 
           <Link
             href="/dashboard/billing"
-            className="inline-flex items-center gap-1.5 text-xs text-primary font-bold hover:underline mt-1"
+            className="studio-hbtn inline-flex items-center gap-1.5 text-xs font-bold"
           >
             <CreditCard className="h-3.5 w-3.5" />
             <span>Manage billing &amp; view credit transactions &rarr;</span>
@@ -608,21 +610,21 @@ export default function DashboardPricingPage() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="relative w-full max-w-lg rounded-3xl border border-primary/30 bg-[#071915] p-6 sm:p-8 text-foreground shadow-2xl space-y-6"
+              className="relative w-full max-w-lg rounded-2xl border border-[var(--s-outline-variant)] bg-[var(--s-surface-low)] p-6 text-[var(--s-on-surface)] shadow-2xl sm:p-8"
             >
-              <div className="flex items-center justify-between border-b border-white/10 pb-4">
+              <div className="flex items-center justify-between border-b border-[var(--s-outline-variant)] pb-4">
                 <div className="flex items-center gap-2.5">
                   <div className="p-2 rounded-xl bg-primary/10 text-primary">
                     <CreditCard className="h-5 w-5" />
                   </div>
                   <div>
-                    <h3 className="text-lg font-black text-white">Secure Checkout</h3>
-                    <p className="text-xs text-white/50">You are subscribing to the {checkoutModalPlan.name} plan for ৳{checkoutSession.amount.toLocaleString()}.</p>
+                    <h3 className="text-lg font-black text-[var(--s-on-surface)]">Secure Checkout</h3>
+                    <p className="text-xs text-[var(--s-on-surface-variant)]">You are subscribing to the {checkoutModalPlan.name} plan for ৳{checkoutSession.amount.toLocaleString()}.</p>
                   </div>
                 </div>
                 <button
                   onClick={() => setCheckoutModalPlan(null)}
-                  className="rounded-full p-1.5 text-white/50 hover:bg-white/10 hover:text-white"
+                  className="studio-icon-btn"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -630,22 +632,22 @@ export default function DashboardPricingPage() {
 
               {!paymentSettings?.enabled ? <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-xs text-amber-200">bKash payment is temporarily unavailable.</div> : null}
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="rounded-2xl border border-white/10 bg-black/30 p-4 space-y-3">
+                <div className="rounded-xl border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] p-4 space-y-3">
                   <p className="text-xs font-black uppercase tracking-wider text-primary">1. Send Money</p>
-                  <p className="text-xs text-white/60">Provider <strong className="block text-white">bKash ({paymentSettings?.accountType || "merchant"})</strong></p>
-                  <p className="text-xs text-white/60">Number <span className="flex items-center gap-2"><strong className="text-white">{paymentSettings?.accountNumber || "Not configured"}</strong><button type="button" aria-label="Copy bKash number" onClick={() => { if (paymentSettings?.accountNumber) { void navigator.clipboard.writeText(paymentSettings.accountNumber); setCopied(true); setTimeout(() => setCopied(false), 1500); } }} className="rounded-lg border border-white/10 px-2 py-1 text-[10px] text-primary">{copied ? "Copied" : "Copy"}</button></span></p>
-                  <p className="text-xs text-white/60">Amount <strong className="block text-lg text-white">৳{checkoutSession.amount.toLocaleString()}</strong></p>
-                  {paymentSettings?.instructions ? <p className="whitespace-pre-line text-[11px] leading-relaxed text-white/50">{paymentSettings.instructions}</p> : null}
+                  <p className="text-xs text-[var(--s-on-surface-variant)]">Provider <strong className="block text-[var(--s-on-surface)]">bKash ({paymentSettings?.accountType || "merchant"})</strong></p>
+                  <p className="text-xs text-[var(--s-on-surface-variant)]">Number <span className="flex items-center gap-2"><strong className="text-[var(--s-on-surface)]">{paymentSettings?.accountNumber || "Not configured"}</strong><button type="button" aria-label="Copy bKash number" onClick={() => { if (paymentSettings?.accountNumber) { void navigator.clipboard.writeText(paymentSettings.accountNumber); setCopied(true); setTimeout(() => setCopied(false), 1500); } }} className="rounded-lg border border-[var(--s-outline-variant)] px-2 py-1 text-[10px] text-primary">{copied ? "Copied" : "Copy"}</button></span></p>
+                  <p className="text-xs text-[var(--s-on-surface-variant)]">Amount <strong className="block text-lg text-[var(--s-on-surface)]">৳{checkoutSession.amount.toLocaleString()}</strong></p>
+                  {paymentSettings?.instructions ? <p className="whitespace-pre-line text-[11px] leading-relaxed text-[var(--s-on-surface-variant)]">{paymentSettings.instructions}</p> : null}
                 </div>
-                <div className="rounded-2xl border border-white/10 bg-black/30 p-4 space-y-3">
+                <div className="rounded-xl border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] p-4 space-y-3">
                   <p className="text-xs font-black uppercase tracking-wider text-primary">2. Verify Payment</p>
-                  <label className="block text-xs font-semibold text-white/70">Sender Number (Your Number)<input value={senderNumber} onChange={(event) => setSenderNumber(event.target.value)} placeholder="017XXXXXXXX" className="mt-2 w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white outline-none focus:border-primary" /></label>
-                  <label className="block text-xs font-semibold text-white/70">Transaction ID (TrxID)<input value={transactionId} onChange={(event) => setTransactionId(event.target.value)} placeholder="8A7B6C5D4E" className="mt-2 w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white outline-none focus:border-primary" /></label>
+                  <label className="block text-xs font-semibold text-[var(--s-on-surface)]">Sender Number (Your Number)<input value={senderNumber} onChange={(event) => setSenderNumber(event.target.value)} placeholder="017XXXXXXXX" className="mt-2 w-full rounded-lg border border-[var(--s-outline-variant)] bg-[var(--s-surface-lowest)] px-3 py-2.5 text-sm text-[var(--s-on-surface)] outline-none focus:border-primary" /></label>
+                  <label className="block text-xs font-semibold text-[var(--s-on-surface)]">Transaction ID (TrxID)<input value={transactionId} onChange={(event) => setTransactionId(event.target.value)} placeholder="8A7B6C5D4E" className="mt-2 w-full rounded-lg border border-[var(--s-outline-variant)] bg-[var(--s-surface-lowest)] px-3 py-2.5 text-sm text-[var(--s-on-surface)] outline-none focus:border-primary" /></label>
                 </div>
               </div>
-              <label className="flex items-start gap-2 text-xs text-white/70"><input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} className="mt-0.5 accent-primary" /> I accept the Terms and Conditions</label>
+              <label className="flex items-start gap-2 text-xs text-[var(--s-on-surface-variant)]"><input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} className="mt-0.5 accent-primary" /> I accept the Terms and Conditions</label>
 
-              <div className="rounded-xl bg-white/5 p-3 text-[11px] text-white/50 flex items-center gap-2">
+              <div className="rounded-lg bg-[var(--s-surface-container)] p-3 text-[11px] text-[var(--s-on-surface-variant)] flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-primary shrink-0" />
                 <span>Your payment remains pending until an administrator verifies the transaction.</span>
               </div>
@@ -655,7 +657,7 @@ export default function DashboardPricingPage() {
                 <button
                   type="button"
                   onClick={() => setCheckoutModalPlan(null)}
-                  className="flex-1 rounded-xl border border-white/10 py-3 text-xs font-bold text-white/70 hover:bg-white/5"
+                  className="studio-hbtn flex-1 justify-center py-3"
                 >
                   Cancel
                 </button>
@@ -663,7 +665,7 @@ export default function DashboardPricingPage() {
                   type="button"
                   disabled={isProcessingPayment || !paymentSettings?.enabled || !termsAccepted || !senderNumber || !transactionId}
                   onClick={handleConfirmPayment}
-                  className="flex-[2] inline-flex items-center justify-center gap-2 rounded-xl bg-primary py-3 text-xs font-bold text-[#06251b] hover:bg-primary-hover active:scale-[0.98] transition-all shadow-lg shadow-primary/25"
+                  className="studio-btn-primary flex-[2] justify-center py-3"
                 >
                   {isProcessingPayment ? (
                     <>

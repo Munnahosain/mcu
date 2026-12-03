@@ -14,7 +14,7 @@ import {
 } from "@/lib/studio-prefs";
 import { AI_PROVIDERS, AI_DEFAULT_MODELS, AI_PROVIDER_NAMES } from "@/lib/ai-models";
 import { StoredProviderKey, getActiveProvider, getProviderKeys, getProviderModels, syncProviderKeys, saveActiveProvider, saveProviderKeys, saveProviderModel, saveRemoteProviderKey, deleteRemoteProviderKey } from "@/lib/ai-settings";
-import { DEFAULT_STUDIO_SHORTCUTS, formatStudioShortcut, getStudioShortcut, resetStudioShortcuts, setStudioShortcut, shortcutFromKeyboardEvent, STUDIO_SHORTCUTS, type StudioShortcutId } from "@/lib/studio-shortcuts";
+import { CUSTOM_STUDIO_SHORTCUT_TARGETS, DEFAULT_STUDIO_SHORTCUTS, formatStudioShortcut, getCustomStudioShortcuts, getStudioShortcut, resetStudioShortcuts, saveCustomStudioShortcuts, setStudioShortcut, shortcutFromKeyboardEvent, STUDIO_SHORTCUTS, type CustomStudioShortcut, type StudioShortcut, type StudioShortcutId } from "@/lib/studio-shortcuts";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 
 const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "0.1.7";
@@ -50,7 +50,12 @@ export default function SettingsPage() {
   const [newApiKey, setNewApiKey] = useState("");
   const [saveError, setSaveError] = useState("");
   const [shortcuts, setShortcuts] = useState(DEFAULT_STUDIO_SHORTCUTS);
-  const [recordingShortcut, setRecordingShortcut] = useState<StudioShortcutId | null>(null);
+  const [customShortcuts, setCustomShortcuts] = useState<CustomStudioShortcut[]>([]);
+  const [recordingShortcut, setRecordingShortcut] = useState<StudioShortcutId | "custom" | null>(null);
+  const [isAddingCustomShortcut, setIsAddingCustomShortcut] = useState(false);
+  const [customShortcutName, setCustomShortcutName] = useState("");
+  const [customShortcutHref, setCustomShortcutHref] = useState<string>(CUSTOM_STUDIO_SHORTCUT_TARGETS[0].href);
+  const [customShortcutDraft, setCustomShortcutDraft] = useState<StudioShortcut | null>(null);
   const [shortcutError, setShortcutError] = useState("");
 
   useEffect(() => {
@@ -60,15 +65,20 @@ export default function SettingsPage() {
       export: getStudioShortcut("export"),
     });
     refresh();
-    window.addEventListener("mcustock-shortcuts-changed", refresh);
-    window.addEventListener("storage", refresh);
+    setCustomShortcuts(getCustomStudioShortcuts());
+    const refreshAll = () => {
+      refresh();
+      setCustomShortcuts(getCustomStudioShortcuts());
+    };
+    window.addEventListener("mcustock-shortcuts-changed", refreshAll);
+    window.addEventListener("storage", refreshAll);
     return () => {
-      window.removeEventListener("mcustock-shortcuts-changed", refresh);
-      window.removeEventListener("storage", refresh);
+      window.removeEventListener("mcustock-shortcuts-changed", refreshAll);
+      window.removeEventListener("storage", refreshAll);
     };
   }, []);
 
-  const recordShortcut = (event: ReactKeyboardEvent<HTMLButtonElement>, id: StudioShortcutId) => {
+  const recordShortcut = (event: ReactKeyboardEvent<HTMLButtonElement>, id: StudioShortcutId | "custom") => {
     event.preventDefault();
     event.stopPropagation();
     if (event.key === "Escape") {
@@ -78,11 +88,20 @@ export default function SettingsPage() {
     }
     const shortcut = shortcutFromKeyboardEvent(event.nativeEvent);
     if (!shortcut) return;
-    const collision = STUDIO_SHORTCUTS.find(({ id: otherId }) => otherId !== id &&
+    const collision = STUDIO_SHORTCUTS.find(({ id: otherId }) => (id === "custom" || otherId !== id) &&
       shortcuts[otherId].key === shortcut.key && shortcuts[otherId].ctrl === shortcut.ctrl &&
-      shortcuts[otherId].alt === shortcut.alt && shortcuts[otherId].shift === shortcut.shift);
+      shortcuts[otherId].alt === shortcut.alt && shortcuts[otherId].shift === shortcut.shift)
+      || customShortcuts.find(({ shortcut: assigned }) =>
+        assigned.key === shortcut.key && assigned.ctrl === shortcut.ctrl &&
+        assigned.alt === shortcut.alt && assigned.shift === shortcut.shift);
     if (collision) {
-      setShortcutError(`That shortcut is already assigned to ${collision.label}.`);
+      setShortcutError(`That shortcut is already assigned to ${"label" in collision ? collision.label : collision.name}.`);
+      return;
+    }
+    if (id === "custom") {
+      setCustomShortcutDraft(shortcut);
+      setRecordingShortcut(null);
+      setShortcutError("");
       return;
     }
     setStudioShortcut(id, shortcut);
@@ -94,8 +113,38 @@ export default function SettingsPage() {
   const restoreDefaultShortcuts = () => {
     resetStudioShortcuts();
     setShortcuts(DEFAULT_STUDIO_SHORTCUTS);
+    setCustomShortcuts([]);
     setRecordingShortcut(null);
+    setIsAddingCustomShortcut(false);
     setShortcutError("");
+  };
+
+  const saveCustomShortcut = () => {
+    const name = customShortcutName.trim();
+    if (!name || !customShortcutDraft) {
+      setShortcutError("Enter a name and record a key combination first.");
+      return;
+    }
+    const shortcut: CustomStudioShortcut = {
+      id: crypto.randomUUID(),
+      name,
+      href: customShortcutHref,
+      shortcut: customShortcutDraft,
+    };
+    const next = [...customShortcuts, shortcut];
+    saveCustomStudioShortcuts(next);
+    setCustomShortcuts(next);
+    setCustomShortcutName("");
+    setCustomShortcutHref(CUSTOM_STUDIO_SHORTCUT_TARGETS[0].href);
+    setCustomShortcutDraft(null);
+    setIsAddingCustomShortcut(false);
+    setShortcutError("");
+  };
+
+  const removeCustomShortcut = (id: string) => {
+    const next = customShortcuts.filter((shortcut) => shortcut.id !== id);
+    saveCustomStudioShortcuts(next);
+    setCustomShortcuts(next);
   };
 
   useEffect(() => {
@@ -425,6 +474,47 @@ export default function SettingsPage() {
                   </button>
                 </div>
               ))}
+              {customShortcuts.map((shortcut) => (
+                <div key={shortcut.id} className="flex items-center justify-between gap-3 border-b border-[var(--s-outline-variant)] px-4 py-3.5 last:border-b-0">
+                  <div className="min-w-0">
+                    <span className="studio-label !text-[var(--s-on-surface)]">{shortcut.name}</span>
+                    <span className="ml-2 text-xs text-[var(--s-on-surface-variant)]">{CUSTOM_STUDIO_SHORTCUT_TARGETS.find((item) => item.href === shortcut.href)?.label}</span>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <kbd className="studio-kbd">{formatStudioShortcut(shortcut.shortcut)}</kbd>
+                    <button type="button" className="studio-hbtn" aria-label={`Remove ${shortcut.name} shortcut`} onClick={() => removeCustomShortcut(shortcut.id)}>Remove</button>
+                  </div>
+                </div>
+              ))}
+              {isAddingCustomShortcut ? (
+                <div className="space-y-3 border-t border-[var(--s-outline-variant)] p-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="space-y-1.5">
+                      <span className="studio-hud-label">Shortcut name</span>
+                      <input value={customShortcutName} onChange={(event) => setCustomShortcutName(event.target.value)} maxLength={40} placeholder="e.g. Open Events" className="w-full rounded-[8px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-lowest)] px-3 py-2 text-sm text-[var(--s-on-surface)] outline-none focus:border-[var(--primary)]" />
+                    </label>
+                    <label className="space-y-1.5">
+                      <span className="studio-hud-label">Open page</span>
+                      <select value={customShortcutHref} onChange={(event) => setCustomShortcutHref(event.target.value)} className="w-full rounded-[8px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-lowest)] px-3 py-2 text-sm text-[var(--s-on-surface)] outline-none focus:border-[var(--primary)]">
+                        {CUSTOM_STUDIO_SHORTCUT_TARGETS.map((target) => <option key={target.href} value={target.href}>{target.label}</option>)}
+                      </select>
+                    </label>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" className={recordingShortcut === "custom" ? "studio-btn-primary !px-3 !py-1.5" : "studio-hbtn"}
+                      onClick={() => { setRecordingShortcut("custom"); setShortcutError(""); }}
+                      onKeyDown={(event) => { if (recordingShortcut === "custom") recordShortcut(event, "custom"); }}>
+                      {recordingShortcut === "custom" ? "Press shortcut…" : customShortcutDraft ? formatStudioShortcut(customShortcutDraft) : "Record shortcut"}
+                    </button>
+                    <button type="button" className="studio-btn-primary !px-3 !py-1.5" onClick={saveCustomShortcut} disabled={!customShortcutName.trim() || !customShortcutDraft}>Add shortcut</button>
+                    <button type="button" className="studio-hbtn" onClick={() => { setIsAddingCustomShortcut(false); setRecordingShortcut(null); setCustomShortcutDraft(null); setShortcutError(""); }}>Cancel</button>
+                  </div>
+                </div>
+              ) : (
+                <div className="border-t border-[var(--s-outline-variant)] px-4 py-3">
+                  <button type="button" className="studio-btn-primary !px-3 !py-1.5" onClick={() => { setIsAddingCustomShortcut(true); setShortcutError(""); }}>+ Add shortcut</button>
+                </div>
+              )}
               {shortcutError && <p role="alert" className="px-4 py-2 text-xs text-red-500">{shortcutError}</p>}
               <p className="px-4 py-2 text-[11px] text-[var(--s-on-surface-variant)]">Select a shortcut, then press a key combination. Press Esc to cancel.</p>
             </section>

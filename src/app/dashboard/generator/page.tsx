@@ -2,12 +2,13 @@
 
 import { startTransition, useState, useRef, useEffect, useCallback } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   UploadCloud,
   Download,
   Wrench,
+  Pause,
+  Play,
   X,
   Copy,
   RefreshCw,
@@ -18,7 +19,8 @@ import {
   Plus,
   Check,
   FileJson,
-  ChevronDown
+  ChevronDown,
+  Trash2,
 } from "@/components/ui/icon-compat";
 import { motion, AnimatePresence } from "framer-motion";
 import { ensureAccessToken, getAuthUser, AuthUser } from "@/lib/auth";
@@ -30,14 +32,12 @@ import { createVideoContactSheet, isVectorFile, isVideoFile, prepareImageForUplo
 import { downloadText, downloadJson } from "@/lib/downloadHelper";
 import { monotonicNow } from "@/lib/timing";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
-import ThemedSelect from "@/components/ui/ThemedSelect";
 import StudioWorkspace from "@/components/studio/StudioWorkspace";
 import ReferenceTemplateGenerator from "@/components/dashboard/ReferenceTemplateGenerator";
 
 type ImageFile = GeneratorImageFile;
 type ExportExtension = 'Default' | 'jpg' | 'jpeg' | 'png' | 'svg' | 'eps' | 'ai' | 'mp4';
 const SETTINGS_KEY = 'mcustock_generator_settings';
-const PROFILES_KEY = 'mcustock_generator_profiles';
 
 declare global {
   interface Window {
@@ -95,9 +95,6 @@ export default function GeneratorPage() {
   const [autoCsvDownload, setAutoCsvDownload] = useState(false);
   const [isCsvReadyModalOpen, setIsCsvReadyModalOpen] = useState(false);
   const [exportExtension, setExportExtension] = useState<ExportExtension>('Default');
-  const [profileName, setProfileName] = useState('');
-  const [profiles, setProfiles] = useState<{ name: string; settings: GeneratorSettings }[]>([]);
-  const [selectedProfile, setSelectedProfile] = useState('');
   const [isExtensionMenuOpen, setIsExtensionMenuOpen] = useState(false);
   const [settingsHydrated, setSettingsHydrated] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
@@ -206,44 +203,6 @@ export default function GeneratorPage() {
       }
     });
   }, []);
-
-  useEffect(() => {
-    startTransition(() => {
-      try {
-        const saved = JSON.parse(localStorage.getItem(PROFILES_KEY) || '[]');
-        if (Array.isArray(saved)) setProfiles(saved.filter((item) => item && typeof item.name === 'string' && item.settings));
-      } catch { localStorage.removeItem(PROFILES_KEY); }
-    });
-  }, []);
-
-  const currentGeneratorSettings = (): GeneratorSettings => ({
-    activeTab, promptMode, platform, titleLength, descriptionLength, keywordsCount,
-    additionalKeywords, negativeTitleWords, negativeKeywords, autoCsvDownload,
-    whiteBg, cameraParams, promptLength, usePrefix, prefixText, useSuffix,
-    suffixText, useNegativePrompt, negativePromptText, batchMode, exportExtension,
-  });
-
-  const saveExportProfile = () => {
-    const name = profileName.trim();
-    if (!name) return;
-    const next = [...profiles.filter(item => item.name.toLowerCase() !== name.toLowerCase()), { name, settings: currentGeneratorSettings() }];
-    setProfiles(next);
-    localStorage.setItem(PROFILES_KEY, JSON.stringify(next));
-    setSelectedProfile(name);
-  };
-
-  const applyExportProfile = (name: string) => {
-    setSelectedProfile(name);
-    const settings = profiles.find(item => item.name === name)?.settings;
-    if (!settings) return;
-    setActiveTab(settings.activeTab); if (settings.promptMode) setPromptMode(settings.promptMode);
-    setPlatform(settings.platform); setTitleLength(settings.titleLength); setDescriptionLength(settings.descriptionLength);
-    setKeywordsCount(settings.keywordsCount); setAdditionalKeywords(settings.additionalKeywords); setNegativeTitleWords(settings.negativeTitleWords);
-    setNegativeKeywords(settings.negativeKeywords); setAutoCsvDownload(settings.autoCsvDownload); setWhiteBg(settings.whiteBg);
-    setCameraParams(settings.cameraParams); setPromptLength(settings.promptLength); setUsePrefix(settings.usePrefix); setPrefixText(settings.prefixText);
-    setUseSuffix(settings.useSuffix); setSuffixText(settings.suffixText); setUseNegativePrompt(settings.useNegativePrompt);
-    setNegativePromptText(settings.negativePromptText); setBatchMode(settings.batchMode); setExportExtension(settings.exportExtension);
-  };
 
   useEffect(() => {
     if (!settingsHydrated) return;
@@ -453,11 +412,13 @@ export default function GeneratorPage() {
       if (activeTab === 'Metadata' && data.metadata) {
         let metadataEmbedStatus: ImageFile['metadataEmbedStatus'] = 'unavailable';
         let metadataEmbedError: string | undefined;
+        let metadataEmbedFileName: string | undefined;
         if (window.mcustockDesktop?.isDesktop) {
           try {
             if (!window.mcustockDesktop.writeMetadata) throw new Error("Desktop metadata writing is unavailable.");
-            await window.mcustockDesktop.writeMetadata(img.file, data.metadata);
+            const writeResult = await window.mcustockDesktop.writeMetadata(img.file, data.metadata);
             metadataEmbedStatus = 'embedded';
+            metadataEmbedFileName = writeResult.fileName;
           } catch (error) {
             metadataEmbedStatus = 'failed';
             metadataEmbedError = error instanceof Error ? error.message : 'Could not embed metadata in the original file.';
@@ -469,6 +430,7 @@ export default function GeneratorPage() {
           metadata: data.metadata,
           metadataEmbedStatus,
           metadataEmbedError,
+          metadataEmbedFileName,
           generationDurationMs,
           generationServerTiming,
           generationProgress: undefined,
@@ -524,7 +486,7 @@ export default function GeneratorPage() {
     }
   };
 
-  const generateAll = async () => {
+  const generateAll = async (retryErrorsOnly = false) => {
     if (resumeTimerRef.current) {
       window.clearTimeout(resumeTimerRef.current);
       resumeTimerRef.current = null;
@@ -547,7 +509,7 @@ export default function GeneratorPage() {
     pauseRef.current = false;
     setIsPaused(false);
     setIsGenerating(true);
-    const targets = images.filter(i => i.status !== 'done').slice(0, 500);
+    const targets = images.filter(i => retryErrorsOnly ? i.status === 'error' : i.status === 'pending').slice(0, 500);
     const providerKeyCount = knownKeys.filter(key => key.provider === activeProvider).length;
     const concurrency = activeProvider === 'Google Gemini'
       ? (batchMode ? 3 : 2)
@@ -606,6 +568,8 @@ export default function GeneratorPage() {
     setIsPaused(pauseRef.current);
   };
 
+  const retryFailed = () => generateAll(true);
+
   const exportCSV = useCallback(() => {
     const done = images.filter(i => i.status === 'done' && (activeTab === 'Metadata' ? i.metadata : i.prompt));
     if (!done.length) return;
@@ -654,44 +618,64 @@ export default function GeneratorPage() {
     }
   }, [images, isGenerating]);
 
+  const isAdvancedPrompt = activeTab === 'Prompt' && promptMode === 'Advanced';
+  const generatedCount = images.filter(image => image.status === 'done').length;
+  const pendingCount = images.filter(image => image.status === 'pending').length;
+  const failedCount = images.filter(image => image.status === 'error').length;
+
   return (
     <>
     <StudioWorkspace
       badge={<span className="studio-chip">{images.length} {images.length === 1 ? "asset" : "assets"}</span>}
-      centerActions={
-        <>
-          <button type="button" className="studio-btn-primary !h-8 !px-3 !py-1" onClick={generateAll} disabled={isGenerating || images.length === 0}>
-            {isGenerating ? 'Processing...' : batchMode ? 'Generate batch' : 'Generate Pending'}
-          </button>
-          <button type="button" className="studio-hbtn" onClick={togglePause} disabled={!isGenerating}>{isPaused ? 'Resume' : 'Pause'}</button>
-          <button type="button" className="studio-hbtn" onClick={clearAllImages} disabled={!images.length || isGenerating}>Clear Queue</button>
-        </>
-      }
-      exportOptions={[{ label: "Export CSV", onClick: exportCSV }]}
+      centerActions={null}
+      exportOptions={isAdvancedPrompt ? undefined : [{ label: "Export CSV", onClick: exportCSV }]}
       exportDisabled={images.filter(image => image.status === 'done').length === 0}
       hudLeft={
         <>
           <span className="hidden text-[12px] font-semibold text-[var(--s-on-surface-variant)] sm:inline">Asset Queue</span>
-          <span className="studio-chip studio-mono">{images.length} Assets · {images.filter(image => image.status === 'done').length} Ready · {images.filter(image => image.status === 'pending').length} Pending</span>
+          <span className="studio-chip studio-mono">{images.length} Assets · {generatedCount} Generated · {pendingCount} Pending · {failedCount} Failed</span>
           <span className="studio-mono max-w-[38vw] truncate text-[10px] text-[var(--primary)] sm:text-[11px] md:max-w-none md:text-[12px]">{activeProvider} · {(AI_PROVIDERS[activeProvider] || []).find((model) => model.id === activeModel)?.label ?? activeModel}</span>
         </>
       }
       hudRight={
         <div className="flex items-center gap-1">
           {(["Metadata", "Prompt"] as const).map((tab) => (
-            <button key={tab} type="button" className="studio-hbtn" data-active={activeTab === tab} onClick={() => setActiveTab(tab)}>{tab}</button>
+            <button key={tab} type="button" className="studio-hbtn" data-active={activeTab === tab} onClick={() => setActiveTab(tab)}>
+              {tab === "Metadata" ? <Layers className="h-3.5 w-3.5" /> : <Type className="h-3.5 w-3.5" />}{tab}
+            </button>
           ))}
         </div>
       }
       inspectorChip={activeTab}
       inspector={
-        <div className="studio-legacy flex w-full flex-col gap-4">
-        <section className="border border-[var(--card-border)] bg-[var(--card-bg)] rounded-2xl p-4 space-y-3">
-          <div><h3 className="font-bold text-[11px] text-foreground uppercase tracking-[0.18em]">Export profiles</h3><p className="text-[10px] text-[var(--text-secondary)] mt-1">Save reusable generator and export settings.</p></div>
-          <div className="flex gap-2"><ThemedSelect value={selectedProfile} onChange={applyExportProfile} ariaLabel="Choose export profile" options={[{ value: '', label: 'Choose a profile' }, ...profiles.map(item => ({ value: item.name, label: item.name }))]} /><button type="button" disabled={!selectedProfile} onClick={() => { const next = profiles.filter(item => item.name !== selectedProfile); setProfiles(next); localStorage.setItem(PROFILES_KEY, JSON.stringify(next)); setSelectedProfile(''); }} className="px-3 rounded-lg border border-red-400/30 text-xs text-red-300 disabled:opacity-40">Delete</button></div>
-          <div className="flex gap-2"><input value={profileName} onChange={e => setProfileName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') saveExportProfile(); }} maxLength={40} placeholder="Profile name" className="min-w-0 flex-1 rounded-lg border border-[var(--card-border)] bg-transparent px-3 py-2 text-xs"/><button type="button" onClick={saveExportProfile} disabled={!profileName.trim()} className="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-background disabled:opacity-40">Save</button></div>
+        <>
+        <section className="space-y-2 p-4" aria-label="Generator queue actions">
+          <h3 className="studio-section-title">Queue actions</h3>
+          <button type="button" className="studio-btn-primary w-full" onClick={() => void generateAll()} disabled={isGenerating || pendingCount === 0}>
+            {isGenerating ? 'Processing…' : batchMode ? 'Generate batch' : 'Generate pending'}
+          </button>
+          <button type="button" className="studio-row-btn w-full" data-active={failedCount > 0} onClick={() => void retryFailed()} disabled={isGenerating || failedCount === 0}>
+            <RefreshCw className="h-4 w-4" />Retry failed <span className="studio-mono ml-auto">{failedCount}</span>
+          </button>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" className="studio-row-btn justify-center" onClick={togglePause} disabled={!isGenerating}>
+              {isPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}{isPaused ? 'Resume' : 'Pause'}
+            </button>
+            <button type="button" className="studio-row-btn justify-center" onClick={clearAllImages} disabled={!images.length || isGenerating}>
+              <Trash2 className="h-4 w-4" />Clear
+            </button>
+          </div>
         </section>
-        
+        {isAdvancedPrompt ? (
+          <ReferenceTemplateGenerator
+            provider={activeProvider}
+            model={activeModel}
+            hasStoredKey={hasAnyKey}
+            storageScope={user?.id || user?.email || 'guest'}
+            compact
+          />
+        ) : (
+        <div className="studio-legacy flex w-full flex-col gap-4">
         {/* API Info Card */}
         <div className="border border-[var(--card-border)] bg-[var(--card-bg)] rounded-2xl p-4 space-y-4">
           <div className="flex items-center justify-between">
@@ -699,22 +683,8 @@ export default function GeneratorPage() {
               <Wrench className="w-4 h-4 text-primary" />
               <h3 className="font-bold text-[11px] text-foreground uppercase tracking-[0.18em]">Parameters</h3>
             </div>
-            <Link href="/dashboard/settings" className="px-3 py-1 border border-primary/30 rounded-xl text-[10px] font-bold text-primary hover:bg-primary/10 transition-colors">
-              API keys
-            </Link>
           </div>
 
-          <SegmentedToggle<"Metadata" | "Prompt">
-            options={[
-              { id: "Metadata", label: "Metadata", icon: <Layers className="h-3.5 w-3.5" /> },
-              { id: "Prompt", label: "Prompt", icon: <Type className="h-3.5 w-3.5" /> },
-            ]}
-            value={activeTab}
-            onChange={(val) => setActiveTab(val)}
-            size="md"
-            className="w-full"
-            ariaLabel="Generator mode toggle"
-          />
           {activeTab === 'Prompt' && (
             <SegmentedToggle<'Normal' | 'Advanced'>
               options={[
@@ -876,25 +846,22 @@ export default function GeneratorPage() {
         )}
 
         </div>
+        )}
+        </>
       }
-      canvas={
+      canvasClassName={isAdvancedPrompt ? "studio-advanced-prompt-canvas" : ""}
+      canvas={isAdvancedPrompt ? (
+        <div className="min-h-[calc(100dvh-190px)] w-full" aria-label="Advanced prompt preview workspace" />
+      ) : (
         <div className="flex w-full max-w-[1100px] min-w-0 flex-col gap-4">
           {limitNotice && <p className="text-xs text-amber-700 dark:text-amber-300">{limitNotice}</p>}
           {providerNotice && <p className="text-xs text-[var(--primary)]">{providerNotice}</p>}
       {/* Main Uploader workspace */}
-      {activeTab === 'Prompt' && promptMode === 'Advanced' ? (
-        <ReferenceTemplateGenerator
-          provider={activeProvider}
-          model={activeModel}
-          hasStoredKey={hasAnyKey}
-          storageScope={user?.id || user?.email || 'guest'}
-        />
-      ) : (
       <div className="flex min-w-0 flex-col gap-5">
 
         {/* Upload Box */}
-        <div className="border border-[var(--card-border)] rounded-2xl p-5 bg-[var(--card-bg)] flex flex-col gap-4 shadow-[0_18px_45px_rgba(0,0,0,.08)]">
-          <div className="flex items-center justify-between">
+        <div className={`rounded-2xl flex flex-col gap-4 ${images.length === 0 ? 'studio-empty-preview min-h-[min(62vh,560px)] p-5' : 'border border-[var(--card-border)] bg-[var(--card-bg)] p-5 shadow-[0_18px_45px_rgba(0,0,0,.08)]'}`}>
+          {images.length > 0 && <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <ImagePlus className="w-5 h-5 text-primary" />
               <h3 className="font-bold text-[11px] uppercase tracking-[0.18em] text-foreground">Upload Assets</h3>
@@ -906,19 +873,20 @@ export default function GeneratorPage() {
               </label>
               <span className="text-[10px] font-bold text-primary/70">{images.length} items selected</span>
             </div>
-          </div>
+          </div>}
 
            <div
-             className={`min-h-48 border border-dashed rounded-xl px-4 flex flex-col items-center justify-center text-center cursor-pointer transition-all ${isDragging ? 'border-primary bg-primary/10' : 'border-[var(--input-border)] bg-[var(--input-bg)] hover:border-primary/50 hover:bg-primary/5'}`}
+             className={`rounded-xl px-4 flex flex-col items-center justify-center text-center cursor-pointer transition-colors ${images.length === 0 ? 'min-h-0 flex-1 border-0 bg-transparent' : 'min-h-48 border border-dashed'} ${isDragging ? 'border-primary bg-primary/10' : images.length === 0 ? '' : 'border-[var(--input-border)] bg-[var(--input-bg)] hover:border-primary/50 hover:bg-primary/5'}`}
+             data-dragging={isDragging}
              onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
              onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDragging(false); }}
              onDrop={(e) => { e.preventDefault(); setIsDragging(false); handleFiles(e.dataTransfer.files); }}
              onClick={() => fileInputRef.current?.click()}
           >
             <input ref={fileInputRef} type="file" className="hidden" multiple accept="image/*,video/*,.ai,.eps,.epsf,.svg,.pdf" onChange={(e) => { handleFiles(e.target.files); e.target.value = ''; }} />
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-primary/25 text-primary"><UploadCloud className="h-5 w-5" /></div>
-            <p className="text-sm font-bold text-foreground mb-1">Drop your assets here</p>
-            <p className="text-xs text-[var(--text-secondary)]">or browse · PNG · JPG · SVG · EPS · AI · PDF · MP4 · MOV · WebM</p>
+            <div className={images.length === 0 ? 'mb-3 text-primary' : 'mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-primary/25 text-primary'}><UploadCloud className="h-8 w-8" /></div>
+            <p className="text-sm font-bold text-white mb-1">Upload or drop assets</p>
+            {images.length > 0 && <p className="text-xs text-[var(--text-secondary)]">or browse · PNG · JPG · SVG · EPS · AI · PDF · MP4 · MOV · WebM</p>}
           </div>
         </div>
 
@@ -956,7 +924,7 @@ export default function GeneratorPage() {
                     <X className="w-3.5 h-3.5" />
                   </button>
                 </div>
-                <span className="truncate text-xs font-semibold text-foreground" title={img.file.name}>{img.file.name}</span>
+                <span className="truncate text-xs font-semibold text-foreground" title={img.metadataEmbedFileName || img.file.name}>{img.metadataEmbedFileName || img.file.name}</span>
                 <span className="text-[10px] text-[var(--text-secondary)]">{img.isVideo ? 'Video asset' : isVectorFile(img.file) ? 'Vector asset' : 'Image asset'}</span>
               </div>
 
@@ -1052,7 +1020,7 @@ export default function GeneratorPage() {
                       <button onClick={() => downloadMetadataJson(img)} className="inline-flex items-center gap-1.5 rounded-xl border border-primary/20 px-3 py-2 text-[10px] font-bold text-primary hover:bg-primary/5"><FileJson className="h-3 w-3" /> JSON</button>
                     </div>
                     {img.metadataEmbedStatus === 'embedded' && (
-                      <p className="text-[11px] font-medium text-emerald-600">Metadata embedded into the original file. A backup is kept in app data.</p>
+                      <p className="text-[11px] font-medium text-emerald-600">Embedded metadata and renamed to {img.metadataEmbedFileName || img.file.name}. Backup saved in app data.</p>
                     )}
                     {img.metadataEmbedStatus === 'failed' && (
                       <p role="alert" className="text-[11px] text-red-500">Original file was not updated: {img.metadataEmbedError}</p>
@@ -1080,9 +1048,8 @@ export default function GeneratorPage() {
         )}
 
       </div>
-      )}
         </div>
-      }
+      )}
     />
       <AnimatePresence>
         {isCsvReadyModalOpen && (
