@@ -161,14 +161,14 @@ export function InspectorSection({ title, aside, children }: { title: string; as
 }
 
 /** Workspace bar (h-10) at the top of the main column, as in the Stitch design. */
-export function StudioHud({ left, right, children }: { left?: ReactNode; right?: ReactNode; children?: ReactNode }) {
+export function StudioHud({ left, right, children, showInspectorToggle = true }: { left?: ReactNode; right?: ReactNode; children?: ReactNode; showInspectorToggle?: boolean }) {
   const { open, toggle } = useInspectorToggle();
   return (
     <div className="studio-hud">
       <div className="flex min-w-0 items-center gap-3">{left}{children}</div>
       <div className="flex shrink-0 items-center gap-2">
         {right}
-        <button type="button" className="studio-hbtn studio-hbtn-strong" aria-pressed={open} onClick={toggle}>Inspector</button>
+        {showInspectorToggle ? <button type="button" className="studio-hbtn studio-hbtn-strong" aria-pressed={open} onClick={toggle}>Inspector</button> : null}
       </div>
     </div>
   );

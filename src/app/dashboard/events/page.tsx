@@ -2,11 +2,10 @@
 
 import { useState, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, DownloadCloud, Heart, Sparkles, MapPin, Tag, Plus, X, Globe, Image as ImageIcon, Search, Copy, Check, ClipboardCopy } from "@/components/ui/icon-compat";
+import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, DownloadCloud, Heart, Sparkles, Tag, Plus, X, Globe, Image as ImageIcon, Search, Copy, Check, ClipboardCopy } from "@/components/ui/icon-compat";
 import { motion, AnimatePresence } from "framer-motion";
 import { getAllEvents, CalendarEvent, EventCategory } from "@/data/events2026";
 import { getActiveProvider, getProviderModels, syncProviderKeys } from "@/lib/ai-settings";
-import SegmentedToggle from "@/components/ui/SegmentedToggle";
 import Link from "next/link";
 
 interface GeneratedIdeaData {
@@ -149,13 +148,14 @@ export default function EventCalendarPage() {
   const getDaysInMonth = (year: number, month: number) => new Date(year, month + 1, 0).getDate();
   const getFirstDayOfMonth = (year: number, month: number) => new Date(year, month, 1).getDay();
 
-  const handlePrevMonth = () => setCurrentDate(new Date(currentYear, currentMonth - 1, 1));
-  const handleNextMonth = () => setCurrentDate(new Date(currentYear, currentMonth + 1, 1));
-  const setMonthDirectly = (monthIndex: number) => {
-    setCurrentDate(new Date(currentYear, monthIndex, 1));
+  const handlePrevMonth = () => {
+    setCurrentDate(new Date(currentYear, currentMonth - 1, 1));
     setSelectedDate(null);
   };
-
+  const handleNextMonth = () => {
+    setCurrentDate(new Date(currentYear, currentMonth + 1, 1));
+    setSelectedDate(null);
+  };
   // Calendar Engine mappings
   const daysInCurrentMonth = getDaysInMonth(currentYear, currentMonth);
   const firstDayIndex = getFirstDayOfMonth(currentYear, currentMonth);
@@ -168,7 +168,8 @@ export default function EventCalendarPage() {
   for (let i = 1; i <= daysInCurrentMonth; i++) {
     calendarCells.push({ date: new Date(currentYear, currentMonth, i), isCurrentMonth: true });
   }
-  const remainingCells = 42 - calendarCells.length;
+  const totalCalendarCells = Math.ceil((firstDayIndex + daysInCurrentMonth) / 7) * 7;
+  const remainingCells = totalCalendarCells - calendarCells.length;
   for (let i = 1; i <= remainingCells; i++) {
     calendarCells.push({ date: new Date(currentYear, currentMonth + 1, i), isCurrentMonth: false });
   }
@@ -178,18 +179,16 @@ export default function EventCalendarPage() {
     totalEvents.forEach(event => {
        if (selectedCategory !== "All" && event.category !== selectedCategory) return;
        if (selectedCountry !== "All" && event.country !== selectedCountry) return;
+       if (searchQuery && !event.title.toLowerCase().includes(searchQuery.toLowerCase()) && !event.category.toLowerCase().includes(searchQuery.toLowerCase())) return;
 
        const list = map.get(event.date) || [];
        list.push(event);
        map.set(event.date, list);
     });
     return map;
-  }, [selectedCategory, selectedCountry, totalEvents]);
+  }, [selectedCategory, selectedCountry, searchQuery, totalEvents]);
 
-  const hasEvent = (date: Date) => {
-    const dateStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-    return eventsByDate.has(dateStr);
-  };
+  const getDateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
   const displayedEvents = useMemo(() => {
     const filtered = totalEvents.filter(e => {
@@ -237,7 +236,7 @@ export default function EventCalendarPage() {
       setIsGeneratingIdea(true);
 
       try {
-         const providerKeys = await syncProviderKeys();
+         await syncProviderKeys();
          const activeModel = getProviderModels()[activeProvider] || '';
 
          const response = await fetch('/api/generate-event-ideas', {
@@ -299,199 +298,137 @@ export default function EventCalendarPage() {
   };
 
   return (
-    <div className="dashboard-liquid-page flex min-h-full w-full flex-col bg-[#fafaf8] px-3 pb-4 pt-3 font-sans sm:px-5 sm:pb-5 sm:pt-4">
-      
-      {/* Page Header */}
-      <div className="mx-auto mb-5 flex w-full max-w-6xl flex-col items-center justify-center space-y-3 pt-1 text-center relative">
-        <div className="order-first flex flex-col items-center gap-4">
-          <button
-            onClick={() => setAddCustomModalOpen(true)}
-            className="event-add-button liquid-button-primary relative -top-1 flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold shadow-md sm:absolute sm:right-0 sm:top-0"
-          >
-              <Plus className="w-4 h-4" /> Add Event
-          </button>
-          <div className="liquid-chip inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white dark:bg-[#1a1814] border border-gray-200 dark:border-white/10 shadow-sm">
-            <CalendarIcon className="w-4 h-4 text-gray-600 dark:text-gray-300" />
-            <span className="text-sm font-semibold text-gray-800 dark:text-gray-200 tracking-wide">AI Event Planner</span>
+    <div className="event-planner-page dashboard-liquid-page min-h-full w-full px-3 pb-5 pt-3 font-sans sm:px-5 sm:pb-6 sm:pt-4">
+      <div className="mx-auto flex w-full max-w-[1540px] flex-col gap-3">
+        <header className="event-planner-toolbar flex min-h-10 items-center justify-between gap-3 border-b border-gray-200/80 pb-3 dark:border-white/10">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300"><CalendarIcon className="h-4 w-4" /></span>
+            <span className="text-sm font-semibold text-gray-900 dark:text-white">Events</span>
+            <span className="rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-800 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200">{currentYear}</span>
           </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <button onClick={exportCSV} title="Download event calendar CSV" aria-label="Download event calendar CSV" className="dashboard-liquid-ghost flex h-9 w-9 items-center justify-center rounded-lg"><DownloadCloud className="h-4 w-4" /></button>
+            <button onClick={() => setAddCustomModalOpen(true)} className="event-add-button liquid-button-primary flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold"><Plus className="h-4 w-4" /><span className="hidden sm:inline">Add Event</span></button>
+          </div>
+        </header>
+
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1 text-[11px]">
+          <span className="font-bold uppercase tracking-[0.15em] text-emerald-700 dark:text-emerald-300">AI Event Planner</span>
+          <span className="font-mono text-gray-500 dark:text-gray-400">{totalMonthEventsCount} events · {fullMonths[currentMonth]} {currentYear}</span>
+          {selectedDate ? <button onClick={() => setSelectedDate(null)} className="text-emerald-700 underline decoration-emerald-300 underline-offset-2 dark:text-emerald-300">Clear day filter</button> : null}
         </div>
-        <h1 className="max-w-full break-words px-2 text-2xl font-extrabold leading-tight tracking-tight text-gray-900 dark:text-white sm:text-3xl">Event Calendar {currentYear}</h1>
-        
-      </div>
 
-      <div className="mx-auto flex w-full max-w-[1500px] flex-col items-center">
-        
-        {/* Main Interface Layout */}
-        <div className="event-panels-grid w-full grid grid-cols-1 min-[760px]:grid-cols-2 gap-6 lg:gap-8 items-stretch">
-
-            {/* LEFTSIDE: Calendar Card */}
-            <div className="event-calendar-card dashboard-liquid-card glass-light-track bg-white dark:bg-[#1a1814] rounded-[24px] p-4 sm:p-6 shadow-sm border border-gray-200 dark:border-white/10 w-full lg:flex-1 flex flex-col shrink-0 min-[760px]:h-[640px] z-10">
-                {/* Header */}
-                <div className="flex items-center justify-between mb-4 sm:mb-6 shrink-0">
-                    <button onClick={handlePrevMonth} className="dashboard-liquid-ghost p-2 rounded-full text-gray-600 dark:text-gray-300 hover:text-[#ED5F2B]">
-                       <ChevronLeft className="w-4 sm:w-5 h-4 sm:h-5" />
-                    </button>
-                    <h2 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">{fullMonths[currentMonth]} {currentYear}</h2>
-                    <button onClick={handleNextMonth} className="dashboard-liquid-ghost p-2 rounded-full text-gray-600 dark:text-gray-300 hover:text-[#ED5F2B]">
-                       <ChevronRight className="w-4 sm:w-5 h-4 sm:h-5" />
-                    </button>
-                </div>
-
-                {/* Days Label Header */}
-                <div className="grid grid-cols-7 gap-1 mb-3 sm:mb-4 shrink-0">
-                    {daysOfWeek.map(day => (
-                        <div key={day} className="text-center text-[9px] sm:text-[11px] font-bold text-gray-400 tracking-widest">{day}</div>
-                    ))}
-                </div>
-
-                {/* Calendar Grid */}
-                <div className="grid grid-cols-7 gap-y-1 sm:gap-y-2 gap-x-1 sm:gap-x-2 flex-1">
-                    {calendarCells.map((cell, i) => {
-                        const isSelected = selectedDate && cell.date.getDate() === selectedDate.getDate() && cell.date.getMonth() === selectedDate.getMonth();
-                        const isEventDay = hasEvent(cell.date);
-                        const isCurrentMonth = cell.isCurrentMonth;
-                        
-                        return (
-                            <div key={i} className="flex items-center justify-center">
-                                <button
-                                    onClick={() => {
-                                        if (!isCurrentMonth) {
-                                           setCurrentDate(new Date(cell.date.getFullYear(), cell.date.getMonth(), 1));
-                                        }
-                                        if (isSelected) {
-                                            setSelectedDate(null); 
-                                        } else {
-                                            setSelectedDate(cell.date);
-                                        }
-                                    }}
-                                    className={`relative w-full aspect-square flex flex-col items-center justify-center rounded-[10px] text-xs sm:text-sm font-semibold transition-all
-                                        ${!isCurrentMonth ? 'text-gray-300 dark:text-gray-600' : 'text-gray-800 dark:text-gray-200'}
-                                        ${isEventDay && !isSelected ? 'dashboard-liquid-ghost' : ''}
-                                        ${isSelected ? 'bg-black text-white dark:bg-white dark:text-black shadow-md' : 'hover:bg-gray-50 dark:hover:bg-white/5'}
-                                    `}
-                                >
-                                    {cell.date.getDate()}
-                                    {isEventDay && !isSelected && <span className="absolute bottom-1 h-1 w-1 rounded-full bg-[#ED5F2B]"></span>}
-                                </button>
-                            </div>
-                        )
-                    })}
-                </div>
+        <div className="event-planner-layout grid min-w-0 grid-cols-1 gap-3 min-[760px]:grid-cols-[minmax(0,1fr)_196px] xl:grid-cols-[minmax(0,1fr)_280px]">
+          <section className="event-calendar-surface min-w-0 rounded-xl border border-emerald-900/10 p-3 sm:p-4 dark:border-white/10" aria-labelledby="event-calendar-title">
+            <div className="mb-3 flex items-center justify-between gap-3 sm:mb-4">
+              <div className="min-w-0">
+                <h1 id="event-calendar-title" className="truncate text-lg font-semibold tracking-tight text-gray-900 dark:text-white sm:text-xl">Event Calendar {currentYear}</h1>
+                <p className="mt-0.5 hidden text-[11px] text-gray-500 dark:text-gray-400 sm:block">Seasonal launches, global holidays, and marketing moments.</p>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button onClick={handlePrevMonth} aria-label="Previous month" className="dashboard-liquid-ghost flex h-8 w-8 items-center justify-center rounded-lg"><ChevronLeft className="h-4 w-4" /></button>
+                <span className="min-w-[108px] text-center text-xs font-semibold text-gray-800 dark:text-gray-200 sm:min-w-[132px] sm:text-sm">{fullMonths[currentMonth]} {currentYear}</span>
+                <button onClick={handleNextMonth} aria-label="Next month" className="dashboard-liquid-ghost flex h-8 w-8 items-center justify-center rounded-lg"><ChevronRight className="h-4 w-4" /></button>
+              </div>
             </div>
 
-            {/* RIGHTSIDE: Event List Card */}
-            <div className="event-list-card dashboard-liquid-card glass-light-track bg-white dark:bg-[#1a1814] rounded-[24px] p-4 sm:p-6 shadow-sm border border-gray-200 dark:border-white/10 w-full lg:flex-1 flex flex-col min-[760px]:h-[640px]">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-4 sm:mb-6 pb-3 sm:pb-4 border-b border-gray-200 dark:border-white/10 shrink-0 gap-4">
-                    <div>
-                         <h2 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white mb-0.5 sm:mb-1">
-                             {selectedDate ? `${selectedDate.getDate()} ${fullMonths[selectedDate.getMonth()]} Events` : `${fullMonths[currentMonth]} Events`}
-                         </h2>
-                         <p className="text-xs sm:text-sm text-gray-500 font-medium">
-                             {selectedDate ? `${displayedEvents.length} events today` : `${totalMonthEventsCount} events this month`}
-                         </p>
-                    </div>
-                    
-                    <button onClick={exportCSV} title="Download Event List as CSV" className="dashboard-liquid-ghost p-2 sm:p-2.5 rounded-xl text-gray-600 dark:text-gray-300 hover:text-[#ED5F2B] shrink-0">
-                        <DownloadCloud className="w-4 h-4" />
+            <div className="event-calendar-board rounded-xl border border-emerald-900/10 p-2 sm:p-3 dark:border-white/10">
+              <div className="mb-1.5 grid grid-cols-7 gap-1 sm:mb-2 sm:gap-1.5">
+                {daysOfWeek.map(day => <div key={day} className="py-1 text-center text-[9px] font-semibold tracking-wide text-gray-500 sm:text-[10px]">{day}</div>)}
+              </div>
+              <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+                {calendarCells.map((cell, i) => {
+                  const dayKey = getDateKey(cell.date);
+                  const dayEvents = eventsByDate.get(dayKey) || [];
+                  const isSelected = Boolean(selectedDate && getDateKey(cell.date) === getDateKey(selectedDate));
+                  const isCurrentMonth = cell.isCurrentMonth;
+                  return (
+                    <button
+                      key={dayKey + i}
+                      type="button"
+                      onClick={() => {
+                        if (!isCurrentMonth) setCurrentDate(new Date(cell.date.getFullYear(), cell.date.getMonth(), 1));
+                        setSelectedDate(isSelected ? null : cell.date);
+                      }}
+                      aria-label={`${fullMonths[cell.date.getMonth()]} ${cell.date.getDate()}, ${cell.date.getFullYear()}${dayEvents.length ? `, ${dayEvents.length} events: ${dayEvents.map(event => event.title).join(', ')}` : ''}`}
+                      aria-pressed={isSelected}
+                      data-has-events={dayEvents.length > 0 ? "true" : undefined}
+                      data-selected={isSelected ? "true" : undefined}
+                      className={`event-date-cell flex min-h-[56px] min-w-0 flex-col items-start rounded-lg border p-1.5 text-left transition-colors sm:min-h-[72px] sm:p-2 ${isCurrentMonth ? 'text-gray-800 dark:text-gray-100' : 'text-gray-400 dark:text-gray-600'}`}
+                    >
+                      <span className="flex w-full items-center justify-between gap-1 text-[10px] font-medium sm:text-[11px]">
+                        {cell.date.getDate()}
+                        {dayEvents.length ? <span className="event-date-count">{dayEvents.length}</span> : null}
+                      </span>
+                      {dayEvents.length ? <span className="mt-1.5 hidden w-full space-y-1 sm:block">{dayEvents.slice(0, 2).map(event => <span key={event.id} className="event-date-title block truncate text-[9px] leading-tight">{event.title}</span>)}</span> : null}
                     </button>
-                </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
 
-                {/* Filters */}
-                <div className="flex flex-wrap gap-2 mb-6 w-full shrink-0">
-                    <div className="flex-1 min-w-[200px] relative">
-                        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                        <input 
-                            type="text" 
-                            placeholder="Search events..." 
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            className="dashboard-liquid-input w-full rounded-xl pl-9 pr-4 py-2 text-xs font-bold outline-none"
-                        />
-                    </div>
-                    <select 
-                        value={selectedCategory}
-                        onChange={(e) => setSelectedCategory(e.target.value)}
-                        className="dashboard-liquid-select rounded-xl px-4 py-2 text-xs font-bold outline-none appearance-none cursor-pointer"
-                    >
-                        {categories.map(c => <option key={c} value={c}>{c}</option>)}
-                    </select>
-                    <select 
-                        value={selectedCountry}
-                        onChange={(e) => setSelectedCountry(e.target.value)}
-                        className="dashboard-liquid-select rounded-xl px-4 py-2 text-xs font-bold outline-none appearance-none cursor-pointer"
-                    >
-                        {uniqueCountries.map(c => <option key={c} value={c}>{c}</option>)}
-                    </select>
-                </div>
+          <aside className="event-upcoming-panel flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white/90 dark:border-white/10 dark:bg-[#151a18]" aria-label="Event filters and upcoming events">
+            <div className="border-b border-gray-200 px-3 py-2.5 dark:border-white/10">
+              <h2 className="text-xs font-semibold text-gray-900 dark:text-white">{fullMonths[currentMonth]} Events</h2>
+              <p className="mt-0.5 font-mono text-[10px] text-gray-500 dark:text-gray-400">{selectedDate ? `${displayedEvents.length} on ${selectedDate.getDate()} ${months[selectedDate.getMonth()]}` : `${totalMonthEventsCount} this month`}</p>
+            </div>
 
-                <div className="flex flex-col gap-3 flex-1 overflow-y-auto pr-2 pb-2 custom-scrollbar">
-                    {displayedEvents.length === 0 ? (
-                        <div className="flex-1 flex flex-col items-center justify-center text-center py-10 opacity-60">
-                            <CalendarIcon className="w-12 h-12 text-gray-300 mb-4" />
-                            <p className="font-semibold text-gray-500">No events found.</p>
-                            <p className="text-sm text-gray-400 mt-1">Try selecting a different date or filter.</p>
+            <div className="space-y-2 border-b border-gray-200 p-3 dark:border-white/10">
+              <label className="relative block">
+                <span className="sr-only">Search events</span>
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
+                <input type="text" placeholder="Search events..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="dashboard-liquid-input h-8 w-full rounded-md pl-8 pr-2 text-[10px] font-medium outline-none" />
+              </label>
+              <label className="block">
+                <span className="sr-only">Filter by category</span>
+                <select value={selectedCategory} onChange={(e) => setSelectedCategory(e.target.value)} className="dashboard-liquid-select h-8 w-full rounded-md px-2 text-[10px] font-medium outline-none">
+                  {categories.map(category => <option key={category} value={category}>{category === 'All' ? 'All Categories' : category}</option>)}
+                </select>
+              </label>
+              <label className="block">
+                <span className="sr-only">Filter by region</span>
+                <select value={selectedCountry} onChange={(e) => setSelectedCountry(e.target.value)} className="dashboard-liquid-select h-8 w-full rounded-md px-2 text-[10px] font-medium outline-none">
+                  {uniqueCountries.map(country => <option key={country} value={country}>{country === 'All' ? 'All Regions' : country}</option>)}
+                </select>
+              </label>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto p-2.5 custom-scrollbar">
+              <p className="mb-2 px-0.5 text-[10px] font-semibold text-gray-700 dark:text-gray-300">Upcoming in Month</p>
+              {displayedEvents.length === 0 ? (
+                <div className="flex flex-col items-center px-2 py-8 text-center text-gray-500">
+                  <CalendarIcon className="mb-2 h-7 w-7 opacity-50" />
+                  <p className="text-[11px] font-medium">No matching events</p>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {displayedEvents.map(event => {
+                    const eDate = new Date(event.date);
+                    const isFav = favorites.includes(event.id);
+                    const isEventSelected = Boolean(selectedDate && getDateKey(selectedDate) === event.date);
+                    return (
+                      <motion.article key={event.id} initial={false} className={`event-upcoming-row group flex items-center gap-2 rounded-lg border p-1.5 transition-colors ${isEventSelected ? 'border-emerald-500/50 bg-emerald-50 dark:bg-emerald-400/10' : 'border-gray-200/80 bg-gray-50/80 dark:border-white/10 dark:bg-white/[0.025]'}`}>
+                        <button type="button" onClick={() => setSelectedDate(isEventSelected ? null : new Date(eDate.getFullYear(), eDate.getMonth(), eDate.getDate()))} className="flex min-h-9 w-8 shrink-0 flex-col items-center justify-center rounded-md border border-gray-200 bg-white text-gray-800 dark:border-white/10 dark:bg-black/20 dark:text-gray-100" aria-label={`Show events on ${months[eDate.getMonth()]} ${eDate.getDate()}`}>
+                          <span className="text-[11px] font-semibold leading-none">{eDate.getDate()}</span><span className="mt-0.5 text-[7px] font-bold uppercase text-gray-500">{months[eDate.getMonth()]}</span>
+                        </button>
+                        <div className="min-w-0 flex-1">
+                          <button type="button" onClick={() => setSelectedDate(new Date(eDate.getFullYear(), eDate.getMonth(), eDate.getDate()))} title={event.title} className="block w-full truncate text-left text-[10px] font-semibold leading-tight text-gray-800 dark:text-gray-100">{event.title}</button>
+                          <span className="mt-0.5 block truncate text-[9px] text-emerald-700 dark:text-emerald-300">{event.category}</span>
                         </div>
-                    ) : (
-                        <AnimatePresence>
-                            {displayedEvents.map(event => {
-                                const eDate = new Date(event.date);
-                                const isFav = favorites.includes(event.id);
-                                return (
-                                <motion.div 
-                                    layout
-                                    initial={{ opacity: 0, scale: 0.98 }}
-                                    animate={{ opacity: 1, scale: 1 }}
-                                    key={event.id}
-                                    className="event-list-row dashboard-liquid-card glass-light-track group flex flex-col sm:flex-row items-start sm:items-center gap-4 bg-[#f8f9fa] dark:bg-white/[0.03] p-3 sm:pr-6 rounded-[18px] border border-transparent hover:border-gray-200 dark:hover:border-white/10 transition-all relative shadow-sm hover:shadow"
-                                >
-                                    <div className="flex items-center justify-center flex-col shrink-0 w-14 h-14 bg-white dark:bg-black rounded-[14px] shadow-sm border border-gray-100 dark:border-white/5">
-                                        <div className="text-[17px] font-bold text-gray-900 dark:text-white leading-none">{eDate.getDate()}</div>
-                                        <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-0.5">{months[eDate.getMonth()]}</div>
-                                    </div>
-                                    
-                                    <div className="flex-1 w-full min-w-0 pr-4">
-                                        <h3 className="text-sm font-bold text-gray-900 dark:text-white truncate mb-1 flex items-center gap-2">
-                                            {event.title}
-                                            {event.isCustom && <span className="bg-[#ED5F2B]/20 text-[#ED5F2B] text-[9px] px-1.5 py-0.5 rounded font-extrabold uppercase tracking-widest border border-[#ED5F2B]/30">Custom</span>}
-                                        </h3>
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md tracking-wide border ${event.category === 'Global Holidays' ? 'bg-blue-100 dark:bg-[#388DC6]/20 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-[#388DC6]/40' : event.category === 'Marketing Events' ? 'bg-orange-100 dark:bg-[#ED5F2B]/20 text-orange-700 dark:text-orange-300 border-orange-300 dark:border-[#ED5F2B]/40' : event.category === 'Social Media Days' ? 'bg-pink-100 dark:bg-pink-500/20 text-pink-700 dark:text-pink-300 border-pink-300 dark:border-pink-500/40' : event.category === 'Stock Content Ideas' ? 'bg-purple-100 dark:bg-purple-500/20 text-purple-700 dark:text-purple-300 border-purple-300 dark:border-purple-500/40' : 'bg-gray-200 dark:bg-white/10 text-gray-600 dark:text-gray-300 border-gray-300 dark:border-white/20'}`}>{event.category}</span>
-                                            {event.country && (
-                                                <span className="text-[10px] font-semibold text-gray-500 flex items-center gap-1"><MapPin className="w-3 h-3" />{event.country}</span>
-                                            )}
-                                        </div>
-                                    </div>
-
-                                    {/* Actions */}
-                                    <div className="opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-2 self-end sm:self-auto w-full sm:w-auto justify-end mt-2 sm:mt-0">
-                                        <button onClick={(e) => toggleFavorite(event.id, e)} title="Favorite" className={`dashboard-liquid-ghost p-2 rounded-full ${isFav ? 'text-red-500' : 'text-gray-400 hover:text-red-500'}`}>
-                                           <Heart className={`w-4 h-4 ${isFav ? 'fill-current' : ''}`} />
-                                        </button>
-                                        <button onClick={() => startIdeaGeneration(event)} title="Generate Content Ideas" className="liquid-button-primary flex items-center gap-1.5 px-3 py-1.5 !text-white rounded-full text-[11px] font-bold shadow-sm">
-                                            <Sparkles className="w-3.5 h-3.5" /> AI Planner
-                                        </button>
-                                    </div>
-                                </motion.div>
-                            )})}
-                        </AnimatePresence>
-                    )}
+                        <div className="flex shrink-0 items-center">
+                          <button type="button" onClick={(e) => toggleFavorite(event.id, e)} title={isFav ? "Remove favorite" : "Add favorite"} aria-label={isFav ? `Remove ${event.title} from favorites` : `Favorite ${event.title}`} className={`dashboard-liquid-ghost flex h-7 w-7 items-center justify-center rounded-md ${isFav ? 'text-rose-500' : 'text-gray-400 opacity-70 hover:text-rose-500 group-hover:opacity-100'}`}><Heart className={`h-3.5 w-3.5 ${isFav ? 'fill-current' : ''}`} /></button>
+                          <button type="button" onClick={() => startIdeaGeneration(event)} title="Generate content ideas" aria-label={`Generate ideas for ${event.title}`} className="dashboard-liquid-ghost flex h-7 w-7 items-center justify-center rounded-md text-emerald-700 dark:text-emerald-300"><Sparkles className="h-3.5 w-3.5" /></button>
+                        </div>
+                      </motion.article>
+                    );
+                  })}
                 </div>
+              )}
             </div>
-
+            <button type="button" onClick={exportCSV} className="flex h-9 shrink-0 items-center justify-center gap-1.5 border-t border-gray-200 text-[10px] font-semibold text-gray-600 hover:bg-gray-50 dark:border-white/10 dark:text-gray-300 dark:hover:bg-white/5"><DownloadCloud className="h-3.5 w-3.5" /> Export calendar</button>
+          </aside>
         </div>
-
-        {/* BOTTOM: Month Selector Nav Pill */}
-        <div className="event-month-selector mt-8 mb-10 overflow-x-auto w-full max-w-full flex justify-start min-[960px]:justify-center no-scrollbar px-4">
-            <SegmentedToggle<number>
-                options={months.map((month, idx) => ({ id: idx, label: month }))}
-                value={currentMonth}
-                onChange={(monthIndex) => setMonthDirectly(monthIndex)}
-                size="sm"
-                className="event-month-toggle min-w-[900px]"
-                ariaLabel="Select event month"
-            />
-        </div>
-
       </div>
 
       {typeof document !== "undefined" ? createPortal(

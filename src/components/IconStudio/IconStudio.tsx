@@ -2522,7 +2522,7 @@ export default function IconStudio() {
                   <Check className="h-3.5 w-3.5 shrink-0" />
                   <span>Microstock Ready: {VIDEO_RESOLUTION_PROFILES[controls.videoResolution]?.width}×{VIDEO_RESOLUTION_PROFILES[controls.videoResolution]?.height} @ {controls.videoFps} FPS</span>
                 </div>
-                <p className="text-[10px] leading-relaxed text-[var(--text-secondary)]">
+                <p title={`${VIDEO_RESOLUTION_PROFILES[controls.videoResolution]?.description}. Encoded in H.264/MP4 (yuv420p) with seamless CFR timing for Adobe Stock, Shutterstock, Pond5 & Freepik.`} className="sr-only">
                   {VIDEO_RESOLUTION_PROFILES[controls.videoResolution]?.description}. Encoded in H.264/MP4 (yuv420p) with seamless CFR timing for Adobe Stock, Shutterstock, Pond5 & Freepik.
                 </p>
               </div>

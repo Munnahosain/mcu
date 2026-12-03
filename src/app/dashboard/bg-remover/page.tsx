@@ -218,7 +218,7 @@ export default function BackgroundRemoverPage() {
       badge={<span className="studio-chip">{images.length} {images.length === 1 ? "image" : "images"}</span>}
       centerActions={
         <>
-          <button type="button" className="studio-hbtn" onClick={() => void processImages()} disabled={!canProcess}>
+          <button type="button" className="studio-btn-primary !h-8 !px-3 !py-1" onClick={() => void processImages()} disabled={!canProcess}>
             {isProcessing ? "Processing..." : "Remove BG"}
           </button>
           <button type="button" className="studio-hbtn" onClick={() => setImages([])} disabled={isProcessing || images.length === 0}>
@@ -233,9 +233,7 @@ export default function BackgroundRemoverPage() {
       exportDisabled={doneCount === 0}
       hudLeft={
         <>
-          <span className="text-[12px] font-semibold text-[var(--s-on-surface-variant)]">Image Queue</span>
           <span className="studio-chip studio-mono">{images.length} Images · {doneCount} Done · {pendingCount} Pending</span>
-          <span className="studio-mono hidden text-[12px] text-[var(--primary)] sm:inline">{processingMode === "online" ? "Online · Cloud Engine" : "Offline · Local Engine"}</span>
         </>
       }
       inspectorChip="BG Remover"
@@ -243,7 +241,6 @@ export default function BackgroundRemoverPage() {
         <div className="studio-legacy">
           <section className="space-y-3">
             <span className="studio-section-title block">Processing Engine</span>
-            <p className="text-[11px] text-[var(--s-on-surface-variant)]">Choose cloud processing or run a downloaded model on this device.</p>
             <div className="grid grid-cols-2 gap-2">
               <button type="button" className="studio-row-btn" data-active={processingMode === "online"} onClick={() => setProcessingMode("online")}>Online (Cloud)</button>
               <button type="button" className="studio-row-btn" data-active={processingMode === "offline"} onClick={() => setProcessingMode("offline")} disabled={!offlineModelReady} title={!offlineModelReady ? "Download the model first" : undefined}>Offline (Local)</button>
@@ -251,7 +248,10 @@ export default function BackgroundRemoverPage() {
           </section>
           <section className="space-y-3">
             <span className="studio-section-title block">BiRefNet Lite · local inference</span>
-            <p className="text-[11px] text-[var(--s-on-surface-variant)]">About 115 MB with WebGPU, or about 224 MB on CPU. Download once; later inference runs locally with no per-image API call or credits. Images stay on this device in offline mode. Online mode keeps using the configured API.</p>
+            <details className="text-[11px] text-[var(--s-on-surface-variant)]">
+              <summary className="cursor-pointer select-none">Model details</summary>
+              <p className="mt-2">About 115 MB with WebGPU, or about 224 MB on CPU. Download once; later inference runs locally with no per-image API call or credits. Images stay on this device in offline mode. Online mode uses the configured API. Model weights are MIT-licensed; <a href="/THIRD_PARTY_NOTICES.md" target="_blank" rel="noreferrer" className="underline">licensing details</a>.</p>
+            </details>
             {offlineModelReady ? (
               <div className="space-y-2">
                 <p className="text-[11px] font-semibold text-[var(--primary)]">Downloaded{offlineModelBytes ? ` · ${formatModelBytes(offlineModelBytes)}` : ""}</p>
@@ -270,7 +270,6 @@ export default function BackgroundRemoverPage() {
               </div>
             )}
             {modelError && <p role="alert" className="text-xs text-red-500">{modelError}</p>}
-            {!offlineModelReady && <p className="text-[10px] text-[var(--s-on-surface-variant)]">First download requires internet. Model weights are MIT-licensed; <a href="/THIRD_PARTY_NOTICES.md" target="_blank" rel="noreferrer" className="underline">review the commercial licensing note</a> before launching the offline model to customers.</p>}
           </section>
           <section className="space-y-2">
             <span className="studio-section-title block">Output Settings</span>
@@ -279,7 +278,7 @@ export default function BackgroundRemoverPage() {
                 <button key={fmt} type="button" role="radio" aria-checked={cutoutFormat === fmt} className="studio-row-btn uppercase" data-active={cutoutFormat === fmt} onClick={() => setCutoutFormat(fmt)}>{fmt}</button>
               ))}
             </div>
-            <p className="text-[11px] text-[var(--s-on-surface-variant)]">{cutoutFormat === "jpg" ? "JPG has no transparency; the cutout is placed on white." : "Transparent cutout."}</p>
+            {cutoutFormat === "jpg" && <p className="text-[11px] text-[var(--s-on-surface-variant)]">JPG saves on white.</p>}
             <div className="studio-well space-y-1.5 p-3 text-[12px]">
               <div className="flex justify-between"><span className="text-[var(--s-on-surface-variant)]">Session Limit</span><span className="studio-mono">{images.length} / 500</span></div>
               <div className="flex justify-between"><span className="text-[var(--s-on-surface-variant)]">Cutouts Ready</span><span className="studio-mono text-[var(--primary)]">{doneCount} Files</span></div>
@@ -298,14 +297,14 @@ export default function BackgroundRemoverPage() {
           >
             <input ref={fileInputRef} type="file" className="hidden" multiple accept="image/*" onChange={(e) => { handleFiles(e.target.files); e.target.value = ""; }} />
             <div>
-              <p className="text-[13px] font-medium text-[var(--s-on-surface)]">Drop images to remove background</p>
-              <p className="studio-mono text-[11px] text-[var(--s-on-surface-variant)]">PNG · WEBP · JPG · Up to 500 per session</p>
+              <p className="text-[13px] font-medium text-[var(--s-on-surface)]">Drop images or upload</p>
+              <p className="studio-mono text-[11px] text-[var(--s-on-surface-variant)]">PNG · WEBP · JPG</p>
             </div>
             <button type="button" className="studio-hbtn" onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click(); }}>Upload Images</button>
           </div>
 
           {images.length === 0 ? (
-            <p className="py-16 text-center text-[13px] text-[var(--s-on-surface-variant)]">No images yet. Upload images above to remove backgrounds in bulk.</p>
+            <p className="py-16 text-center text-[13px] text-[var(--s-on-surface-variant)]">No images yet.</p>
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <AnimatePresence>
@@ -359,10 +358,10 @@ export default function BackgroundRemoverPage() {
                       <div className="flex shrink-0 gap-2">
                         <button type="button" className="studio-hbtn" onClick={() => setImages((prev) => prev.filter((i) => i.id !== img.id))}>Remove</button>
                         {(img.status === "pending" || img.status === "error") && !isProcessing && !(processingMode === "offline" && !offlineModelReady) && (
-                          <button type="button" className="studio-hbtn" onClick={() => void processImages(img.id)}>Process</button>
+                          <button type="button" className="studio-btn-primary !px-3 !py-1" onClick={() => void processImages(img.id)}>Process</button>
                         )}
                         {img.status === "done" && img.resultPreview && (
-                          <button type="button" className="studio-hbtn" data-active="true" onClick={() => void downloadImage(img)}>Save {cutoutFormat.toUpperCase()}</button>
+                          <button type="button" className="studio-btn-primary !px-3 !py-1" onClick={() => void downloadImage(img)}>Save {cutoutFormat.toUpperCase()}</button>
                         )}
                       </div>
                     </div>

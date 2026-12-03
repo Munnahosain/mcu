@@ -43,7 +43,9 @@ declare global {
     mcustockDesktop?: {
       isDesktop: boolean;
       customTitleBar?: boolean;
-      setTitleBar?: (options: { color: string; symbolColor: string; height: number }) => Promise<void>;
+      windowControl?: (action: "minimize" | "toggle-maximize" | "close") => Promise<{ maximized: boolean }>;
+      getWindowState?: () => Promise<{ maximized: boolean }>;
+      onWindowMaximizedChange?: (callback: (maximized: boolean) => void) => () => void;
       openExternalLogin?: (loginUrl: string) => Promise<{ opened: boolean }>;
       writeMetadata?: (
         file: File,
@@ -662,7 +664,7 @@ export default function GeneratorPage() {
       badge={<span className="studio-chip">{images.length} {images.length === 1 ? "asset" : "assets"}</span>}
       centerActions={
         <>
-          <button type="button" className="studio-hbtn" data-active="true" onClick={generateAll} disabled={isGenerating || images.length === 0}>
+          <button type="button" className="studio-btn-primary !h-8 !px-3 !py-1" onClick={generateAll} disabled={isGenerating || images.length === 0}>
             {isGenerating ? 'Processing...' : batchMode ? 'Generate batch' : 'Generate Pending'}
           </button>
           <button type="button" className="studio-hbtn" onClick={togglePause} disabled={!isGenerating}>{isPaused ? 'Resume' : 'Pause'}</button>

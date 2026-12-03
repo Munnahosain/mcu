@@ -42,7 +42,7 @@ export function CompactSidebarSlider({ label, value, min, max, step, onChange, t
 }) {
   const percentage = getSliderProgress(value, min, max);
   return (
-    <div className="space-y-1">
+    <div className="space-y-1" title={tooltip}>
       <div className="flex items-center justify-between">
         <span className="text-[12px] font-medium leading-4 tracking-[0.3px] text-[var(--s-on-surface-variant)]">{label}</span>
         <span className="font-mono text-[12px] tabular-nums text-[var(--s-on-surface-variant)]" style={{ fontFamily: "var(--font-mono-studio)" }}>{value}</span>
@@ -51,9 +51,6 @@ export function CompactSidebarSlider({ label, value, min, max, step, onChange, t
         onInput={(e) => onChange(Number((e.target as HTMLInputElement).value))}
         onChange={() => {}}
         className="w-full sidebar-range-pro" style={{ '--range-progress': percentage } as CSSProperties} />
-      {tooltip && (
-        <p className="text-[12px] leading-4 text-[var(--s-on-surface-variant)]">{tooltip}</p>
-      )}
     </div>
   );
 }
@@ -68,14 +65,15 @@ export function SidebarSwitch({ label, checked, onChange, disabled }: {
     <button
       type="button"
       role="switch"
+      aria-label={label}
       aria-checked={checked}
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className="flex w-full items-center justify-between py-1.5 disabled:opacity-40"
     >
       <span className="text-[12px] font-medium tracking-[0.3px] text-[var(--s-on-surface-variant)]">{label}</span>
-      <span className={`relative h-5 w-9 rounded-full transition-colors ${checked ? 'bg-[var(--primary)]' : 'bg-[var(--s-surface-highest)]'}`}>
-        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-background transition-transform ${checked ? 'translate-x-[18px]' : 'translate-x-0.5'}`} />
+      <span data-state={checked ? "on" : "off"} className="studio-switch-track relative h-5 w-9 rounded-full transition-colors" style={{ backgroundColor: checked ? "var(--primary)" : "var(--s-surface-highest)" }}>
+        <span className="studio-switch-thumb absolute top-0.5 h-4 w-4 rounded-full bg-background transition-transform" style={{ transform: checked ? "translateX(18px)" : "translateX(2px)" }} />
       </span>
     </button>
   );

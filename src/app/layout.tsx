@@ -4,13 +4,11 @@ import "./globals.css";
 import { GlobalControlBehavior } from "@/components/ui/GlobalControlBehavior";
 
 export const metadata: Metadata = {
-  title: "Design & Retro Raster Studio",
-  description:
-    "Creative suite featuring Halftone, Dither, ASCII Studio, 3D Icon Studio, and design utilities.",
+  title: "MCUSTOCK AI — Creative Studio",
+  description: "MCUSTOCK AI creative workspace for metadata, image editing, vector design, and exports.",
   openGraph: {
-    title: "Design & Retro Raster Studio",
-    description:
-      "Creative suite featuring Halftone, Dither, ASCII Studio, 3D Icon Studio, and design utilities.",
+    title: "MCUSTOCK AI — Creative Studio",
+    description: "MCUSTOCK AI creative workspace for metadata, image editing, vector design, and exports.",
   },
   icons: {
     icon: "/MCU-LOGO-0.2V-1.png",

@@ -42,7 +42,9 @@ declare global {
     mcustockDesktop?: {
       isDesktop: boolean;
       customTitleBar?: boolean;
-      setTitleBar?: (options: { color: string; symbolColor: string; height: number }) => Promise<void>;
+      windowControl?: (action: "minimize" | "toggle-maximize" | "close") => Promise<{ maximized: boolean }>;
+      getWindowState?: () => Promise<{ maximized: boolean }>;
+      onWindowMaximizedChange?: (callback: (maximized: boolean) => void) => () => void;
       openExternalLogin?: (loginUrl: string) => Promise<{ opened: boolean }>;
       writeMetadata?: (
         file: File,

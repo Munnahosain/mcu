@@ -4,14 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ensureAccessToken, getAuthUser, getDownloadsKey } from "@/lib/auth";
 import Icon, { IconName, IconPalette } from "@/components/ui/Icon";
-import {
-  InspectorSection,
-  StudioHud,
-  StudioInspector,
-  StudioTopbarActions,
-  StudioTopbarBadge,
-  StudioTopbarCenter,
-} from "@/components/studio/StudioSlots";
+import { StudioHud, StudioTopbarActions, StudioTopbarBadge, StudioTopbarCenter } from "@/components/studio/StudioSlots";
 
 type WorkRecord = {
   _id: string;
@@ -23,13 +16,8 @@ type WorkRecord = {
   createdAt: string;
 };
 
-type CsvExport = { id: string; fileName: string; date: string; itemCount: number };
-
 type DashboardData = {
   credits: number | null;
-  creditsTotal: number | null;
-  plan: string | null;
-  exportsList: CsvExport[];
   recentWork: WorkRecord[];
   csvExports: number;
   historyUnavailable: boolean;
@@ -44,13 +32,15 @@ const studios = [
   { label: "3D Icon Studio", detail: "3D SVG icons", href: "/dashboard/3d-icon-studio", icon: "box", palette: "orange" },
   { label: "SVG Motion", detail: "Animate vectors", href: "/dashboard/svg-motion", icon: "film", palette: "pink" },
   { label: "Bento & Grid", detail: "Compose layouts", href: "/dashboard/bento", icon: "layers3", palette: "blue" },
-] as const;
-
-const quickLaunch = [
-  { label: "Metadata Generator", href: "/dashboard/generator" },
-  { label: "3D Icon Studio", href: "/dashboard/3d-icon-studio" },
-  { label: "Typebox Engine", href: "/dashboard/typebox" },
-  { label: "Raster Lab", href: "/dashboard/ascii" },
+  { label: "Grid Generator", detail: "Build visual grids", href: "/dashboard/grid-generator", icon: "grid3-x3", palette: "teal" },
+  { label: "Live Trading", detail: "Market visuals", href: "/dashboard/trading", icon: "bar-chart", palette: "green" },
+  { label: "Color Palette", detail: "Extract color sets", href: "/dashboard/palette", icon: "palette", palette: "purple" },
+  { label: "Typebox", detail: "Kinetic typography", href: "/dashboard/typebox", icon: "type", palette: "pink" },
+  { label: "Raster Lab", detail: "ASCII image art", href: "/dashboard/ascii", icon: "binary", palette: "yellow" },
+  { label: "Event Planner", detail: "Plan seasonal assets", href: "/dashboard/events", icon: "calendar-days", palette: "blue" },
+  { label: "Analytics", detail: "Review activity", href: "/dashboard/analytics", icon: "activity", palette: "teal" },
+  { label: "Icon Splitter", detail: "Separate SVG icons", href: "/dashboard/splitter", icon: "scissors", palette: "orange" },
+  { label: "Downloads", detail: "Recent exports", href: "/dashboard/downloads", icon: "download", palette: "red" },
 ] as const;
 
 function formatDate(value: string) {
@@ -58,23 +48,14 @@ function formatDate(value: string) {
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
-function timeAgo(value: string) {
-  const time = new Date(value).getTime();
-  if (Number.isNaN(time)) return "";
-  const hours = Math.floor((Date.now() - time) / 3_600_000);
-  if (hours < 1) return "Just now";
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return days === 1 ? "Yesterday" : `${days}d ago`;
-}
-
 function scrollToSection(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 export default function DashboardOverview() {
-  const [data, setData] = useState<DashboardData>({ credits: null, creditsTotal: null, plan: null, exportsList: [], recentWork: [], csvExports: 0, historyUnavailable: false });
+  const [data, setData] = useState<DashboardData>({ credits: null, recentWork: [], csvExports: 0, historyUnavailable: false });
   const [loading, setLoading] = useState(true);
+  const [showAllStudios, setShowAllStudios] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -86,15 +67,11 @@ export default function DashboardOverview() {
         fetch("/api/history/list", { credentials: "include", headers }),
       ]);
       let credits: number | null = null;
-      let creditsTotal: number | null = null;
-      let plan: string | null = null;
       let recentWork: WorkRecord[] = [];
       let historyUnavailable = true;
       if (creditsResult.status === "fulfilled" && creditsResult.value.ok) {
         const payload = await creditsResult.value.json().catch(() => null) as { credits?: { remaining?: number; total?: number }; plan?: string } | null;
         if (typeof payload?.credits?.remaining === "number") credits = payload.credits.remaining;
-        if (typeof payload?.credits?.total === "number") creditsTotal = payload.credits.total;
-        if (typeof payload?.plan === "string") plan = payload.plan;
       }
       if (historyResult.status === "fulfilled" && historyResult.value.ok) {
         const payload = await historyResult.value.json().catch(() => null) as { history?: WorkRecord[] } | null;
@@ -104,19 +81,17 @@ export default function DashboardOverview() {
         }
       }
       let csvExports = 0;
-      let exportsList: CsvExport[] = [];
       try {
         const raw = localStorage.getItem(getDownloadsKey(getAuthUser()?.email));
         const saved = raw ? JSON.parse(raw) as unknown : [];
         if (Array.isArray(saved)) {
           csvExports = saved.length;
-          exportsList = (saved as CsvExport[]).slice(0, 2);
         }
       } catch {
         csvExports = 0;
       }
       if (!cancelled) {
-        setData({ credits, creditsTotal, plan, exportsList, recentWork, csvExports, historyUnavailable });
+        setData({ credits, recentWork, csvExports, historyUnavailable });
         setLoading(false);
       }
     })();
@@ -125,9 +100,6 @@ export default function DashboardOverview() {
 
   const recent = useMemo(() => data.recentWork.slice(0, 8), [data.recentWork]);
   const creditText = loading ? "…" : data.credits === null ? "—" : data.credits.toLocaleString();
-  const meter = data.credits !== null && data.creditsTotal ? Math.max(0, Math.min(100, (data.credits / data.creditsTotal) * 100)) : 0;
-  const planLabel = (data.plan || "free").toUpperCase();
-
   const summary = [
     { label: "Recent metadata", value: loading ? "…" : data.historyUnavailable ? "—" : data.recentWork.length.toLocaleString(), icon: "file-text", palette: "green" },
     { label: "CSV exports", value: loading ? "…" : data.csvExports.toLocaleString(), icon: "download", palette: "blue" },
@@ -154,17 +126,17 @@ export default function DashboardOverview() {
           <>
             <span className="studio-hud-label">Workspace Overview</span>
             <span className="studio-chip tabular-nums text-[var(--s-on-surface)]">{studios.length} Studios Active</span>
-            <span className="studio-mono hidden text-[12px] tabular-nums text-[var(--primary)] lg:inline">{creditText} Credits</span>
           </>
         }
-        right={<button type="button" className="studio-hbtn studio-hbtn-strong" onClick={() => scrollToSection("studios")}>All Tools</button>}
+        right={<span className="studio-chip tabular-nums">{studios.length} tools</span>}
+        showInspectorToggle={false}
       />
 
       <div className="flex-1 space-y-5 p-5">
         <section aria-label="Workspace summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {summary.map((cell) => (
             <article key={cell.label} className="studio-panel flex items-center gap-3 p-3.5" style={{ borderRadius: 12 }}>
-              <span className="studio-iconbox"><Icon name={cell.icon} palette={cell.palette} className="h-5 w-5" /></span>
+              <span className="studio-iconbox !h-11 !w-11"><Icon name={cell.icon} palette={cell.palette} className="h-6 w-6" /></span>
               <div className="min-w-0">
                 <p className="studio-hud-label truncate">{cell.label}</p>
                 <p className={`studio-metric ${"accent" in cell ? "text-[var(--primary)]" : "text-[var(--s-on-surface)]"}`}>{cell.value}</p>
@@ -176,10 +148,10 @@ export default function DashboardOverview() {
         <section id="studios" className="space-y-3 scroll-mt-4" aria-label="Studios">
           <div className="flex items-center justify-between gap-3">
             <h2 className="studio-title">Studios</h2>
-            <Link href="/tools" className="studio-hud-label !text-[var(--primary)] hover:underline">All tools →</Link>
+            <button type="button" className="studio-hud-label !text-[var(--primary)] hover:underline" aria-expanded={showAllStudios} aria-controls="studio-list" onClick={() => setShowAllStudios((value) => !value)}>{showAllStudios ? "Show fewer ↑" : `View all ${studios.length} →`}</button>
           </div>
-          <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
-            {studios.map(({ label, detail, href, icon, palette }, index) => (
+          <div id="studio-list" className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+            {studios.slice(0, showAllStudios ? studios.length : 8).map(({ label, detail, href, icon, palette }, index) => (
               <Link key={href} href={href} className="studio-panel flex items-center gap-2.5 p-3 transition-colors hover:border-[color-mix(in_srgb,var(--primary)_50%,transparent)] hover:bg-[var(--s-surface-container)]">
                 <span className="studio-iconbox"><Icon name={icon as IconName} palette={palette as IconPalette} className="h-5 w-5" /></span>
                 <div className="min-w-0 flex-1">
@@ -237,46 +209,6 @@ export default function DashboardOverview() {
         </section>
       </div>
 
-      <div className="px-5 pb-6 lg:contents">
-        <StudioInspector
-          chip="Overview"
-          footer={<Link href="/dashboard/generator" className="studio-btn-primary w-full">New Batch</Link>}
-        >
-          <InspectorSection title="Studio Balance" aside={planLabel}>
-            <div className="studio-well space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="studio-hud-label">Monthly Credits</span>
-                <span className="studio-mono text-[12px] tabular-nums text-[var(--s-on-surface)]">{creditText}{data.creditsTotal ? ` / ${data.creditsTotal.toLocaleString()}` : ""}</span>
-              </div>
-              <div className="studio-meter"><span style={{ width: `${meter}%` }} /></div>
-            </div>
-          </InspectorSection>
-          <InspectorSection title="Quick Launch">
-            <div className="space-y-2">
-              {quickLaunch.map((item) => (
-                <Link key={item.href} href={item.href} className="studio-row-btn">
-                  <span>{item.label}</span>
-                  <span className="studio-mono text-[var(--s-on-surface-variant)]">→</span>
-                </Link>
-              ))}
-            </div>
-          </InspectorSection>
-          <InspectorSection title="Recent CSV Exports">
-            {data.exportsList.length === 0 ? (
-              <p className="studio-hud-label">{loading ? "Loading…" : "No exports yet."}</p>
-            ) : (
-              <div className="space-y-2.5">
-                {data.exportsList.map((item) => (
-                  <div key={item.id} className="studio-well !p-2.5 space-y-1">
-                    <p className="studio-mono truncate text-[12px] text-[var(--s-on-surface)]">{item.fileName}</p>
-                    <p className="studio-hud-label tabular-nums">{item.itemCount} assets · {timeAgo(item.date)}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </InspectorSection>
-        </StudioInspector>
-      </div>
     </div>
   );
 }

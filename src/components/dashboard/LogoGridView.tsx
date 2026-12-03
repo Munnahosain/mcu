@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
 import StudioWorkspace from "@/components/studio/StudioWorkspace";
 import { EmptyLogoPrompt } from "./StudioShell";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
@@ -51,7 +51,7 @@ export default function LogoGridView({
   detect: DetectOptions;
   setDetect: (d: DetectOptions) => void;
   render: RenderOptions;
-  setRender: (r: RenderOptions) => void;
+  setRender: Dispatch<SetStateAction<RenderOptions>>;
   modeSwitch: ReactNode;
   logoSection: ReactNode;
 }) {
@@ -77,7 +77,7 @@ export default function LogoGridView({
   }, []);
 
   const setLayer = (key: keyof RenderOptions["layers"], value: boolean) =>
-    setRender({ ...render, layers: { ...render.layers, [key]: value } });
+    setRender((current) => ({ ...current, layers: { ...current.layers, [key]: value } }));
 
   const exportAs = async (format: "svg" | "png") => {
     if (!svg || !view) return;

@@ -1,15 +1,6 @@
 "use client";
 
-import {
-  ArrowRight,
-  BadgeDollarSign,
-  FileText,
-  LogIn,
-  LogOut,
-  Sparkles,
-  Zap,
-  type IconGlyph,
-} from "@/components/ui/icon-compat";
+import Icon, { type IconName } from "@/components/ui/Icon";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -26,11 +17,11 @@ const NAV_ITEMS: Array<{
   href: string;
   label: string;
   match: "/" | "/tools" | "/pricing" | "/docs";
-  icon: IconGlyph;
+  icon: IconName;
 }> = [
-  { href: "/#features", label: "Features", match: "/", icon: Sparkles },
-  { href: "/pricing", label: "Pricing", match: "/pricing", icon: BadgeDollarSign },
-  { href: "/docs", label: "Docs", match: "/docs", icon: FileText },
+  { href: "/#features", label: "Features", match: "/", icon: "sparkles" },
+  { href: "/pricing", label: "Pricing", match: "/pricing", icon: "badge-dollar-sign" },
+  { href: "/docs", label: "Docs", match: "/docs", icon: "file-text" },
 ];
 
 const AUTH_EVENT = "mcustock-auth-changed";
@@ -112,7 +103,7 @@ export default function MarketingChrome({
 
   return (
     <>
-      <nav className={`liquid-nav fixed inset-x-0 top-0 z-50 hidden lg:block ${isCompact ? "is-compact" : ""}`}>
+      <nav className={`liquid-nav fixed inset-x-0 top-0 z-50 hidden lg:block ${activePath === "/" ? "landing-editorial-nav" : ""} ${isCompact ? "is-compact" : ""}`}>
       <div className="mx-auto flex w-full max-w-7xl flex-col px-4 pt-3 sm:px-6 sm:pt-4 lg:px-8">
         <div
           className="liquid-nav-shell mx-auto grid w-fit max-w-full min-w-0 grid-cols-[auto_auto_auto] min-h-[68px] items-center gap-3 px-3 py-2 sm:min-h-[76px] sm:px-6"
@@ -151,8 +142,6 @@ export default function MarketingChrome({
             <div className="nav-segment-shell">
               {NAV_ITEMS.map((item) => {
                 const isActive = displayPath === item.match;
-                const Icon = item.icon;
-
                 return (
                   <Link
                     key={item.label}
@@ -173,7 +162,7 @@ export default function MarketingChrome({
                       />
                     )}
                     <span className="nav-icon" aria-hidden="true">
-                      <Icon className="h-4 w-4" />
+                      <Icon name={item.icon} className="h-4 w-4" />
                     </span>
                     <span className="nav-label">{item.label}</span>
                   </Link>
@@ -199,11 +188,11 @@ export default function MarketingChrome({
                   aria-label="Log out"
                   title="Log out"
                 >
-                  <LogOut className="h-4 w-4" />
+                  <Icon name="log-out" className="h-4 w-4" />
                 </button>
                 <Link href="/dashboard" className="liquid-button-primary inline-flex text-sm">
                   Open App
-                  <ArrowRight className="h-4 w-4" />
+                  <Icon name="arrow-right" className="h-4 w-4" />
                 </Link>
               </>
             ) : (
@@ -213,7 +202,7 @@ export default function MarketingChrome({
                 </Link>
                 <Link href="/signup" className="liquid-button-primary inline-flex whitespace-nowrap px-3 text-xs sm:px-6 sm:text-sm">
                   Start Free
-                  <ArrowRight className="h-4 w-4" />
+                  <Icon name="arrow-right" className="h-4 w-4" />
                 </Link>
               </>
             )}
@@ -240,7 +229,7 @@ export default function MarketingChrome({
                 className={`liquid-nav-link shrink-0 text-sm ${isActive ? "is-active" : ""}`}
               >
                 <span>{item.label}</span>
-                <Zap className="h-3 w-3 opacity-50" />
+            <Icon name="arrow-right" className="h-3 w-3" />
               </Link>
             );
           })}
@@ -263,7 +252,6 @@ export default function MarketingChrome({
       <nav className="marketing-mobile-nav fixed bottom-0 left-0 right-0 z-50 lg:hidden" aria-label="Mobile marketing navigation">
       <div className="marketing-mobile-nav-inner mx-auto flex max-w-sm items-center justify-center gap-1 overflow-x-auto px-2 no-scrollbar">
         {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
           const isActive = displayPath === item.match;
 
           return (
@@ -283,7 +271,7 @@ export default function MarketingChrome({
                     aria-hidden="true"
                   />
                 )}
-                <Icon className="relative z-10 h-[18px] w-[18px]" strokeWidth={isActive ? 2.5 : 2} />
+                <Icon name={item.icon} className="relative z-10 h-[18px] w-[18px]" />
               </Link>
             </motion.div>
           );
@@ -291,15 +279,15 @@ export default function MarketingChrome({
         {isAuthenticated ? (
           <>
             <Link href="/dashboard" aria-label="Open app" title="Open app" className="marketing-mobile-action">
-              <ArrowRight className="h-[17px] w-[17px]" />
+              <Icon name="arrow-right" className="h-[17px] w-[17px]" />
             </Link>
             <button type="button" onClick={() => void handleLogout()} aria-label="Log out" title="Log out" className="marketing-mobile-action">
-              <LogOut className="h-[17px] w-[17px]" />
+              <Icon name="log-out" className="h-[17px] w-[17px]" />
             </button>
           </>
         ) : (
           <Link href="/login" aria-label="Log in" title="Log in" className="marketing-mobile-action">
-            <LogIn className="h-[17px] w-[17px]" />
+            <Icon name="log-in" className="h-[17px] w-[17px]" />
           </Link>
         )}
         <ThemeToggle iconOnly />

@@ -178,21 +178,34 @@ ipcMain.handle("mcustock:write-metadata", async (event, requestedPath, metadata)
   return { embedded: true, fileName: path.basename(filePath), backupCreated: true };
 });
 
-ipcMain.handle("mcustock:set-titlebar", (event, options) => {
-  if (process.platform !== "win32" || event.senderFrame !== event.sender.mainFrame) return;
+function isMainWindowEvent(event) {
   const win = BrowserWindow.fromWebContents(event.sender);
-  if (!win || win !== mainWindow) return;
-  const color = typeof options?.color === "string" && /^#[0-9a-fA-F]{6}$/.test(options.color) ? options.color : "#f4f6f4";
-  const symbolColor = typeof options?.symbolColor === "string" && /^#[0-9a-fA-F]{6}$/.test(options.symbolColor) ? options.symbolColor : "#1a1c1a";
-  const height = Math.min(64, Math.max(32, Math.round(Number(options?.height) || 52)));
-  win.setTitleBarOverlay({ color, symbolColor, height });
+  return process.platform === "win32"
+    && event.senderFrame === event.sender.mainFrame
+    && win
+    && win === mainWindow;
+}
+
+ipcMain.handle("mcustock:get-window-state", (event) => {
+  if (!isMainWindowEvent(event)) throw new Error("Window controls are only available to the main MCUSTOCK window.");
+  return { maximized: mainWindow.isMaximized() };
+});
+
+ipcMain.handle("mcustock:window-control", (event, action) => {
+  if (!isMainWindowEvent(event)) throw new Error("Window controls are only available to the main MCUSTOCK window.");
+  if (action === "minimize") mainWindow.minimize();
+  else if (action === "toggle-maximize") {
+    if (mainWindow.isMaximized()) mainWindow.unmaximize();
+    else mainWindow.maximize();
+  } else if (action === "close") mainWindow.close();
+  else throw new Error("Unknown window action.");
+  return { maximized: mainWindow.isMaximized() };
 });
 
 function createWindow() {
   const window = new BrowserWindow({
-    ...(process.platform === "win32"
-      ? { titleBarStyle: "hidden", titleBarOverlay: { color: "#f4f6f4", symbolColor: "#1a1c1a", height: 52 } }
-      : {}),
+    ...(process.platform === "win32" ? { frame: false, thickFrame: true } : {}),
+    title: "MCUSTOCK AI",
     width: 1440,
     height: 940,
     minWidth: 980,
@@ -206,6 +219,11 @@ function createWindow() {
     },
   });
   mainWindow = window;
+  const emitWindowState = () => {
+    if (!window.isDestroyed()) window.webContents.send("mcustock:window-maximized", window.isMaximized());
+  };
+  window.on("maximize", emitWindowState);
+  window.on("unmaximize", emitWindowState);
 
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (isGoogleSignInUrl(url)) {

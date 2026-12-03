@@ -19,11 +19,13 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import { AuthUser, clearAuthUser, disableGoogleAutoSelect, ensureAccessToken, getAuthUser, refreshAuthSession, setAuthUser } from "@/lib/auth";
 import ThemeToggle from "@/components/ThemeToggle";
+import DesktopWindowControls from "@/components/DesktopWindowControls";
 import Icon, { IconName, type IconPalette } from "@/components/ui/Icon";
 import { GeneratorStateProvider } from "./GeneratorStateContext";
 import CreditSummary, { prefetchCreditSummary } from "@/components/dashboard/CreditSummary";
 import FeaturePageGate from "@/components/dashboard/FeaturePageGate";
 import { StudioSlotsProvider } from "@/components/studio/StudioSlots";
+import { formatStudioShortcut, getStudioShortcut, matchesStudioShortcut } from "@/lib/studio-shortcuts";
 import PersistentBentoTab from "./PersistentBentoTab";
 import PersistentTradingTab from "./PersistentTradingTab";
 import PersistentTypeboxTab from "./PersistentTypeboxTab";
@@ -117,6 +119,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const pathname = usePathname();
   const router = useRouter();
   const [chromeHidden, setChromeHidden] = useState(false);
+  const [commandShortcutLabel, setCommandShortcutLabel] = useState("Ctrl+K");
+
+  useEffect(() => {
+    const updateShortcutLabel = () => setCommandShortcutLabel(formatStudioShortcut(getStudioShortcut("commandSearch")));
+    updateShortcutLabel();
+    window.addEventListener("mcustock-shortcuts-changed", updateShortcutLabel);
+    window.addEventListener("storage", updateShortcutLabel);
+    return () => {
+      window.removeEventListener("mcustock-shortcuts-changed", updateShortcutLabel);
+      window.removeEventListener("storage", updateShortcutLabel);
+    };
+  }, []);
 
   useEffect(() => {
     if (pathname !== "/dashboard") return;
@@ -130,11 +144,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
-      if (event.key === "\\") {
+      if (matchesStudioShortcut(event, "toggleChrome")) {
         event.preventDefault();
         setChromeHidden((prev) => !prev);
-      } else if (event.key.toLowerCase() === "e") {
+      } else if (matchesStudioShortcut(event, "export")) {
         const target = document.querySelector<HTMLButtonElement>("[data-studio-export]:not([disabled])");
         if (target) {
           event.preventDefault();
@@ -246,7 +259,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+      if (matchesStudioShortcut(event, "commandSearch")) {
         event.preventDefault();
         setCommandQuery("");
         setIsCommandOpen(true);
@@ -287,7 +300,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   if (!isHydrated || !user) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[var(--main-bg)] text-primary">
+      <div className="relative flex min-h-screen items-center justify-center bg-[var(--main-bg)] text-primary">
+        <div className="desktop-app-titlebar fixed left-0 right-0 top-0 z-[200] flex h-10 items-center justify-between border-b border-[var(--s-outline-variant)] bg-[var(--s-surface-low)] px-3 text-[12px] text-[var(--s-on-surface)]">
+          <span className="font-semibold">MCUSTOCK AI</span>
+          <DesktopWindowControls />
+        </div>
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary/20 border-t-primary" />
       </div>
     );
@@ -295,7 +312,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const userInitials = getInitials(user.name || user.email || "mcu");
   const effectivePlan = activePlan || user.plan;
-  const planLabel = effectivePlan?.slug === 'free' || !effectivePlan ? 'FREE' : (effectivePlan.name || 'STUDIO').toUpperCase();
+  const planSlug = (effectivePlan?.slug || 'free').toLowerCase();
+  const planTier = planSlug === 'free' ? 'free' : planSlug === 'creator' ? 'creator' : planSlug === 'pro' ? 'pro' : planSlug === 'studio' || planSlug === 'max' ? 'studio' : 'creator';
+  const planLabel = planTier === 'free' ? 'FREE' : (effectivePlan?.name || 'CREATOR').toUpperCase();
 
   const isSvgMotion = pathname?.startsWith('/dashboard/svg-motion');
   const isVectorEditor = pathname === '/dashboard/vector-editor';
@@ -346,7 +365,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <Image src="/MCU-LOGO-0.2V-1.png" alt="MCUSTOCK" width={28} height={28} className="h-7 w-7 shrink-0 rounded-full object-contain" priority />
         </button>
         {/* Topbar (52px) */}
-        <header className="studio-topbar studio-chrome-header fixed left-0 right-0 top-0 z-[60] flex w-full shrink-0 items-center justify-between gap-4 px-3">
+        <header className="studio-topbar studio-chrome-header fixed left-0 right-0 top-0 z-[80] flex w-full shrink-0 items-center justify-between gap-4 px-3">
           <div className="flex min-w-0 items-center gap-3">
             <span className="block h-7 w-9 shrink-0" aria-hidden="true" />
             <span className="studio-divider-v" aria-hidden="true" />
@@ -362,17 +381,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <button type="button" onClick={openCommand} className="studio-hbtn" aria-label="Search tools and settings" title="Search tools (Ctrl+K)">
               <Search className="h-4 w-4" />
               <span className="hidden sm:inline">Search</span>
-              <kbd className="studio-kbd hidden sm:inline">⌘K</kbd>
+              <kbd className="studio-shortcut-hint hidden sm:inline">{commandShortcutLabel}</kbd>
             </button>
             <ThemeToggle iconOnly className="studio-icon-btn" />
             <div ref={setActionsEl} className="hidden items-center gap-2 empty:hidden sm:flex" />
             <div className="relative" ref={profileRef}>
-              <button type="button" onClick={() => setIsProfileOpen((open) => !open)} className="flex items-center gap-2 rounded-full border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] py-1 pl-1 pr-2.5 transition-colors hover:bg-[var(--s-surface-high)]" aria-label="Account menu" aria-expanded={isProfileOpen}>
+              <button type="button" onClick={() => setIsProfileOpen((open) => !open)} className="flex items-center gap-2 rounded-full border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] py-1 pl-1 pr-2.5 transition-colors hover:bg-[var(--s-surface-high)]" aria-label={`Account menu, ${planLabel} plan`} aria-expanded={isProfileOpen}>
                 <span className="relative flex h-6 w-6 items-center justify-center overflow-hidden rounded-full bg-[var(--primary)] text-[12px] font-bold text-[var(--s-on-accent)]">
                   {userInitials}
                   {user.avatarUrl ? <Image src={user.avatarUrl} alt="" width={48} height={48} unoptimized className="absolute inset-0 h-full w-full object-cover" /> : null}
                 </span>
-                <span className="text-[12px] font-medium tracking-[0.3px] text-[var(--primary)]">{planLabel}</span>
+                <span className="studio-plan-badge" data-plan-tier={planTier}>{planLabel}</span>
               </button>
               <AnimatePresence>
                 {isProfileOpen ? (
@@ -383,7 +402,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                         <p className="truncate text-[13px] font-semibold">{user.name || "mcu"}</p>
                         <p className="truncate text-[11px] text-[var(--s-on-surface-variant)]">{user.email}</p>
                       </div>
-                      <span className="studio-chip" data-tone="accent">{planLabel}</span>
+                      <span className="studio-chip studio-plan-badge" data-plan-tier={planTier}>{planLabel}</span>
                     </div>
                     <CreditSummary compact />
                     <nav className="space-y-0.5" aria-label="Account">
@@ -400,6 +419,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 ) : null}
               </AnimatePresence>
             </div>
+            <DesktopWindowControls />
           </div>
         </header>
 
@@ -527,7 +547,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     aria-label="Find a tool or setting"
                     className="h-12 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[var(--s-on-surface-variant)]"
                   />
-                  <kbd className="studio-kbd">ESC</kbd>
+                  <kbd className="studio-shortcut-hint">ESC</kbd>
                   <button type="button" onClick={() => setIsCommandOpen(false)} aria-label="Close search" title="Close search" className="studio-icon-btn !border-transparent"><X className="h-4 w-4" /></button>
                 </div>
                 <div className="max-h-[min(55vh,420px)] overflow-y-auto p-2">
@@ -540,13 +560,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                         className="group flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left transition-colors hover:bg-[var(--s-surface-high)]"
                       >
                         <span className="flex h-8 w-8 items-center justify-center rounded-md border border-[var(--s-outline-variant)]"><Icon name={link.icon as IconName} palette={"color" in link ? (link.color as IconPalette) : undefined} className="h-4 w-4" /></span>
-                        <span className="min-w-0 flex-1"><span className="block text-[13px] font-medium">{link.name}</span><span className="studio-mono mt-0.5 block truncate text-[11px] text-[var(--s-on-surface-variant)]">{link.href}</span></span>
+                        <span className="min-w-0 flex-1"><span className="block text-[13px] font-medium">{link.name}</span></span>
                         <span className="studio-mono text-xs text-[var(--s-outline)]">↵</span>
                       </button>
                     );
                   }) : <p className="px-3 py-8 text-center text-sm text-[var(--s-on-surface-variant)]">No tools match that search.</p>}
                 </div>
-                <div className="flex items-center justify-between border-t border-[var(--s-outline-variant)] px-4 py-2 text-[11px] text-[var(--s-on-surface-variant)]"><span>Workspace switcher</span><span>Use <kbd className="studio-kbd">Ctrl K</kbd> anytime</span></div>
               </motion.section>
             </div>
           ) : null}

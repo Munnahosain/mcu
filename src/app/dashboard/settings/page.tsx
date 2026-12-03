@@ -14,8 +14,10 @@ import {
 } from "@/lib/studio-prefs";
 import { AI_PROVIDERS, AI_DEFAULT_MODELS, AI_PROVIDER_NAMES } from "@/lib/ai-models";
 import { StoredProviderKey, getActiveProvider, getProviderKeys, getProviderModels, syncProviderKeys, saveActiveProvider, saveProviderKeys, saveProviderModel, saveRemoteProviderKey, deleteRemoteProviderKey } from "@/lib/ai-settings";
+import { DEFAULT_STUDIO_SHORTCUTS, formatStudioShortcut, getStudioShortcut, resetStudioShortcuts, setStudioShortcut, shortcutFromKeyboardEvent, STUDIO_SHORTCUTS, type StudioShortcutId } from "@/lib/studio-shortcuts";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 
-const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "0.1.2";
+const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "0.1.6";
 
 const PROVIDER_KEY_URLS: Record<string, string> = {
   Groq: "https://console.groq.com/keys",
@@ -47,6 +49,54 @@ export default function SettingsPage() {
   });
   const [newApiKey, setNewApiKey] = useState("");
   const [saveError, setSaveError] = useState("");
+  const [shortcuts, setShortcuts] = useState(DEFAULT_STUDIO_SHORTCUTS);
+  const [recordingShortcut, setRecordingShortcut] = useState<StudioShortcutId | null>(null);
+  const [shortcutError, setShortcutError] = useState("");
+
+  useEffect(() => {
+    const refresh = () => setShortcuts({
+      commandSearch: getStudioShortcut("commandSearch"),
+      toggleChrome: getStudioShortcut("toggleChrome"),
+      export: getStudioShortcut("export"),
+    });
+    refresh();
+    window.addEventListener("mcustock-shortcuts-changed", refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener("mcustock-shortcuts-changed", refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, []);
+
+  const recordShortcut = (event: ReactKeyboardEvent<HTMLButtonElement>, id: StudioShortcutId) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === "Escape") {
+      setRecordingShortcut(null);
+      setShortcutError("");
+      return;
+    }
+    const shortcut = shortcutFromKeyboardEvent(event.nativeEvent);
+    if (!shortcut) return;
+    const collision = STUDIO_SHORTCUTS.find(({ id: otherId }) => otherId !== id &&
+      shortcuts[otherId].key === shortcut.key && shortcuts[otherId].ctrl === shortcut.ctrl &&
+      shortcuts[otherId].alt === shortcut.alt && shortcuts[otherId].shift === shortcut.shift);
+    if (collision) {
+      setShortcutError(`That shortcut is already assigned to ${collision.label}.`);
+      return;
+    }
+    setStudioShortcut(id, shortcut);
+    setShortcuts((current) => ({ ...current, [id]: shortcut }));
+    setRecordingShortcut(null);
+    setShortcutError("");
+  };
+
+  const restoreDefaultShortcuts = () => {
+    resetStudioShortcuts();
+    setShortcuts(DEFAULT_STUDIO_SHORTCUTS);
+    setRecordingShortcut(null);
+    setShortcutError("");
+  };
 
   useEffect(() => {
     let active = true;
@@ -368,19 +418,20 @@ export default function SettingsPage() {
 
           {activeTab === "shortcuts" && (
             <section aria-label="Keyboard shortcuts" className="studio-panel overflow-hidden">
-              <div className="border-b border-[var(--s-outline-variant)] px-4 py-3"><h2 className="studio-title">Shortcuts</h2></div>
-              <div className="flex items-center justify-between px-4 py-3.5">
-                <span className="studio-label !text-[var(--s-on-surface)]">Command Search</span>
-                <kbd className="studio-kbd">⌘K</kbd>
-              </div>
-              <div className="flex items-center justify-between border-t border-[var(--s-outline-variant)] px-4 py-3.5">
-                <span className="studio-label !text-[var(--s-on-surface)]">Toggle Topbar &amp; Sidebar</span>
-                <kbd className="studio-kbd">⌘\</kbd>
-              </div>
-              <div className="flex items-center justify-between border-t border-[var(--s-outline-variant)] px-4 py-3.5">
-                <span className="studio-label !text-[var(--s-on-surface)]">Export</span>
-                <kbd className="studio-kbd">⌘E</kbd>
-              </div>
+              <div className="flex items-center justify-between border-b border-[var(--s-outline-variant)] px-4 py-3"><h2 className="studio-title">Shortcuts</h2><button type="button" className="studio-hbtn" onClick={restoreDefaultShortcuts}>Reset</button></div>
+              {STUDIO_SHORTCUTS.map(({ id, label }) => (
+                <div key={id} className="flex items-center justify-between gap-3 border-b border-[var(--s-outline-variant)] px-4 py-3.5 last:border-b-0">
+                  <span className="studio-label !text-[var(--s-on-surface)]">{label}</span>
+                  <button type="button" className={recordingShortcut === id ? "studio-btn-primary !px-3 !py-1.5" : "studio-hbtn"}
+                    aria-label={`${label}: ${recordingShortcut === id ? "press a shortcut" : formatStudioShortcut(shortcuts[id])}`}
+                    onClick={() => { setRecordingShortcut(id); setShortcutError(""); }}
+                    onKeyDown={(event) => { if (recordingShortcut === id) recordShortcut(event, id); }}>
+                    {recordingShortcut === id ? "Press shortcut…" : formatStudioShortcut(shortcuts[id])}
+                  </button>
+                </div>
+              ))}
+              {shortcutError && <p role="alert" className="px-4 py-2 text-xs text-red-500">{shortcutError}</p>}
+              <p className="px-4 py-2 text-[11px] text-[var(--s-on-surface-variant)]">Select a shortcut, then press a key combination. Press Esc to cancel.</p>
             </section>
           )}
         </div>
@@ -397,9 +448,9 @@ export default function SettingsPage() {
           </div>
         </InspectorSection>
         <InspectorSection title="Shortcuts">
-          <div className="studio-row-btn"><span>Command Search</span><kbd className="studio-kbd">⌘K</kbd></div>
-          <div className="studio-row-btn"><span>Toggle Chrome</span><kbd className="studio-kbd">⌘\</kbd></div>
-          <div className="studio-row-btn"><span>Export</span><kbd className="studio-kbd">⌘E</kbd></div>
+          <div className="studio-row-btn"><span>Command Search</span><kbd className="studio-kbd">{formatStudioShortcut(shortcuts.commandSearch)}</kbd></div>
+          <div className="studio-row-btn"><span>Toggle Chrome</span><kbd className="studio-kbd">{formatStudioShortcut(shortcuts.toggleChrome)}</kbd></div>
+          <div className="studio-row-btn"><span>Export</span><kbd className="studio-kbd">{formatStudioShortcut(shortcuts.export)}</kbd></div>
         </InspectorSection>
       </StudioInspector>
     </div>

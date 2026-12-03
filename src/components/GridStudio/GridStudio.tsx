@@ -618,7 +618,7 @@ export default function GridStudio() {
         badge={<span className="studio-chip">{width} × {height} · {(width / height).toFixed(2)}:1</span>}
         centerActions={
           <>
-            <button type="button" className="studio-hbtn" data-active="true" onClick={() => handleGenerateNew()} title="Generate Random Harmonized Grid">Regenerate Seed</button>
+            <button type="button" className="studio-btn-primary !h-8 !px-3 !py-1" onClick={() => handleGenerateNew()} title="Generate Random Harmonized Grid">Regenerate Seed</button>
             <button type="button" className="studio-hbtn" onClick={handleReset}>Reset</button>
             <button type="button" className="studio-hbtn" aria-pressed={showLayoutGuides} data-active={showLayoutGuides} onClick={() => setShowLayoutGuides((visible) => !visible)}>Layout Guides</button>
             <button type="button" className="studio-hbtn" onClick={() => setShowCodeModal(true)} title="View & Copy CSS Grid Code">Copy CSS Grid</button>
@@ -673,7 +673,6 @@ export default function GridStudio() {
                 <h2 className="text-xs font-extrabold uppercase tracking-widest text-primary flex items-center gap-2">
                   <Activity className="h-3.5 w-3.5" /> AI Composition Score
                 </h2>
-                <span className="text-[10px] text-foreground/50 font-semibold">Mathematical Harmony</span>
               </div>
               <div className="h-11 w-11 rounded-2xl border border-primary/30 bg-primary/10 flex items-center justify-center text-primary font-black text-lg shadow-inner">
                 {scores.overallScore}
@@ -700,6 +699,9 @@ export default function GridStudio() {
                 {layoutBlueprint.name.toUpperCase()} · {layoutIndex + 1}/{LAYOUT_VARIANTS_PER_ORIENTATION}
               </span>
             </div>
+            <details className="group">
+              <summary className="cursor-pointer select-none text-[11px] font-semibold text-foreground/60">Layout details</summary>
+              <div className="mt-2 space-y-3">
             <p className="text-xs leading-relaxed text-foreground/70">{layoutBlueprint.summary}</p>
             <ol className="space-y-2 border-t border-foreground/10 pt-3">
               {layoutBlueprint.rules.map((rule, index) => (
@@ -729,6 +731,8 @@ export default function GridStudio() {
               Focal point: <span className="font-mono text-primary">X {config.focalX}% · Y {config.focalY}%</span>
               <span className="ml-1">· {focalPointIsAligned ? "centered on visual zone" : "dragged from suggested position"}</span>
             </div>
+              </div>
+            </details>
           </div>
 
           {/* 2. SAVED PRESETS */}

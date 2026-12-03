@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
+import { readFileSync } from "node:fs";
+
+const appVersion = (JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as { version: string }).version;
 
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_APP_VERSION: appVersion },
   output: process.env.VERCEL ? undefined : 'standalone',
   compress: true,
   poweredByHeader: false,

@@ -7,6 +7,7 @@ import { Activity, BarChart3, Coins, CreditCard, Flag, Gauge, LayoutDashboard, L
 import Image from 'next/image';
 import ThemeToggle from '@/components/ThemeToggle';
 import Icon, { IconName } from '@/components/ui/Icon';
+import DesktopWindowControls from '@/components/DesktopWindowControls';
 import { ensureAccessToken, getAuthUser } from '@/lib/auth';
 import { AnimatePresence, motion } from 'framer-motion';
 
@@ -100,11 +101,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     }
   }, [accessState, pathname, router]);
 
-  if (isLoginPage) return <div className="admin-login-shell">{children}</div>;
+  if (isLoginPage) return <div className="admin-login-shell">{children}<div className="fixed right-0 top-0 z-[200] h-10"><DesktopWindowControls /></div></div>;
 
   if (accessState === 'checking' || accessState === 'unauthenticated') {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#06110f] text-white">
+        <div className="fixed right-0 top-0 z-[200] h-10"><DesktopWindowControls /></div>
         <div className="h-10 w-10 animate-spin rounded-full border-2 border-primary/20 border-t-primary" />
         <p className="mt-4 text-xs font-semibold tracking-wider text-white/50 uppercase">Verifying administrative access...</p>
       </div>
@@ -114,6 +116,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   if (accessState === 'forbidden') {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#06110f] px-4 py-12 text-white">
+        <div className="fixed right-0 top-0 z-[200] h-10"><DesktopWindowControls /></div>
         <div className="relative w-full max-w-lg rounded-3xl border border-primary/25 bg-[#071b17]/90 p-8 shadow-2xl backdrop-blur-2xl">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-amber-500/30 bg-amber-500/10 text-amber-400">
             <ShieldAlert className="h-8 w-8" />
@@ -193,6 +196,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <div className="fixed right-3 top-3 z-50 flex items-center gap-2 lg:hidden">
           <ThemeToggle iconOnly />
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/15 text-xs font-extrabold text-primary" aria-label={`Signed in as ${displayName}`}>{initials}</span>
+          <DesktopWindowControls />
         </div>
 
         <motion.header className={`admin-header sticky top-0 z-20 hidden justify-center px-2 py-2 sm:px-6 sm:py-3 transition-[padding] duration-300 lg:flex ${isSidebarOpen ? 'lg:pl-[88px]' : ''}`} initial={false} animate={isSidebarOpen ? { opacity: 1, scale: 1, y: 0, height: 'auto' } : { opacity: 0, scale: 0.04, y: -18, height: 0 }} transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }} style={{ transformOrigin: '38px 32px', overflow: isSidebarOpen ? 'visible' : 'hidden' }} aria-hidden={!isSidebarOpen} inert={!isSidebarOpen}>
@@ -239,6 +243,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <div className="flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary">
                 <Activity className="h-3.5 w-3.5" /> <span className="hidden xl:inline">Secure session</span>
               </div>
+              <DesktopWindowControls />
             </div>
           </div>
         </motion.header>

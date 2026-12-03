@@ -793,7 +793,7 @@ ${rectangles}
       badge={<span className="studio-chip">bento-brand-01</span>}
       centerActions={
         <>
-          <button type="button" className="studio-hbtn" data-active="true" onClick={() => generateRandomGrid()}>Randomize Grid</button>
+          <button type="button" className="studio-btn-primary !h-8 !px-3 !py-1" onClick={() => generateRandomGrid()}>Randomize Grid</button>
           <button type="button" className="studio-hbtn" onClick={() => { setSettings(DEFAULT_SETTINGS); setWidgets(APPLE_PRESET.map(w => ({ ...w }))); setSelectedId(null); }}>Reset</button>
           {logo ? <button type="button" className="studio-hbtn" onClick={() => setWidgets(prev => withAutoContent(prev))}>Auto Fill Cells</button> : null}
         </>

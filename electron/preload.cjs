@@ -3,7 +3,13 @@ const { contextBridge, ipcRenderer, webUtils } = require("electron");
 contextBridge.exposeInMainWorld("mcustockDesktop", {
   isDesktop: true,
   customTitleBar: process.platform === "win32",
-  setTitleBar: (options) => ipcRenderer.invoke("mcustock:set-titlebar", options),
+  windowControl: (action) => ipcRenderer.invoke("mcustock:window-control", action),
+  getWindowState: () => ipcRenderer.invoke("mcustock:get-window-state"),
+  onWindowMaximizedChange: (callback) => {
+    const listener = (_event, maximized) => callback(Boolean(maximized));
+    ipcRenderer.on("mcustock:window-maximized", listener);
+    return () => ipcRenderer.removeListener("mcustock:window-maximized", listener);
+  },
   openExternalLogin: (loginUrl) => ipcRenderer.invoke("mcustock:open-external-login", loginUrl),
   writeMetadata: (file, metadata) => {
     const filePath = webUtils.getPathForFile(file);
