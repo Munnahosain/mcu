@@ -2,7 +2,7 @@
 
 import NextImage from "next/image";
 import { useState, useRef, useEffect } from "react";
-import { RefreshCw } from "@/components/ui/icon-compat";
+import { RefreshCw, UploadCloud } from "@/components/ui/icon-compat";
 import { motion, AnimatePresence } from "framer-motion";
 import StudioWorkspace from "@/components/studio/StudioWorkspace";
 
@@ -215,6 +215,7 @@ export default function BackgroundRemoverPage() {
 
   return (
     <StudioWorkspace
+      canvasClassName={images.length === 0 ? "studio-empty-canvas" : ""}
       badge={<span className="studio-chip">{images.length} {images.length === 1 ? "image" : "images"}</span>}
       centerActions={
         <>
@@ -287,7 +288,22 @@ export default function BackgroundRemoverPage() {
         </div>
       }
       canvas={
-        <div className="min-h-[calc(100dvh-170px)] w-full max-w-[1100px] space-y-4 max-lg:min-h-0">
+        <div className={`min-h-[calc(100dvh-170px)] w-full ${images.length === 0 ? "" : "max-w-[1100px] space-y-4"} max-lg:min-h-0`}>
+          {images.length === 0 ? (
+            <div
+              className="studio-empty-preview flex min-h-[min(62vh,560px)] w-full cursor-pointer flex-col items-center justify-center p-8 text-center"
+              onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={(e) => { e.preventDefault(); setIsDragging(false); handleFiles(e.dataTransfer.files); }}
+              onClick={() => fileInputRef.current?.click()}
+              data-dragging={isDragging}
+            >
+              <input ref={fileInputRef} type="file" className="hidden" multiple accept="image/*" onChange={(e) => { handleFiles(e.target.files); e.target.value = ""; }} />
+              <UploadCloud className="mb-3 h-9 w-9 text-primary" />
+              <p className="text-sm font-semibold text-[var(--s-on-surface)]">Upload or drop images</p>
+              <p className="mt-1 text-xs text-[var(--s-on-surface-variant)]">PNG · WebP · JPG</p>
+            </div>
+          ) : <>
           <div
             className={`flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-[10px] border border-dashed px-4 py-3 transition-colors ${isDragging ? "border-[var(--primary)] bg-[var(--s-surface-high)]" : "border-[var(--s-outline-variant)] bg-[var(--s-surface-low)]"}`}
             onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
@@ -303,9 +319,7 @@ export default function BackgroundRemoverPage() {
             <button type="button" className="studio-hbtn" onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click(); }}>Upload Images</button>
           </div>
 
-          {images.length === 0 ? (
-            <p className="py-16 text-center text-[13px] text-[var(--s-on-surface-variant)]">No images yet.</p>
-          ) : (
+          {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <AnimatePresence>
                 {images.map((img) => (
@@ -369,7 +383,8 @@ export default function BackgroundRemoverPage() {
                 ))}
               </AnimatePresence>
             </div>
-          )}
+          }
+          </>}
         </div>
       }
     />

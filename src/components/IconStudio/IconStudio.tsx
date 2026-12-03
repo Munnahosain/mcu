@@ -2214,13 +2214,14 @@ export default function IconStudio() {
     }
   };
 
-  const onDrop = (event: DragEvent<HTMLLabelElement>) => {
+  const onDrop = (event: DragEvent<HTMLLabelElement | HTMLDivElement>) => {
     event.preventDefault();
     void addAssets(event.dataTransfer.files);
   };
 
   return (
     <StudioWorkspace
+      canvasClassName={!selectedAsset ? "studio-empty-canvas" : ""}
       badge={<span className="studio-chip">{selectedAsset?.name || "No SVG"}</span>}
       centerActions={
         <>
@@ -2823,7 +2824,9 @@ export default function IconStudio() {
         <div className="flex h-[calc(100dvh-170px)] min-h-[420px] w-full min-w-0 flex-col max-lg:h-[62vh]">
           {/* 3D WebGL Viewport Container */}
           <div
-            className="relative flex-1 w-full overflow-hidden rounded-2xl border border-white/10 flex items-center justify-center transition-colors duration-200"
+            className={`relative flex-1 w-full overflow-hidden flex items-center justify-center transition-colors duration-200 ${selectedAsset ? "rounded-2xl border border-white/10" : "studio-empty-preview"}`}
+            onDragOver={!selectedAsset ? (event) => event.preventDefault() : undefined}
+            onDrop={!selectedAsset ? onDrop : undefined}
             style={{
               backgroundColor: selectedAsset ? (controls.alpha ? "#111317" : controls.bgColor) : "#241d17",
               backgroundImage: selectedAsset && controls.alpha
@@ -2838,7 +2841,8 @@ export default function IconStudio() {
             ) : (
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6">
                 <ImageIcon className="mb-3 h-12 w-12 text-white/65" />
-                <h3 className="text-base font-semibold text-white">Upload an SVG to preview</h3>
+                <h3 className="text-base font-semibold text-[var(--s-on-surface)]">Upload or drop an SVG</h3>
+                <p className="mt-1 text-xs text-[var(--s-on-surface-variant)]">SVG</p>
               </div>
             )}
           </div>

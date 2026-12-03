@@ -849,18 +849,18 @@ export default function GeneratorPage() {
         )}
         </>
       }
-      canvasClassName={isAdvancedPrompt ? "studio-advanced-prompt-canvas" : ""}
+      canvasClassName={isAdvancedPrompt ? "studio-advanced-prompt-canvas" : images.length === 0 ? "studio-empty-canvas" : ""}
       canvas={isAdvancedPrompt ? (
         <div className="min-h-[calc(100dvh-190px)] w-full" aria-label="Advanced prompt preview workspace" />
       ) : (
-        <div className="flex w-full max-w-[1100px] min-w-0 flex-col gap-4">
+        <div className={`flex w-full min-w-0 flex-col gap-4 ${images.length === 0 ? "min-h-[min(62vh,560px)]" : "max-w-[1100px]"}`}>
           {limitNotice && <p className="text-xs text-amber-700 dark:text-amber-300">{limitNotice}</p>}
           {providerNotice && <p className="text-xs text-[var(--primary)]">{providerNotice}</p>}
       {/* Main Uploader workspace */}
       <div className="flex min-w-0 flex-col gap-5">
 
         {/* Upload Box */}
-        <div className={`rounded-2xl flex flex-col gap-4 ${images.length === 0 ? 'studio-empty-preview min-h-[min(62vh,560px)] p-5' : 'border border-[var(--card-border)] bg-[var(--card-bg)] p-5 shadow-[0_18px_45px_rgba(0,0,0,.08)]'}`}>
+        <div className={`flex flex-col gap-4 ${images.length === 0 ? 'min-h-[min(62vh,560px)]' : 'rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-5 shadow-[0_18px_45px_rgba(0,0,0,.08)]'}`}>
           {images.length > 0 && <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <ImagePlus className="w-5 h-5 text-primary" />
@@ -876,7 +876,7 @@ export default function GeneratorPage() {
           </div>}
 
            <div
-             className={`rounded-xl px-4 flex flex-col items-center justify-center text-center cursor-pointer transition-colors ${images.length === 0 ? 'min-h-0 flex-1 border-0 bg-transparent' : 'min-h-48 border border-dashed'} ${isDragging ? 'border-primary bg-primary/10' : images.length === 0 ? '' : 'border-[var(--input-border)] bg-[var(--input-bg)] hover:border-primary/50 hover:bg-primary/5'}`}
+             className={`px-4 flex flex-col items-center justify-center text-center cursor-pointer transition-colors ${images.length === 0 ? 'studio-empty-preview min-h-0 flex-1' : 'min-h-48 rounded-xl border border-dashed'} ${isDragging ? 'border-primary bg-primary/10' : images.length === 0 ? '' : 'border-[var(--input-border)] bg-[var(--input-bg)] hover:border-primary/50 hover:bg-primary/5'}`}
              data-dragging={isDragging}
              onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
              onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDragging(false); }}
@@ -885,8 +885,8 @@ export default function GeneratorPage() {
           >
             <input ref={fileInputRef} type="file" className="hidden" multiple accept="image/*,video/*,.ai,.eps,.epsf,.svg,.pdf" onChange={(e) => { handleFiles(e.target.files); e.target.value = ''; }} />
             <div className={images.length === 0 ? 'mb-3 text-primary' : 'mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-primary/25 text-primary'}><UploadCloud className="h-8 w-8" /></div>
-            <p className="text-sm font-bold text-white mb-1">Upload or drop assets</p>
-            {images.length > 0 && <p className="text-xs text-[var(--text-secondary)]">or browse · PNG · JPG · SVG · EPS · AI · PDF · MP4 · MOV · WebM</p>}
+            <p className="text-sm font-bold text-[var(--s-on-surface)] mb-1">Upload or drop assets</p>
+            <p className="text-xs text-[var(--s-on-surface-variant)]">PNG · JPG · SVG · EPS · AI · PDF · MP4 · MOV · WebM</p>
           </div>
         </div>
 

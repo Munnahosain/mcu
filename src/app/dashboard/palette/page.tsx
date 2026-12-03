@@ -323,6 +323,7 @@ export default function ColorPalettePage() {
 
   return (
     <StudioWorkspace
+      canvasClassName={!imagePreview ? "studio-empty-canvas" : ""}
       badge={<span className="studio-chip">{sourceFile?.name || "No image"}</span>}
       centerActions={
         <>
@@ -401,7 +402,7 @@ export default function ColorPalettePage() {
           <canvas ref={canvasRef} className="hidden" />
           {!imagePreview ? (
             <div
-              className={`studio-empty-preview flex min-h-[min(52vh,460px)] w-full cursor-pointer flex-col items-center justify-center rounded-[10px] border p-8 text-center transition-colors ${isDragging ? "border-[var(--primary)]" : "border-transparent"}`}
+              className={`studio-empty-preview flex min-h-[min(52vh,460px)] w-full cursor-pointer flex-col items-center justify-center p-8 text-center transition-colors`}
               data-dragging={isDragging}
               onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
               onDragLeave={() => setIsDragging(false)}
@@ -410,7 +411,8 @@ export default function ColorPalettePage() {
             >
               <input ref={fileInputRef} type="file" className="hidden" accept="image/*" onChange={(e) => { handleFiles(e.target.files); e.target.value = ""; }} />
               <UploadCloud className="mb-3 h-8 w-8 text-primary" />
-              <h3 className="text-[15px] font-semibold text-white">Upload or drop an image</h3>
+              <h3 className="text-[15px] font-semibold text-[var(--s-on-surface)]">Upload or drop an image</h3>
+              <p className="mt-1 text-xs text-[var(--s-on-surface-variant)]">PNG · JPG · WebP</p>
             </div>
           ) : (
             <>

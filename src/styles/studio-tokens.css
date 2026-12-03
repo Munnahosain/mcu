@@ -733,23 +733,38 @@ html.light .studio-popover { box-shadow: 0 12px 32px rgba(22, 29, 25, 0.12); }
 
 /* ---- Tool workspace canvas + inspector controls ---- */
 .studio-canvas {
-  background-color: #241d17;
-  background-image: none;
-}
-.studio-canvas.studio-advanced-prompt-canvas {
-  background-image: radial-gradient(circle, color-mix(in srgb, var(--primary) 18%, transparent) 1px, transparent 1px);
+  background-color: var(--s-surface-low);
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--primary) 12%, transparent) 1px, transparent 1px);
   background-size: 24px 24px;
 }
+.studio-canvas.studio-advanced-prompt-canvas {
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--primary) 12%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.studio-canvas.studio-empty-canvas {
+  background-color: var(--s-surface-low);
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--primary) 12%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.studio-canvas.studio-empty-canvas > div {
+  width: 100%;
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+}
+.studio-canvas.studio-empty-canvas > div > :first-child {
+  width: 100%;
+  max-width: none !important;
+}
 .studio-empty-preview {
-  background-color: #241d17 !important;
-  background-image: radial-gradient(circle, color-mix(in srgb, var(--primary) 18%, transparent) 1px, transparent 1px) !important;
-  background-size: 24px 24px !important;
+  background: transparent !important;
   border-color: transparent !important;
-  color: #f5f2ee !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  color: var(--s-on-surface) !important;
 }
 .studio-empty-preview[data-dragging="true"] {
-  background-color: color-mix(in srgb, var(--primary) 16%, #241d17) !important;
-  border-color: var(--primary) !important;
+  background-color: color-mix(in srgb, var(--primary) 7%, var(--s-surface-low)) !important;
 }
 .studio-account-workspace .rounded-3xl {
   border-radius: 14px !important;
