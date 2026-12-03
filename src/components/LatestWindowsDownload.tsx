@@ -15,19 +15,21 @@ type Release = {
   assets: Array<{ name: string; size: number; browser_download_url: string }>;
 };
 
-const STUDIOS = [
-  "Metadata Generator",
-  "3D Icon Studio",
-  "Motion Studio",
-  "Mata Pattern Studio",
-  "Photo Studio",
-  "Background Remover",
-  "Bento Grid",
-  "AI Smart Grid",
-  "Trading Studio",
-  "Palette",
-  "Typebox",
-  "Raster Lab",
+type StudioInfo = { name: string; category: string; badge?: string };
+const STUDIO_CATEGORIES = ["All", "Metadata", "3D & Vector", "Image", "Layout", "Data"] as const;
+const STUDIOS: StudioInfo[] = [
+  { name: "Metadata Generator", category: "Metadata", badge: "CSV · Embed in file" },
+  { name: "3D Icon Studio", category: "3D & Vector", badge: "PNG · WebP · GLB · OBJ · MP4" },
+  { name: "Motion Studio", category: "3D & Vector" },
+  { name: "Mata Pattern Studio", category: "Image" },
+  { name: "Photo Studio", category: "Image" },
+  { name: "Background Remover", category: "Image", badge: "PNG · WebP · JPG · Offline" },
+  { name: "Bento Grid", category: "Layout", badge: "PNG · JPG · SVG" },
+  { name: "AI Smart Grid", category: "Layout", badge: "CSS · SVG" },
+  { name: "Trading Studio", category: "Data" },
+  { name: "Palette", category: "Image" },
+  { name: "Typebox", category: "Layout", badge: "SVG" },
+  { name: "Raster Lab", category: "Image", badge: "PNG · SVG" },
 ];
 
 function formatSize(bytes: number) {
@@ -38,6 +40,7 @@ export default function LatestWindowsDownload() {
   const [release, setRelease] = useState<Release | null>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
+  const [category, setCategory] = useState<(typeof STUDIO_CATEGORIES)[number]>("All");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -114,10 +117,20 @@ export default function LatestWindowsDownload() {
       </section>
 
       <section className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
-        <h2 className="text-xl font-bold tracking-tight">Included Studios</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-bold tracking-tight">Included Studios</h2>
+          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Studio category">
+            {STUDIO_CATEGORIES.map((item) => (
+              <button key={item} type="button" role="tab" aria-selected={category === item} onClick={() => setCategory(item)} className={`rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors ${category === item ? "border-primary/50 text-primary" : "border-foreground/10 text-foreground/60 hover:text-primary"}`}>{item}</button>
+            ))}
+          </div>
+        </div>
         <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {STUDIOS.map((name) => (
-            <div key={name} className="rounded-lg border border-foreground/10 bg-foreground/[0.03] px-4 py-3 text-sm font-semibold">{name}</div>
+          {STUDIOS.filter((studio) => category === "All" || studio.category === category).map((studio) => (
+            <div key={studio.name} className="rounded-lg border border-foreground/10 bg-foreground/[0.03] px-4 py-3">
+              <div className="text-sm font-semibold">{studio.name}</div>
+              {studio.badge ? <div className="mt-1 font-mono text-[11px] text-foreground/50">{studio.badge}</div> : null}
+            </div>
           ))}
         </div>
       </section>
