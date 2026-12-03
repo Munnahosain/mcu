@@ -751,7 +751,7 @@ html.light .studio-popover { box-shadow: 0 12px 32px rgba(22, 29, 25, 0.12); }
 .studio-chrome-header {
   padding-left: 56px !important;
   clip-path: inset(0 0 0 0);
-  transition: clip-path 200ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease-out, margin-top 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: clip-path 200ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease-out;
 }
 .studio-chrome-rail {
   clip-path: inset(0 0 0 0);
@@ -759,9 +759,8 @@ html.light .studio-popover { box-shadow: 0 12px 32px rgba(22, 29, 25, 0.12); }
 }
 .studio-app[data-chrome="collapsed"] .studio-chrome-header {
   clip-path: inset(0 100% 0 0);
-  transform: translateX(-20px);
+  transform: translateY(-100%);
   opacity: 0;
-  margin-top: -52px;
   pointer-events: none;
 }
 .studio-app[data-chrome="collapsed"] .studio-chrome-rail {
@@ -777,3 +776,28 @@ html.light .studio-popover { box-shadow: 0 12px 32px rgba(22, 29, 25, 0.12); }
 @media (min-width: 1024px) {
   .studio-app[data-chrome="collapsed"] main.dashboard-workspace { padding-left: var(--studio-gutter); }
 }
+
+.studio-chrome-spacer {
+  height: var(--studio-chrome-top);
+  transition: height 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Desktop app: native Windows min/max/close overlay lives in the header's right edge. */
+html[data-desktop-titlebar] .studio-chrome-header {
+  -webkit-app-region: drag;
+  padding-right: 150px !important;
+}
+html[data-desktop-titlebar] .studio-chrome-header :is(button, a, input, select, textarea, kbd, .studio-popover, [role="button"], [data-no-drag]) {
+  -webkit-app-region: no-drag;
+}
+html[data-desktop-titlebar] .studio-app[data-chrome="collapsed"]::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 56px;
+  right: 150px;
+  height: 14px;
+  z-index: 65;
+  -webkit-app-region: drag;
+}
+html[data-desktop-titlebar] .studio-logo-trigger { -webkit-app-region: no-drag; }

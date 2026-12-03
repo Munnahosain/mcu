@@ -346,7 +346,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <Image src="/MCU-LOGO-0.2V-1.png" alt="MCUSTOCK" width={28} height={28} className="h-7 w-7 shrink-0 rounded-full object-contain" priority />
         </button>
         {/* Topbar (52px) */}
-        <header className="studio-topbar studio-chrome-header sticky top-0 z-[60] flex w-full shrink-0 items-center justify-between gap-4 px-3">
+        <header className="studio-topbar studio-chrome-header fixed left-0 right-0 top-0 z-[60] flex w-full shrink-0 items-center justify-between gap-4 px-3">
           <div className="flex min-w-0 items-center gap-3">
             <span className="block h-7 w-9 shrink-0" aria-hidden="true" />
             <span className="studio-divider-v" aria-hidden="true" />
@@ -402,6 +402,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </div>
           </div>
         </header>
+
+        <div className="studio-chrome-spacer shrink-0" aria-hidden="true" />
 
         {/* Left rail (desktop, 68px) */}
         <aside className="studio-rail studio-chrome-rail fixed bottom-0 left-0 top-[var(--studio-chrome-top)] z-[55] hidden flex-col items-center justify-between py-2.5 lg:flex" aria-label="Workspace tools">
