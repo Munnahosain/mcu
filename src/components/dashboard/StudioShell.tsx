@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import StudioWorkspace, { type ExportOption } from "@/components/studio/StudioWorkspace";
 import { InspectorSection } from "@/components/studio/StudioSlots";
+import { UploadCloud } from "@/components/ui/icon-compat";
 
 export type { ExportOption };
 
@@ -53,9 +54,10 @@ export function downloadHref(href: string, filename: string) {
 
 export function EmptyLogoPrompt({ onUploadClick, note }: { onUploadClick: () => void; note?: string }) {
   return (
-    <button onClick={onUploadClick} className="w-full max-w-sm rounded-[12px] border border-dashed border-[var(--s-outline-variant)] bg-[var(--s-surface-low)] px-8 py-10 transition-colors hover:bg-[var(--s-surface-container)]">
+    <button onClick={onUploadClick} className="studio-empty-preview flex min-h-[min(62vh,560px)] w-full flex-col items-center justify-center px-8 py-10 text-center transition-colors">
+      <UploadCloud className="mb-3 h-9 w-9 text-primary" />
       <span className="block text-[13px] font-semibold text-[var(--s-on-surface)]">Upload a logo</span>
-      <span className="mt-1 block text-[12px] text-[var(--s-on-surface-variant)]">{note ?? "SVG, PNG, JPG or WebP"}</span>
+      <span className="mt-1 block text-[12px] text-[var(--s-on-surface-variant)]">{note ?? "SVG · PNG · JPG · WebP"}</span>
     </button>
   );
 }

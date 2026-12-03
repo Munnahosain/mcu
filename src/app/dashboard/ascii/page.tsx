@@ -640,6 +640,7 @@ export default function RetroRasterStudioPage() {
       </AnimatePresence>
       </div>
       <StudioWorkspace
+        canvasClassName={!image ? "studio-empty-canvas" : ""}
         badge={<span className="studio-chip">{sourceImage?.name ?? "No image"}</span>}
         centerActions={
           <div className="studio-hud-toggle flex items-center gap-1">
@@ -1832,18 +1833,12 @@ export default function RetroRasterStudioPage() {
           </div>
         }
         canvas={
-          <div className="flex min-h-[calc(100dvh-170px)] w-full items-center justify-center max-lg:min-h-[320px]">
+          <div className={`flex min-h-[calc(100dvh-170px)] w-full items-center justify-center max-lg:min-h-[320px] ${!image ? "studio-empty-preview cursor-pointer" : ""}`} onClick={!image ? () => fileInputRef.current?.click() : undefined} onDragOver={!image ? (event) => event.preventDefault() : undefined} onDrop={!image ? handleImageDrop : undefined}>
             {!image ? (
-              <div className="flex flex-col items-center gap-4 text-center max-w-sm">
-                <div className="w-20 h-20 rounded-3xl bg-[#16c784]/10 border border-dashed border-[#16c784]/30 flex items-center justify-center text-[#16c784]">
-                  <ImageIcon size={36} />
-                </div>
-                <div>
-                  <h3 className="text-[var(--s-on-surface)] font-bold text-base mb-1">No Image Loaded</h3>
-                  <p className="text-xs text-[var(--s-on-surface-variant)] mb-4">
-                    Import an image from the sidebar to start creating.
-                  </p>
-                </div>
+              <div className="flex flex-col items-center gap-2 text-center">
+                <ImageIcon className="mb-1 h-9 w-9 text-primary" />
+                <h3 className="text-[var(--s-on-surface)] font-semibold text-sm">Upload or drop an image</h3>
+                <p className="text-xs text-[var(--s-on-surface-variant)]">PNG · JPG · WebP</p>
               </div>
             ) : (
               <div

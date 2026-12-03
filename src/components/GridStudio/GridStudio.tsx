@@ -615,6 +615,7 @@ export default function GridStudio() {
   return (
     <>
       <StudioWorkspace
+        canvasClassName={mode === "analyze" && !referenceImg ? "studio-empty-canvas" : mode === "generate" ? "select-none cursor-crosshair" : ""}
         badge={<span className="studio-chip">{width} × {height} · {(width / height).toFixed(2)}:1</span>}
         centerActions={
           <>
@@ -630,7 +631,6 @@ export default function GridStudio() {
           { label: "Export PNG", onClick: handleExportPng },
         ]}
         canvasRef={canvasContainerRef}
-        canvasClassName={mode === "generate" ? "select-none cursor-crosshair" : ""}
         canvasProps={mode === "generate" ? { onMouseDown: handleCanvasMouseDown, onMouseMove: handleCanvasMouseMove, onMouseUp: handleCanvasMouseUp, onMouseLeave: handleCanvasMouseUp } : undefined}
         hudLeft={
           <>
@@ -1157,7 +1157,7 @@ export default function GridStudio() {
               </div>
             </div>
           ) : (
-<div className="w-full max-w-5xl rounded-[12px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-low)] p-5 space-y-4">
+<div className={`w-full space-y-4 ${referenceImg ? "max-w-5xl rounded-[12px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-low)] p-5" : ""}`}>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -1235,18 +1235,13 @@ export default function GridStudio() {
                 /* Dropzone placeholder */
                 <div
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex min-h-[540px] w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-primary/30 bg-primary/5 p-8 text-center hover:border-primary/60 hover:bg-primary/10 transition-all cursor-pointer"
+                  onDragOver={(event) => event.preventDefault()}
+                  onDrop={(event) => { event.preventDefault(); const file = event.dataTransfer.files[0]; if (file) void handleUploadReference(file); }}
+                  className="studio-empty-preview flex min-h-[min(62vh,560px)] w-full cursor-pointer flex-col items-center justify-center p-8 text-center transition-colors"
                 >
-                  <div className="h-16 w-16 rounded-3xl bg-primary/15 border border-primary/30 flex items-center justify-center text-primary mb-4 shadow-lg shadow-primary/20">
-                    <Upload className="h-8 w-8" />
-                  </div>
-                  <h3 className="text-lg font-bold text-foreground">Upload Reference Artwork or Screenshot</h3>
-                  <p className="mt-1 text-xs text-foreground/60 max-w-sm">
-                    Drag and drop your poster, UI mockup, or artwork here to reveal its underlying mathematical composition.
-                  </p>
-                  <span className="mt-4 px-4 py-2 rounded-xl bg-primary text-background font-bold text-xs shadow-md">
-                    Choose Image (PNG, JPG, WebP)
-                  </span>
+                  <Upload className="mb-3 h-9 w-9 text-primary" />
+                  <h3 className="text-sm font-semibold text-[var(--s-on-surface)]">Upload or drop an image</h3>
+                  <p className="mt-1 text-xs text-[var(--s-on-surface-variant)]">PNG · JPG · WebP · SVG</p>
                 </div>
               )}
             </div>
