@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
   Check,
   Copy,
@@ -372,24 +373,18 @@ export default function ReferenceTemplateGenerator({ provider, model, apiKey, ha
   };
 
   return (
-    <section className="min-w-0 space-y-5 rounded-2xl border border-primary/15 bg-background/60 p-4 sm:p-6" aria-labelledby="reference-template-title">
-      <header className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+    <section className="min-w-0 space-y-4 rounded-xl border border-[var(--s-outline-variant)] bg-[var(--s-surface-low)] p-3 sm:p-4" aria-labelledby="reference-template-title">
+      <header className="flex items-center justify-between gap-3">
         <div>
-          <div className="mb-1 flex items-center gap-2 text-primary">
-            <Sparkles className="h-5 w-5" />
-            <h2 id="reference-template-title" className="text-lg font-bold">Advanced Reference Template</h2>
+          <div className="flex items-center gap-2 text-primary">
+            <Sparkles className="h-4 w-4" />
+            <h2 id="reference-template-title" className="text-sm font-semibold">Advanced Reference Template</h2>
           </div>
-          <p className="max-w-3xl text-xs leading-relaxed text-[var(--text-secondary)]">
-            Analyze one reference, choose what stays or changes, then build reusable template, final, and negative prompts.
-          </p>
         </div>
-        <span className="w-fit rounded-full border border-primary/15 bg-primary/5 px-3 py-1 text-[10px] font-bold text-primary">
-          {provider} · {model}
-        </span>
       </header>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(240px,0.8fr)_minmax(0,1.2fr)]">
-        <div className="space-y-4">
+      <div className="grid gap-3 xl:grid-cols-[minmax(240px,0.8fr)_minmax(0,1.2fr)]">
+        <div className="space-y-3">
           <div
             className="rounded-2xl border border-dashed border-primary/30 bg-primary/[0.03] p-4"
             onDragOver={(event) => event.preventDefault()}
@@ -454,33 +449,30 @@ export default function ReferenceTemplateGenerator({ provider, model, apiKey, ha
           >
             {loading ? <><Loader2 className="h-4 w-4 animate-spin" />Analyzing reference…</> : <><Sparkles className="h-4 w-4" />{analysis ? 'Re-analyze reference' : 'Analyze reference'}</>}
           </button>
-          {!apiKey && !hasStoredKey && <p className="text-[11px] text-amber-600">Add a {provider} API key in the settings panel to analyze an image.</p>}
-          {analysis && <p className="text-[10px] text-[var(--text-secondary)]">Analysis uses 1 prompt-generation credit; composing and editing prompts is free.</p>}
-
+          {!apiKey && !hasStoredKey && <Link href="/dashboard/settings" className="text-[11px] font-medium text-amber-600 hover:underline">Add an API key in Settings</Link>}
           <fieldset className="space-y-2 rounded-xl border border-primary/10 bg-primary/[0.03] p-3">
             <legend className="px-1 text-[10px] font-bold uppercase tracking-wider text-primary/65">What should the prompt do?</legend>
             <div className="grid gap-2">
               {([
-                ['recreate', 'Faithful recreation', 'Match the uploaded image as closely as possible.'],
-                ['style', 'Match the style', 'Make new content with the same visual style.'],
-                ['template', 'Reusable template', 'Keep the layout and make selected elements replaceable.'],
-              ] as const).map(([value, label, description]) => (
+                ['recreate', 'Faithful recreation'],
+                ['style', 'Match the style'],
+                ['template', 'Reusable template'],
+              ] as const).map(([value, label]) => (
                 <label key={value} className={`flex cursor-pointer items-start gap-2 rounded-lg border p-2 ${goal === value ? 'border-primary/35 bg-primary/10' : 'border-primary/10'}`}>
                   <input type="radio" name="reference-prompt-goal" value={value} checked={goal === value} onChange={() => { setGoal(value); clearGenerated(); }} className="mt-0.5 accent-primary" />
-                  <span><span className="block text-[11px] font-bold text-foreground">{label}</span><span className="mt-0.5 block text-[10px] text-[var(--text-secondary)]">{description}</span></span>
+                  <span className="text-[11px] font-semibold text-foreground">{label}</span>
                 </label>
               ))}
             </div>
           </fieldset>
 
           <div className="space-y-2 rounded-xl border border-primary/10 bg-primary/[0.03] p-3">
-            <label htmlFor="reference-influence" className="block text-[10px] font-bold uppercase tracking-wider text-primary/65">How strictly to follow the image</label>
+            <label htmlFor="reference-influence" className="block text-[10px] font-semibold text-[var(--s-on-surface-variant)]">Reference fidelity</label>
             <select id="reference-influence" value={influence} onChange={(event) => { setInfluence(event.target.value as typeof influence); clearGenerated(); }} className="w-full rounded-lg border border-primary/15 bg-background px-3 py-2 text-xs text-foreground">
               <option value="strict">Strong — preserve framing and composition</option>
               <option value="balanced">Balanced — composition plus changes</option>
               <option value="loose">Loose — inspiration only</option>
             </select>
-            <p className="text-[10px] leading-relaxed text-[var(--text-secondary)]">For the closest match, also attach this reference image in your image-generation tool. Text prompts alone cannot guarantee pixel-identical results.</p>
           </div>
         </div>
 
@@ -573,10 +565,9 @@ export default function ReferenceTemplateGenerator({ provider, model, apiKey, ha
         )}
       </div>
 
-      <label className="block text-[10px] font-bold uppercase tracking-wider text-primary/65">
+      <label className="block text-[10px] font-semibold text-[var(--s-on-surface-variant)]">
         Custom instructions
         <textarea value={instructions} onChange={(event) => { setInstructions(event.target.value); clearGenerated(); }} rows={3} maxLength={2000} placeholder="Add camera, mood, output, or composition requirements…" className="mt-1 w-full resize-y rounded-xl border border-primary/15 bg-background px-3 py-2 text-xs font-normal normal-case tracking-normal text-foreground outline-none focus:border-primary/40" />
-        <span className="mt-1 block text-right font-normal normal-case tracking-normal">{instructions.length}/2000</span>
       </label>
 
       <button type="button" onClick={generatePrompts} disabled={!analysis} className="flex w-full items-center justify-center gap-2 rounded-xl border border-primary/20 bg-primary/10 px-4 py-3 text-sm font-bold text-primary transition-colors hover:bg-primary/15 disabled:cursor-not-allowed disabled:opacity-50">
@@ -615,7 +606,7 @@ export default function ReferenceTemplateGenerator({ provider, model, apiKey, ha
 
       {savedTemplates.length > 0 && (
         <section className="space-y-2 border-t border-primary/10 pt-4">
-          <h3 className="text-xs font-bold text-foreground">Saved templates · this account, this browser</h3>
+          <h3 className="text-xs font-bold text-foreground">Saved templates</h3>
           <div className="grid gap-2 sm:grid-cols-2">
             {savedTemplates.map((item) => (
               <div key={item.id} className="flex min-w-0 items-center gap-2 rounded-xl border border-primary/10 bg-background/70 p-2">

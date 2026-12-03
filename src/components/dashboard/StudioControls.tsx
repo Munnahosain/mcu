@@ -73,7 +73,7 @@ export function SidebarSwitch({ label, checked, onChange, disabled }: {
     >
       <span className="text-[12px] font-medium tracking-[0.3px] text-[var(--s-on-surface-variant)]">{label}</span>
       <span data-state={checked ? "on" : "off"} className="studio-switch-track relative h-5 w-9 rounded-full transition-colors" style={{ backgroundColor: checked ? "var(--primary)" : "var(--s-surface-highest)" }}>
-        <span className="studio-switch-thumb absolute top-0.5 h-4 w-4 rounded-full bg-background transition-transform" style={{ transform: checked ? "translateX(18px)" : "translateX(2px)" }} />
+        <span className="studio-switch-thumb absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-background transition-transform" style={{ transform: checked ? "translateX(16px)" : "translateX(0)" }} />
       </span>
     </button>
   );

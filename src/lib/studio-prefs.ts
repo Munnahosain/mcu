@@ -29,7 +29,6 @@ const K = {
   iconSet: "mcustock_icon_set",
   startup: "mcustock_startup_workspace",
   autosave: "mcustock_autosave_presets",
-  grid: "mcustock_canvas_grid",
   themeMode: "mcustock_theme_mode",
   themeModeTheme: "mcustock_theme_mode_theme",
 };
@@ -51,15 +50,6 @@ export function setIconSet(value: IconSet) {
 }
 export function applyIconSet(value: IconSet) {
   if (typeof document !== "undefined") document.documentElement.dataset.iconSet = value;
-}
-
-export function getCanvasGrid(): boolean { return read(K.grid) !== "off"; }
-export function setCanvasGrid(on: boolean) {
-  write(K.grid, on ? "on" : "off");
-  applyCanvasGrid(on);
-}
-export function applyCanvasGrid(on: boolean) {
-  if (typeof document !== "undefined") document.documentElement.dataset.canvasGrid = on ? "on" : "off";
 }
 
 export function isAutosaveEnabled(): boolean { return read(K.autosave) !== "off"; }

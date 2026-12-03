@@ -192,47 +192,37 @@ const resolutionSize: Record<Resolution, number> = {
 
 export const VIDEO_RESOLUTION_PROFILES: Record<
   VideoResolution,
-  { label: string; width: number; height: number; defaultBitrate: number; description: string; tag: string }
+  { label: string; width: number; height: number; defaultBitrate: number }
 > = {
   "4K": {
     label: "4K UHD (16:9)",
     width: 3840,
     height: 2160,
     defaultBitrate: 55_000_000,
-    description: "3840×2160 · Premium Stock Standard (Adobe Stock & Shutterstock Top Tier)",
-    tag: "Highest Revenue",
   },
   "1080p": {
     label: "1080p Full HD",
     width: 1920,
     height: 1080,
     defaultBitrate: 28_000_000,
-    description: "1920×1080 · Universal Stock Standard (100% Accepted on All Marketplaces)",
-    tag: "Recommended",
   },
   "1:1": {
     label: "Square (1:1)",
     width: 1080,
     height: 1080,
     defaultBitrate: 22_000_000,
-    description: "1080×1080 · Social Media, App Store UI & Bento Video Stock",
-    tag: "Square 1:1",
   },
   "9:16": {
     label: "Vertical (9:16)",
     width: 1080,
     height: 1920,
     defaultBitrate: 28_000_000,
-    description: "1080×1920 · TikTok, Instagram Reels & YouTube Shorts Video Stock",
-    tag: "Reels / Shorts",
   },
   "720p": {
     label: "720p HD Draft",
     width: 1280,
     height: 720,
     defaultBitrate: 12_000_000,
-    description: "1280×720 · Fast Draft Preview for Quick Prototyping",
-    tag: "Draft Preview",
   },
 };
 
@@ -2471,9 +2461,6 @@ export default function IconStudio() {
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--text-secondary)]">Video Resolution</span>
-                  <span className="text-[10px] font-bold text-primary">
-                    {VIDEO_RESOLUTION_PROFILES[controls.videoResolution]?.tag || "Standard"}
-                  </span>
                 </div>
                 <SegmentedToggle<VideoResolution>
                   options={[
@@ -2517,15 +2504,6 @@ export default function IconStudio() {
                 onChange={(v) => updateControl("videoDuration", v)}
               />
 
-              <div className="rounded-xl border border-primary/25 bg-primary/10 p-3 text-[11px] text-[var(--text-secondary)] space-y-1.5">
-                <div className="flex items-center gap-1.5 font-bold text-primary text-xs">
-                  <Check className="h-3.5 w-3.5 shrink-0" />
-                  <span>Microstock Ready: {VIDEO_RESOLUTION_PROFILES[controls.videoResolution]?.width}×{VIDEO_RESOLUTION_PROFILES[controls.videoResolution]?.height} @ {controls.videoFps} FPS</span>
-                </div>
-                <p title={`${VIDEO_RESOLUTION_PROFILES[controls.videoResolution]?.description}. Encoded in H.264/MP4 (yuv420p) with seamless CFR timing for Adobe Stock, Shutterstock, Pond5 & Freepik.`} className="sr-only">
-                  {VIDEO_RESOLUTION_PROFILES[controls.videoResolution]?.description}. Encoded in H.264/MP4 (yuv420p) with seamless CFR timing for Adobe Stock, Shutterstock, Pond5 & Freepik.
-                </p>
-              </div>
             </div>
 
             {/* Speed Multiplier */}
@@ -2845,10 +2823,10 @@ export default function IconStudio() {
         <div className="flex h-[calc(100dvh-170px)] min-h-[420px] w-full min-w-0 flex-col max-lg:h-[62vh]">
           {/* 3D WebGL Viewport Container */}
           <div
-            className="relative flex-1 w-full overflow-hidden rounded-[24px] border border-dashed border-primary/20 flex items-center justify-center transition-colors duration-300"
+            className="relative flex-1 w-full overflow-hidden rounded-2xl border border-white/10 flex items-center justify-center transition-colors duration-200"
             style={{
-              backgroundColor: controls.alpha ? "#111317" : controls.bgColor,
-              backgroundImage: controls.alpha
+              backgroundColor: selectedAsset ? (controls.alpha ? "#111317" : controls.bgColor) : "#241d17",
+              backgroundImage: selectedAsset && controls.alpha
                 ? "linear-gradient(45deg, rgba(255,255,255,0.05) 25%, transparent 25%), linear-gradient(-45deg, rgba(255,255,255,0.05) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(255,255,255,0.05) 75%), linear-gradient(-45deg, transparent 75%, rgba(255,255,255,0.05) 75%)"
                 : "none",
               backgroundPosition: "0 0, 0 12px, 12px -12px, -12px 0px",
@@ -2859,11 +2837,8 @@ export default function IconStudio() {
               <IconPreview ref={previewRef} asset={selectedAsset} controls={controls} onError={setError} />
             ) : (
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6">
-                <ImageIcon className="mb-4 h-16 w-16 text-[var(--text-muted)]" />
-                <h3 className="text-lg font-extrabold text-white">Upload an SVG to begin</h3>
-                <p className="mt-1 max-w-sm text-xs text-white/60">
-                  Your photorealistic 3D render with position controls & kinetic animations will appear here.
-                </p>
+                <ImageIcon className="mb-3 h-12 w-12 text-white/65" />
+                <h3 className="text-base font-semibold text-white">Upload an SVG to preview</h3>
               </div>
             )}
           </div>
