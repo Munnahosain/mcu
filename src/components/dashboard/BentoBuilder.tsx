@@ -122,6 +122,21 @@ interface BentoSettings {
   gridStyle: string;
 }
 
+const DEFAULT_SETTINGS: BentoSettings = {
+  canvasWidth: 400,
+  canvasHeight: 300,
+  cols: 4,
+  rows: 3,
+  gap: 8,
+  margins: 20,
+  radius: 8,
+  complexity: 46,
+  hBias: 46,
+  maxColSpan: 4,
+  maxRowSpan: 4,
+  gridStyle: "Bento"
+};
+
 export default function BentoBuilder({ active = true }: { active?: boolean }) {
   const [widgets, setWidgets] = useState<WidgetInstance[]>([]);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -132,20 +147,7 @@ export default function BentoBuilder({ active = true }: { active?: boolean }) {
   const [mergeSourceId, setMergeSourceId] = useState<string | null>(null);
   const [mergeTargetCell, setMergeTargetCell] = useState<{x: number, y: number} | null>(null);
 
-  const [settings, setSettings] = useState<BentoSettings>({
-    canvasWidth: 400,
-    canvasHeight: 300,
-    cols: 4,
-    rows: 3,
-    gap: 8,
-    margins: 20,
-    radius: 8,
-    complexity: 46,
-    hBias: 46,
-    maxColSpan: 4,
-    maxRowSpan: 4,
-    gridStyle: "Bento"
-  });
+  const [settings, setSettings] = useState<BentoSettings>(DEFAULT_SETTINGS);
 
   const [logo, setLogo] = useState<BrandLogo | null>(null);
   const [brandName, setBrandName] = useState("Brand");
@@ -791,6 +793,7 @@ ${rectangles}
       centerActions={
         <>
           <button type="button" className="studio-hbtn" data-active="true" onClick={() => generateRandomGrid()}>Randomize Grid</button>
+          <button type="button" className="studio-hbtn" onClick={() => { setSettings(DEFAULT_SETTINGS); setWidgets(APPLE_PRESET.map(w => ({ ...w }))); setSelectedId(null); }}>Reset</button>
           {logo ? <button type="button" className="studio-hbtn" onClick={() => setWidgets(prev => withAutoContent(prev))}>Auto Fill Cells</button> : null}
         </>
       }
@@ -802,6 +805,7 @@ ${rectangles}
           <span className="studio-hud-label">Artboard</span>
           <span className="studio-chip tabular-nums text-[var(--s-on-surface)]">{settings.cols} × {settings.rows} · {widgets.length} Cells</span>
           <span className="studio-mono text-[12px] tabular-nums text-[var(--primary)]">{Math.round(zoom * 100)}%</span>
+          {selectedWidget ? <span className="studio-chip tabular-nums text-[var(--s-on-surface)]">Selected · {selectedWidget.w}×{selectedWidget.h}</span> : null}
         </>
       }
       hudRight={<span className="studio-hud-label hidden md:inline">Drag across cells to merge</span>}
