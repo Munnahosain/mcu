@@ -93,6 +93,7 @@ const FLUSH_ROUTES = new Set(["/dashboard/grid-generator", "/dashboard/trading",
 function getRouteTitle(pathname: string | null): string {
   if (!pathname) return "Workspace";
   if (pathname === "/dashboard") return "Overview";
+  if (pathname === "/dashboard/splitter") return "Icon Splitter";
   const match = [...commandLinks]
     .filter((link) => link.href !== "/dashboard")
     .sort((a, b) => b.href.length - a.href.length)

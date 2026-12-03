@@ -234,7 +234,7 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
               type="button"
               onClick={onOpenInStudio}
               disabled={selectedCount === 0}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-red-600 hover:bg-red-500 disabled:opacity-40 disabled:cursor-not-allowed shadow-xs flex items-center gap-1.5 transition-all cursor-pointer"
+              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-[#06110f] bg-primary hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed shadow-xs flex items-center gap-1.5 transition-all cursor-pointer"
               title="Open selected icons in 3D Studio"
             >
               <Box className="w-3.5 h-3.5" />

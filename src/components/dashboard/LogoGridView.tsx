@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Download, ChevronDown } from "@/components/ui/icon-compat";
-import { motion, AnimatePresence } from "framer-motion";
+import StudioWorkspace from "@/components/studio/StudioWorkspace";
+import { EmptyLogoPrompt } from "./StudioShell";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
 import { consumeFeatureCredit } from "@/lib/feature-credits";
 import {
@@ -58,7 +58,6 @@ export default function LogoGridView({
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const toggle = (name: string) => setCollapsed((p) => ({ ...p, [name]: !p[name] }));
   const [zoom, setZoom] = useState(1);
-  const [showExportMenu, setShowExportMenu] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const workspaceRef = useRef<HTMLDivElement>(null);
 
@@ -82,7 +81,6 @@ export default function LogoGridView({
 
   const exportAs = async (format: "svg" | "png") => {
     if (!svg || !view) return;
-    setShowExportMenu(false);
     setIsExporting(true);
     try {
       await consumeFeatureCredit("bento_generation");
@@ -118,28 +116,24 @@ export default function LogoGridView({
   const fitWidth = view ? Math.min(720, (520 * view.w) / view.h) : 0;
 
   return (
-    <>
-      <div className="bento-actions flex w-full shrink-0 items-center justify-end gap-2 px-4 py-3 sm:px-8 lg:absolute lg:right-0 lg:top-0 lg:z-50 lg:w-[360px] lg:px-6">
-        <div className="relative">
-          <div className="dashboard-liquid-ghost flex items-center gap-0 text-primary rounded-[10px] overflow-hidden shadow-sm shadow-primary/5">
-            <button disabled={!svg} onClick={() => setShowExportMenu(!showExportMenu)} className="px-3 sm:px-3.5 py-1.5 text-[11px] font-bold flex items-center gap-1.5 hover:bg-primary/5 transition-colors disabled:opacity-40"><Download className="w-3.5 h-3.5" /> {isExporting ? "Exporting..." : "Export"}</button>
-            <div className="w-[1px] h-6 bg-primary/20 my-auto" />
-            <button disabled={!svg} onClick={() => setShowExportMenu(!showExportMenu)} className="px-2 py-1.5 hover:bg-primary/5 transition-colors disabled:opacity-40"><ChevronDown className="w-3.5 h-3.5" /></button>
-          </div>
-          <AnimatePresence>
-            {showExportMenu && (
-              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }} className="absolute top-full mt-2 right-0 z-[100] w-48 bg-background p-2" style={{ backgroundColor: "var(--background)", backgroundImage: "none" }}>
-                {(["png", "svg"] as const).map((fmt) => (
-                  <button key={fmt} onClick={() => exportAs(fmt)} className="bento-export-option w-full text-left px-4 py-3 text-[11px] font-black uppercase tracking-widest text-primary/80 hover:bg-primary/5 rounded-xl transition-all">Download as {fmt.toUpperCase()}</button>
-                ))}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      </div>
-
-      <div className="bento-workspace-row flex flex-1 min-h-0 lg:flex-row flex-col overflow-hidden overscroll-none">
-        <div ref={workspaceRef} className="relative flex min-h-[360px] min-w-0 flex-1 items-center justify-center overflow-auto overscroll-none bg-background p-6 lg:flex-[0_0_calc(100%_-_360px)]">
+    <StudioWorkspace
+      badge={<span className="studio-chip">logo-construction</span>}
+      exportOptions={(["png", "svg"] as const).map((fmt) => ({ label: `Download as ${fmt.toUpperCase()}`, onClick: () => exportAs(fmt) }))}
+      exportDisabled={!svg}
+      isExporting={isExporting}
+      canvasRef={workspaceRef}
+      hudLeft={
+        <>
+          <span className="studio-hud-label">Construction</span>
+          <span className="studio-chip tabular-nums text-[var(--s-on-surface)]">
+            {construction ? `${construction.anchors.length} anchors · ${construction.circles.length} circles · ${construction.vLines.length + construction.hLines.length} gridlines` : "Construction grid"}
+          </span>
+          <span className="studio-mono text-[12px] tabular-nums text-[var(--primary)]">{Math.round(zoom * 100)}%</span>
+        </>
+      }
+      inspectorChip="Logo Grid"
+      canvas={
+        <div className="flex min-h-[360px] w-full items-center justify-center">
           {svg && view ? (
             <div style={{ transform: `scale(${zoom})`, transformOrigin: "center", transition: "transform 0.2s cubic-bezier(0.19, 1, 0.22, 1)" }}>
               <div
@@ -151,35 +145,23 @@ export default function LogoGridView({
           ) : (
             <div className="max-w-sm text-center">
               {status === "tracing" ? (
-                <p className="text-[13px] text-primary/60">Tracing your logo into vectors…</p>
+                <p className="text-[13px] text-[var(--s-on-surface-variant)]">Tracing your logo into vectors…</p>
               ) : status === "error" ? (
                 <p className="text-[13px] text-red-500">{error}</p>
               ) : !hasLogo ? (
-                <button onClick={onUploadClick} className="w-full rounded-[12px] border border-dashed border-primary/30 px-8 py-10 hover:bg-primary/5 transition-colors">
-                  <span className="block text-[14px] font-semibold text-primary">Upload a logo</span>
-                  <span className="mt-1 block text-[12px] text-primary/50">SVG works best. PNG/JPG is traced automatically.</span>
-                </button>
+                <EmptyLogoPrompt onUploadClick={onUploadClick} note="SVG works best. PNG/JPG is traced automatically." />
               ) : null}
             </div>
           )}
         </div>
-
-        <aside className="bento-settings-panel bento-settings-solid dashboard-liquid-panel w-full shrink-0 min-h-0 max-h-[45vh] flex flex-col overflow-hidden rounded-none border-t border-primary/20 bg-background overscroll-none lg:h-full lg:max-h-none lg:w-[360px] lg:border-l lg:border-t-0" style={{ background: "var(--background)", backgroundImage: "none", backdropFilter: "none" }}>
-          <div onWheel={(e) => e.stopPropagation()} className="bento-settings-scroll flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-scroll overscroll-contain custom-scrollbar">
-            <div className="px-6 py-8 space-y-4">
-              <div className="flex items-center justify-between gap-3 pr-24 lg:pr-28">
-                <h2 className="text-[20px] font-bold text-primary">Settings</h2>
-              </div>
-              {modeSwitch}
-              <p className="text-[13px] text-primary/60">
-                {construction
-                  ? `${construction.anchors.length} anchors · ${construction.circles.length} circles · ${construction.vLines.length + construction.hLines.length} gridlines`
-                  : "Construction grid from your logo's geometry"}
-              </p>
-            </div>
-
-            <div className="flex-1 pb-12">
-              {logoSection}
+      }
+      inspector={
+        <>
+          <div className="space-y-3 p-4">
+            <span className="studio-section-title block">Studio Mode</span>
+            {modeSwitch}
+          </div>
+                          {logoSection}
 
               <CollapsibleSection title="Layers" isCollapsed={!!collapsed["Layers"]} onToggle={() => toggle("Layers")}>
                 <div className="space-y-1">
@@ -272,10 +254,8 @@ export default function LogoGridView({
                   <CompactSidebarSlider label="Stroke" value={render.strokeWidth} min={0.5} max={3} step={0.1} onChange={(v) => setRender({ ...render, strokeWidth: v })} />
                 </div>
               </CollapsibleSection>
-            </div>
-          </div>
-        </aside>
-      </div>
-    </>
+        </>
+      }
+    />
   );
 }
