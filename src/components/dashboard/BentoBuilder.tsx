@@ -22,6 +22,7 @@ import {
 import { CollapsibleSection, CompactSidebarSlider } from "./StudioControls";
 import StudioWorkspace, { StudioActiveContext } from "@/components/studio/StudioWorkspace";
 import LogoGridView from "./LogoGridView";
+import { isAutosaveEnabled } from "@/lib/studio-prefs";
 import IconAuditView from "./IconAuditView";
 import LockupView from "./LockupView";
 import { useParsedLogo } from "@/lib/logo-construction/useParsedLogo";
@@ -216,7 +217,7 @@ export default function BentoBuilder({ active = true }: { active?: boolean }) {
 
   useEffect(() => {
     setMounted(true);
-    const saved = localStorage.getItem(STORAGE_KEY);
+    const saved = isAutosaveEnabled() ? localStorage.getItem(STORAGE_KEY) : null;
     if (saved) {
       try {
         const data = JSON.parse(saved);

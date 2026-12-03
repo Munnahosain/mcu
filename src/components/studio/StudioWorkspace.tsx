@@ -20,11 +20,11 @@ export interface ExportOption {
 function ExportMenu({ options, disabled, busy }: { options: ExportOption[]; disabled?: boolean; busy?: boolean }) {
   const [open, setOpen] = useState(false);
   if (options.length === 1) {
-    return <button type="button" className="studio-btn-primary" disabled={disabled} onClick={() => void options[0].onClick()}>{busy ? "Exporting..." : options[0].label}</button>;
+    return <button type="button" data-studio-export className="studio-btn-primary" disabled={disabled} onClick={() => void options[0].onClick()}>{busy ? "Exporting..." : options[0].label}</button>;
   }
   return (
     <div className="relative">
-      <button type="button" className="studio-btn-primary" disabled={disabled} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+      <button type="button" data-studio-export className="studio-btn-primary" disabled={disabled} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
         {busy ? "Exporting..." : "Export"}
       </button>
       {open ? (

@@ -82,10 +82,10 @@ html.light:has(.studio-app):not([data-theme-palette-light]) {
   --hover-bg-strong: rgba(0, 108, 73, 0.13);
 }
 /* Other palettes keep their --primary; only make sure text on the accent stays readable. */
-html.dark:has(.studio-app):is([data-theme-palette-dark="ocean"], [data-theme-palette-dark="violet"], [data-theme-palette-dark="sunset"], [data-theme-palette-dark="rose"]) {
+html.dark:has(.studio-app):is([data-theme-palette-dark="ocean"], [data-theme-palette-dark="violet"], [data-theme-palette-dark="sunset"], [data-theme-palette-dark="rose"], [data-theme-palette-dark="cobalt"], [data-theme-palette-dark="amber"], [data-theme-palette-dark="nordic"], [data-theme-palette-dark="teal"], [data-theme-palette-dark="mono"]) {
   --s-on-accent: #0b1210;
 }
-html.light:has(.studio-app):is([data-theme-palette-light="ocean"], [data-theme-palette-light="violet"], [data-theme-palette-light="sunset"], [data-theme-palette-light="rose"]) {
+html.light:has(.studio-app):is([data-theme-palette-light="ocean"], [data-theme-palette-light="violet"], [data-theme-palette-light="sunset"], [data-theme-palette-light="rose"], [data-theme-palette-light="cobalt"], [data-theme-palette-light="amber"], [data-theme-palette-light="nordic"], [data-theme-palette-light="teal"], [data-theme-palette-light="mono"]) {
   --s-on-accent: #ffffff;
 }
 

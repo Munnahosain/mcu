@@ -4,6 +4,11 @@ export const THEME_PALETTES = [
   { id: "violet", name: "Violet", description: "Soft purple accents", swatch: "#8b5cf6" },
   { id: "sunset", name: "Sunset", description: "Warm amber accents", swatch: "#d97706" },
   { id: "rose", name: "Rose", description: "Bright pink accents", swatch: "#db2777" },
+  { id: "cobalt", name: "Cobalt", description: "Deep blue accents", swatch: "#4f7cff" },
+  { id: "amber", name: "Amber", description: "Golden accents", swatch: "#f5a000" },
+  { id: "nordic", name: "Nordic", description: "Frost blue-grey accents", swatch: "#88c0d0" },
+  { id: "teal", name: "Teal", description: "Blue-green accents", swatch: "#14b8a6" },
+  { id: "mono", name: "Mono", description: "Neutral grey accents", swatch: "#9ca3af" },
 ] as const;
 
 export type ThemePaletteId = (typeof THEME_PALETTES)[number]["id"];

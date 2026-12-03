@@ -34,10 +34,18 @@ export default function RootLayout({
               (function() {
                 try {
                   var theme = localStorage.getItem('mcustock_theme') === 'light' ? 'light' : 'dark';
+                  if (localStorage.getItem('mcustock_theme_mode') === 'system' && localStorage.getItem('mcustock_theme_mode_theme') === localStorage.getItem('mcustock_theme')) {
+                    theme = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+                    localStorage.setItem('mcustock_theme', theme);
+                    localStorage.setItem('mcustock_theme_mode_theme', theme);
+                  }
+                  var iconSet = localStorage.getItem('mcustock_icon_set');
+                  document.documentElement.dataset.iconSet = ['mono', 'solid', 'sharp'].indexOf(iconSet) >= 0 ? iconSet : 'two-tone';
+                  document.documentElement.dataset.canvasGrid = localStorage.getItem('mcustock_canvas_grid') === 'off' ? 'off' : 'on';
                   var palette = localStorage.getItem('mcustock_theme_palette') || 'emerald';
                   var darkPalette = localStorage.getItem('mcustock_theme_palette_dark') || palette;
                   var lightPalette = localStorage.getItem('mcustock_theme_palette_light') || palette;
-                  var allowedPalettes = ['emerald', 'ocean', 'violet', 'sunset', 'rose'];
+                  var allowedPalettes = ['emerald', 'ocean', 'violet', 'sunset', 'rose', 'cobalt', 'amber', 'nordic', 'teal', 'mono'];
                   document.documentElement.dataset.themePalette = allowedPalettes.indexOf(palette) >= 0 ? palette : 'emerald';
                   document.documentElement.dataset.themePaletteDark = allowedPalettes.indexOf(darkPalette) >= 0 ? darkPalette : 'emerald';
                   document.documentElement.dataset.themePaletteLight = allowedPalettes.indexOf(lightPalette) >= 0 ? lightPalette : 'emerald';

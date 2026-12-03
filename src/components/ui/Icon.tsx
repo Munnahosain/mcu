@@ -1,4 +1,4 @@
-import type { SVGProps } from "react";
+import type { CSSProperties, SVGProps } from "react";
 import { ICON_PATHS } from "./icon-paths";
 
 export type IconName = keyof typeof ICON_PATHS;
@@ -60,8 +60,8 @@ export default function Icon({
     .split(/\s+/)
     .filter((token) => token && !/^(?:opacity-|drop-shadow|shadow-|blur-|animate-|stroke-)/.test(token))
     .join(" ");
-  const safeStyle = style ? { ...style } : undefined;
-  if (safeStyle) {
+  const safeStyle = { ...(style ?? {}), "--icon-body": `var(--c-${palette})` } as CSSProperties;
+  {
     delete safeStyle.opacity;
     delete safeStyle.filter;
     delete safeStyle.boxShadow;

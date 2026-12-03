@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { getStartupWorkspace } from "@/lib/studio-prefs";
 import {
   Crown,
   LogOut,
@@ -115,6 +116,34 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const pathname = usePathname();
   const router = useRouter();
   const [chromeHidden, setChromeHidden] = useState(false);
+
+  useEffect(() => {
+    if (pathname !== "/dashboard") return;
+    try {
+      if (sessionStorage.getItem("mcustock_startup_done")) return;
+      sessionStorage.setItem("mcustock_startup_done", "1");
+    } catch { return; }
+    const target = getStartupWorkspace();
+    if (target !== "/dashboard") router.replace(target);
+  }, [pathname, router]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+      if (event.key === "\\") {
+        event.preventDefault();
+        setChromeHidden((prev) => !prev);
+      } else if (event.key.toLowerCase() === "e") {
+        const target = document.querySelector<HTMLButtonElement>("[data-studio-export]:not([disabled])");
+        if (target) {
+          event.preventDefault();
+          target.click();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const [user, setUser] = useState<AuthUser | null>(() => getAuthUser());
   const [canAccessAdmin, setCanAccessAdmin] = useState(() => {
     const u = getAuthUser();

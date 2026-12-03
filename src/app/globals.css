@@ -7736,6 +7736,21 @@ html.light[data-theme-palette="sunset"] { --primary: #b45309; --primary-hover: #
 html[data-theme-palette="rose"] { --brand-mint: #db2777; --brand-mint-bright: #f472b6; }
 html.dark[data-theme-palette="rose"] { --primary: #f472b6; --primary-hover: #f9a8d4; --secondary: #f0b6d1; --hover-bg: rgba(244,114,182,.09); --hover-bg-strong: rgba(244,114,182,.16); }
 html.light[data-theme-palette="rose"] { --primary: #be185d; --primary-hover: #9d174d; --secondary: #725562; --hover-bg: rgba(219,39,119,.08); --hover-bg-strong: rgba(219,39,119,.14); }
+html[data-theme-palette="cobalt"] { --brand-mint: #2547d0; --brand-mint-bright: #4f7cff; }
+html.dark[data-theme-palette="cobalt"] { --primary: #4f7cff; --primary-hover: #7b9dff; --secondary: #8fa9ff; --hover-bg: rgba(79,124,255,.09); --hover-bg-strong: rgba(79,124,255,.16); }
+html.light[data-theme-palette="cobalt"] { --primary: #2547d0; --primary-hover: #1a37a8; --secondary: #4f5b82; --hover-bg: rgba(37,71,208,.08); --hover-bg-strong: rgba(37,71,208,.14); }
+html[data-theme-palette="amber"] { --brand-mint: #a15c00; --brand-mint-bright: #f5a000; }
+html.dark[data-theme-palette="amber"] { --primary: #f5a000; --primary-hover: #ffb82e; --secondary: #ffd070; --hover-bg: rgba(245,160,0,.09); --hover-bg-strong: rgba(245,160,0,.16); }
+html.light[data-theme-palette="amber"] { --primary: #a15c00; --primary-hover: #7d4700; --secondary: #6e5a3a; --hover-bg: rgba(161,92,0,.08); --hover-bg-strong: rgba(161,92,0,.14); }
+html[data-theme-palette="nordic"] { --brand-mint: #3f7488; --brand-mint-bright: #88c0d0; }
+html.dark[data-theme-palette="nordic"] { --primary: #88c0d0; --primary-hover: #a3d0dd; --secondary: #b4d8e2; --hover-bg: rgba(136,192,208,.09); --hover-bg-strong: rgba(136,192,208,.16); }
+html.light[data-theme-palette="nordic"] { --primary: #3f7488; --primary-hover: #2f5a6b; --secondary: #51656d; --hover-bg: rgba(63,116,136,.08); --hover-bg-strong: rgba(63,116,136,.14); }
+html[data-theme-palette="teal"] { --brand-mint: #0f766e; --brand-mint-bright: #2dd4bf; }
+html.dark[data-theme-palette="teal"] { --primary: #2dd4bf; --primary-hover: #5eead4; --secondary: #8ff0e0; --hover-bg: rgba(45,212,191,.09); --hover-bg-strong: rgba(45,212,191,.16); }
+html.light[data-theme-palette="teal"] { --primary: #0f766e; --primary-hover: #0b5a54; --secondary: #476b68; --hover-bg: rgba(15,118,110,.08); --hover-bg-strong: rgba(15,118,110,.14); }
+html[data-theme-palette="mono"] { --brand-mint: #4b5563; --brand-mint-bright: #e5e7eb; }
+html.dark[data-theme-palette="mono"] { --primary: #e5e7eb; --primary-hover: #ffffff; --secondary: #cfd2d8; --hover-bg: rgba(229,231,235,.09); --hover-bg-strong: rgba(229,231,235,.16); }
+html.light[data-theme-palette="mono"] { --primary: #1f2937; --primary-hover: #000000; --secondary: #4b5563; --hover-bg: rgba(31,41,55,.08); --hover-bg-strong: rgba(31,41,55,.14); }
 
 /* Two-tone icon palette. Light theme uses deeper tones so every icon body keeps
    at least 3:1 contrast on the light background; dark theme keeps the bright pairs. */
@@ -7766,13 +7781,32 @@ html.dark[data-theme-palette-dark="ocean"] { --brand-mint:#0ea5e9; --brand-mint-
 html.dark[data-theme-palette-dark="violet"] { --brand-mint:#8b5cf6; --brand-mint-bright:#a78bfa; --primary:#a78bfa; --primary-hover:#c4b5fd; --secondary:#c4b5fd; --hover-bg:rgba(167,139,250,.09); --hover-bg-strong:rgba(167,139,250,.16); }
 html.dark[data-theme-palette-dark="sunset"] { --brand-mint:#d97706; --brand-mint-bright:#fbbf24; --primary:#fbbf24; --primary-hover:#fcd34d; --secondary:#f5d782; --hover-bg:rgba(251,191,36,.09); --hover-bg-strong:rgba(251,191,36,.16); }
 html.dark[data-theme-palette-dark="rose"] { --brand-mint:#db2777; --brand-mint-bright:#f472b6; --primary:#f472b6; --primary-hover:#f9a8d4; --secondary:#f0b6d1; --hover-bg:rgba(244,114,182,.09); --hover-bg-strong:rgba(244,114,182,.16); }
+html.dark[data-theme-palette-dark="cobalt"] { --brand-mint:#2547d0; --brand-mint-bright:#4f7cff; --primary:#4f7cff; --primary-hover:#7b9dff; --secondary:#8fa9ff; --hover-bg:rgba(79,124,255,.09); --hover-bg-strong:rgba(79,124,255,.16); }
+html.dark[data-theme-palette-dark="amber"] { --brand-mint:#a15c00; --brand-mint-bright:#f5a000; --primary:#f5a000; --primary-hover:#ffb82e; --secondary:#ffd070; --hover-bg:rgba(245,160,0,.09); --hover-bg-strong:rgba(245,160,0,.16); }
+html.dark[data-theme-palette-dark="nordic"] { --brand-mint:#3f7488; --brand-mint-bright:#88c0d0; --primary:#88c0d0; --primary-hover:#a3d0dd; --secondary:#b4d8e2; --hover-bg:rgba(136,192,208,.09); --hover-bg-strong:rgba(136,192,208,.16); }
+html.dark[data-theme-palette-dark="teal"] { --brand-mint:#0f766e; --brand-mint-bright:#2dd4bf; --primary:#2dd4bf; --primary-hover:#5eead4; --secondary:#8ff0e0; --hover-bg:rgba(45,212,191,.09); --hover-bg-strong:rgba(45,212,191,.16); }
+html.dark[data-theme-palette-dark="mono"] { --brand-mint:#4b5563; --brand-mint-bright:#e5e7eb; --primary:#e5e7eb; --primary-hover:#ffffff; --secondary:#cfd2d8; --hover-bg:rgba(229,231,235,.09); --hover-bg-strong:rgba(229,231,235,.16); }
 html.light[data-theme-palette-light="emerald"] { --brand-mint:#16c784; --brand-mint-bright:#27e39a; --primary:#16a873; --primary-hover:#0b8f60; --secondary:rgba(7,27,23,.7); --hover-bg:rgba(22,199,132,.08); --hover-bg-strong:rgba(22,199,132,.14); }
 html.light[data-theme-palette-light="ocean"] { --brand-mint:#0ea5e9; --brand-mint-bright:#38bdf8; --primary:#0284c7; --primary-hover:#0369a1; --secondary:#526b78; --hover-bg:rgba(14,165,233,.08); --hover-bg-strong:rgba(14,165,233,.14); }
 html.light[data-theme-palette-light="violet"] { --brand-mint:#8b5cf6; --brand-mint-bright:#a78bfa; --primary:#7c3aed; --primary-hover:#6d28d9; --secondary:#625b72; --hover-bg:rgba(139,92,246,.08); --hover-bg-strong:rgba(139,92,246,.14); }
 html.light[data-theme-palette-light="sunset"] { --brand-mint:#d97706; --brand-mint-bright:#fbbf24; --primary:#b45309; --primary-hover:#92400e; --secondary:#70614d; --hover-bg:rgba(217,119,6,.08); --hover-bg-strong:rgba(217,119,6,.14); }
 html.light[data-theme-palette-light="rose"] { --brand-mint:#db2777; --brand-mint-bright:#f472b6; --primary:#be185d; --primary-hover:#9d174d; --secondary:#725562; --hover-bg:rgba(219,39,119,.08); --hover-bg-strong:rgba(219,39,119,.14); }
+html.light[data-theme-palette-light="cobalt"] { --brand-mint:#2547d0; --brand-mint-bright:#4f7cff; --primary:#2547d0; --primary-hover:#1a37a8; --secondary:#4f5b82; --hover-bg:rgba(37,71,208,.08); --hover-bg-strong:rgba(37,71,208,.14); }
+html.light[data-theme-palette-light="amber"] { --brand-mint:#a15c00; --brand-mint-bright:#f5a000; --primary:#a15c00; --primary-hover:#7d4700; --secondary:#6e5a3a; --hover-bg:rgba(161,92,0,.08); --hover-bg-strong:rgba(161,92,0,.14); }
+html.light[data-theme-palette-light="nordic"] { --brand-mint:#3f7488; --brand-mint-bright:#88c0d0; --primary:#3f7488; --primary-hover:#2f5a6b; --secondary:#51656d; --hover-bg:rgba(63,116,136,.08); --hover-bg-strong:rgba(63,116,136,.14); }
+html.light[data-theme-palette-light="teal"] { --brand-mint:#0f766e; --brand-mint-bright:#2dd4bf; --primary:#0f766e; --primary-hover:#0b5a54; --secondary:#476b68; --hover-bg:rgba(15,118,110,.08); --hover-bg-strong:rgba(15,118,110,.14); }
+html.light[data-theme-palette-light="mono"] { --brand-mint:#4b5563; --brand-mint-bright:#e5e7eb; --primary:#1f2937; --primary-hover:#000000; --secondary:#4b5563; --hover-bg:rgba(31,41,55,.08); --hover-bg-strong:rgba(31,41,55,.14); }
 
 /* Two-tone icons sitting on a solid accent fill (primary buttons) would blend into it,
    so they switch to a single tone that follows the element's text color. */
 .bg-primary > svg[data-icon] [data-tone="body"] { fill: currentColor; }
 .bg-primary > svg[data-icon] [data-tone="detail"] { fill: currentColor; fill-opacity: .22; }
+
+/* Workspace preferences (Settings): icon set and canvas grid guides. */
+html[data-icon-set="mono"] svg[data-icon] path[data-tone] { fill: currentColor; }
+html[data-icon-set="mono"] svg[data-icon] path[data-tone="detail"] { fill-opacity: 0.45; }
+html[data-icon-set="solid"] svg[data-icon] path[data-tone="detail"] { fill: var(--icon-body); }
+html[data-icon-set="sharp"] svg[data-icon] { shape-rendering: crispEdges; }
+html[data-icon-set="sharp"] svg[data-icon] path[data-tone] { fill: currentColor; }
+html[data-icon-set="sharp"] svg[data-icon] path[data-tone="detail"] { display: none; }
+html[data-canvas-grid="off"] .studio-canvas { background-image: none !important; }
