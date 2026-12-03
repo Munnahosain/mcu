@@ -4,17 +4,13 @@ import { startTransition, useState, useRef, useEffect, useCallback } from "react
 import Image from "next/image";
 import {
   UploadCloud,
-  Zap,
   Download,
-  Play,
-  Pause,
   Lock,
   Wrench,
   X,
   Copy,
   RefreshCw,
   ImagePlus,
-  Trash2,
   Layers,
   Type,
   Pencil,
@@ -34,6 +30,7 @@ import { downloadText, downloadJson } from "@/lib/downloadHelper";
 import { monotonicNow } from "@/lib/timing";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import StudioWorkspace from "@/components/studio/StudioWorkspace";
 import ReferenceTemplateGenerator from "@/components/dashboard/ReferenceTemplateGenerator";
 
 type ImageFile = GeneratorImageFile;
@@ -658,74 +655,36 @@ export default function GeneratorPage() {
   }, [images, isGenerating]);
 
   return (
-    <div className="grid grid-cols-1 gap-5 pb-20 xl:grid-cols-[300px_minmax(0,1fr)]">
-      <section className="col-span-full grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Generation overview">
-        <div className="flex items-center justify-between rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-4 shadow-[0_18px_45px_rgba(0,0,0,.08)]">
-          <div>
-            <p className="text-sm text-[var(--text-secondary)]">Total Assets</p>
-            <p className="text-2xl font-bold text-foreground">{images.length}</p>
-          </div>
-          <Layers className="h-5 w-5 text-primary" />
-        </div>
-        <div className="flex items-center justify-between rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-4 shadow-[0_18px_45px_rgba(0,0,0,.08)]">
-          <div>
-            <p className="text-sm text-[var(--text-secondary)]">Pending</p>
-            <p className="text-2xl font-bold text-foreground">{images.filter(image => image.status === 'pending').length}</p>
-          </div>
-          <RefreshCw className="h-5 w-5 text-amber-500" />
-        </div>
-        <div className="flex items-center justify-between rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-4 shadow-[0_18px_45px_rgba(0,0,0,.08)]">
-          <div>
-            <p className="text-sm text-[var(--text-secondary)]">Generated</p>
-            <p className="text-2xl font-bold text-foreground">{images.filter(image => image.status === 'done').length}</p>
-          </div>
-          <Check className="h-5 w-5 text-emerald-500" />
-        </div>
-        <div className="flex flex-col justify-center gap-2 rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-3 shadow-[0_18px_45px_rgba(0,0,0,.08)]">
-          <button
-            onClick={generateAll}
-            disabled={isGenerating || images.length === 0}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2.5 text-sm font-bold text-background transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <Zap className="h-4 w-4" /> {isGenerating ? 'Processing...' : batchMode ? 'Generate batch' : 'Generate Pending'}
+    <>
+    <StudioWorkspace
+      badge={<span className="studio-chip">{images.length} {images.length === 1 ? "asset" : "assets"}</span>}
+      centerActions={
+        <>
+          <button type="button" className="studio-hbtn" data-active="true" onClick={generateAll} disabled={isGenerating || images.length === 0}>
+            {isGenerating ? 'Processing...' : batchMode ? 'Generate batch' : 'Generate Pending'}
           </button>
-          <button
-            onClick={exportCSV}
-            disabled={images.filter(image => image.status === 'done').length === 0}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] px-3 py-2 text-sm font-bold text-foreground transition-colors hover:border-primary/40 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <Download className="h-4 w-4" /> Export CSV
-          </button>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={clearAllImages}
-              disabled={!images.length || isGenerating}
-              className="flex min-w-0 items-center justify-center gap-1.5 rounded-xl border border-red-500/25 bg-red-500/5 px-2 py-2 text-xs font-semibold text-red-600 transition-colors hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-40 dark:text-red-300"
-            >
-              <Trash2 className="h-4 w-4 shrink-0" /> <span className="truncate">Clear Queue</span>
-            </button>
-            <button
-              type="button"
-              onClick={togglePause}
-              disabled={!isGenerating}
-              className="flex min-w-0 items-center justify-center gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/5 px-2 py-2 text-xs font-semibold text-amber-700 transition-colors hover:bg-amber-500/10 disabled:cursor-not-allowed disabled:opacity-40 dark:text-amber-300"
-            >
-              {isPaused ? <Play className="h-4 w-4 shrink-0" /> : <Pause className="h-4 w-4 shrink-0" />}
-              <span className="truncate">{isPaused ? 'Resume' : 'Pause'}</span>
-            </button>
-          </div>
-          {limitNotice && (
-            <p className="text-xs text-amber-700 dark:text-amber-300">{limitNotice}</p>
-          )}
-          {providerNotice && (
-            <p className="text-xs text-primary/70">{providerNotice}</p>
-          )}
+          <button type="button" className="studio-hbtn" onClick={togglePause} disabled={!isGenerating}>{isPaused ? 'Resume' : 'Pause'}</button>
+          <button type="button" className="studio-hbtn" onClick={clearAllImages} disabled={!images.length || isGenerating}>Clear Queue</button>
+        </>
+      }
+      exportOptions={[{ label: "Export CSV", onClick: exportCSV }]}
+      exportDisabled={images.filter(image => image.status === 'done').length === 0}
+      hudLeft={
+        <>
+          <span className="hidden text-[12px] font-semibold text-[var(--s-on-surface-variant)] sm:inline">Asset Queue</span>
+          <span className="studio-chip studio-mono">{images.length} Assets · {images.filter(image => image.status === 'done').length} Ready · {images.filter(image => image.status === 'pending').length} Pending</span>
+        </>
+      }
+      hudRight={
+        <div className="flex items-center gap-1">
+          {(["Metadata", "Prompt"] as const).map((tab) => (
+            <button key={tab} type="button" className="studio-hbtn" data-active={activeTab === tab} onClick={() => setActiveTab(tab)}>{tab}</button>
+          ))}
         </div>
-      </section>
-
-      {/* Settings Side Pane */}
-      <div className="flex w-full flex-col gap-4">
+      }
+      inspectorChip={activeTab}
+      inspector={
+        <div className="studio-legacy flex w-full flex-col gap-4">
         <section className="border border-[var(--card-border)] bg-[var(--card-bg)] rounded-2xl p-4 space-y-3">
           <div><h3 className="font-bold text-[11px] text-foreground uppercase tracking-[0.18em]">Export profiles</h3><p className="text-[10px] text-[var(--text-secondary)] mt-1">Save reusable generator and export settings.</p></div>
           <div className="flex gap-2"><ThemedSelect value={selectedProfile} onChange={applyExportProfile} ariaLabel="Choose export profile" options={[{ value: '', label: 'Choose a profile' }, ...profiles.map(item => ({ value: item.name, label: item.name }))]} /><button type="button" disabled={!selectedProfile} onClick={() => { const next = profiles.filter(item => item.name !== selectedProfile); setProfiles(next); localStorage.setItem(PROFILES_KEY, JSON.stringify(next)); setSelectedProfile(''); }} className="px-3 rounded-lg border border-red-400/30 text-xs text-red-300 disabled:opacity-40">Delete</button></div>
@@ -957,8 +916,12 @@ export default function GeneratorPage() {
           )}
         </div>
 
-      </div>
-
+        </div>
+      }
+      canvas={
+        <div className="flex w-full max-w-[1100px] min-w-0 flex-col gap-4">
+          {limitNotice && <p className="text-xs text-amber-700 dark:text-amber-300">{limitNotice}</p>}
+          {providerNotice && <p className="text-xs text-[var(--primary)]">{providerNotice}</p>}
       {/* Main Uploader workspace */}
       {activeTab === 'Prompt' && promptMode === 'Advanced' ? (
         <ReferenceTemplateGenerator
@@ -1159,7 +1122,9 @@ export default function GeneratorPage() {
 
       </div>
       )}
-
+        </div>
+      }
+    />
       {/* API Key Configure Modal */}
       <AnimatePresence>
         {isApiKeyModalOpen && (
@@ -1309,7 +1274,6 @@ export default function GeneratorPage() {
           </div>
         )}
       </AnimatePresence>
-
-    </div>
+    </>
   );
 }
