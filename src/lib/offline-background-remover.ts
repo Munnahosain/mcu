@@ -23,7 +23,7 @@ export async function inspectOfflineBgModel() {
   try {
     const cache = await caches.open(HF_CACHE_NAME);
     const requests = (await cache.keys()).filter((request) => modelCacheUrl(request.url));
-    const hasWebGpu = Boolean((navigator as Navigator & { gpu?: unknown }).gpu);
+    const hasWebGpu = webGpuAvailable();
     const expectedFile = hasWebGpu ? "/onnx/model_fp16.onnx" : "/onnx/model.onnx";
     const modelFile = requests.some((request) => request.url.includes(expectedFile));
     let bytes = 0;
@@ -37,6 +37,16 @@ export async function inspectOfflineBgModel() {
   }
 }
 
+const FORCE_WASM_KEY = "mcustock_bg_force_wasm";
+function webGpuAvailable() {
+  if (!(navigator as Navigator & { gpu?: unknown }).gpu) return false;
+  try { return localStorage.getItem(FORCE_WASM_KEY) !== "1"; } catch { return true; }
+}
+function isGpuRuntimeError(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  return /OrtRun|webgpu|storage buffers|maxStorageBuffers|shader|GPU/i.test(message);
+}
+
 export async function loadOfflineBgModel(onProgress?: (progress: ModelProgress) => void) {
   if (!supportsOfflineBgModel()) throw new Error("This browser does not support local model storage and image processing.");
   if (!segmenterPromise) {
@@ -45,7 +55,7 @@ export async function loadOfflineBgModel(onProgress?: (progress: ModelProgress) 
       env.useBrowserCache = true;
       env.useFSCache = false;
       env.allowLocalModels = false;
-      const hasWebGpu = Boolean((navigator as Navigator & { gpu?: unknown }).gpu);
+      const hasWebGpu = webGpuAvailable();
       // Transformers.js adds the _fp16 suffix when dtype is fp16; do not pass a pre-suffixed model_file_name.
       const options = hasWebGpu
         ? { revision: OFFLINE_BG_MODEL_REVISION, device: "webgpu" as const, dtype: "fp16" as const, progress_callback: onProgress }
@@ -60,11 +70,22 @@ export async function loadOfflineBgModel(onProgress?: (progress: ModelProgress) 
 }
 
 export async function removeBgOffline(file: File, onProgress?: (progress: ModelProgress) => void): Promise<Blob> {
-  const segmenter = await loadOfflineBgModel(onProgress);
+  let segmenter = await loadOfflineBgModel(onProgress);
   const sourceUrl = URL.createObjectURL(file);
   let bitmap: ImageBitmap | undefined;
   try {
-    const segments = await segmenter(sourceUrl);
+    let segments;
+    try {
+      segments = await segmenter(sourceUrl);
+    } catch (error) {
+      // Some GPUs/drivers cap shader storage buffers below what the model needs.
+      // Remember that and fall back to the CPU (WASM) build instead of failing every image.
+      if (!webGpuAvailable() || !isGpuRuntimeError(error)) throw error;
+      try { localStorage.setItem(FORCE_WASM_KEY, "1"); } catch { /* ignore */ }
+      segmenterPromise = null;
+      segmenter = await loadOfflineBgModel(onProgress);
+      segments = await segmenter(sourceUrl);
+    }
     const mask = segments[0]?.mask;
     if (!mask?.data || !mask.width || !mask.height) throw new Error("The local model could not create a foreground mask for this image.");
     bitmap = await createImageBitmap(file);
