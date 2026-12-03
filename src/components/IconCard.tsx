@@ -172,7 +172,7 @@ export const IconCard: React.FC<IconCardProps> = ({
               className="flex items-center gap-1.5 group/name cursor-pointer flex-1 min-w-0"
               title="Double click to rename"
             >
-              <h4 className="text-xs font-bold text-slate-900 dark:text-white truncate">
+              <h4 className="text-xs font-bold text-foreground truncate">
                 {icon.name}
               </h4>
               <Edit2 className="w-3 h-3 text-slate-400 opacity-0 group-hover/name:opacity-100 transition-opacity shrink-0" />
@@ -208,7 +208,7 @@ export const IconCard: React.FC<IconCardProps> = ({
             <button
               type="button"
               onClick={() => onOpenIn3D(icon)}
-              className="flex-1 py-1 px-1.5 rounded-lg text-[11px] font-bold text-white bg-red-600 hover:bg-red-500 flex items-center justify-center gap-1 transition-colors"
+              className="flex-1 py-1 px-1.5 rounded-lg text-[11px] font-bold text-[#06110f] bg-primary hover:opacity-90 flex items-center justify-center gap-1 transition-colors"
               title="Open this icon in 3D Studio"
             >
               <Box className="w-3 h-3" />
