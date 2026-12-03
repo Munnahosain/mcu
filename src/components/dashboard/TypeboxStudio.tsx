@@ -1,5 +1,6 @@
 "use client";
 
+import { isAutosaveEnabled } from "@/lib/studio-prefs";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import StudioWorkspace from "@/components/studio/StudioWorkspace";
 import {
@@ -216,7 +217,7 @@ export default function TypeboxStudio() {
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(TYPEBOX_SETTINGS_KEY);
+      const saved = isAutosaveEnabled() ? localStorage.getItem(TYPEBOX_SETTINGS_KEY) : null;
       if (saved) {
         const restored = { ...DEFAULT_TYPEBOX_STATE, ...JSON.parse(saved) as Partial<TypeboxState> };
         restored.transform = { ...DEFAULT_TYPEBOX_STATE.transform, ...restored.transform };

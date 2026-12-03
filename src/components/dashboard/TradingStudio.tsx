@@ -1,5 +1,6 @@
 "use client";
 
+import { isAutosaveEnabled } from "@/lib/studio-prefs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
@@ -88,7 +89,7 @@ export default function TradingStudio({ active = true }: { active?: boolean }) {
     try {
       setFavorites(JSON.parse(localStorage.getItem("mcustock-trading-favorites") || "[]"));
       setCustomTemplates(JSON.parse(localStorage.getItem("mcustock-trading-custom") || "[]"));
-      const savedSettings = localStorage.getItem(TRADING_SETTINGS_KEY);
+      const savedSettings = isAutosaveEnabled() ? localStorage.getItem(TRADING_SETTINGS_KEY) : null;
       if (savedSettings) {
         const settings = JSON.parse(savedSettings) as {
           symbol?: MarketSymbol;

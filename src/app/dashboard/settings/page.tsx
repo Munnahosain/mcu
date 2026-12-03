@@ -6,8 +6,16 @@ import Image from "next/image";
 import { AuthUser, ensureAccessToken, getAuthUser } from "@/lib/auth";
 import { InspectorSection, StudioHud, StudioInspector, StudioTopbarBadge, StudioTopbarCenter } from "@/components/studio/StudioSlots";
 import { applyThemePaletteToDocument, isThemePaletteId, THEME_PALETTES, ThemePaletteId } from "@/lib/theme-palettes";
+import ThemedSelect from "@/components/ui/ThemedSelect";
+import {
+  ICON_SETS, STARTUP_OPTIONS, type IconSet, type ThemeMode,
+  getCanvasGrid, getIconSet, getStartupWorkspace, getThemeMode, isAutosaveEnabled, markSystemTheme,
+  setAutosaveEnabled, setCanvasGrid, setIconSet, setStartupWorkspace, syncSystemThemeValue, systemTheme,
+} from "@/lib/studio-prefs";
 import { AI_PROVIDERS, AI_DEFAULT_MODELS, AI_PROVIDER_NAMES } from "@/lib/ai-models";
 import { StoredProviderKey, getActiveProvider, getProviderKeys, getProviderModels, syncProviderKeys, saveActiveProvider, saveProviderKeys, saveProviderModel, saveRemoteProviderKey, deleteRemoteProviderKey } from "@/lib/ai-settings";
+
+const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "0.1.2";
 
 const PROVIDER_KEY_URLS: Record<string, string> = {
   Groq: "https://console.groq.com/keys",
@@ -16,6 +24,14 @@ const PROVIDER_KEY_URLS: Record<string, string> = {
   "Mistral AI": "https://console.mistral.ai/api-keys/",
   OpenRouter: "https://openrouter.ai/settings/keys",
 };
+
+function SettingSwitch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} style={{ position: "relative", display: "block", flexShrink: 0, width: 36, minWidth: 36, height: 20, minHeight: 20, padding: 0, border: 0, borderRadius: 999, background: checked ? "var(--primary)" : "var(--s-surface-highest)", transition: "background-color 150ms" }}>
+      <span aria-hidden="true" style={{ position: "absolute", top: 2, left: checked ? 18 : 2, width: 16, height: 16, borderRadius: 999, background: checked ? "var(--s-on-accent)" : "var(--s-on-surface-variant)", transition: "left 150ms" }} />
+    </button>
+  );
+}
 
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<"general" | "keys" | "shortcuts">("general");
@@ -71,9 +87,29 @@ export default function SettingsPage() {
   });
 
   // Theme Switcher
-  const updateTheme = (newTheme: "dark" | "light") => {
+  const [themeMode, setThemeMode] = useState<ThemeMode>(() => (typeof window === "undefined" ? "dark" : getThemeMode()));
+  const [iconSet, setIconSetState] = useState<IconSet>(() => (typeof window === "undefined" ? "two-tone" : getIconSet()));
+  const [startup, setStartup] = useState(() => (typeof window === "undefined" ? "/dashboard" : getStartupWorkspace()));
+  const [autosave, setAutosave] = useState(() => (typeof window === "undefined" ? true : isAutosaveEnabled()));
+  const [canvasGrid, setCanvasGridState] = useState(() => (typeof window === "undefined" ? true : getCanvasGrid()));
+  const [diag, setDiag] = useState<{ online: boolean; webgpu: boolean } | null>(null);
+
+  useEffect(() => {
+    setDiag({ online: navigator.onLine, webgpu: "gpu" in navigator });
+    const update = () => setDiag((prev) => (prev ? { ...prev, online: navigator.onLine } : prev));
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); };
+  }, []);
+
+
+  const updateTheme = (mode: ThemeMode) => {
+    const newTheme: "dark" | "light" = mode === "system" ? systemTheme() : mode;
+    setThemeMode(mode);
+    if (mode === "system") markSystemTheme(newTheme); else markSystemTheme(null);
     setTheme(newTheme);
     localStorage.setItem("mcustock_theme", newTheme);
+    if (mode === "system") syncSystemThemeValue(newTheme);
     document.documentElement.classList.remove("dark", "light");
     document.documentElement.classList.add(newTheme);
     const savedPalette = localStorage.getItem(`mcustock_theme_palette_${newTheme}`) || localStorage.getItem("mcustock_theme_palette");
@@ -82,6 +118,15 @@ export default function SettingsPage() {
     applyThemePaletteToDocument(nextPalette, newTheme);
     window.dispatchEvent(new Event("mcustock-theme-changed"));
   };
+
+  useEffect(() => {
+    if (themeMode !== "system") return;
+    const media = window.matchMedia("(prefers-color-scheme: light)");
+    const onChange = () => { updateTheme("system"); };
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [themeMode]);
 
   const updateThemePalette = (palette: ThemePaletteId) => {
     setThemePalette(palette);
@@ -197,11 +242,34 @@ export default function SettingsPage() {
               <div className="divide-y divide-[var(--s-outline-variant)]">
                 <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3.5">
                   <span className="studio-label !text-[var(--s-on-surface)]">Theme Mode</span>
-                  <div role="tablist" aria-label="Theme mode" className="grid grid-cols-2 gap-1 rounded-[8px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] p-1">
-                    {(["dark", "light"] as const).map((mode) => (
-                      <button key={mode} type="button" role="tab" aria-selected={theme === mode} onClick={() => updateTheme(mode)} className={`rounded-[6px] px-3 py-1 text-[12px] font-medium tracking-[0.3px] capitalize ${theme === mode ? "bg-[var(--s-surface-high)] text-[var(--s-on-surface)]" : "text-[var(--s-on-surface-variant)] hover:text-[var(--s-on-surface)]"}`} style={{ minHeight: 0, minWidth: 64 }}>{mode}</button>
+                  <div role="tablist" aria-label="Theme mode" className="grid grid-cols-3 gap-1 rounded-[8px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] p-1">
+                    {(["dark", "light", "system"] as const).map((mode) => (
+                      <button key={mode} type="button" role="tab" aria-selected={themeMode === mode} onClick={() => updateTheme(mode)} className={`rounded-[6px] px-3 py-1 text-[12px] font-medium tracking-[0.3px] capitalize ${themeMode === mode ? "bg-[var(--s-surface-high)] text-[var(--s-on-surface)]" : "text-[var(--s-on-surface-variant)] hover:text-[var(--s-on-surface)]"}`} style={{ minHeight: 0, minWidth: 64 }}>{mode}</button>
                     ))}
                   </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3.5">
+                  <span className="studio-label !text-[var(--s-on-surface)]">Workspace Icon Set</span>
+                  <div role="tablist" aria-label="Workspace icon set" className="grid grid-cols-4 gap-1 rounded-[8px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] p-1">
+                    {ICON_SETS.map((item) => (
+                      <button key={item.id} type="button" role="tab" aria-selected={iconSet === item.id} onClick={() => { setIconSetState(item.id); setIconSet(item.id); }} className={`rounded-[6px] px-3 py-1 text-[12px] font-medium tracking-[0.3px] ${iconSet === item.id ? "bg-[var(--s-surface-high)] text-[var(--s-on-surface)]" : "text-[var(--s-on-surface-variant)] hover:text-[var(--s-on-surface)]"}`} style={{ minHeight: 0 }}>{item.label}</button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3.5">
+                  <span className="studio-label !text-[var(--s-on-surface)]">Startup Workspace</span>
+                  <ThemedSelect value={startup} onChange={(value) => { setStartup(value); setStartupWorkspace(value); }} ariaLabel="Startup workspace" className="w-48" portalMenu options={STARTUP_OPTIONS} />
+                </div>
+                <div className="flex items-center justify-between gap-4 px-4 py-3.5">
+                  <div>
+                    <span className="studio-label block !text-[var(--s-on-surface)]">Auto-save Tool Presets</span>
+                    <span className="text-[11px] text-[var(--s-on-surface-variant)]">Bento, Typebox and Trading restore their last settings when opened.</span>
+                  </div>
+                  <SettingSwitch label="Auto-save tool presets" checked={autosave} onChange={(on) => { setAutosave(on); setAutosaveEnabled(on); }} />
+                </div>
+                <div className="flex items-center justify-between gap-4 px-4 py-3.5">
+                  <span className="studio-label !text-[var(--s-on-surface)]">Show Canvas Grid Guides</span>
+                  <SettingSwitch label="Show canvas grid guides" checked={canvasGrid} onChange={(on) => { setCanvasGridState(on); setCanvasGrid(on); }} />
                 </div>
                 <div className="space-y-2.5 px-4 py-3.5">
                   <div className="flex items-center justify-between">
@@ -284,12 +352,34 @@ export default function SettingsPage() {
             </section>
           )}
 
+          {activeTab === "general" && (
+            <section aria-label="Diagnostics" className="studio-panel overflow-hidden">
+              <div className="flex items-center justify-between border-b border-[var(--s-outline-variant)] px-4 py-3">
+                <h2 className="studio-title">Diagnostics</h2>
+                <span className="studio-mono text-[12px] text-[var(--s-on-surface-variant)]">System</span>
+              </div>
+              <div className="divide-y divide-[var(--s-outline-variant)]">
+                <div className="flex items-center justify-between px-4 py-3.5"><span className="studio-label !text-[var(--s-on-surface)]">Cloud Engine</span><span className="studio-mono text-[12px] text-[var(--primary)]">{diag ? (diag.online ? "Online" : "Offline") : "Checking"}</span></div>
+                <div className="flex items-center justify-between px-4 py-3.5"><span className="studio-label !text-[var(--s-on-surface)]">WebGPU</span><span className="studio-mono text-[12px] text-[var(--primary)]">{diag ? (diag.webgpu ? "Supported" : "Not available") : "Checking"}</span></div>
+                <div className="flex items-center justify-between px-4 py-3.5"><span className="studio-label !text-[var(--s-on-surface)]">App Version</span><span className="studio-mono text-[12px] text-[var(--s-on-surface)]">v{APP_VERSION}</span></div>
+              </div>
+            </section>
+          )}
+
           {activeTab === "shortcuts" && (
             <section aria-label="Keyboard shortcuts" className="studio-panel overflow-hidden">
               <div className="border-b border-[var(--s-outline-variant)] px-4 py-3"><h2 className="studio-title">Shortcuts</h2></div>
               <div className="flex items-center justify-between px-4 py-3.5">
                 <span className="studio-label !text-[var(--s-on-surface)]">Command Search</span>
                 <kbd className="studio-kbd">⌘K</kbd>
+              </div>
+              <div className="flex items-center justify-between border-t border-[var(--s-outline-variant)] px-4 py-3.5">
+                <span className="studio-label !text-[var(--s-on-surface)]">Toggle Topbar &amp; Sidebar</span>
+                <kbd className="studio-kbd">⌘\</kbd>
+              </div>
+              <div className="flex items-center justify-between border-t border-[var(--s-outline-variant)] px-4 py-3.5">
+                <span className="studio-label !text-[var(--s-on-surface)]">Export</span>
+                <kbd className="studio-kbd">⌘E</kbd>
               </div>
             </section>
           )}
@@ -308,6 +398,8 @@ export default function SettingsPage() {
         </InspectorSection>
         <InspectorSection title="Shortcuts">
           <div className="studio-row-btn"><span>Command Search</span><kbd className="studio-kbd">⌘K</kbd></div>
+          <div className="studio-row-btn"><span>Toggle Chrome</span><kbd className="studio-kbd">⌘\</kbd></div>
+          <div className="studio-row-btn"><span>Export</span><kbd className="studio-kbd">⌘E</kbd></div>
         </InspectorSection>
       </StudioInspector>
     </div>
