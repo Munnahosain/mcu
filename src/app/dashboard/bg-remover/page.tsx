@@ -20,6 +20,31 @@ interface BgImage {
   resultPreview?: string;
   status: "pending" | "processing" | "done" | "error";
   error?: string;
+  ms?: number;
+  resultWidth?: number;
+  resultHeight?: number;
+}
+
+type CutoutFormat = "png" | "webp" | "jpg";
+const FORMAT_MIME: Record<CutoutFormat, string> = { png: "image/png", webp: "image/webp", jpg: "image/jpeg" };
+
+function formatSize(bytes: number) {
+  return bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+async function convertCutout(blob: Blob, format: CutoutFormat): Promise<Blob> {
+  if (format === "png") return blob;
+  const bitmap = await createImageBitmap(blob);
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Could not convert the cutout.");
+    if (format === "jpg") { ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+    ctx.drawImage(bitmap, 0, 0);
+    return await new Promise<Blob>((resolve, reject) => canvas.toBlob((out) => out ? resolve(out) : reject(new Error("Could not convert the cutout.")), FORMAT_MIME[format], 0.92));
+  } finally { bitmap.close(); }
 }
 
 export default function BackgroundRemoverPage() {
@@ -35,6 +60,8 @@ export default function BackgroundRemoverPage() {
       : [],
   });
   const [isDragging, setIsDragging] = useState(false);
+  const [viewMode, setViewMode] = useState<"grid" | "compare">("grid");
+  const [cutoutFormat, setCutoutFormat] = useState<CutoutFormat>("png");
   const [isProcessing, setIsProcessing] = useState(false);
   const [processingMode, setProcessingMode] = useState<"online" | "offline">("online");
   const [offlineModelReady, setOfflineModelReady] = useState(false);
@@ -88,8 +115,8 @@ export default function BackgroundRemoverPage() {
     setImages((prev) => [...prev, ...newImages]);
   };
 
-  const processImages = async () => {
-    const pendingImages = images.filter((img) => img.status === "pending" || img.status === "error");
+  const processImages = async (onlyId?: string) => {
+    const pendingImages = images.filter((img) => (img.status === "pending" || img.status === "error") && (!onlyId || img.id === onlyId));
     if (!pendingImages.length) return;
 
     setIsProcessing(true);
@@ -100,6 +127,7 @@ export default function BackgroundRemoverPage() {
         prev.map((i) => (i.id === img.id ? { ...i, status: "processing" } : i))
       );
 
+      const startedAt = performance.now();
       try {
         if (processingMode === "offline") {
           setImages((prev) => prev.map((i) => i.id === img.id ? { ...i, generationProgress: "Running local model on this device…" } : i));
@@ -107,7 +135,8 @@ export default function BackgroundRemoverPage() {
             if (typeof progress.progress === "number") setModelDownloadProgress(Math.max(0, Math.min(100, progress.progress)));
           });
           const objectUrl = URL.createObjectURL(blob);
-          setImages((prev) => prev.map((i) => i.id === img.id ? { ...i, status: "done", resultBlob: blob, resultPreview: objectUrl } : i));
+          const dims = await createImageBitmap(blob).then((b) => { const d = { w: b.width, h: b.height }; b.close(); return d; }).catch(() => undefined);
+          setImages((prev) => prev.map((i) => i.id === img.id ? { ...i, status: "done", resultBlob: blob, resultPreview: objectUrl, ms: performance.now() - startedAt, resultWidth: dims?.w, resultHeight: dims?.h } : i));
           continue;
         }
         const formData = new FormData();
@@ -133,11 +162,12 @@ export default function BackgroundRemoverPage() {
         const blob = await res.blob();
         const objectUrl = URL.createObjectURL(blob);
         window.dispatchEvent(new CustomEvent("mcustock:credits-updated"));
+        const dims = await createImageBitmap(blob).then((b) => { const d = { w: b.width, h: b.height }; b.close(); return d; }).catch(() => undefined);
 
         setImages((prev) =>
           prev.map((i) =>
             i.id === img.id
-              ? { ...i, status: "done", resultBlob: blob, resultPreview: objectUrl }
+              ? { ...i, status: "done", resultBlob: blob, resultPreview: objectUrl, ms: performance.now() - startedAt, resultWidth: dims?.w, resultHeight: dims?.h }
               : i
           )
         );
@@ -155,19 +185,28 @@ export default function BackgroundRemoverPage() {
     setIsProcessing(false);
   };
 
-  const downloadImage = (img: BgImage) => {
-    if (!img.resultPreview) return;
+  const downloadImage = async (img: BgImage) => {
+    if (!img.resultBlob && !img.resultPreview) return;
+    let href = img.resultPreview || "";
+    let temporary = "";
+    try {
+      if (cutoutFormat !== "png" && img.resultBlob) {
+        temporary = URL.createObjectURL(await convertCutout(img.resultBlob, cutoutFormat));
+        href = temporary;
+      }
+    } catch { /* fall back to the PNG cutout */ }
     const link = document.createElement("a");
-    link.href = img.resultPreview;
-    link.download = `no-bg-${img.file.name.replace(/\.[^/.]+$/, "")}.png`;
+    link.href = href;
+    link.download = `no-bg-${img.file.name.replace(/\.[^/.]+$/, "")}.${temporary ? cutoutFormat : "png"}`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    if (temporary) window.setTimeout(() => URL.revokeObjectURL(temporary), 4000);
   };
 
-  const downloadAll = () => {
+  const downloadAll = async () => {
     const doneImages = images.filter((i) => i.status === "done" && i.resultPreview);
-    doneImages.forEach(downloadImage);
+    for (const img of doneImages) await downloadImage(img);
   };
 
   const doneCount = images.filter((i) => i.status === "done").length;
@@ -179,11 +218,14 @@ export default function BackgroundRemoverPage() {
       badge={<span className="studio-chip">{images.length} {images.length === 1 ? "image" : "images"}</span>}
       centerActions={
         <>
-          <button type="button" className="studio-hbtn" onClick={processImages} disabled={!canProcess}>
+          <button type="button" className="studio-hbtn" onClick={() => void processImages()} disabled={!canProcess}>
             {isProcessing ? "Processing..." : "Remove BG"}
           </button>
           <button type="button" className="studio-hbtn" onClick={() => setImages([])} disabled={isProcessing || images.length === 0}>
             Clear All
+          </button>
+          <button type="button" className="studio-hbtn" data-active={viewMode === "compare"} aria-pressed={viewMode === "compare"} onClick={() => setViewMode((m) => m === "grid" ? "compare" : "grid")} title="Show original next to the cutout">
+            {viewMode === "compare" ? "Compare" : "Grid"}
           </button>
         </>
       }
@@ -232,6 +274,12 @@ export default function BackgroundRemoverPage() {
           </section>
           <section className="space-y-2">
             <span className="studio-section-title block">Output Settings</span>
+            <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Cutout format">
+              {(["png", "webp", "jpg"] as const).map((fmt) => (
+                <button key={fmt} type="button" role="radio" aria-checked={cutoutFormat === fmt} className="studio-row-btn uppercase" data-active={cutoutFormat === fmt} onClick={() => setCutoutFormat(fmt)}>{fmt}</button>
+              ))}
+            </div>
+            <p className="text-[11px] text-[var(--s-on-surface-variant)]">{cutoutFormat === "jpg" ? "JPG has no transparency; the cutout is placed on white." : "Transparent cutout."}</p>
             <div className="studio-well space-y-1.5 p-3 text-[12px]">
               <div className="flex justify-between"><span className="text-[var(--s-on-surface-variant)]">Session Limit</span><span className="studio-mono">{images.length} / 500</span></div>
               <div className="flex justify-between"><span className="text-[var(--s-on-surface-variant)]">Cutouts Ready</span><span className="studio-mono text-[var(--primary)]">{doneCount} Files</span></div>
@@ -272,13 +320,26 @@ export default function BackgroundRemoverPage() {
                   >
                     <div className="relative aspect-square w-full bg-[repeating-conic-gradient(var(--s-surface-high)_0%_25%,transparent_0%_50%)] [background-size:20px_20px]">
                       <span className="studio-chip studio-mono absolute left-2 top-2 z-10 !text-[10px] uppercase">{img.status === "done" ? "Done" : img.status === "processing" ? "Processing" : img.status === "error" ? "Error" : "Pending"}</span>
-                      <NextImage
-                        src={img.resultPreview || img.preview}
-                        alt={img.file.name}
-                        fill
-                        unoptimized
-                        className={`object-contain p-3 ${img.status === "processing" ? "opacity-50" : ""}`}
-                      />
+                      {viewMode === "compare" && img.resultPreview ? (
+                        <div className="absolute inset-0 grid grid-cols-2">
+                          <div className="relative border-r border-[var(--s-outline-variant)] bg-[var(--s-surface-low)]">
+                            <span className="studio-chip studio-mono absolute bottom-2 left-2 z-10 !text-[10px]">Original</span>
+                            <NextImage src={img.preview} alt={`${img.file.name} original`} fill unoptimized className="object-contain p-2" />
+                          </div>
+                          <div className="relative">
+                            <span className="studio-chip studio-mono absolute bottom-2 right-2 z-10 !text-[10px]">Cutout</span>
+                            <NextImage src={img.resultPreview} alt={`${img.file.name} cutout`} fill unoptimized className="object-contain p-2" />
+                          </div>
+                        </div>
+                      ) : (
+                        <NextImage
+                          src={img.resultPreview || img.preview}
+                          alt={img.file.name}
+                          fill
+                          unoptimized
+                          className={`object-contain p-3 ${img.status === "processing" ? "opacity-50" : ""}`}
+                        />
+                      )}
                       {img.status === "processing" && (
                         <div className="absolute inset-0 z-10 flex items-center justify-center"><RefreshCw className="h-6 w-6 animate-spin text-[var(--primary)]" /></div>
                       )}
@@ -287,11 +348,21 @@ export default function BackgroundRemoverPage() {
                       )}
                     </div>
                     <div className="flex items-center justify-between gap-2 p-3">
-                      <p className="min-w-0 truncate text-[12px] font-medium text-[var(--s-on-surface)]">{img.file.name}</p>
+                      <div className="min-w-0">
+                        <p className="truncate text-[12px] font-medium text-[var(--s-on-surface)]">{img.file.name}</p>
+                        <p className="studio-mono truncate text-[10px] text-[var(--s-on-surface-variant)]">
+                          {img.status === "done"
+                            ? [img.resultWidth && img.resultHeight ? `${img.resultWidth}×${img.resultHeight}` : null, img.resultBlob ? formatSize(img.resultBlob.size) : null, img.ms ? `${(img.ms / 1000).toFixed(1)}s` : null].filter(Boolean).join(" · ")
+                            : formatSize(img.file.size)}
+                        </p>
+                      </div>
                       <div className="flex shrink-0 gap-2">
                         <button type="button" className="studio-hbtn" onClick={() => setImages((prev) => prev.filter((i) => i.id !== img.id))}>Remove</button>
+                        {(img.status === "pending" || img.status === "error") && !isProcessing && !(processingMode === "offline" && !offlineModelReady) && (
+                          <button type="button" className="studio-hbtn" onClick={() => void processImages(img.id)}>Process</button>
+                        )}
                         {img.status === "done" && img.resultPreview && (
-                          <button type="button" className="studio-hbtn" data-active="true" onClick={() => downloadImage(img)}>Save PNG</button>
+                          <button type="button" className="studio-hbtn" data-active="true" onClick={() => void downloadImage(img)}>Save {cutoutFormat.toUpperCase()}</button>
                         )}
                       </div>
                     </div>
