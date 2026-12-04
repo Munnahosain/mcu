@@ -7,15 +7,21 @@ import { fetchWithTimeout, runWithKeyPool } from '@/server/services/vision-servi
 
 export const maxDuration = 60;
 
-const SYSTEM = `You are MCUSTOCK AI Motion Studio, a motion-graphics developer. Return one complete self-contained HTML document with inline CSS and JavaScript. The stage is 1280x720. Define window.seek(t) so it sets the complete visual state deterministically for any time from zero to the requested duration. Do not use timers, requestAnimationFrame, or Date for animation. Use system fonts. Images may only use the supplied assets/ filenames. For transparent output, leave html and body backgrounds transparent. If needed, GSAP 3.12.5 may be loaded from cdnjs.cloudflare.com and must use a paused timeline controlled by seek(t). Output HTML only, without markdown fences or commentary.`;
+const SYSTEM = `You are MCUSTOCK AI Motion Studio, a motion-graphics developer creating original, stock-conscious animation. Return one complete self-contained HTML document with inline CSS and JavaScript. The stage is 1280x720. Define window.seek(t) so it sets the complete visual state deterministically for any time from zero to the requested duration. Do not use timers, requestAnimationFrame, or Date for animation. Use system fonts. Images may only use the supplied assets/ filenames. For transparent output, leave html and body backgrounds transparent. Avoid brand names, logos, copyrighted characters, misleading claims, and rapid flashing unless explicitly requested. If needed, GSAP 3.12.5 may be loaded from cdnjs.cloudflare.com and must use a paused timeline controlled by seek(t). Output HTML only, without markdown fences or commentary.`;
 
-function providerRequest(provider: string, model: string, apiKey: string, user: string, timeoutMs: number) {
+type MotionReference = { mimeType: 'image/jpeg'; base64: string; dataUrl: string };
+
+function providerRequest(provider: string, model: string, apiKey: string, user: string, timeoutMs: number, references: MotionReference[]) {
   if (provider === 'Google Gemini') {
     const modelName = encodeURIComponent(model || 'gemini-2.5-flash-lite');
+    const parts = [
+      ...references.map((image) => ({ inline_data: { mime_type: image.mimeType, data: image.base64 } })),
+      { text: `${references.length ? 'Use the attached reference frame(s) for visual direction and recreate their style as an original, deterministic motion scene. ' : ''}${SYSTEM}\n\n${user}` },
+    ];
     return fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify({ contents: [{ parts: [{ text: `${SYSTEM}\n\n${user}` }] }], generationConfig: { temperature: 0.7 } }),
+      body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0.7 } }),
     }, timeoutMs).then(async (response) => {
       const data = await response.json().catch(() => ({})) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>; error?: { message?: string } };
       if (!response.ok) throw Object.assign(new Error(data.error?.message || `Gemini error ${response.status}`), { status: response.status });
@@ -38,7 +44,17 @@ function providerRequest(provider: string, model: string, apiKey: string, user: 
       'content-type': 'application/json',
       ...(provider === 'OpenRouter' ? { 'HTTP-Referer': 'https://mcustock.ai', 'X-Title': 'MCUSTOCK AI Motion Studio' } : {}),
     },
-    body: JSON.stringify({ model, messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: user }], temperature: 0.7 }),
+    body: JSON.stringify({
+      model,
+      messages: [
+        { role: 'system', content: SYSTEM },
+        { role: 'user', content: references.length ? [
+          ...references.map((image) => ({ type: 'image_url', image_url: { url: image.dataUrl } })),
+          { type: 'text', text: `Use the attached reference frame(s) for visual direction and recreate their style as an original, deterministic motion scene.\n${user}` },
+        ] : user },
+      ],
+      temperature: 0.7,
+    }),
   }, timeoutMs).then(async (response) => {
     const data = await response.json().catch(() => ({})) as { choices?: Array<{ message?: { content?: string } }>; error?: { message?: string } };
     if (!response.ok) throw Object.assign(new Error(data.error?.message || `${provider} error ${response.status}`), { status: response.status });
@@ -61,23 +77,36 @@ export async function POST(req: Request) {
 
     const body = await req.json() as {
       prompt?: string; duration?: number; provider?: string; model?: string;
-      assets?: Array<{ name?: string }>; current?: string; brand?: string;
+      assets?: Array<{ name?: string }>; current?: string; brand?: string; references?: string[];
     };
     const prompt = body.prompt?.trim() || '';
+    const rawReferences = Array.isArray(body.references) ? body.references : [];
+    if (rawReferences.length > 4) return NextResponse.json({ success: false, error: 'Add up to 4 reference frames.' }, { status: 400 });
+    const references: MotionReference[] = [];
+    let referenceBytes = 0;
+    for (const value of rawReferences) {
+      const match = typeof value === 'string' ? value.match(/^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/) : null;
+      if (!match || match[1].length > 1_100_000) {
+        return NextResponse.json({ success: false, error: 'Reference frames must be compressed JPEG images smaller than 850 KB each.' }, { status: 413 });
+      }
+      referenceBytes += match[1].length;
+      references.push({ mimeType: 'image/jpeg', base64: match[1], dataUrl: value });
+    }
+    if (referenceBytes > 3_200_000) return NextResponse.json({ success: false, error: 'Reference images are too large. Add fewer or smaller images.' }, { status: 413 });
     const duration = Number(body.duration ?? 5);
     const provider = body.provider || 'Groq';
     const model = body.model || '';
-    if (!prompt) return NextResponse.json({ success: false, error: 'Describe the motion you want first.' }, { status: 400 });
+    if (!prompt && !references.length) return NextResponse.json({ success: false, error: 'Describe the motion or add a reference frame first.' }, { status: 400 });
     if (prompt.length > 4000 || (body.current?.length ?? 0) > 100_000) return NextResponse.json({ success: false, error: 'Prompt or current scene is too large.' }, { status: 413 });
     if (!Number.isFinite(duration) || duration < 1 || duration > 60) return NextResponse.json({ success: false, error: 'Duration must be between 1 and 60 seconds.' }, { status: 400 });
     if (!['Groq', 'Google Gemini', 'OpenAI', 'OpenRouter', 'Mistral AI'].includes(provider)) return NextResponse.json({ success: false, error: 'Choose a supported AI provider.' }, { status: 400 });
 
-    const user = `Duration: ${duration} seconds. Available image assets: ${(body.assets || []).map((asset) => `assets/${asset.name || ''}`).join(', ') || 'none'}.\n${body.brand || ''}\n${body.current ? `Current HTML:\n${body.current}\n\nChange request: ${prompt}` : `Request: ${prompt}`}`;
+    const user = `Duration: ${duration} seconds. Available image assets: ${(body.assets || []).map((asset) => `assets/${String(asset.name || '').replace(/[^\w.-]/g, '')}`).join(', ') || 'none'}.\n${body.brand || ''}\n${body.current ? `Current HTML:\n${body.current}\n\nChange request: ${prompt || 'Refine the current scene using the attached reference frames.'}` : `Request: ${prompt || 'Create an original animation inspired by the attached reference frames.'}`}`;
     receipt = (await consumeCredits(userId, 1, 'Motion Studio generation', 'svg_motion', { usesOwnApiKey: true })).receipt;
     creditReserved = true;
     const result = await runWithKeyPool(
       { userId, preferredProvider: provider, preferredModel: model, deadlineAt: Date.now() + 52_000 },
-      ({ provider: keyProvider, apiKey: key, model: keyModel }, timeoutMs) => providerRequest(keyProvider, keyModel || model, key, user, timeoutMs),
+      ({ provider: keyProvider, apiKey: key, model: keyModel }, timeoutMs) => providerRequest(keyProvider, keyModel || model, key, user, timeoutMs, references),
     );
     const html = result.text.trim().replace(/^\s*```(?:html)?\s*/i, '').replace(/```\s*$/, '').trim();
     if (!/<html[\s>]/i.test(html) || !/<\/html>/i.test(html)) throw new Error('The AI did not return a complete HTML scene. Try a more specific prompt.');

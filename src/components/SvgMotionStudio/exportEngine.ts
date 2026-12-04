@@ -409,14 +409,16 @@ async function loadFfmpeg(): Promise<FFmpeg> {
   return ffmpegInstance ?? ffmpegLoadPromise;
 }
 
-export async function convertVideoToMp4(
+async function convertVideoToContainer(
   webm: Blob,
   fps: number,
+  container: 'mp4' | 'mov',
   onProgress?: (percent: number) => void
 ): Promise<Blob> {
   const ffmpeg = await loadFfmpeg();
   await ffmpeg.deleteFile('input.webm').catch(() => undefined);
-  await ffmpeg.deleteFile('output.mp4').catch(() => undefined);
+  const outputName = `output.${container}`;
+  await ffmpeg.deleteFile(outputName).catch(() => undefined);
   await ffmpeg.writeFile('input.webm', await fetchFile(webm));
   const reportProgress = ({ progress }: { progress: number }) => {
     onProgress?.(Math.max(0, Math.min(100, Math.round(progress * 100))));
@@ -433,22 +435,31 @@ export async function convertVideoToMp4(
       '-r', String(fps),
       '-crf', '18',
       '-pix_fmt', 'yuv420p',
+      '-tag:v', 'avc1',
       '-c:a', 'aac',
       '-b:a', '192k',
-      '-movflags', '+faststart',
-      'output.mp4',
+      ...(container === 'mp4' ? ['-movflags', '+faststart'] : []),
+      outputName,
     ]);
-    const output = await ffmpeg.readFile('output.mp4');
-    if (typeof output === 'string') throw new Error('FFmpeg returned invalid MP4 data.');
+    const output = await ffmpeg.readFile(outputName);
+    if (typeof output === 'string') throw new Error(`FFmpeg returned invalid ${container.toUpperCase()} data.`);
     const bytes = new Uint8Array(output);
     const buffer = new ArrayBuffer(bytes.byteLength);
     new Uint8Array(buffer).set(bytes);
-    return new Blob([buffer], { type: 'video/mp4' });
+    return new Blob([buffer], { type: container === 'mov' ? 'video/quicktime' : 'video/mp4' });
   } finally {
     ffmpeg.off('progress', reportProgress);
     await ffmpeg.deleteFile('input.webm').catch(() => undefined);
-    await ffmpeg.deleteFile('output.mp4').catch(() => undefined);
+    await ffmpeg.deleteFile(outputName).catch(() => undefined);
   }
+}
+
+export function convertVideoToMp4(webm: Blob, fps: number, onProgress?: (percent: number) => void) {
+  return convertVideoToContainer(webm, fps, 'mp4', onProgress);
+}
+
+export function convertVideoToMov(webm: Blob, fps: number, onProgress?: (percent: number) => void) {
+  return convertVideoToContainer(webm, fps, 'mov', onProgress);
 }
 
 /**
