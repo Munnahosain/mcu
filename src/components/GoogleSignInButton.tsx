@@ -46,6 +46,7 @@ declare global {
       getWindowState?: () => Promise<{ maximized: boolean }>;
       onWindowMaximizedChange?: (callback: (maximized: boolean) => void) => () => void;
       openExternalLogin?: (loginUrl: string) => Promise<{ opened: boolean }>;
+      openDownloadPage?: () => Promise<{ opened: boolean }>;
       writeMetadata?: (
         file: File,
         metadata: { title: string; description: string; keywords: string[]; category: string }

@@ -17,7 +17,7 @@ import { StoredProviderKey, getActiveProvider, getProviderKeys, getProviderModel
 import { CUSTOM_STUDIO_SHORTCUT_TARGETS, DEFAULT_STUDIO_SHORTCUTS, formatStudioShortcut, getCustomStudioShortcuts, getStudioShortcut, resetStudioShortcuts, saveCustomStudioShortcuts, setStudioShortcut, shortcutFromKeyboardEvent, STUDIO_SHORTCUTS, type CustomStudioShortcut, type StudioShortcut, type StudioShortcutId } from "@/lib/studio-shortcuts";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 
-const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "0.1.7";
+const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "0.1.9";
 
 const PROVIDER_KEY_URLS: Record<string, string> = {
   Groq: "https://console.groq.com/keys",
@@ -456,6 +456,19 @@ export default function SettingsPage() {
                 <div className="flex items-center justify-between px-4 py-3.5"><span className="studio-label !text-[var(--s-on-surface)]">Cloud Engine</span><span className="studio-mono text-[12px] text-[var(--primary)]">{diag ? (diag.online ? "Online" : "Offline") : "Checking"}</span></div>
                 <div className="flex items-center justify-between px-4 py-3.5"><span className="studio-label !text-[var(--s-on-surface)]">WebGPU</span><span className="studio-mono text-[12px] text-[var(--primary)]">{diag ? (diag.webgpu ? "Supported" : "Not available") : "Checking"}</span></div>
                 <div className="flex items-center justify-between px-4 py-3.5"><span className="studio-label !text-[var(--s-on-surface)]">App Version</span><span className="studio-mono text-[12px] text-[var(--s-on-surface)]">v{APP_VERSION}</span></div>
+                <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+                  <div>
+                    <div className="studio-label !text-[var(--s-on-surface)]">Latest version</div>
+                    <p className="mt-1 text-[11px] text-[var(--s-on-surface-variant)]">Download the newest installer if you chose Later.</p>
+                  </div>
+                  <button type="button" className="studio-btn-primary !px-3 !py-1.5" onClick={() => {
+                    if (window.mcustockDesktop?.isDesktop && window.mcustockDesktop.openDownloadPage) {
+                      void window.mcustockDesktop.openDownloadPage();
+                    } else {
+                      window.open("/download", "_blank", "noopener,noreferrer");
+                    }
+                  }}>Download latest</button>
+                </div>
               </div>
             </section>
           )}

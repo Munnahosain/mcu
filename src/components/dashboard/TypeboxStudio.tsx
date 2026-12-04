@@ -19,6 +19,7 @@ import {
   Bomb,
   Radio,
   Move,
+  X,
 } from "@/components/ui/icon-compat";
 import Icon from "@/components/ui/Icon";
 import { downloadDataUrl, downloadText } from "@/lib/downloadHelper";
@@ -311,6 +312,12 @@ export default function TypeboxStudio() {
       },
     }));
   }, []);
+
+  const clearSvgSource = () => {
+    setState((prev) => ({ ...prev, svgContent: null, svgFileName: null }));
+    setUploadedAssets((prev) => ({ ...prev, svgContent: null, svgFileName: null }));
+    if (svgInputRef.current) svgInputRef.current.value = "";
+  };
 
   // Real-time canvas render
   useEffect(() => {
@@ -646,6 +653,11 @@ export default function TypeboxStudio() {
 
             {state.sourceMode === "text" ? (
               <div className="space-y-3.5">
+                <div className="flex justify-end">
+                  <button type="button" className="studio-hbtn !px-2 !py-1" onClick={() => updateState("text", "")} disabled={!state.text}>
+                    <X className="h-3.5 w-3.5" />Clear text
+                  </button>
+                </div>
                 <textarea
                   rows={2}
                   value={state.text}
@@ -780,8 +792,9 @@ export default function TypeboxStudio() {
                   <span>Choose SVG file or upload logo</span>
                 </button>
                 {state.svgFileName && (
-                  <div className="text-xs font-mono bg-[var(--input-bg)] p-2.5 rounded-xl border border-[var(--card-border)] text-foreground truncate">
-                    <Icon name="file-text" palette="blue" className="mr-1 inline h-4 w-4" /> {state.svgFileName}
+                  <div className="flex items-center gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] p-2.5 text-xs font-mono text-foreground">
+                    <span className="min-w-0 flex-1 truncate"><Icon name="file-text" palette="blue" className="mr-1 inline h-4 w-4" /> {state.svgFileName}</span>
+                    <button type="button" className="studio-hbtn shrink-0 !px-2 !py-1" onClick={clearSvgSource}><X className="h-3.5 w-3.5" />Clear SVG</button>
                   </div>
                 )}
                 <StudioSlider

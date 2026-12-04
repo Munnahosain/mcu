@@ -1,11 +1,11 @@
 import { Metadata } from 'next';
-import SvgMotionStudio from '@/components/SvgMotionStudio/SvgMotionStudio';
+import MotionStudio from '@/components/MotionStudio/MotionStudio';
 import FeaturePageGate from '@/components/dashboard/FeaturePageGate';
 
 export const metadata: Metadata = {
-  title: 'MCU SVG Motion Studio | Professional SVG Animation & Keyframe Editor',
+  title: 'MCUSTOCK Motion Studio | AI Motion Design & Animation',
   description:
-    'Browser-based SVG animation studio. Upload vector artwork, detect individual layers and elements, rig semantic character parts, and animate with visual timeline and keyframes.',
+    'Create, preview and export branded motion scenes in MCUSTOCK Motion Studio.',
   keywords: [
     'SVG animation',
     'SVG editor',
@@ -22,8 +22,8 @@ export const metadata: Metadata = {
 export default function SvgMotionStudioPage() {
   return (
     <main className="fixed inset-0 overflow-hidden bg-[var(--main-bg)] text-foreground" style={{ padding: 0 }}>
-      <FeaturePageGate feature="SVG Motion Studio" keys={["svg_motion"]}>
-        <SvgMotionStudio />
+      <FeaturePageGate feature="Motion Studio" keys={["svg_motion"]}>
+        <MotionStudio />
       </FeaturePageGate>
     </main>
   );

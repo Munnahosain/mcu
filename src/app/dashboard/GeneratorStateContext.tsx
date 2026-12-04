@@ -19,7 +19,7 @@ export interface GeneratorImageFile {
     keywords: string[];
     category: string;
   };
-  metadataEmbedStatus?: "embedded" | "unavailable" | "failed";
+  metadataEmbedStatus?: "embedding" | "embedded" | "unavailable" | "failed";
   metadataEmbedError?: string;
   metadataEmbedFileName?: string;
   prompt?: string;

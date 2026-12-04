@@ -27,6 +27,34 @@ interface BgImage {
 
 type CutoutFormat = "png" | "webp" | "jpg";
 const FORMAT_MIME: Record<CutoutFormat, string> = { png: "image/png", webp: "image/webp", jpg: "image/jpeg" };
+const MAX_BG_REQUEST_BYTES = 3_600_000;
+
+async function prepareBgImageUpload(file: File): Promise<File> {
+  if (file.size <= MAX_BG_REQUEST_BYTES) return file;
+  let bitmap: ImageBitmap;
+  try { bitmap = await createImageBitmap(file); }
+  catch { throw new Error(`Could not decode ${file.name}. Choose a valid JPG, PNG, or WebP image.`); }
+  try {
+    let scale = Math.min(1, Math.sqrt(40_000_000 / (bitmap.width * bitmap.height)));
+    while (scale > 0.5) {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext("2d", { alpha: true });
+      if (!context) throw new Error("Could not prepare this image for upload.");
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      for (const quality of [0.96, 0.92, 0.88, 0.84, 0.8, 0.76]) {
+        const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error("Could not compress this image.")), "image/webp", quality));
+        if (blob.size <= MAX_BG_REQUEST_BYTES) {
+          const base = file.name.replace(/\.[^.]+$/, "") || "image";
+          return new File([blob], `${base}.webp`, { type: "image/webp", lastModified: file.lastModified });
+        }
+      }
+      scale *= 0.85;
+    }
+    throw new Error("This image is too large to prepare safely. Resize it and try again.");
+  } finally { bitmap.close(); }
+}
 
 function formatSize(bytes: number) {
   return bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -139,8 +167,9 @@ export default function BackgroundRemoverPage() {
           setImages((prev) => prev.map((i) => i.id === img.id ? { ...i, status: "done", resultBlob: blob, resultPreview: objectUrl, ms: performance.now() - startedAt, resultWidth: dims?.w, resultHeight: dims?.h } : i));
           continue;
         }
+        const uploadFile = await prepareBgImageUpload(img.file);
         const formData = new FormData();
-        formData.append("image", img.file);
+        formData.append("image", uploadFile);
 
         const headers: Record<string, string> = {};
         if (token) {

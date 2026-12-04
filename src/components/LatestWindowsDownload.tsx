@@ -5,7 +5,7 @@ import { Download, ExternalLink, LoaderCircle } from "@/components/ui/icon-compa
 
 const RELEASES_PAGE = "https://github.com/Munnahosain/mcu/releases/latest";
 const RELEASE_DOWNLOAD_BASE = "https://github.com/Munnahosain/mcu/releases/download/";
-const CURRENT_RELEASE_TAG = "v0.1.7";
+const CURRENT_RELEASE_TAG = "v0.1.9";
 
 type Release = {
   tag_name: string;
