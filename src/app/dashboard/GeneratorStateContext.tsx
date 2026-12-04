@@ -22,6 +22,12 @@ export interface GeneratorImageFile {
   metadataEmbedStatus?: "embedded" | "unavailable" | "failed";
   metadataEmbedError?: string;
   metadataEmbedFileName?: string;
+  metadataEmbedMessage?: string;
+  /** Desktop app: opaque reference to the file on disk. */
+  desktopFileRef?: string;
+  /** Desktop app: the file on disk was changed, so `file` only carries its current name and type. */
+  fileOnDisk?: boolean;
+  thumbnail?: Blob;
   prompt?: string;
   generationDurationMs?: number;
   generationServerTiming?: Record<string, number>;
@@ -48,7 +54,9 @@ export function GeneratorStateProvider({ children }: { children: React.ReactNode
       if (savedImages.length) {
         const restored = savedImages.map((image) => ({
           ...image,
-          preview: URL.createObjectURL(image.file),
+          preview: image.fileOnDisk
+            ? image.previewDataUrl || (image.thumbnail ? URL.createObjectURL(image.thumbnail) : "")
+            : URL.createObjectURL(image.file),
           status: image.status === "generating" ? "pending" : image.status,
         }));
         previousImages.current = restored;

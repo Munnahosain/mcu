@@ -14,12 +14,15 @@ const DOWNLOAD_PAGE_URL = new URL("/download", APP_URL).toString();
 const WRITABLE_EXTENSIONS = new Set([
   ".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp", ".gif", ".pdf", ".ai", ".eps", ".epsf", ".mp4", ".m4v", ".mov",
 ]);
+const LINKABLE_EXTENSIONS = new Set([...WRITABLE_EXTENSIONS, ".svg", ".webm", ".bmp", ".avif", ".heic"]);
+const MAX_LINKED_FILES = 5000;
 const ALLOWED_ORIGINS = new Set([new URL(APP_URL).origin, "http://localhost:3000", "http://127.0.0.1:3000"]);
 let mainWindow = null;
 let externalLoginState = "";
 let updatePromptOpen = false;
 let updateDownloadInProgress = false;
-const renamedMetadataPaths = new Map();
+let linkedFiles = null;
+let fileQueue = Promise.resolve();
 
 function getAppWebOrigin() {
   return new URL(APP_URL).origin;
@@ -91,8 +94,6 @@ async function renameWithMetadataTitle(filePath, title) {
     }
   }
   await fs.rename(filePath, candidate);
-  renamedMetadataPaths.set(filePath.toLowerCase(), candidate);
-  renamedMetadataPaths.set(candidate.toLowerCase(), candidate);
   return candidate;
 }
 
@@ -167,34 +168,73 @@ function googlePopupOptions() {
   };
 }
 
-ipcMain.handle("mcustock:write-metadata", async (event, requestedPath, metadata) => {
-  if (!ALLOWED_ORIGINS.has(senderOrigin(event))) throw new Error("Metadata writing is only available to the MCUSTOCK app.");
-  if (event.senderFrame !== event.sender.mainFrame) throw new Error("Metadata writing is only available to the main app window.");
+// File operations run one at a time, so two files with the same title can never claim the same name.
+function queueFileTask(task) {
+  const result = fileQueue.then(task);
+  fileQueue = result.catch(() => undefined);
+  return result;
+}
+
+// The web page only ever holds an opaque reference to a file the user added; paths stay in this process.
+function linkedFilesPath() {
+  return path.join(app.getPath("userData"), "linked-files.json");
+}
+
+async function loadLinkedFiles() {
+  if (linkedFiles) return linkedFiles;
+  try {
+    linkedFiles = new Map(Object.entries(JSON.parse(await fs.readFile(linkedFilesPath(), "utf8"))));
+  } catch {
+    linkedFiles = new Map();
+  }
+  return linkedFiles;
+}
+
+async function saveLinkedFiles() {
+  while (linkedFiles.size > MAX_LINKED_FILES) linkedFiles.delete(linkedFiles.keys().next().value);
+  await fs.mkdir(app.getPath("userData"), { recursive: true });
+  await fs.writeFile(linkedFilesPath(), JSON.stringify(Object.fromEntries(linkedFiles)), "utf8");
+}
+
+async function fileEntry(filePath) {
+  const stat = await fs.stat(filePath);
+  return { path: filePath, size: stat.size, mtimeMs: Math.round(stat.mtimeMs) };
+}
+
+async function linkFile(requestedPath) {
   if (typeof requestedPath !== "string" || !path.isAbsolute(requestedPath)) throw new Error("Choose a local file first.");
-  if (!metadata || typeof metadata.title !== "string" || typeof metadata.description !== "string" || !Array.isArray(metadata.keywords)) {
-    throw new Error("The generated metadata is incomplete.");
+  const filePath = path.resolve(requestedPath);
+  if (!LINKABLE_EXTENSIONS.has(path.extname(filePath).toLowerCase())) throw new Error("This file type cannot be linked.");
+  const entry = await fileEntry(filePath);
+  const files = await loadLinkedFiles();
+  for (const [ref, known] of files) {
+    if (known.path !== filePath) continue;
+    if (known.size === entry.size && known.mtimeMs === entry.mtimeMs) return ref;
+    files.delete(ref);
   }
+  const ref = crypto.randomUUID();
+  files.set(ref, entry);
+  await saveLinkedFiles();
+  return ref;
+}
 
-  const requestedResolvedPath = path.resolve(requestedPath);
-  const filePath = renamedMetadataPaths.get(requestedResolvedPath.toLowerCase()) || requestedResolvedPath;
-  const extension = path.extname(filePath).toLowerCase();
-  if (extension === ".svg") {
-    const backupPath = await embedSvg(filePath, metadata);
-    try {
-      const renamedPath = await renameWithMetadataTitle(filePath, metadata.title);
-      return { embedded: true, fileName: path.basename(renamedPath), backupCreated: true };
-    } catch (error) {
-      await fs.copyFile(backupPath, filePath).catch(() => undefined);
-      throw new Error(`Metadata was embedded, but the original file could not be renamed. The original was restored from backup. ${error instanceof Error ? error.message : ""}`);
-    }
+async function resolveLinkedFile(ref) {
+  const known = (await loadLinkedFiles()).get(ref);
+  if (!known) throw new Error("This file is no longer linked. Remove it and add it again.");
+  let current;
+  try {
+    current = await fileEntry(known.path);
+  } catch {
+    throw new Error("The file was moved or deleted. Remove it and add it again.");
   }
-  if (!WRITABLE_EXTENSIONS.has(extension)) throw new Error(`Embedding is not enabled for ${extension || "this file type"}. The original file was not changed.`);
+  if (current.size !== known.size || current.mtimeMs !== known.mtimeMs) {
+    throw new Error("The file changed outside MCUSTOCK. Remove it and add it again.");
+  }
+  return known.path;
+}
 
-  const backupDirectory = path.join(app.getPath("userData"), "metadata-backups");
-  await fs.mkdir(backupDirectory, { recursive: true });
-  const backupPath = path.join(backupDirectory, `${new Date().toISOString().replace(/[:.]/g, "-")}-${crypto.randomUUID()}-${path.basename(filePath)}`);
-    await fs.copyFile(filePath, backupPath);
-
+async function embedWithExifTool(filePath, extension, metadata) {
+  const backupPath = await createBackup(filePath);
   try {
     const keywords = [...new Set(metadata.keywords.map((word) => String(word).trim()).filter(Boolean))];
     const tags = {
@@ -203,22 +243,76 @@ ipcMain.handle("mcustock:write-metadata", async (event, requestedPath, metadata)
       "XMP-dc:Subject": keywords,
       "XMP-photoshop:Category": metadata.category || "",
     };
+    const writeArgs = ["-overwrite_original_in_place", "-P"];
     if ([".jpg", ".jpeg", ".tif", ".tiff"].includes(extension)) {
       Object.assign(tags, {
+        "IPTC:CodedCharacterSet": "UTF8",
         "IPTC:ObjectName": metadata.title,
         "IPTC:Caption-Abstract": metadata.description,
         "IPTC:Keywords": keywords,
         "IPTC:Category": metadata.category || "",
       });
+      writeArgs.push("-charset", "iptc=utf8");
     }
-    const result = await exiftool.write(filePath, tags, ["-overwrite_original_in_place", "-P"]);
+    const result = await exiftool.write(filePath, tags, { writeArgs });
     if (result.errors?.length) throw new Error(result.errors.join("; "));
-    const renamedPath = await renameWithMetadataTitle(filePath, metadata.title);
-    return { embedded: true, fileName: path.basename(renamedPath), backupCreated: true };
+    return backupPath;
   } catch (error) {
     await fs.copyFile(backupPath, filePath).catch(() => undefined);
-    throw new Error(`Could not embed metadata and rename the original file; it was restored from backup. ${error instanceof Error ? error.message : ""}`);
+    throw new Error(`Could not embed metadata; the original was restored from backup. ${error instanceof Error ? error.message : ""}`);
   }
+}
+
+async function writeLinkedFile(ref, metadata, options) {
+  const embed = options?.embed !== false;
+  const rename = options?.rename !== false;
+  const filePath = await resolveLinkedFile(ref);
+  const extension = path.extname(filePath).toLowerCase();
+  if (embed && extension !== ".svg" && !WRITABLE_EXTENSIONS.has(extension)) {
+    throw new Error(`Embedding is not enabled for ${extension || "this file type"}. The original file was not changed.`);
+  }
+
+  let backupPath = null;
+  if (embed) backupPath = extension === ".svg" ? await embedSvg(filePath, metadata) : await embedWithExifTool(filePath, extension, metadata);
+
+  let finalPath = filePath;
+  if (rename) {
+    try {
+      finalPath = await renameWithMetadataTitle(filePath, metadata.title);
+    } catch (error) {
+      if (backupPath) await fs.copyFile(backupPath, filePath).catch(() => undefined);
+      (await loadLinkedFiles()).set(ref, await fileEntry(filePath));
+      await saveLinkedFiles();
+      throw new Error(`The file could not be renamed, so it was left unchanged. ${error instanceof Error ? error.message : ""}`);
+    }
+  }
+
+  (await loadLinkedFiles()).set(ref, await fileEntry(finalPath));
+  await saveLinkedFiles();
+  return { embedded: embed, renamed: finalPath !== filePath, fileName: path.basename(finalPath), backupCreated: Boolean(backupPath) };
+}
+
+function assertFileAccess(event) {
+  if (!ALLOWED_ORIGINS.has(senderOrigin(event))) throw new Error("Local files are only available to the MCUSTOCK app.");
+  if (event.senderFrame !== event.sender.mainFrame) throw new Error("Local files are only available to the main app window.");
+}
+
+ipcMain.handle("mcustock:link-file", (event, requestedPath) => {
+  assertFileAccess(event);
+  return queueFileTask(() => linkFile(requestedPath));
+});
+
+ipcMain.handle("mcustock:read-file", (event, ref) => {
+  assertFileAccess(event);
+  return queueFileTask(async () => fs.readFile(await resolveLinkedFile(ref)));
+});
+
+ipcMain.handle("mcustock:write-metadata", (event, ref, metadata, options) => {
+  assertFileAccess(event);
+  if (!metadata || typeof metadata.title !== "string" || typeof metadata.description !== "string" || !Array.isArray(metadata.keywords)) {
+    throw new Error("The generated metadata is incomplete.");
+  }
+  return queueFileTask(() => writeLinkedFile(ref, metadata, options));
 });
 
 function isMainWindowEvent(event) {
