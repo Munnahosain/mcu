@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { AI_DEFAULT_MODELS } from '@/lib/ai-models';
+import { AI_DEFAULT_MODELS, resolveModel } from '@/lib/ai-models';
 import { getAuthenticatedUserId } from '@/server/auth/request-auth';
 import { enforceRateLimit } from '@/server/auth/rate-limit';
 import { consumeCredits, InsufficientCreditsError, refundCredits, type CreditReceipt } from '@/server/services/credit-service';
@@ -58,7 +58,8 @@ async function requestChatCompletion(provider: string, model: string, apiKey: st
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...endpoint.headers },
     body: JSON.stringify({
-      model: model || AI_DEFAULT_MODELS[provider],
+      model: resolveModel(provider, model) || AI_DEFAULT_MODELS[provider],
+      ...(provider === 'Groq' ? { reasoning_effort: 'none' } : {}),
       messages: [{ role: 'user', content: prompt }],
       response_format: { type: 'json_object' },
       temperature: 0.7,
@@ -70,7 +71,7 @@ async function requestChatCompletion(provider: string, model: string, apiKey: st
 }
 
 async function requestGemini(model: string, apiKey: string, prompt: string, timeoutMs: number) {
-  const geminiModel = model && model.includes('gemini') ? model : 'gemini-2.5-flash-lite';
+  const geminiModel = resolveModel('Google Gemini', model?.includes('gemini') ? model : undefined);
   // Key goes in a header, not the URL, so it never ends up in request logs.
   const response = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent`, {
     method: 'POST',
@@ -80,7 +81,6 @@ async function requestGemini(model: string, apiKey: string, prompt: string, time
       generationConfig: {
         temperature: 0.7,
         responseMimeType: 'application/json',
-        ...(geminiModel.includes('2.5-flash') ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       },
     }),
   }, timeoutMs);
