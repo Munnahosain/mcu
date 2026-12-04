@@ -7,6 +7,7 @@ import { AuthUser, ensureAccessToken, getAuthUser } from "@/lib/auth";
 import { InspectorSection, StudioHud, StudioInspector, StudioTopbarBadge, StudioTopbarCenter } from "@/components/studio/StudioSlots";
 import { applyThemePaletteToDocument, isThemePaletteId, THEME_PALETTES, ThemePaletteId } from "@/lib/theme-palettes";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import Switch from "@/components/ui/Switch";
 import {
   ICON_SETS, STARTUP_OPTIONS, type IconSet, type ThemeMode,
   getIconSet, getStartupWorkspace, getThemeMode, isAutosaveEnabled, markSystemTheme,
@@ -26,14 +27,6 @@ const PROVIDER_KEY_URLS: Record<string, string> = {
   "Mistral AI": "https://console.mistral.ai/api-keys/",
   OpenRouter: "https://openrouter.ai/settings/keys",
 };
-
-function SettingSwitch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} style={{ position: "relative", display: "block", flexShrink: 0, width: 36, minWidth: 36, height: 20, minHeight: 20, padding: 0, border: 0, borderRadius: 999, background: checked ? "var(--primary)" : "var(--s-surface-highest)", transition: "background-color 150ms" }}>
-      <span aria-hidden="true" style={{ position: "absolute", top: 2, left: checked ? 18 : 2, width: 16, height: 16, borderRadius: 999, background: checked ? "var(--s-on-accent)" : "var(--s-on-surface-variant)", transition: "left 150ms" }} />
-    </button>
-  );
-}
 
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<"general" | "keys" | "shortcuts">("general");
@@ -363,7 +356,7 @@ export default function SettingsPage() {
                     <span className="studio-label block !text-[var(--s-on-surface)]">Auto-save Tool Presets</span>
                     <span className="text-[11px] text-[var(--s-on-surface-variant)]">Bento, Typebox and Trading restore their last settings when opened.</span>
                   </div>
-                  <SettingSwitch label="Auto-save tool presets" checked={autosave} onChange={(on) => { setAutosave(on); setAutosaveEnabled(on); }} />
+                  <Switch label="Auto-save tool presets" checked={autosave} onChange={(on) => { setAutosave(on); setAutosaveEnabled(on); }} />
                 </div>
                 <div className="space-y-2.5 px-4 py-3.5">
                   <div className="flex items-center justify-between">

@@ -8,6 +8,8 @@ const GENERATOR_IMAGES_KEY = "mcustock_generator_images";
 export interface GeneratorImageFile {
   id: string;
   file: File;
+  /** Name when the file was added; the desktop app may rename it later. */
+  originalName?: string;
   preview: string;
   isVideo?: boolean;
   previewDataUrl?: string;

@@ -235,7 +235,6 @@ html:has(.studio-app) body {
 .studio-hbtn:hover { background: var(--s-surface-high); color: var(--s-on-surface); }
 .studio-hbtn[data-active="true"] { border-color: color-mix(in srgb, var(--primary) 68%, transparent); background: color-mix(in srgb, var(--primary) 16%, var(--s-surface-container)); color: var(--primary); font-weight: 700; }
 .studio-shortcut-hint { border: 0; background: transparent; padding: 0; color: var(--s-on-surface-variant); font: inherit; font-size: 11px; }
-.studio-switch-thumb { transition: transform 140ms ease-out; }
 .studio-hbtn.studio-hbtn-strong { color: var(--s-on-surface); }
 .studio-kbd {
   font-family: var(--font-mono-studio);
