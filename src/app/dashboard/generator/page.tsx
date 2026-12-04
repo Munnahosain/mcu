@@ -21,7 +21,6 @@ import {
   FileJson,
   Trash2,
 } from "@/components/ui/icon-compat";
-import { motion, AnimatePresence } from "framer-motion";
 import { ensureAccessToken, getAuthUser, AuthUser } from "@/lib/auth";
 import { AI_DEFAULT_MODELS, AI_PROVIDERS } from "@/lib/ai-models";
 import PremiumSlider from "@/components/PremiumSlider";
@@ -79,13 +78,11 @@ export default function GeneratorPage() {
   const [negativeTitleWords, setNegativeTitleWords] = useState('');
   const [negativeKeywords, setNegativeKeywords] = useState('');
   const [autoCsvDownload, setAutoCsvDownload] = useState(false);
-  const [isCsvReadyModalOpen, setIsCsvReadyModalOpen] = useState(false);
   const [exportExtension, setExportExtension] = useState<ExportExtension>('Default');
   const [settingsHydrated, setSettingsHydrated] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const pauseRef = useRef(false);
   const autoExportRef = useRef(false);
-  const csvPromptRef = useRef(false);
 
   // Prompt States
   const [whiteBg, setWhiteBg] = useState(false);
@@ -281,6 +278,9 @@ export default function GeneratorPage() {
   const saveEditedMetadata = async (img: ImageFile) => {
     if (!img.metadata) return;
     setSavingFileId(img.id);
+    setImages(prev => prev.map(item => item.id === img.id ? {
+      ...item, metadataEmbedStatus: 'embedding', metadataEmbedError: undefined,
+    } : item));
     const changes = await saveToLocalFile(img, img.metadata);
     setImages(prev => prev.map(i => i.id === img.id ? { ...i, ...changes } : i));
     setSavingFileId(null);
@@ -490,17 +490,18 @@ export default function GeneratorPage() {
       }
 
       if (activeTab === 'Metadata' && data.metadata) {
-        const fileChanges = await saveToLocalFile(img, data.metadata, thumbnail);
-        const savedName = ('file' in fileChanges && fileChanges.file?.name) || img.file.name;
+        const savedName = img.file.name;
         setImages(prev => prev.map(i => i.id === img.id ? {
           ...i,
           status: 'done',
           metadata: data.metadata,
-          ...fileChanges,
+          metadataEmbedStatus: undefined,
+          metadataEmbedError: undefined,
+          metadataEmbedFileName: undefined,
           generationDurationMs,
           generationServerTiming,
           generationProgress: undefined,
-          preview: data.previewDataUrl || ('preview' in fileChanges ? fileChanges.preview : undefined) || i.preview,
+          preview: data.previewDataUrl || i.preview,
           previewDataUrl: data.previewDataUrl,
         } : i));
 
@@ -616,7 +617,6 @@ export default function GeneratorPage() {
 
     const completedMetadataRun = !pauseRef.current && activeTab === 'Metadata' && targets.length > 0;
     autoExportRef.current = completedMetadataRun && autoCsvDownload;
-    csvPromptRef.current = completedMetadataRun && !autoCsvDownload;
   };
 
   // Always call the latest generateAll (with fresh state) from the auto-resume timer.
@@ -675,15 +675,6 @@ export default function GeneratorPage() {
     }
   }, [exportCSV, images, isGenerating]);
 
-  useEffect(() => {
-    if (!isGenerating && csvPromptRef.current) {
-      csvPromptRef.current = false;
-      if (images.some(image => image.status === 'done' && image.metadata)) {
-        startTransition(() => setIsCsvReadyModalOpen(true));
-      }
-    }
-  }, [images, isGenerating]);
-
   const isAdvancedPrompt = activeTab === 'Prompt' && promptMode === 'Advanced';
   const generatedCount = images.filter(image => image.status === 'done').length;
   const pendingCount = images.filter(image => image.status === 'pending').length;
@@ -732,6 +723,15 @@ export default function GeneratorPage() {
             </button>
           </div>
         </section>
+        {activeTab === 'Metadata' && (
+          <section className="space-y-2 p-4" aria-label="Metadata export">
+            <h3 className="studio-section-title">Metadata export</h3>
+            <button type="button" className="studio-row-btn w-full justify-center" onClick={exportCSV} disabled={!images.some(image => image.status === 'done' && image.metadata)}>
+              <Download className="h-4 w-4" />Download CSV
+              <span className="studio-mono ml-auto">{images.filter(image => image.status === 'done' && image.metadata).length}</span>
+            </button>
+          </section>
+        )}
         {isAdvancedPrompt ? (
           <ReferenceTemplateGenerator
             provider={activeProvider}
@@ -1062,10 +1062,11 @@ export default function GeneratorPage() {
                     <div className="flex flex-wrap gap-2 border-t border-[var(--card-border)] pt-3">
                       <button onClick={() => navigator.clipboard.writeText(`${img.metadata!.title}\n\n${img.metadata!.description}\n\n${img.metadata!.keywords.join(', ')}`)} className="inline-flex items-center gap-1.5 rounded-xl border border-primary/20 px-3 py-2 text-[10px] font-bold text-primary hover:bg-primary/5"><Copy className="h-3 w-3" /> Copy all</button>
                       <button onClick={() => downloadMetadataJson(img)} className="inline-flex items-center gap-1.5 rounded-xl border border-primary/20 px-3 py-2 text-[10px] font-bold text-primary hover:bg-primary/5"><FileJson className="h-3 w-3" /> JSON</button>
-                      {canManageFiles && (
-                        <button onClick={() => void saveEditedMetadata(img)} disabled={isGenerating || savingFileId !== null || (!embedMetadata && !renameFiles)} className="rounded-xl border border-primary/20 px-3 py-2 text-[10px] font-bold text-primary hover:bg-primary/5 disabled:opacity-50">{savingFileId === img.id ? 'Saving…' : 'Save to file'}</button>
-                      )}
+                      <button type="button" onClick={() => void saveEditedMetadata(img)} disabled={isGenerating || savingFileId !== null || (!embedMetadata && !renameFiles)} className="inline-flex items-center gap-1.5 rounded-xl border border-primary/20 px-3 py-2 text-[10px] font-bold text-primary hover:bg-primary/5 disabled:opacity-50">
+                        <FileJson className="h-3 w-3" />{savingFileId === img.id ? 'Embedding…' : img.metadataEmbedStatus === 'embedded' ? 'Embed again' : embedMetadata ? 'Embed metadata' : 'Apply to file'}
+                      </button>
                     </div>
+                    {img.metadataEmbedStatus === 'embedding' && <p className="text-[11px] text-[var(--text-secondary)]">Embedding metadata into the original file…</p>}
                     {img.metadataEmbedStatus === 'embedded' && (
                       <p className="text-[11px] font-medium text-emerald-600">{img.metadataEmbedMessage || `Saved to ${img.file.name}.`}</p>
                     )}
@@ -1073,7 +1074,7 @@ export default function GeneratorPage() {
                       <p role="alert" className="text-[11px] text-red-500">Original file was not updated: {img.metadataEmbedError}</p>
                     )}
                     {img.metadataEmbedStatus === 'unavailable' && (
-                      <p className="text-[11px] text-amber-600">To embed into the original file automatically, use the MCUSTOCK Windows app.</p>
+                      <p className="text-[11px] text-amber-600">{img.metadataEmbedError || 'To embed into the original file, use the MCUSTOCK Windows app.'}</p>
                     )}
                   </div>
                 )}
@@ -1098,59 +1099,6 @@ export default function GeneratorPage() {
         </div>
       )}
     />
-      <AnimatePresence>
-        {isCsvReadyModalOpen && (
-          <div className="fixed inset-0 z-[110] flex items-center justify-center px-4 py-6">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setIsCsvReadyModalOpen(false)}
-              className="absolute inset-0 bg-background/75 backdrop-blur-sm"
-            />
-            <motion.div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="csv-ready-title"
-              initial={{ y: 12, opacity: 0, scale: 0.98 }}
-              animate={{ y: 0, opacity: 1, scale: 1 }}
-              exit={{ y: 8, opacity: 0, scale: 0.98 }}
-              className="relative w-full max-w-sm space-y-5 rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-5 shadow-2xl sm:p-6"
-            >
-              <div className="flex items-start gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                  <Check className="h-5 w-5" />
-                </span>
-                <div>
-                  <h2 id="csv-ready-title" className="text-base font-bold text-foreground">Metadata is ready</h2>
-                  <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-                    {images.filter(image => image.status === 'done' && image.metadata).length} assets are ready to export as CSV.
-                  </p>
-                </div>
-              </div>
-              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                <button
-                  type="button"
-                  onClick={() => setIsCsvReadyModalOpen(false)}
-                  className="rounded-xl border border-[var(--card-border)] px-4 py-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-primary/5"
-                >
-                  Not now
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    exportCSV();
-                    setIsCsvReadyModalOpen(false);
-                  }}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-background transition-colors hover:bg-primary-hover"
-                >
-                  <Download className="h-4 w-4" /> Download CSV
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
     </>
   );
 }

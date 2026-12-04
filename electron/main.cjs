@@ -21,6 +21,8 @@ let mainWindow = null;
 let externalLoginState = "";
 let updatePromptOpen = false;
 let updateDownloadInProgress = false;
+let updateCheckTimer = null;
+let deferredUpdateVersion = "";
 let linkedFiles = null;
 let fileQueue = Promise.resolve();
 
@@ -148,6 +150,12 @@ ipcMain.handle("mcustock:open-external-login", async (event, loginUrl) => {
   url.searchParams.set("desktop", "1");
   url.searchParams.set("desktop_state", externalLoginState);
   await shell.openExternal(url.toString());
+  return { opened: true };
+});
+
+ipcMain.handle("mcustock:open-download-page", async (event) => {
+  if (!ALLOWED_ORIGINS.has(senderOrigin(event))) throw new Error("Download page is only available to the MCUSTOCK app.");
+  await shell.openExternal(DOWNLOAD_PAGE_URL);
   return { opened: true };
 });
 
@@ -449,7 +457,7 @@ app.on("open-url", (event, value) => {
   handleDesktopAuthUrl(value);
 });
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   if (!gotSingleInstanceLock) return;
 
   const allowedAppPermissions = new Set(["local-fonts", "fullscreen", "clipboard-sanitized-write"]);
@@ -475,11 +483,14 @@ app.whenReady().then(() => {
     if (protocolUrl) setTimeout(() => handleDesktopAuthUrl(protocolUrl), 500);
   }
   if (app.isPackaged) {
+    const deferredVersionPath = path.join(app.getPath("userData"), "deferred-update-version.txt");
+    deferredUpdateVersion = (await fs.readFile(deferredVersionPath, "utf8").catch(() => "")).trim();
     autoUpdater.autoDownload = false;
     // Download only after the user accepts. If they choose "Later" after the
     // download completes, install the staged update the next time they quit.
     autoUpdater.autoInstallOnAppQuit = true;
     autoUpdater.on("update-available", async (info) => {
+      if (deferredUpdateVersion === info.version) return;
       if (updatePromptOpen || !mainWindow || mainWindow.isDestroyed()) return;
       updatePromptOpen = true;
       try {
@@ -492,8 +503,16 @@ app.whenReady().then(() => {
           defaultId: 0,
           cancelId: 1,
         });
-        if (choice.response !== 0) return;
+        if (choice.response !== 0) {
+          deferredUpdateVersion = info.version;
+          await fs.writeFile(deferredVersionPath, info.version, "utf8").catch((error) => {
+            console.warn("Could not save deferred update choice:", error);
+          });
+          return;
+        }
 
+        deferredUpdateVersion = "";
+        await fs.rm(deferredVersionPath, { force: true }).catch(() => undefined);
         updateDownloadInProgress = true;
         try {
           await autoUpdater.downloadUpdate();
@@ -549,6 +568,15 @@ app.whenReady().then(() => {
     void autoUpdater.checkForUpdates().catch((error) => {
       console.warn("Update check failed:", error);
     });
+    // A release may be published while the desktop app is already open. Check
+    // again periodically so users do not have to restart to see the update.
+    updateCheckTimer = setInterval(() => {
+      if (updatePromptOpen || updateDownloadInProgress) return;
+      void autoUpdater.checkForUpdates().catch((error) => {
+        console.warn("Scheduled update check failed:", error);
+      });
+    }, 15 * 60 * 1000);
+    updateCheckTimer.unref?.();
   }
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -560,5 +588,6 @@ app.on("window-all-closed", () => {
 });
 
 app.on("before-quit", () => {
+  if (updateCheckTimer) clearInterval(updateCheckTimer);
   void exiftool.end();
 });

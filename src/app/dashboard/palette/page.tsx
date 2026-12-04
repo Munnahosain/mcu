@@ -4,7 +4,7 @@ import NextImage from "next/image";
 import { useState, useRef, useEffect, useMemo } from "react";
 import StudioWorkspace from "@/components/studio/StudioWorkspace";
 import { downloadText, downloadJson } from "@/lib/downloadHelper";
-import { UploadCloud } from "@/components/ui/icon-compat";
+import { UploadCloud, X } from "@/components/ui/icon-compat";
 import { consumeFeatureCredit } from "@/lib/feature-credits";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import { usePersistentState } from "@/lib/usePersistentState";
@@ -346,7 +346,7 @@ export default function ColorPalettePage() {
           {imagePreview ? <span className="studio-mono hidden text-[12px] text-[var(--primary)] sm:inline">Click image to sample pixel</span> : null}
         </>
       }
-      hudRight={imagePreview ? <button type="button" className="studio-hbtn" onClick={clearImage}>Upload New Image</button> : null}
+      hudRight={imagePreview ? <button type="button" className="studio-hbtn" onClick={clearImage}><X className="h-3.5 w-3.5" />Clear image</button> : null}
       inspectorChip="Palette"
       inspector={
         <div className="studio-legacy">
@@ -374,10 +374,16 @@ export default function ColorPalettePage() {
                 options={(Object.keys(SORT_LABELS) as SortOrder[]).map((key) => ({ value: key, label: SORT_LABELS[key] }))}
               />
             </div>
+            <button type="button" className="studio-row-btn w-full justify-center" onClick={clearImage} disabled={!sourceFile && !pickedColor}>
+              <X className="h-4 w-4" />Clear image and picked color
+            </button>
           </section>
           {pickedColor ? (
             <section className="space-y-3">
-              <span className="studio-section-title block">Picked Sample</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="studio-section-title">Picked Sample</span>
+                <button type="button" className="studio-hbtn !px-2 !py-1" onClick={() => setPickedColor(null)}><X className="h-3 w-3" />Clear</button>
+              </div>
               <div className="studio-well flex items-center gap-3 p-3">
                 <span className="h-9 w-9 shrink-0 rounded-md border border-[var(--s-outline-variant)]" style={{ backgroundColor: pickedColor.hex }} />
                 <div className="studio-mono text-[12px]">

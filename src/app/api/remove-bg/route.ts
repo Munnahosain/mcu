@@ -6,6 +6,7 @@ import { getFeatureFlagDenial } from "@/server/services/feature-flag-service";
 import { validateImageUpload } from "@/server/services/route-helpers";
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 export async function POST(request: Request) {
   let creditReceipt: CreditReceipt | null = null;
@@ -53,7 +54,7 @@ export async function POST(request: Request) {
     creditReserved = true;
 
     const { Poof } = await import("@poof-bg/js");
-    const poof = new Poof({ apiKey });
+    const poof = new Poof({ apiKey, timeout: 55_000 });
 
     const result = await poof.removeBackground(imageFile, {
       format: "png",
@@ -92,6 +93,14 @@ export async function POST(request: Request) {
       ? "Unsupported image. Use a JPG, PNG or WebP file."
       : status === 429
         ? "Background removal is busy. Please try again in a moment."
+        : status === 413
+          ? "Image payload is too large. Choose a smaller image or use the offline remover."
+          : status === 408 || name === "TimeoutError"
+            ? "Background removal timed out. Try again or use the offline remover."
+            : status === 401 || status === 403
+              ? "The background removal service rejected its API credentials. Contact support."
+              : status >= 500 && status < 600
+                ? "The background removal service is temporarily unavailable. Try again shortly."
         : "Background removal failed. Please try again.";
     return NextResponse.json({ success: false, error: message }, { status: status >= 400 && status < 600 ? status : 500 });
   }

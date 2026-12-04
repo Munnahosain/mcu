@@ -425,13 +425,16 @@ export async function convertVideoToMp4(
   try {
     await ffmpeg.exec([
       '-i', 'input.webm',
-      '-an',
+      '-map', '0:v:0',
+      '-map', '0:a?',
       '-c:v', 'libx264',
       '-preset', 'medium',
       '-profile:v', 'high',
       '-r', String(fps),
       '-crf', '18',
       '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac',
+      '-b:a', '192k',
       '-movflags', '+faststart',
       'output.mp4',
     ]);

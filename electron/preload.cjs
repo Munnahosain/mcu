@@ -9,6 +9,7 @@ async function linkFile(file) {
 
 contextBridge.exposeInMainWorld("mcustockDesktop", {
   isDesktop: true,
+  openDownloadPage: () => ipcRenderer.invoke("mcustock:open-download-page"),
   customTitleBar: process.platform === "win32",
   windowControl: (action) => ipcRenderer.invoke("mcustock:window-control", action),
   getWindowState: () => ipcRenderer.invoke("mcustock:get-window-state"),

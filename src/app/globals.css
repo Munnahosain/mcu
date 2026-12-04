@@ -31,6 +31,32 @@
   --toggle-dur: 0.5s;
 }
 
+.motion-studio-grid { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); }
+.motion-studio-brandmark { position: relative; display: grid; width: 2rem; height: 2rem; flex: none; place-items: center; overflow: hidden; border: 1px solid color-mix(in srgb, var(--primary) 36%, #d98b57); border-radius: 0.7rem; background: linear-gradient(145deg, color-mix(in srgb, var(--primary) 88%, #fff), #d98b57 58%, #8a63d2); color: #fff; box-shadow: 0 3px 12px color-mix(in srgb, var(--primary) 22%, transparent), inset 0 1px 0 rgba(255,255,255,.45); }
+.motion-studio-brandmark::after { position: absolute; top: 4px; right: 4px; width: 4px; height: 4px; border-radius: 50%; background: #fff4c7; box-shadow: 0 0 7px #fff4c7; content: ""; }
+.motion-studio-brandmark svg { filter: drop-shadow(0 1px 1px rgba(44,20,45,.25)); }
+.motion-studio-grid-presets { grid-template-columns: minmax(0, 1fr); }
+.motion-studio-panel { scrollbar-color: var(--text-muted) transparent; }
+.motion-input { display: block; width: 100%; min-width: 0; border: 1px solid var(--card-border); border-radius: 0.5rem; background: var(--input-bg); color: var(--foreground); padding: 0.5rem 0.625rem; font-size: 0.7rem; line-height: 1.35; outline: none; }
+.motion-input:focus-visible { border-color: var(--primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 20%, transparent); }
+.motion-input::placeholder { color: var(--text-muted); }
+.motion-input option { background: var(--card-bg); color: var(--foreground); }
+.motion-label { display: block; margin-bottom: 0.35rem; color: var(--text-secondary); font-size: 0.625rem; font-weight: 600; }
+.motion-color { height: 2rem; width: 2.5rem; border: 1px solid var(--card-border); border-radius: 0.5rem; background: var(--input-bg); padding: 0.15rem; }
+.motion-studio-icon-button { display: inline-flex; height: 2.25rem; align-items: center; gap: 0.4rem; border: 1px solid var(--card-border); border-radius: 0.5rem; padding: 0 0.65rem; color: var(--text-secondary); font-size: 0.7rem; transition: color 150ms ease, border-color 150ms ease, background 150ms ease; }
+.motion-studio-icon-button:hover { border-color: color-mix(in srgb, var(--primary) 48%, var(--card-border)); background: var(--hover-bg); color: var(--foreground); }
+.motion-play-button { display: grid; height: 2rem; width: 2rem; flex: none; place-items: center; border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--card-border)); border-radius: 0.5rem; background: color-mix(in srgb, var(--primary) 12%, var(--card-bg)); color: var(--primary); }
+.motion-scrubber { height: 0.25rem; cursor: pointer; appearance: none; border-radius: 9999px; background: var(--input-bg); accent-color: var(--primary); }
+.motion-scrubber::-webkit-slider-thumb { height: 0.75rem; width: 0.75rem; appearance: none; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent); }
+.motion-empty-scene { background: radial-gradient(ellipse at 50% 38%, color-mix(in srgb, var(--primary) 12%, #101114), #101114 66%); }
+.motion-grid-lines { background-image: linear-gradient(rgba(255,255,255,.055) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.055) 1px, transparent 1px); background-size: 38px 38px; mask-image: linear-gradient(to bottom, black, transparent 85%); }
+@media (max-width: 760px) {
+  .motion-studio-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(210px, 42%) minmax(0, 1fr); }
+  .motion-studio-grid > .motion-studio-panel { grid-row: 2; }
+  .motion-studio-grid > .motion-studio-preview-panel { grid-row: 1; }
+  .motion-studio-grid-presets { grid-template-rows: minmax(0, 1fr); }
+}
+
 html {
   scroll-behavior: auto;
   -webkit-font-smoothing: antialiased;
