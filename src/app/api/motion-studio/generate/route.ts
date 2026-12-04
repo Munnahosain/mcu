@@ -11,6 +11,17 @@ const SYSTEM = `You are MCUSTOCK AI Motion Studio, a motion-graphics developer c
 
 type MotionReference = { mimeType: 'image/jpeg'; base64: string; dataUrl: string };
 
+function normalizeMotionHtml(output: string) {
+  const cleaned = output.trim().replace(/^\s*```(?:html)?\s*/i, '').replace(/```\s*$/, '').trim();
+  const start = cleaned.search(/<!doctype\s+html|<html\b/i);
+  const end = cleaned.toLowerCase().lastIndexOf('</html>');
+  const html = start >= 0 && end >= start ? cleaned.slice(start, end + 7).trim() : cleaned;
+  if (!/<html\b/i.test(html) || !/<body\b/i.test(html) || !/<\/html>/i.test(html)) {
+    throw new Error('The AI response did not contain a usable motion scene. Please retry.');
+  }
+  return html;
+}
+
 function providerRequest(provider: string, model: string, apiKey: string, user: string, timeoutMs: number, references: MotionReference[]) {
   if (provider === 'Google Gemini') {
     const modelName = encodeURIComponent(model || 'gemini-2.5-flash-lite');
@@ -108,8 +119,7 @@ export async function POST(req: Request) {
       { userId, preferredProvider: provider, preferredModel: model, deadlineAt: Date.now() + 52_000 },
       ({ provider: keyProvider, apiKey: key, model: keyModel }, timeoutMs) => providerRequest(keyProvider, keyModel || model, key, user, timeoutMs, references),
     );
-    const html = result.text.trim().replace(/^\s*```(?:html)?\s*/i, '').replace(/```\s*$/, '').trim();
-    if (!/<html[\s>]/i.test(html) || !/<\/html>/i.test(html)) throw new Error('The AI did not return a complete HTML scene. Try a more specific prompt.');
+    const html = normalizeMotionHtml(result.text);
     return NextResponse.json({ success: true, html, provider: result.provider, model: result.model });
   } catch (error) {
     if (creditReserved && userId) {
