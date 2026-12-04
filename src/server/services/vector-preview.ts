@@ -164,7 +164,8 @@ function sanitizeSvg(source: string): string {
       return /(?:#|data:image\/(?:png|jpeg|webp);base64,)/i.test(attribute) ? attribute : '';
     })
     .replace(/url\s*\(\s*["']?(?:https?:|file:|javascript:)[^)]*["']?\s*\)/gi, 'none')
-    .replace(/(?:https?:|file:|javascript:)[^"'\s)]+/gi, '');
+    // Namespace declarations are URLs too, but removing them makes the SVG unreadable.
+    .replace(/(\sxmlns(?::[\w.-]+)?\s*=\s*(?:"[^"]*"|'[^']*'))|(?:https?:|file:|javascript:)[^"'\s)]+/gi, (_match, namespace?: string) => namespace || '');
 
   if (!/<svg\b/i.test(svg)) throw new VectorPreviewError('INVALID_FILE_SIGNATURE', 'The SVG structure is invalid.');
   if (!/\bxmlns\s*=\s*["']http:\/\/www\.w3\.org\/2000\/svg["']/i.test(svg)) {
