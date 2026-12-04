@@ -19,13 +19,14 @@ import {
   Plus,
   Check,
   FileJson,
-  ChevronDown,
   Trash2,
 } from "@/components/ui/icon-compat";
 import { motion, AnimatePresence } from "framer-motion";
 import { ensureAccessToken, getAuthUser, AuthUser } from "@/lib/auth";
 import { AI_DEFAULT_MODELS, AI_PROVIDERS } from "@/lib/ai-models";
 import PremiumSlider from "@/components/PremiumSlider";
+import Switch from "@/components/ui/Switch";
+import ThemedSelect from "@/components/ui/ThemedSelect";
 import { StoredProviderKey, getActiveProvider, getProviderKeys, getProviderModels, syncProviderKeys } from "@/lib/ai-settings";
 import { useGeneratorState, GeneratorImageFile } from "../GeneratorStateContext";
 import { createVideoContactSheet, isVectorFile, isVideoFile, prepareImageForUpload } from "@/lib/client-image";
@@ -80,7 +81,6 @@ export default function GeneratorPage() {
   const [autoCsvDownload, setAutoCsvDownload] = useState(false);
   const [isCsvReadyModalOpen, setIsCsvReadyModalOpen] = useState(false);
   const [exportExtension, setExportExtension] = useState<ExportExtension>('Default');
-  const [isExtensionMenuOpen, setIsExtensionMenuOpen] = useState(false);
   const [settingsHydrated, setSettingsHydrated] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const pauseRef = useRef(false);
@@ -777,47 +777,16 @@ export default function GeneratorPage() {
               <div className="space-y-4 border-t border-[var(--card-border)] pt-4">
                 <div className="space-y-1.5">
                   <label className="block text-[10px] font-bold uppercase tracking-wider text-foreground/60">Export extension</label>
-                  <div className="relative">
-                    <button
-                      type="button"
-                      aria-label="Change file extension for CSV"
-                      aria-expanded={isExtensionMenuOpen}
-                      onClick={() => setIsExtensionMenuOpen(open => !open)}
-                      className="generator-extension-select inline-flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-xs font-semibold outline-none"
-                    >
-                      {exportExtension}<ChevronDown className={`h-3.5 w-3.5 transition-transform ${isExtensionMenuOpen ? 'rotate-180' : ''}`} />
-                    </button>
-                    {isExtensionMenuOpen && (
-                      <div className="generator-extension-menu absolute left-0 right-0 top-full z-30 mt-2 max-h-56 overflow-y-auto rounded-xl border p-1 shadow-[0_16px_35px_rgba(7,27,23,0.18)]">
-                        {(['Default', 'jpg', 'jpeg', 'png', 'svg', 'eps', 'ai', 'mp4'] as ExportExtension[]).map(extension => (
-                          <button
-                            key={extension}
-                            type="button"
-                            onClick={() => {
-                              setExportExtension(extension);
-                              setIsExtensionMenuOpen(false);
-                            }}
-                            className={`generator-extension-option block w-full rounded-lg px-3 py-2 text-left text-xs font-semibold ${exportExtension === extension ? 'is-selected' : ''}`}
-                          >
-                            {extension}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                  <ThemedSelect
+                    ariaLabel="Change file extension for CSV"
+                    value={exportExtension}
+                    options={(['Default', 'jpg', 'jpeg', 'png', 'svg', 'eps', 'ai', 'mp4'] as ExportExtension[]).map(extension => ({ value: extension, label: extension }))}
+                    onChange={value => setExportExtension(value as ExportExtension)}
+                  />
                 </div>
                 <div className="flex items-center justify-between gap-3 border-t border-[var(--card-border)] pt-3 text-xs font-semibold text-foreground">
                   <span>Batch mode <span className="text-[10px] font-normal text-[var(--text-secondary)]">(up to 500)</span></span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-label="Batch mode"
-                    aria-checked={batchMode}
-                    onClick={() => setBatchMode(enabled => !enabled)}
-                    className={`relative h-6 w-11 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${batchMode ? 'bg-primary' : 'bg-foreground/20'}`}
-                  >
-                    <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${batchMode ? 'translate-x-5' : 'translate-x-0'}`} />
-                  </button>
+                  <Switch label="Batch mode" checked={batchMode} onChange={setBatchMode} />
                 </div>
                 {canManageFiles && ([
                   ['Embed metadata', embedMetadata, setEmbedMetadata],
@@ -825,16 +794,7 @@ export default function GeneratorPage() {
                 ] as const).map(([label, enabled, setEnabled]) => (
                   <div key={label} className="flex items-center justify-between gap-3 text-xs font-semibold text-foreground">
                     <span>{label}</span>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-label={label}
-                      aria-checked={enabled}
-                      onClick={() => setEnabled(value => !value)}
-                      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${enabled ? 'bg-primary' : 'bg-foreground/20'}`}
-                    >
-                      <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${enabled ? 'translate-x-5' : 'translate-x-0'}`} />
-                    </button>
+                    <Switch label={label} checked={enabled} onChange={setEnabled} />
                   </div>
                 ))}
               </div>

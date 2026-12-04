@@ -11,16 +11,19 @@ function updateRangeProgress(input: HTMLInputElement) {
   const progress = Number.isFinite(value) && max > min
     ? Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100))
     : 0;
-  input.style.setProperty('--range-progress', `${progress}%`);
+  const next = `${progress}%`;
+  if (input.style.getPropertyValue('--range-progress') !== next) input.style.setProperty('--range-progress', next);
 }
 
 export function GlobalControlBehavior() {
   useEffect(() => {
     let refreshFrame = 0;
+    // A live collection: reading it costs far less than querying the whole page after every DOM change.
+    const inputs = document.getElementsByTagName('input');
 
     const refreshRanges = () => {
       refreshFrame = 0;
-      document.querySelectorAll<HTMLInputElement>('input[type="range"]').forEach(updateRangeProgress);
+      for (const input of inputs) if (input.type === 'range') updateRangeProgress(input);
     };
 
     const scheduleRefresh = () => {
