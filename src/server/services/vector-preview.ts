@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -72,6 +72,49 @@ function rendererPath(): string {
     return 'gswin64c';
   }
   return 'gs';
+}
+
+/**
+ * Renders PostScript with the bundled `eps-render` binary (native/eps-render, built on the
+ * Apache-2.0/MIT `stet` interpreter). It reads stdin, writes a PNG to stdout and gets no
+ * environment variables, so an uploaded file never runs next to the server's secrets.
+ */
+async function renderWithBundledRenderer(buffer: Buffer): Promise<Buffer> {
+  const binary = process.env.EPS_RENDERER_PATH
+    || join(process.cwd(), 'bin', 'eps-render', 'linux-x64', 'eps-render');
+  if (!process.env.EPS_RENDERER_PATH && (process.platform !== 'linux' || process.arch !== 'x64')) {
+    throw new Error('No bundled EPS renderer for this platform.');
+  }
+  const outputLimit = configuredNumber('VECTOR_MAX_RENDERED_PREVIEW_BYTES', 25 * 1024 * 1024);
+
+  const rendered = await new Promise<Buffer>((resolve, reject) => {
+    const child = spawn(binary, [], {
+      cwd: tmpdir(),
+      env: { NODE_ENV: 'production', RAYON_NUM_THREADS: '2', MALLOC_ARENA_MAX: '2' },
+      timeout: configuredNumber('EPS_RENDER_TIMEOUT_MS', 20_000),
+      killSignal: 'SIGKILL',
+      windowsHide: true,
+    });
+    const output: Buffer[] = [];
+    let outputBytes = 0;
+    let errorText = '';
+    child.stdout.on('data', (chunk: Buffer) => {
+      outputBytes += chunk.length;
+      if (outputBytes > outputLimit) child.kill('SIGKILL');
+      else output.push(chunk);
+    });
+    child.stderr.on('data', (chunk: Buffer) => { errorText = (errorText + chunk.toString()).slice(-500); });
+    child.on('error', reject);
+    child.on('close', (code, signal) => {
+      if (code === 0 && outputBytes <= outputLimit) resolve(Buffer.concat(output));
+      else reject(new Error(errorText.trim() || `EPS renderer stopped (${signal || `exit ${code}`}).`));
+    });
+    // The renderer may exit before reading everything; the close handler reports why.
+    child.stdin.on('error', () => undefined);
+    child.stdin.end(buffer);
+  });
+
+  return sharp(rendered).flatten({ background: '#ffffff' }).png().toBuffer();
 }
 
 async function renderWithGhostscript(buffer: Buffer, filename: string): Promise<Buffer> {
@@ -242,14 +285,21 @@ export async function prepareVectorPreview(buffer: Buffer, filename: string): Pr
         return { buffer: embedded, format };
       }
 
-      // Step 2: Try Ghostscript rendering with -dEPSCrop
+      // Step 2: Render the PostScript with the bundled interpreter
+      try {
+        return { buffer: await renderWithBundledRenderer(buffer), format };
+      } catch (rendererError) {
+        console.warn(`[vector-preview] Bundled renderer failed for ${filename}:`, rendererError instanceof Error ? rendererError.message : rendererError);
+      }
+
+      // Step 3: Try Ghostscript with -dEPSCrop, where one is installed
       try {
         return { buffer: await renderWithGhostscript(buffer, filename), format };
       } catch (gsError) {
         console.warn(`[vector-preview] Ghostscript failed for ${filename}, attempting PostScript parser...`, gsError);
       }
 
-      // Step 3: Fallback to PostScript path parsing
+      // Step 4: Fallback to PostScript path parsing
       try {
         const psText = extractPostScriptText(buffer);
         const parsed = await processEPSFile({ name: filename, size: buffer.length, content: psText });
@@ -273,6 +323,13 @@ export async function prepareVectorPreview(buffer: Buffer, filename: string): Pr
       }
 
       // Step 2: Check for PDF or PostScript compatibility stream and render with Ghostscript
+      if (!hasPdfSignature(buffer) && hasPostScriptSignature(buffer)) {
+        try {
+          return { buffer: await renderWithBundledRenderer(buffer), format };
+        } catch (rendererError) {
+          console.warn(`[vector-preview] Bundled renderer failed for ${filename}:`, rendererError instanceof Error ? rendererError.message : rendererError);
+        }
+      }
       if (hasPdfSignature(buffer) || hasPostScriptSignature(buffer)) {
         return { buffer: await renderWithGhostscript(buffer, filename), format };
       }

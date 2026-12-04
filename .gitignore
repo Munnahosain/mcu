@@ -47,3 +47,4 @@ next-env.d.ts
 # local runtime output
 /tmp/
 scratch/
+/native/eps-render/target/
