@@ -28,7 +28,8 @@ export default function ThemedSelect({
   onChange,
   ariaLabel,
   className = "",
-  portalMenu = false,
+  // Portalled by default so scrolling panels and dialogs never clip the menu.
+  portalMenu = true,
   searchable = false,
   optionFontFamily = false,
   menuMessage,
@@ -129,7 +130,7 @@ export default function ThemedSelect({
       role="listbox"
       aria-label={ariaLabel}
       style={portalMenu ? menuStyle : undefined}
-      className={`z-50 max-h-60 w-full overflow-y-auto rounded-xl border border-primary/20 bg-[var(--card-bg)] p-1 shadow-[0_18px_45px_rgba(0,0,0,0.2)] ${portalMenu ? "fixed" : "absolute left-0 top-[calc(100%+0.35rem)]"}`}
+      className={`ui-menu z-50 max-h-60 w-full overflow-y-auto rounded-xl border border-primary/20 bg-[var(--card-bg)] p-1 shadow-[0_18px_45px_rgba(0,0,0,0.2)] ${portalMenu ? "fixed" : "absolute left-0 top-[calc(100%+0.35rem)]"}`}
     >
       {searchable ? <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search fonts…" aria-label="Search fonts" className="!mb-1 !h-9 !w-full !rounded-lg !px-2.5 !py-1.5 !text-xs" /> : null}
       {menuMessage ? <p role="status" className="px-2.5 py-2 text-[10px] leading-relaxed text-foreground/55">{menuMessage}</p> : null}

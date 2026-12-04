@@ -1,5 +1,12 @@
 const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
+// A path is only read from a File the user actually picked or dropped.
+async function linkFile(file) {
+  const filePath = webUtils.getPathForFile(file);
+  if (!filePath) throw new Error("This file is not linked to a local Windows file. Please add it again from its folder.");
+  return ipcRenderer.invoke("mcustock:link-file", filePath);
+}
+
 contextBridge.exposeInMainWorld("mcustockDesktop", {
   isDesktop: true,
   openDownloadPage: () => ipcRenderer.invoke("mcustock:open-download-page"),
@@ -12,9 +19,9 @@ contextBridge.exposeInMainWorld("mcustockDesktop", {
     return () => ipcRenderer.removeListener("mcustock:window-maximized", listener);
   },
   openExternalLogin: (loginUrl) => ipcRenderer.invoke("mcustock:open-external-login", loginUrl),
-  writeMetadata: (file, metadata) => {
-    const filePath = webUtils.getPathForFile(file);
-    if (!filePath) return Promise.reject(new Error("This file is not linked to a local Windows file. Please add it again from its folder."));
-    return ipcRenderer.invoke("mcustock:write-metadata", filePath, metadata);
-  },
+  linkFile,
+  readLinkedFile: (ref) => ipcRenderer.invoke("mcustock:read-file", ref),
+  writeLinkedMetadata: (ref, metadata, options) => ipcRenderer.invoke("mcustock:write-metadata", ref, metadata, options),
+  // Used by web builds that predate linked files.
+  writeMetadata: async (file, metadata) => ipcRenderer.invoke("mcustock:write-metadata", await linkFile(file), metadata),
 });

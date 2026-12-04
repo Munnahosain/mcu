@@ -4,7 +4,7 @@ import { connectToDatabase } from '@/server/db/mongodb';
 import { hasMongoDbConfig } from '@/server/db/database-config';
 import { ProviderKey } from '@/server/models/ProviderKey';
 import { decryptSecret } from '@/server/auth/secret-encryption';
-import { AI_DEFAULT_MODELS } from '@/lib/ai-models';
+import { AI_PROVIDERS, resolveModel } from '@/lib/ai-models';
 import { inMemoryStore } from '@/server/db/in-memory-store';
 
 export const AI_MAX_RETRIES = 2;
@@ -395,24 +395,26 @@ async function callGemini(options: Required<Pick<CallVisionOptions, 'apiKey' | '
     );
   };
 
-  let model = options.model.includes('gemini') ? options.model : 'gemini-2.5-flash-lite';
-  let res = await send(model, true);
+  let model = resolveModel('Google Gemini', options.model.includes('gemini') ? options.model : undefined);
+  const untried = AI_PROVIDERS['Google Gemini'].map((entry) => entry.id).filter((id) => id !== model);
 
-  if (!res.ok && res.status === 400) {
-    const peek = await res.clone().json().catch(() => ({})) as { error?: { message?: string } };
-    if (/thinking/i.test(peek.error?.message || '')) {
-      res = await send(model, false);
-    }
-  }
+  const sendWithThinkingRetry = async (target: string) => {
+    const response = await send(target, true);
+    if (response.status !== 400) return response;
+    const peek = await response.clone().json().catch(() => ({})) as { error?: { message?: string } };
+    return /thinking/i.test(peek.error?.message || '') ? send(target, false) : response;
+  };
 
-  if (!res.ok && model !== 'gemini-2.5-flash-lite') {
+  let res = await sendWithThinkingRetry(model);
+
+  // A model can be withdrawn at any time, sometimes only for new accounts: move on to the next listed one.
+  while (!res.ok && untried.length && deadline - Date.now() > 3000) {
     const peek = await res.clone().json().catch(() => ({})) as { error?: { message?: string } };
-    const msg = peek.error?.message || '';
-    if (res.status === 404 || /not found|not supported|is not available/i.test(msg)) {
-      console.warn(`[callVisionProvider] Gemini model ${model} unavailable; falling back to gemini-2.5-flash-lite`);
-      model = 'gemini-2.5-flash-lite';
-      res = await send(model, true);
-    }
+    if (res.status !== 404 && !/not found|not supported|(no longer|not) available/i.test(peek.error?.message || '')) break;
+    const next = untried.shift() as string;
+    console.warn(`[callVisionProvider] Gemini model ${model} unavailable; trying ${next}`);
+    model = next;
+    res = await sendWithThinkingRetry(model);
   }
 
   if (!res.ok) throw await buildProviderError('Gemini', res);
@@ -463,10 +465,10 @@ export async function callVisionProvider(options: CallVisionOptions): Promise<st
       let responseText: string | null = null;
 
       if (provider === 'Groq') {
-        const groqModel = modelHint && /scout|maverick|vision|llava/.test(modelHint)
-          ? modelHint
-          : 'meta-llama/llama-4-scout-17b-16e-instruct';
+        const groqModel = resolveModel('Groq', modelHint);
         const body: Record<string, unknown> = { model: groqModel, messages: imageMessage(), max_tokens: maxTokens, temperature };
+        // Qwen thinks by default, which spends the token budget before the JSON is written.
+        if (groqModel.startsWith('qwen/')) body.reasoning_effort = 'none';
         if (jsonMode) body.response_format = { type: 'json_object' };
         responseText = await callOpenAiCompatible('Groq', 'https://api.groq.com/openai/v1/chat/completions', { Authorization: `Bearer ${apiKey}` }, body, timeoutMs);
 
@@ -474,7 +476,7 @@ export async function callVisionProvider(options: CallVisionOptions): Promise<st
         responseText = await callGemini({ apiKey, prompt, base64, temperature, maxTokens, jsonMode, timeoutMs, model: modelHint });
 
       } else if (provider === 'OpenRouter') {
-        const orModel = modelHint || AI_DEFAULT_MODELS.OpenRouter || 'google/gemini-2.5-flash';
+        const orModel = resolveModel('OpenRouter', modelHint);
         const body: Record<string, unknown> = { model: orModel, messages: imageMessage(), max_tokens: maxTokens, temperature };
         if (jsonMode) body.response_format = { type: 'json_object' };
         responseText = await callOpenAiCompatible('OpenRouter', 'https://openrouter.ai/api/v1/chat/completions', {

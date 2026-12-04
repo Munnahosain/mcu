@@ -90,6 +90,8 @@ const commandLinks = [
 const railLinks = navLinks;
 
 /** Pages that draw their own edge-to-edge canvas header inside the studio shell. */
+// These pages always have a properties panel, so its space is reserved before it mounts.
+const INSPECTOR_ROUTES = new Set(["/dashboard/generator", "/dashboard/settings"]);
 const FLUSH_ROUTES = new Set(["/dashboard/grid-generator", "/dashboard/trading", "/dashboard/typebox", "/dashboard/bento", "/dashboard", "/dashboard/generator", "/dashboard/settings", "/dashboard/bg-remover", "/dashboard/3d-icon-studio", "/dashboard/palette", "/dashboard/ascii"]);
 
 function getRouteTitle(pathname: string | null): string {
@@ -344,7 +346,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const isFlush = FLUSH_ROUTES.has(pathname || "");
   const isCanvasRoute = isSvgMotion || isVectorEditor || isPhotoStudio;
   const routeTitle = getRouteTitle(pathname);
-  const showInspector = hasInspector && !isCanvasRoute && inspectorOpen;
+  const showInspector = (hasInspector || INSPECTOR_ROUTES.has(pathname || "")) && !isCanvasRoute && inspectorOpen;
 
   const toggleInspector = () => setInspectorOpen((open) => !open);
 

@@ -39,19 +39,6 @@ type GoogleApi = {
 declare global {
   interface Window {
     google?: GoogleApi;
-    mcustockDesktop?: {
-      isDesktop: boolean;
-      customTitleBar?: boolean;
-      windowControl?: (action: "minimize" | "toggle-maximize" | "close") => Promise<{ maximized: boolean }>;
-      getWindowState?: () => Promise<{ maximized: boolean }>;
-      onWindowMaximizedChange?: (callback: (maximized: boolean) => void) => () => void;
-      openExternalLogin?: (loginUrl: string) => Promise<{ opened: boolean }>;
-      openDownloadPage?: () => Promise<{ opened: boolean }>;
-      writeMetadata?: (
-        file: File,
-        metadata: { title: string; description: string; keywords: string[]; category: string }
-      ) => Promise<{ embedded: boolean; fileName: string; backupCreated: boolean }>;
-    };
   }
 }
 
