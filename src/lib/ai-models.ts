@@ -6,20 +6,13 @@ export type AIModel = {
 
 export const AI_PROVIDERS: Record<string, AIModel[]> = {
   Groq: [
-    { id: "meta-llama/llama-4-scout-17b-16e-instruct", label: "Llama 4 Scout Vision", badge: "Fast" },
-    { id: "meta-llama/llama-4-maverick-17b-128e-instruct", label: "Llama 4 Maverick Vision", badge: "Pro" },
+    { id: "qwen/qwen3.8-27b", label: "Qwen 3.8 27B Vision", badge: "Preview" },
   ],
   "Google Gemini": [
     { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash Lite", badge: "Fast" },
     { id: "gemini-3.1-flash-lite", label: "Gemini 3.1 Flash Lite", badge: "Fast" },
-    { id: "gemini-3.1-flash-lite-preview", label: "Gemini 3.1 Flash Lite Preview", badge: "Preview" },
+    { id: "gemini-3.5-flash", label: "Gemini 3.5 Flash" },
     { id: "gemini-flash-latest", label: "Gemini Flash (Latest)", badge: "Latest" },
-    { id: "gemini-3.1-flash-preview", label: "Gemini 3.1 Flash" },
-    { id: "gemini-3.1-flash-lite", label: "Gemini 3.1 Flash-Lite" },
-    { id: "gemini-2.5-flash-lite", label: "Gemini 2.5 Flash-Lite", badge: "Fastest" },
-    { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash", badge: "Fast" },
-    { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro", badge: "Pro" },
-    { id: "gemini-2.0-flash", label: "Gemini 2.0 Flash" },
   ],
   OpenAI: [
     { id: "gpt-4.1-mini", label: "GPT-4.1 Mini Vision", badge: "Fast" },
@@ -31,8 +24,8 @@ export const AI_PROVIDERS: Record<string, AIModel[]> = {
     { id: "pixtral-12b-2409", label: "Pixtral 12B" },
   ],
   OpenRouter: [
-    { id: "google/gemini-2.5-flash", label: "Gemini 2.5 Flash", badge: "Fast" },
-    { id: "google/gemini-2.5-pro", label: "Gemini 2.5 Pro", badge: "Pro" },
+    { id: "google/gemini-3.5-flash-lite", label: "Gemini 3.5 Flash Lite", badge: "Fast" },
+    { id: "google/gemini-3.5-flash", label: "Gemini 3.5 Flash" },
     { id: "meta-llama/llama-4-maverick", label: "Llama 4 Maverick" },
     { id: "anthropic/claude-3.7-sonnet", label: "Claude 3.7 Sonnet" },
   ],
@@ -43,3 +36,15 @@ export const AI_PROVIDER_NAMES = Object.keys(AI_PROVIDERS);
 export const AI_DEFAULT_MODELS: Record<string, string> = Object.fromEntries(
   Object.entries(AI_PROVIDERS).map(([provider, models]) => [provider, models[0].id])
 );
+
+/** Models that providers have shut down or closed to new accounts. Saved settings may still name them. */
+const RETIRED_MODELS: Record<string, RegExp> = {
+  Groq: /llama-4|llava|qwen3\.6/,
+  OpenRouter: /^google\/gemini-2\./,
+  "Google Gemini": /^gemini-(1\.|2\.)|^gemini-3\.1-flash(-lite)?-preview$/,
+};
+
+export function resolveModel(provider: string, model?: string): string {
+  if (!model || RETIRED_MODELS[provider]?.test(model)) return AI_DEFAULT_MODELS[provider] ?? "";
+  return model;
+}

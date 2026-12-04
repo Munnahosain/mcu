@@ -1,5 +1,6 @@
 "use client";
 
+import { AI_DEFAULT_MODELS } from "@/lib/ai-models";
 import { useState } from "react";
 import { FileImage, Settings2, Play, DownloadCloud, Trash2, ImageIcon, Plus, Wand2, Copy } from "@/components/ui/icon-compat";
 import { motion, AnimatePresence } from "framer-motion";
@@ -53,7 +54,7 @@ export default function PromptsPage() {
     // Read from global settings
     const providerKeys = await syncProviderKeys();
     const provider = providerKeys[0]?.provider || 'Groq';
-    const model = getProviderModels()[provider] || 'meta-llama/llama-4-scout-17b-16e-instruct';
+    const model = getProviderModels()[provider] || AI_DEFAULT_MODELS.Groq;
 
     if (providerKeys.length === 0) {
       alert("Please configure your API Keys in the Settings page.");

@@ -23,7 +23,7 @@ class ReferenceAnalysisError extends Error {
 
 function supportsVision(provider: string, model: string) {
   const normalized = model.toLowerCase();
-  if (provider === 'Groq') return /llama-4-(scout|maverick)|vision|llava/.test(normalized);
+  if (provider === 'Groq') return /qwen3\.8|vision/.test(normalized);
   if (provider === 'Google Gemini') return normalized.includes('gemini');
   if (provider === 'OpenAI') return /gpt-4(o|\.1)/.test(normalized);
   if (provider === 'Mistral AI') return normalized.includes('pixtral');

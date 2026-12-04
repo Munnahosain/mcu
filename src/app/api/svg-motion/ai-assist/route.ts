@@ -173,7 +173,7 @@ ${stockRules}`;
 
     const ai = new GoogleGenAI({ apiKey: effectiveApiKey });
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.5-flash',
       contents: JSON.stringify({
         task: body.mode === 'modify' ? 'refine_animation_plan' : 'create_animation_plan',
         userInstruction: prompt,
