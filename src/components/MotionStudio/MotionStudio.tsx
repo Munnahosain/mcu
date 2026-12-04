@@ -7,7 +7,6 @@ import {
 import { AI_DEFAULT_MODELS, AI_PROVIDERS } from '@/lib/ai-models';
 import { ensureAccessToken } from '@/lib/auth';
 import { getActiveProvider, getProviderModels } from '@/lib/ai-settings';
-import { convertVideoToMov, convertVideoToMp4, downloadFile } from '@/components/SvgMotionStudio/exportEngine';
 
 type MotionAsset = { name: string; data: string };
 type MotionReference = { name: string; data: string };
@@ -74,8 +73,24 @@ function addPreviewBridge(html: string) {
   return /<\/body\s*>/i.test(secured) ? secured.replace(/<\/body\s*>/i, `${bridge}</body>`) : `${secured}${bridge}`;
 }
 
+function downloadMotionFile(data: Blob, filename: string, mimeType = data.type) {
+  const url = URL.createObjectURL(new Blob([data], { type: mimeType }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function extractMotionDocument(text: string) {
+  const cleaned = text.trim().replace(/^\s*```(?:html)?\s*/i, '').replace(/```\s*$/, '').trim();
+  const start = cleaned.search(/<!doctype\s+html|<html\b/i);
+  const end = cleaned.toLowerCase().lastIndexOf('</html>');
+  return start >= 0 && end >= start ? cleaned.slice(start, end + 7).trim() : cleaned;
+}
+
 function downloadJson(value: unknown, filename: string) {
-  downloadFile(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }), filename, 'application/json');
+  downloadMotionFile(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }), filename, 'application/json');
 }
 
 function csvCell(value: string) {
@@ -113,11 +128,10 @@ export default function MotionStudio() {
   const [status, setStatus] = useState('Ready for a new motion scene');
   const [projectName, setProjectName] = useState('Untitled motion');
   const [modelLabel, setModelLabel] = useState('');
-  const [presetEngine, setPresetEngine] = useState('');
+  const [selectedTemplate, setSelectedTemplate] = useState('');
   const previewRef = useRef<HTMLIFrameElement>(null);
   const renderPreviewRef = useRef<HTMLIFrameElement>(null);
   const renderFrameReady = useRef<{ resolve: () => void; reject: (error: Error) => void; timeout: number } | null>(null);
-  const presetRef = useRef<HTMLIFrameElement>(null);
   const loadRef = useRef<HTMLInputElement>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
   const referenceRef = useRef<HTMLInputElement>(null);
@@ -126,7 +140,6 @@ export default function MotionStudio() {
   const playClock = useRef<number | null>(null);
   const lastTick = useRef(0);
 
-  const models = AI_PROVIDERS[provider] || [];
   const selectedResolution = resolutions.find((item) => item.id === resolution) || resolutions[0];
   const previewDocument = useMemo(() => html ? addPreviewBridge(inlineAssets(html, assets)) : '', [html, assets]);
 
@@ -146,47 +159,6 @@ export default function MotionStudio() {
       window.removeEventListener('storage', syncAiSettings);
     };
   }, [syncAiSettings]);
-
-  useEffect(() => {
-    void fetch('/motion-studio/engine.js').then((response) => {
-      if (!response.ok) throw new Error('Preset engine is unavailable.');
-      return response.text();
-    }).then(setPresetEngine).catch((error) => setStatus(error instanceof Error ? error.message : 'Preset engine is unavailable.'));
-  }, []);
-
-  const sendTheme = useCallback(() => {
-    const frame = presetRef.current?.contentWindow;
-    if (!frame) return;
-    const css = getComputedStyle(document.documentElement);
-    const token = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
-    frame.postMessage({ type: 'mcu-motion-theme', engine: presetEngine, theme: {
-      mode: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
-      bg: token('--main-bg', '#0f1014'), panel: token('--card-bg', '#17181e'), panel2: token('--input-bg', '#202229'),
-      border: token('--card-border', 'rgba(255,255,255,.08)'), text: token('--foreground', '#eef1f4'), muted: token('--text-secondary', '#a8b1c4'),
-      primary: token('--primary', '#16c784'), primaryInk: token('--primary-foreground', '#071b17'), secondary: token('--secondary', '#4f8cff'),
-    } }, '*');
-  }, [presetEngine]);
-
-  useEffect(() => {
-    sendTheme();
-    const observer = new MutationObserver(sendTheme);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme-palette', 'data-theme-palette-dark', 'data-theme-palette-light'] });
-    return () => observer.disconnect();
-  }, [sendTheme]);
-
-  useEffect(() => {
-    const onMessage = (event: MessageEvent) => {
-      if (event.source === presetRef.current?.contentWindow && event.data?.type === 'ams-scene' && typeof event.data.html === 'string') {
-        setHtml(event.data.html);
-        setDuration(Math.max(1, Math.min(60, Number(event.data.duration) || 5)));
-        setCurrentTime(0);
-        setStockMetadata(null);
-        setStatus('Preset scene is ready · open AI Prompt to preview and render');
-      }
-    };
-    window.addEventListener('message', onMessage);
-    return () => window.removeEventListener('message', onMessage);
-  }, []);
 
   useEffect(() => {
     if (!previewRef.current || !html) return;
@@ -249,8 +221,15 @@ export default function MotionStudio() {
         body: JSON.stringify({ prompt: prompt.trim(), duration, provider, model, assets: assets.map(({ name }) => ({ name })), references: referenceFrames.map((image) => image.data), current: html || undefined, brand }),
       });
       const result = await response.json() as { success?: boolean; html?: string; error?: string; model?: string };
-      if (!response.ok || !result.html) throw new Error(result.error || 'Motion generation failed.');
-      setHtml(result.html);
+      if (!response.ok || !result.html) {
+        const providerIsBusy = response.status === 429 || response.status >= 500 || /high demand|temporarily busy|try again later/i.test(result.error || '');
+        throw new Error(providerIsBusy ? 'AI provider is busy right now. Try again in a moment.' : result.error || 'Motion generation failed.');
+      }
+      const scene = extractMotionDocument(result.html);
+      if (!/<html\b/i.test(scene) || !/<body\b/i.test(scene) || !/<\/html>/i.test(scene)) {
+        throw new Error('The AI response did not contain a usable motion scene. Try again or choose another preset.');
+      }
+      setHtml(scene);
       setCurrentTime(0);
       setPlaying(false);
       setModelLabel(result.model || model);
@@ -338,7 +317,7 @@ export default function MotionStudio() {
       [`${projectName}.${format}`, stockPlatform, stockMetadata.title, stockMetadata.description, stockMetadata.keywords.join(', '), stockMetadata.category],
     ];
     const csv = `\uFEFF${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}`;
-    downloadFile(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `${projectName.trim().replace(/[^a-z0-9-_]+/gi, '-') || 'motion'}-metadata.csv`, 'text/csv');
+      downloadMotionFile(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `${projectName.trim().replace(/[^a-z0-9-_]+/gi, '-') || 'motion'}-metadata.csv`, 'text/csv');
   };
 
   const createRenderJob = (): MotionRenderJob => ({
@@ -463,12 +442,13 @@ export default function MotionStudio() {
       let output = await finished;
       if (job.format === 'mp4' || job.format === 'mov') {
         setStatus(`Encoding ${job.format.toUpperCase()} (H.264)… keep this window open`);
+        const { convertVideoToMov, convertVideoToMp4 } = await import('@/components/SvgMotionStudio/exportEngine');
         output = job.format === 'mov'
           ? await convertVideoToMov(output, job.fps, (percent) => setProgress(90 + Math.round(percent * 0.1)))
           : await convertVideoToMp4(output, job.fps, (percent) => setProgress(90 + Math.round(percent * 0.1)));
       }
       const cleanName = job.name.trim().replace(/[^a-z0-9-_]+/gi, '-').replace(/^-+|-+$/g, '') || 'motion';
-      downloadFile(output, `${cleanName}.${job.format}`, output.type);
+      downloadMotionFile(output, `${cleanName}.${job.format}`, output.type);
       setProgress(100);
       setStatus(`${job.format.toUpperCase()} export is ready`);
       return true;
@@ -547,7 +527,7 @@ export default function MotionStudio() {
   const exportHtml = () => {
     if (!html) { setStatus('Create a scene before exporting HTML.'); return; }
     const cleanName = projectName.trim().replace(/[^a-z0-9-_]+/gi, '-').replace(/^-+|-+$/g, '') || 'motion';
-    downloadFile(inlineAssets(html, assets), `${cleanName}.html`, 'text/html');
+    downloadMotionFile(new Blob([inlineAssets(html, assets)], { type: 'text/html;charset=utf-8' }), `${cleanName}.html`, 'text/html');
     setStatus('Standalone HTML scene downloaded');
   };
 
@@ -587,27 +567,23 @@ export default function MotionStudio() {
 
       {busy === 'render' && <div className="h-0.5 shrink-0 bg-[var(--input-bg)]"><div className="h-full bg-primary transition-[width]" style={{ width: `${progress}%` }} /></div>}
 
-      <div className={`motion-studio-grid flex min-h-0 flex-1 gap-3 overflow-hidden p-3 ${mode === 'presets' ? 'motion-studio-grid-presets' : ''}`}>
-        <aside className={`motion-studio-panel min-h-0 overflow-y-auto rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] p-3.5 ${mode === 'presets' ? 'hidden' : ''}`}>
-          <div className="mb-4 flex items-center justify-between"><div><div className="text-xs font-semibold">Create a scene</div><div className="mt-0.5 text-[10px] text-[var(--text-secondary)]">Describe the motion. Refine it in place.</div></div><WandSparkles className="h-4 w-4 text-primary" /></div>
+      <div className="motion-studio-grid flex min-h-0 flex-1 gap-3 overflow-hidden p-3">
+        <aside className="motion-studio-panel min-h-0 overflow-y-auto rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] p-3.5">
+          <div className="mb-3 flex items-center justify-between"><div className="text-xs font-semibold">{mode === 'prompt' ? 'AI motion' : 'Motion presets'}</div><WandSparkles className="h-4 w-4 text-primary" /></div>
           <label className="motion-label" htmlFor="motion-project-name">Project name</label>
           <input id="motion-project-name" className="motion-input" value={projectName} onChange={(event) => setProjectName(event.target.value)} maxLength={60} />
 
-          <div className="my-4 h-px bg-[var(--card-border)]" />
-          <div className="mb-2 flex items-center justify-between"><span className="text-[11px] font-semibold">AI settings</span><button type="button" onClick={() => window.open('/dashboard/settings', '_blank')} className="text-[10px] text-primary hover:underline">Manage in Settings</button></div>
-          <div className="flex items-center gap-3 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-3 py-2.5">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-primary/10 text-primary"><Sparkles className="h-4 w-4" /></span>
-            <span className="min-w-0 flex-1"><span className="block text-[11px] font-semibold">{provider}</span><span className="block truncate text-[9px] text-[var(--text-secondary)]">{models.find((item) => item.id === model)?.label || model}</span></span>
-            <span className="shrink-0 rounded-full border border-primary/20 bg-primary/10 px-2 py-1 text-[9px] font-medium text-primary">Settings</span>
-          </div>
-
-          <label className="motion-label mt-3" htmlFor="motion-template">Starter prompt</label>
-          <select id="motion-template" className="motion-input" value="" onChange={(event) => { const item = promptTemplates[Number(event.target.value)]; if (item) setPrompt(item.prompt); }}>
-            <option value="">Choose a starting point…</option>{promptTemplates.map((item, index) => <option key={item.name} value={index}>{item.name}</option>)}
-          </select>
-          <label className="motion-label mt-3" htmlFor="motion-prompt">Motion prompt</label>
-          <textarea id="motion-prompt" className="motion-input min-h-28 resize-y leading-relaxed" maxLength={4000} value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder="A cinematic title reveal with a slow light sweep and subtle grain…" />
-          <div className="mt-1 text-right text-[9px] text-[var(--text-secondary)]">{prompt.length}/4000</div>
+          {mode === 'prompt' ? <>
+            <label className="motion-label mt-3" htmlFor="motion-prompt">Prompt</label>
+            <textarea id="motion-prompt" className="motion-input min-h-28 resize-y leading-relaxed" maxLength={4000} value={prompt} onChange={(event) => { setPrompt(event.target.value); setSelectedTemplate(''); }} placeholder="A cinematic title reveal with a slow light sweep and subtle grain…" />
+            <div className="mt-1 text-right text-[9px] text-[var(--text-secondary)]">{prompt.length}/4000</div>
+          </> : <>
+            <div className="mt-3 grid grid-cols-2 gap-2" role="list" aria-label="Motion prompt presets">
+              {promptTemplates.map((item) => <button key={item.name} type="button" aria-pressed={selectedTemplate === item.name} onClick={() => { setSelectedTemplate(item.name); setPrompt(item.prompt); }} className={`min-h-14 rounded-lg border p-2 text-left text-[10px] font-medium transition-colors ${selectedTemplate === item.name ? 'border-primary bg-primary/10 text-primary' : 'border-[var(--card-border)] bg-[var(--input-bg)] hover:border-primary/50'}`}>{item.name}</button>)}
+            </div>
+            <label className="motion-label mt-3" htmlFor="motion-prompt">Prompt</label>
+            <textarea id="motion-prompt" className="motion-input min-h-24 resize-y leading-relaxed" maxLength={4000} value={prompt} onChange={(event) => { setPrompt(event.target.value); setSelectedTemplate(''); }} placeholder="Choose a preset or describe your motion…" />
+          </>}
 
           <button type="button" onClick={() => uploadRef.current?.click()} className="mt-4 flex w-full items-center justify-between rounded-lg border border-dashed border-[var(--card-border)] bg-[var(--input-bg)] px-3 py-2.5 text-left transition hover:border-primary/50">
             <span className="flex items-center gap-2"><Upload className="h-4 w-4 text-primary" /><span><span className="block text-[11px] font-medium">Add image assets</span><span className="text-[9px] text-[var(--text-secondary)]">Logos, artwork · up to 10 files</span></span></span><span className="text-[10px] text-[var(--text-secondary)]">{assets.length}</span>
@@ -615,8 +591,7 @@ export default function MotionStudio() {
           {assets.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{assets.map((asset, index) => <button key={`${asset.name}-${index}`} type="button" title="Remove image asset" onClick={() => setAssets((current) => current.filter((_, itemIndex) => itemIndex !== index))} className="max-w-full truncate rounded-md border border-[var(--card-border)] bg-[var(--input-bg)] px-2 py-1 text-[9px] text-[var(--text-secondary)] hover:border-primary/50">{asset.name} <span className="ml-1 text-primary">×</span></button>)}</div>}
 
           <div className="mt-3 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] p-2.5">
-            <div className="flex items-center justify-between gap-2"><span className="text-[10px] font-semibold">Reference frames</span><span className="text-[9px] text-[var(--text-secondary)]">{referenceFrames.length}/4 · vision model</span></div>
-            <p className="mt-1 text-[9px] leading-relaxed text-[var(--text-secondary)]">Add up to 4 images. The selected provider and key come from Settings.</p>
+            <div className="flex items-center justify-between gap-2"><span className="text-[10px] font-semibold">Reference frames</span><span className="text-[9px] text-[var(--text-secondary)]">{referenceFrames.length}/4</span></div>
             <button type="button" onClick={() => referenceRef.current?.click()} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); void addReferenceFrames(event.dataTransfer.files); }} onPaste={(event) => { const files = Array.from(event.clipboardData.items).map((item) => item.getAsFile()).filter((file): file is File => Boolean(file?.type.startsWith('image/'))); if (files.length) { event.preventDefault(); void addReferenceFrames(files); } }} disabled={referenceFrames.length >= 4} className="mt-2 w-full rounded-md border border-dashed border-[var(--card-border)] px-2 py-2 text-left text-[10px] text-[var(--text-secondary)] transition hover:border-primary/50 hover:text-foreground disabled:opacity-50">Choose, drop, or paste reference images</button>
             {referenceFrames.length > 0 && <div className="mt-2 grid grid-cols-4 gap-1.5">{referenceFrames.map((frame, index) => <div key={`${frame.name}-${index}`} className="group relative aspect-video overflow-hidden rounded border border-[var(--card-border)]"><img src={frame.data} alt={`Reference frame ${index + 1}`} className="h-full w-full object-cover" /><button type="button" aria-label={`Remove reference frame ${index + 1}`} onClick={() => setReferenceFrames((current) => current.filter((_, itemIndex) => itemIndex !== index))} className="absolute right-0.5 top-0.5 grid h-5 w-5 place-items-center rounded-full bg-black/75 text-xs text-white opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100">×</button></div>)}</div>}
           </div>
@@ -637,7 +612,6 @@ export default function MotionStudio() {
 
           <section className="mt-3 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] p-2.5" aria-label="Sequential render queue">
             <div className="flex items-center justify-between gap-2"><span className="text-[10px] font-semibold">Render queue</span><span className="rounded-full border border-[var(--card-border)] px-2 py-0.5 text-[9px] text-[var(--text-secondary)]">{renderQueue.filter((job) => job.state === 'queued' || job.state === 'rendering').length} pending</span></div>
-            <p className="mt-1 text-[9px] text-[var(--text-secondary)]">Jobs use the settings and scene saved when you add them. One render runs at a time.</p>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <button type="button" onClick={addRenderToQueue} disabled={!html || queueRunning || renderQueue.filter((job) => job.state === 'queued' || job.state === 'rendering').length >= 5} className="rounded-md border border-[var(--card-border)] px-2 py-2 text-[10px] font-medium disabled:opacity-45">Add current</button>
               <button type="button" onClick={() => void runRenderQueue()} disabled={!renderQueue.some((job) => job.state === 'queued') || queueRunning || busy !== null} className="rounded-md bg-primary px-2 py-2 text-[10px] font-semibold text-[var(--brand-ink,#071b17)] disabled:opacity-45">{queueRunning ? 'Queue running…' : `Render queue (${renderQueue.filter((job) => job.state === 'queued').length})`}</button>
@@ -672,11 +646,11 @@ export default function MotionStudio() {
           {brandEnabled && <div className="mt-2 grid grid-cols-[40px_40px_1fr] items-center gap-2"><input aria-label="Primary brand color" type="color" className="motion-color" value={brandPrimary} onChange={(event) => setBrandPrimary(event.target.value)} /><input aria-label="Secondary brand color" type="color" className="motion-color" value={brandSecondary} onChange={(event) => setBrandSecondary(event.target.value)} /><input className="motion-input" value={brandFont} onChange={(event) => setBrandFont(event.target.value)} placeholder="Brand font" /></div>}
 
           <button type="button" onClick={() => void generate()} disabled={busy !== null} className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-xs font-bold text-[var(--brand-ink,#071b17)] transition hover:brightness-105 active:translate-y-px disabled:cursor-wait disabled:opacity-60">
-            {busy === 'generate' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{busy === 'generate' ? 'Generating scene…' : html ? 'Generate refinement' : 'Generate motion'}
+            {busy === 'generate' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{busy === 'generate' ? 'Generating…' : html ? 'Generate refinement' : mode === 'presets' ? 'Generate preset' : 'Generate motion'}
           </button>
         </aside>
 
-        <section className={`motion-studio-preview-panel flex min-w-0 min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] ${mode === 'presets' ? 'hidden' : ''}`}>
+        <section className="motion-studio-preview-panel flex min-w-0 min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)]">
           <div className="flex min-h-11 shrink-0 items-center gap-2 border-b border-[var(--card-border)] px-3 sm:px-4">
             <span className="h-1.5 w-1.5 rounded-full bg-primary" /><span className="text-[11px] font-semibold">Preview</span>
             <span className="truncate text-[10px] text-[var(--text-secondary)]">{modelLabel || `${selectedResolution.width} × ${selectedResolution.height}`}</span>
@@ -696,7 +670,6 @@ export default function MotionStudio() {
           <div className="flex min-h-9 shrink-0 items-center border-t border-[var(--card-border)] px-3 sm:px-4"><span className="truncate text-[10px] text-[var(--text-secondary)]" role="status" aria-live="polite">{status}</span><span className="ml-auto shrink-0 pl-2 text-[9px] text-[var(--text-secondary)]">{format.toUpperCase()} · {fps} FPS · {resolution.toUpperCase()}</span></div>
         </section>
 
-        {mode === 'presets' && <section className="motion-studio-presets-panel min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)]"><iframe ref={presetRef} title="One-click motion presets" src="/motion-studio/presets.html" onLoad={sendTheme} sandbox="allow-scripts" className="h-full w-full border-0" /></section>}
       </div>
       <div className="flex min-h-7 shrink-0 items-center gap-2 border-t border-[var(--card-border)] bg-[var(--card-bg)] px-3 text-[9px] text-[var(--text-secondary)]"><span className="h-1.5 w-1.5 rounded-full bg-primary/80" />{busy === 'render' ? 'Rendering frame by frame · keep this workspace open' : busy === 'generate' ? 'AI is building the scene' : 'Workspace ready'}</div>
     </div>
