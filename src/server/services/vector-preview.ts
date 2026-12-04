@@ -261,7 +261,7 @@ export async function prepareVectorPreview(buffer: Buffer, filename: string): Pr
 
       throw new VectorPreviewError(
         'VECTOR_RENDER_FAILED',
-        'Could not render a preview for this EPS vector file. Please ensure it contains vector paths, an embedded preview, or save it as SVG.'
+        'Could not render a preview for this EPS vector file. Please ensure it contains vector paths, an embedded preview, or save it as SVG. You can also add a JPG with the same file name to the queue and retry.'
       );
     }
 

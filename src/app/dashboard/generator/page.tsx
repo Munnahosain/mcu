@@ -235,6 +235,13 @@ export default function GeneratorPage() {
     return new File([await read(img.desktopFileRef)], img.file.name, { type: img.file.type });
   };
 
+  const findCompanionImage = (img: ImageFile) => {
+    const nameOf = (item: ImageFile) => (item.originalName ?? item.file.name).toLowerCase();
+    if (!/\.(eps|epsf|ai)$/.test(nameOf(img))) return undefined;
+    const stem = (name: string) => name.replace(/\.[^.]+$/, '');
+    return images.find(item => /\.(jpe?g|png|webp)$/.test(nameOf(item)) && stem(nameOf(item)) === stem(nameOf(img)));
+  };
+
   /** Embeds and/or renames the original file in the desktop app, and returns what changed in the queue item. */
   const saveToLocalFile = async (img: ImageFile, metadata: NonNullable<ImageFile['metadata']>, thumbnail?: Blob) => {
     const desktop = window.mcustockDesktop;
@@ -315,6 +322,7 @@ export default function GeneratorPage() {
       return {
         id: crypto.randomUUID(),
         file,
+        originalName: file.name,
         preview: canRenderAsPreview ? URL.createObjectURL(file) : isVectorFile(file) ? '' : URL.createObjectURL(file),
         isVideo: isVideoFile(file),
         status: 'pending' as const,
@@ -384,7 +392,9 @@ export default function GeneratorPage() {
 
     try {
       const fd = new FormData();
-      const sourceFile = await readSourceFile(img);
+      // EPS and AI files often cannot be rendered; a same-named JPG/PNG in the queue shows the same artwork.
+      const companion = findCompanionImage(img);
+      const sourceFile = await readSourceFile(companion ?? img);
       const uploadImage = img.isVideo
         ? await createVideoContactSheet(sourceFile)
         : await prepareImageForUpload(sourceFile);
