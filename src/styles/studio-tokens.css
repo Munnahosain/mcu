@@ -362,6 +362,7 @@ html.light .studio-chip[data-tone="accent"] { color: var(--primary); }
 .studio-plan-card:hover { filter: brightness(1.07) saturate(1.08); box-shadow: inset 0 1px 0 rgba(255,255,255,.42), 0 7px 20px color-mix(in srgb, var(--plan-fill) 34%, transparent); }
 .studio-plan-card:active { transform: scale(0.98); }
 .studio-plan-card > span:not(.studio-plan-sparkles) { position: relative; z-index: 2; }
+.studio-plan-card .studio-plan-badge { color: #fff; text-shadow: 0 1px 2px rgba(24, 10, 36, .55); }
 .studio-plan-card::before,
 .studio-plan-card::after {
   position: absolute;
