@@ -19,6 +19,11 @@ const nextConfig: NextConfig = {
     ],
   },
   serverExternalPackages: ['@resvg/resvg-js'],
+  // The EPS renderer is spawned by path, so file tracing has to be told to ship it.
+  outputFileTracingIncludes: {
+    '/api/generate': ['./bin/eps-render/**'],
+    '/api/generate-prompt': ['./bin/eps-render/**'],
+  },
   experimental: {
     serverActions: {
       bodySizeLimit: '50mb',
