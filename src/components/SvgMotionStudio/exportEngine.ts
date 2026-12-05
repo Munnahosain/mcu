@@ -414,13 +414,16 @@ async function convertVideoToContainer(
   fps: number,
   container: 'mp4' | 'mov',
   onProgress?: (percent: number) => void,
-  expectedFrameCount?: number
+  expectedFrameCount?: number,
+  options: { crf?: number; preset?: string; posterFrame?: Blob } = {}
 ): Promise<Blob> {
   const ffmpeg = await loadFfmpeg();
   await ffmpeg.deleteFile('input.webm').catch(() => undefined);
   const outputName = `output.${container}`;
   await ffmpeg.deleteFile(outputName).catch(() => undefined);
+  if (options.posterFrame) await ffmpeg.deleteFile('poster.png').catch(() => undefined);
   await ffmpeg.writeFile('input.webm', await fetchFile(webm));
+  if (options.posterFrame) await ffmpeg.writeFile('poster.png', await fetchFile(options.posterFrame));
   const reportProgress = ({ progress }: { progress: number }) => {
     onProgress?.(Math.max(0, Math.min(100, Math.round(progress * 100))));
   };
@@ -428,16 +431,19 @@ async function convertVideoToContainer(
   try {
     await ffmpeg.exec([
       '-i', 'input.webm',
+      ...(options.posterFrame ? ['-i', 'poster.png'] : []),
       '-map', '0:v:0',
       '-map', '0:a?',
-      ...(expectedFrameCount ? ['-vf', `setpts=N/(${fps}*TB),fps=${fps}`, '-frames:v', String(expectedFrameCount)] : []),
-      '-c:v', 'libx264',
-      '-preset', 'medium',
-      '-profile:v', 'high',
-      '-r', String(fps),
-      '-crf', '18',
-      '-pix_fmt', 'yuv420p',
-      '-tag:v', 'avc1',
+      ...(options.posterFrame ? ['-map', '1:v:0'] : []),
+      ...(expectedFrameCount ? ['-filter:v:0', `setpts=N/(${fps}*TB),fps=${fps}`, '-frames:v:0', String(expectedFrameCount)] : []),
+      '-c:v:0', 'libx264',
+      ...(options.posterFrame ? ['-c:v:1', 'mjpeg', '-frames:v:1', '1', '-disposition:v:1', 'attached_pic', '-metadata:s:v:1', 'title=Cover'] : []),
+      '-preset:v:0', ['ultrafast', 'superfast', 'veryfast', 'faster', 'fast', 'medium', 'slow', 'slower'].includes(options.preset || '') ? options.preset! : 'medium',
+      '-profile:v:0', 'high',
+      '-r:v:0', String(fps),
+      '-crf:v:0', String(Math.max(14, Math.min(30, Math.round(options.crf ?? 18)))),
+      '-pix_fmt:v:0', 'yuv420p',
+      '-tag:v:0', 'avc1',
       '-c:a', 'aac',
       '-b:a', '192k',
       ...(expectedFrameCount ? ['-shortest'] : []),
@@ -453,16 +459,17 @@ async function convertVideoToContainer(
   } finally {
     ffmpeg.off('progress', reportProgress);
     await ffmpeg.deleteFile('input.webm').catch(() => undefined);
+    if (options.posterFrame) await ffmpeg.deleteFile('poster.png').catch(() => undefined);
     await ffmpeg.deleteFile(outputName).catch(() => undefined);
   }
 }
 
-export function convertVideoToMp4(webm: Blob, fps: number, onProgress?: (percent: number) => void, expectedFrameCount?: number) {
-  return convertVideoToContainer(webm, fps, 'mp4', onProgress, expectedFrameCount);
+export function convertVideoToMp4(webm: Blob, fps: number, onProgress?: (percent: number) => void, expectedFrameCount?: number, options?: { crf?: number; preset?: string; posterFrame?: Blob }) {
+  return convertVideoToContainer(webm, fps, 'mp4', onProgress, expectedFrameCount, options);
 }
 
-export function convertVideoToMov(webm: Blob, fps: number, onProgress?: (percent: number) => void, expectedFrameCount?: number) {
-  return convertVideoToContainer(webm, fps, 'mov', onProgress, expectedFrameCount);
+export function convertVideoToMov(webm: Blob, fps: number, onProgress?: (percent: number) => void, expectedFrameCount?: number, options?: { crf?: number; preset?: string; posterFrame?: Blob }) {
+  return convertVideoToContainer(webm, fps, 'mov', onProgress, expectedFrameCount, options);
 }
 
 /**

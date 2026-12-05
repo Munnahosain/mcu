@@ -7,7 +7,13 @@ import { fetchWithTimeout, runWithKeyPool } from '@/server/services/vision-servi
 
 export const maxDuration = 60;
 
-const SYSTEM = `You are MCUSTOCK AI Motion Studio, a motion-graphics developer creating original, stock-conscious animation. Return one complete self-contained HTML document with inline CSS and JavaScript. Build a responsive stage at the supplied canvas dimensions and aspect ratio; make its main composition resize without stretching or cropping. Define window.seek(t) so it sets the complete visual state deterministically for any time from zero to the requested duration. Use the supplied random seed and a seeded pseudo-random generator for procedural variation; never call Math.random directly. Do not use timers, requestAnimationFrame, or Date for animation. Use system fonts. Images may only use the supplied assets/ filenames. For transparent output, leave html and body backgrounds transparent. Avoid brand names, logos, copyrighted characters, misleading claims, and rapid flashing unless explicitly requested. If needed, GSAP 3.12.5 may be loaded from cdnjs.cloudflare.com and must use a paused timeline controlled by seek(t). Output HTML only, without markdown fences or commentary.`;
+const SYSTEM = `You are MCUSTOCK AI Motion Studio, a motion-graphics developer creating original, stock-conscious animation. Return one complete self-contained HTML document with inline CSS and JavaScript. Build a responsive stage at the supplied canvas dimensions and aspect ratio; make its main composition resize without stretching or cropping. Define window.seek(t) so it sets the complete visual state deterministically for any time from zero to the requested duration. Use the supplied random seed and a seeded pseudo-random generator for procedural variation; never call Math.random directly. Treat each variation key as a new art direction: vary composition, visual metaphor, shape language, palette relationships, timing, and movement paths, not merely random particle positions. Avoid copying a recent scene when a different key is supplied. Do not use timers, requestAnimationFrame, or Date for animation. Use system fonts. Images may only use the supplied assets/ filenames. For transparent output, leave html and body backgrounds transparent. Avoid brand names, logos, copyrighted characters, misleading claims, and rapid flashing unless explicitly requested. If needed, GSAP 3.12.5 may be loaded from cdnjs.cloudflare.com and must use a paused timeline controlled by seek(t). Output HTML only, without markdown fences or commentary.`;
+const VARIATION_DIRECTIONS = {
+  composition: ['centered hero with generous negative space', 'asymmetric diagonal balance', 'edge-to-edge layered panorama', 'framed composition with a moving aperture', 'small focal object against expansive space', 'modular grid with one intentional break', 'circular orbit around an offset center', 'bold split-screen with contrasting zones'],
+  motif: ['ribbons and flowing contours', 'precision typography and rules', 'faceted geometric solids', 'soft organic silhouettes', 'rings, arcs, and radial marks', 'particles connected by fine paths', 'stacked cards and interface planes', 'light beams and translucent glass'],
+  palette: ['warm ivory, vermilion, and ink', 'deep navy, cyan, and electric violet', 'sage, cream, and muted coral', 'charcoal with one vivid lime accent', 'sand, cobalt, and pale sky', 'plum, rose, and warm white', 'forest green, mint, and soft gold', 'monochrome with a restrained amber signal'],
+  motion: ['slow easing with one decisive accent', 'staggered reveals in a clear sequence', 'continuous looping drift with a clean reset', 'measured orbit and gentle parallax', 'snappy directional entry and calm hold', 'morphing forms with staggered timing', 'light sweep followed by small settling motion', 'alternating pulses with varied phase offsets'],
+};
 
 type MotionReference = { mimeType: 'image/jpeg'; base64: string; dataUrl: string };
 
@@ -87,7 +93,7 @@ export async function POST(req: Request) {
     if (rateLimitError) return rateLimitError;
 
     const body = await req.json() as {
-      prompt?: string; duration?: number; provider?: string; model?: string;
+      prompt?: string; duration?: number; provider?: string; model?: string; variationKey?: string;
       assets?: Array<{ name?: string }>; current?: string; brand?: string; references?: string[]; fps?: number; seed?: number; resolution?: string; operation?: string; aspectRatio?: string; canvas?: { width?: number; height?: number };
     };
     const prompt = body.prompt?.trim() || '';
@@ -107,6 +113,9 @@ export async function POST(req: Request) {
     const duration = Number(body.duration ?? 5);
     const fps = Number(body.fps ?? 30);
     const seed = Number(body.seed ?? 0);
+    const variationKey = String(body.variationKey || seed).replace(/[^\w-]/g, '').slice(0, 64);
+    const pick = (values: string[], shift: number) => values[(seed >>> shift) % values.length];
+    const designDirection = `Distinct visual direction: composition ${pick(VARIATION_DIRECTIONS.composition, 0)}; motif ${pick(VARIATION_DIRECTIONS.motif, 8)}; palette ${pick(VARIATION_DIRECTIONS.palette, 16)}; motion ${pick(VARIATION_DIRECTIONS.motion, 24)}.`;
     const resolution = typeof body.resolution === 'string' ? body.resolution.slice(0, 16) : '1080p';
     const operation = body.operation === 'explain' ? 'explain' : 'generate';
     const canvasWidth = Number(body.canvas?.width ?? 1920);
@@ -127,7 +136,7 @@ export async function POST(req: Request) {
     const assetList = (body.assets || []).map((asset) => `assets/${String(asset.name || '').replace(/[^\w.-]/g, '')}`).join(', ') || 'none';
     const user = operation === 'explain'
       ? `Explain this animation source in concise, practical terms for its editor. Describe composition, timing, color/motion systems, and limitations. Do not output replacement HTML.\nPrompt: ${prompt || 'Explain this source.'}\nCanvas: ${canvasWidth}×${canvasHeight} (${aspectRatio}). Duration: ${duration}s at ${fps} FPS. Seed: ${seed}.\nCurrent HTML:\n${body.current || ''}`
-      : `Duration: ${duration} seconds. Frame rate: ${fps} FPS. Output target: ${resolution}, ${canvasWidth}×${canvasHeight} (${aspectRatio}). Random seed: ${seed}. Available image assets: ${assetList}.\n${body.brand || ''}\n${body.current ? `Current HTML:\n${body.current}\n\nChange request: ${prompt || 'Refine the current scene using the attached reference frames.'}` : `Request: ${prompt || 'Create an original animation inspired by the attached reference frames.'}`}`;
+      : `Duration: ${duration} seconds. Frame rate: ${fps} FPS. Output target: ${resolution}, ${canvasWidth}×${canvasHeight} (${aspectRatio}). Random seed: ${seed}. Variation key: ${variationKey}. ${designDirection} Follow this art direction while honoring the user's brief. Treat this as a fresh visual direction, even when the text prompt matches an earlier request. Available image assets: ${assetList}.\n${body.brand || ''}\n${body.current ? `Current HTML:\n${body.current}\n\nChange request: ${prompt || 'Refine the current scene using the attached reference frames.'}` : `Request: ${prompt || 'Create an original animation inspired by the attached reference frames.'}`}`;
     receipt = (await consumeCredits(userId, 1, 'Motion Studio generation', 'svg_motion', { usesOwnApiKey: true })).receipt;
     creditReserved = true;
     const result = await runWithKeyPool(
