@@ -31,7 +31,7 @@
   --toggle-dur: 0.5s;
 }
 
-.motion-studio-grid { --inspector-width: 320px; display: grid; grid-template-columns: 42px minmax(0, 1fr) 6px var(--inspector-width); gap: 0.45rem; }
+.motion-studio-grid { --inspector-width: 320px; display: grid; grid-template-columns: 42px minmax(0, 1fr) 3px var(--inspector-width); gap: 0.25rem; }
 .motion-studio-grid.inspector-is-collapsed { grid-template-columns: 42px minmax(0, 1fr); }
 .motion-studio-grid > .motion-studio-panel { grid-column: 4; grid-row: 1; }
 .motion-studio-grid > .motion-studio-preview-panel { grid-column: 2; grid-row: 1; }

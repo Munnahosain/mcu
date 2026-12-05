@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Clapperboard, Code2, Download, FolderOpen, History, Layers3, LoaderCircle, Pause, Play, Save, Settings2, Sparkles, Upload, WandSparkles,
+  Clapperboard, Code2, Download, Eye, EyeOff, FolderOpen, History, Layers3, LoaderCircle, Pause, Play, Save, Settings2, Sparkles, Trash2, Upload, WandSparkles, ZoomIn, ZoomOut,
 } from '@/components/ui/icon-compat';
 import { AI_DEFAULT_MODELS, AI_PROVIDERS } from '@/lib/ai-models';
 import { ensureAccessToken } from '@/lib/auth';
@@ -19,6 +19,7 @@ type MotionQualityReport = { width: number; height: number; expectedWidth: numbe
 type MotionRenderJob = { id: string; name: string; html: string; assets: MotionAsset[]; duration: number; fps: number; resolution: string; format: 'mp4' | 'mov' | 'webm'; aspectRatio?: string; customAspectWidth?: number; customAspectHeight?: number; backgroundVideo: File | null; music: File | null; state: 'queued' | 'rendering' | 'done' | 'failed' | 'cancelled'; prompt?: string; provider?: string; model?: string; seed?: number; generatedAt?: number; referenceAssets?: string[]; progress?: number; uploadProgress?: number; cloudFileKey?: string; cloudUrl?: string; error?: string; analysisWarning?: string; output?: Blob; outputName?: string; quality?: MotionQualityReport; originality?: { prompt: string; source: string; provider: string; model: string; generatedAt: number; seed: number; outputHash: string; exportSettings: { width: number; height: number; fps: number; duration: number; format: string }; referenceAssets: string[] }; completedAt?: number };
 type StudioProject = { version: 1; prompt: string; html: string; manifest?: MotionProjectManifest; seed?: number; generatedAt?: number; duration: number; fps: number; resolution: string; format: string; assets: MotionAsset[]; references?: MotionReference[]; stockMetadata?: StockMetadata; history?: string[]; backgroundVideo?: { name: string; data: string }; music?: { name: string; data: string }; brand: { enabled: boolean; primary: string; secondary: string; font: string } };
 type MotionSavedProject = { id: string; name: string; updatedAt: number; project: StudioProject };
+type SceneLayer = { id: string; label: string; kind: string; visible: boolean };
 type MotionProvider = keyof typeof AI_PROVIDERS;
 
 const promptTemplates = [
@@ -108,9 +109,34 @@ function inlineAssets(html: string, assets: MotionAsset[]) {
 
 function addPreviewBridge(html: string) {
   const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self' https://cdnjs.cloudflare.com; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; media-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">`;
-  const bridge = `<script src="/motion-studio/html-to-image.js"><\/script><script>(function(){function seek(time){if(typeof window.seek==='function')window.seek(time);else document.getAnimations().forEach(function(animation){animation.pause();animation.currentTime=time*1000})}function report(message){parent.postMessage({type:'mcu-motion-preview-error',error:message},'*')}addEventListener('error',function(event){report(event.message||'Animation script failed')});addEventListener('unhandledrejection',function(event){report(String(event.reason&&event.reason.message||event.reason||'Animation promise failed'))});addEventListener('securitypolicyviolation',function(event){report('Blocked '+event.violatedDirective+' resource '+event.blockedURI)});var originalError=console.error;console.error=function(){report(Array.prototype.map.call(arguments,String).join(' ').slice(0,500));originalError.apply(console,arguments)};addEventListener('message',async function(event){if(event.source!==parent)return;var data=event.data;if(!data)return;if(data.type==='mcu-motion-seek'){try{seek(data.time);parent.postMessage({type:'mcu-motion-seeked',time:data.time},'*')}catch(error){report(String(error&&error.message||error))}return}if(data.type!=='mcu-motion-capture')return;try{seek(data.time);await new Promise(function(resolve){requestAnimationFrame(function(){requestAnimationFrame(resolve)})});if(!window.htmlToImage)throw new Error('Frame renderer did not load');var baseWidth=1280;var baseHeight=data.height||720;var scale=(data.width||1280)/baseWidth;var canvas=await window.htmlToImage.toCanvas(document.documentElement,{width:baseWidth,height:baseHeight,pixelRatio:scale,skipAutoScale:true});parent.postMessage({type:'mcu-motion-frame',id:data.id,image:canvas.toDataURL('image/png')},'*')}catch(error){parent.postMessage({type:'mcu-motion-frame-error',id:data.id,error:String(error&&error.message||error)},'*')}})})();<\/script>`;
+  const bridge = `<script src="/motion-studio/html-to-image.js"></script><script>(function(){function seek(time){if(typeof window.seek==='function')window.seek(time);else document.getAnimations().forEach(function(animation){animation.pause();animation.currentTime=time*1000})}function report(message){parent.postMessage({type:'mcu-motion-preview-error',error:message},'*')}addEventListener('error',function(event){report(event.message||'Animation script failed')});addEventListener('unhandledrejection',function(event){report(String(event.reason&&event.reason.message||event.reason||'Animation promise failed'))});addEventListener('securitypolicyviolation',function(event){report('Blocked '+event.violatedDirective+' resource '+event.blockedURI)});var originalError=console.error;console.error=function(){report(Array.prototype.map.call(arguments,String).join(' ').slice(0,500));originalError.apply(console,arguments)};addEventListener('message',async function(event){if(event.source!==parent)return;var data=event.data;if(!data)return;if(data.type==='mcu-motion-seek'){try{seek(data.time);parent.postMessage({type:'mcu-motion-seeked',time:data.time},'*')}catch(error){report(String(error&&error.message||error))}return}if(data.type!=='mcu-motion-capture')return;try{seek(data.time);await new Promise(function(resolve){requestAnimationFrame(function(){requestAnimationFrame(resolve)})});if(!window.htmlToImage)throw new Error('Frame renderer did not load');var baseWidth=1280;var baseHeight=data.height||720;var scale=(data.width||1280)/baseWidth;var canvas=await window.htmlToImage.toCanvas(document.documentElement,{width:baseWidth,height:baseHeight,pixelRatio:scale,skipAutoScale:true});parent.postMessage({type:'mcu-motion-frame',id:data.id,image:canvas.toDataURL('image/png')},'*')}catch(error){parent.postMessage({type:'mcu-motion-frame-error',id:data.id,error:String(error&&error.message||error)},'*')}})})();</script>`;
+  const layerBridge = `<script>(function(){function report(){var index=0;var layers=Array.from(document.body.querySelectorAll('*')).filter(function(el){if(el.matches('script,style,link,meta,svg,defs,path'))return false;return Array.from(el.childNodes).some(function(node){return node.nodeType===3&&node.textContent.trim()})||/^(IMG|VIDEO)$/.test(el.tagName)}).slice(0,80).map(function(el){var id=String(index++);el.setAttribute('data-mcu-motion-layer',id);var label=(el.getAttribute('alt')||el.getAttribute('aria-label')||el.textContent||'').trim().slice(0,64);var style=getComputedStyle(el);return{id:id,label:label||el.tagName.toLowerCase(),kind:el.tagName.toLowerCase(),visible:style.display!=='none'&&style.visibility!=='hidden'&&el.getAttribute('data-mcu-motion-hidden')!=='true'}});parent.postMessage({type:'mcu-motion-layers',layers:layers},'*')}addEventListener('message',function(event){if(event.source===parent&&event.data&&event.data.type==='mcu-motion-inspect')report()});document.addEventListener('wheel',function(event){event.preventDefault();parent.postMessage({type:'mcu-motion-preview-zoom',delta:event.deltaY},'*')},{passive:false});setTimeout(report,400)})();</script>`;
   const secured = /<head[^>]*>/i.test(html) ? html.replace(/<head([^>]*)>/i, `<head$1>${policy}`) : `${policy}${html}`;
-  return /<\/body\s*>/i.test(secured) ? secured.replace(/<\/body\s*>/i, `${bridge}</body>`) : `${secured}${bridge}`;
+  return /<\/body\s*>/i.test(secured) ? secured.replace(/<\/body\s*>/i, `${bridge}${layerBridge}</body>`) : `${secured}${bridge}${layerBridge}`;
+}
+
+function editableSceneElements(root: ParentNode) {
+  return Array.from(root.querySelectorAll<HTMLElement>('*')).filter((element) => {
+    if (element.matches('script,style,link,meta,svg,defs,path')) return false;
+    return Array.from(element.childNodes).some((node) => node.nodeType === Node.TEXT_NODE && Boolean(node.textContent?.trim())) || ['IMG', 'VIDEO'].includes(element.tagName);
+  }).slice(0, 80);
+}
+
+function updateSceneLayer(source: string, layerId: string, action: 'toggle' | 'remove', visible: boolean) {
+  const document = new DOMParser().parseFromString(source, 'text/html');
+  const target = editableSceneElements(document)[Number(layerId)];
+  if (!target) return source;
+  if (action === 'remove') target.remove();
+  else if (visible) target.setAttribute('data-mcu-motion-hidden', 'true');
+  else target.removeAttribute('data-mcu-motion-hidden');
+  if (action === 'toggle' && !document.head.querySelector('style[data-mcu-motion-layer-overrides]')) {
+    const style = document.createElement('style');
+    style.setAttribute('data-mcu-motion-layer-overrides', '');
+    style.textContent = '[data-mcu-motion-hidden="true"]{display:none!important}';
+    document.head.append(style);
+  }
+  const doctype = source.trimStart().toLowerCase().startsWith('<!doctype') ? '<!DOCTYPE html>\n' : '';
+  return doctype + document.documentElement.outerHTML;
 }
 
 function downloadMotionFile(data: Blob, filename: string, mimeType = data.type) {
@@ -278,11 +304,15 @@ export default function MotionStudio() {
   const [projectName, setProjectName] = useState('Untitled motion');
   const [modelLabel, setModelLabel] = useState('');
   const [selectedTemplate, setSelectedTemplate] = useState('');
-  const [activeTool, setActiveTool] = useState<'generate' | 'assets' | 'templates' | 'motion' | 'layers' | 'code' | 'history'>('generate');
+  const [activeTool, setActiveTool] = useState<'assets' | 'motion' | 'layers' | 'code' | 'queue' | null>(null);
+  const [sceneLayers, setSceneLayers] = useState<SceneLayer[]>([]);
+  const [showLayers, setShowLayers] = useState(false);
   const [aspectRatio, setAspectRatio] = useState('16:9');
   const [customAspectWidth, setCustomAspectWidth] = useState(1280);
   const [customAspectHeight, setCustomAspectHeight] = useState(720);
   const [previewQuality, setPreviewQuality] = useState('standard');
+  const [previewZoom, setPreviewZoom] = useState(1);
+  const [previewBounds, setPreviewBounds] = useState({ width: 0, height: 0 });
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [loopPreview, setLoopPreview] = useState(true);
   const [showCodeEditor, setShowCodeEditor] = useState(false);
@@ -297,6 +327,7 @@ export default function MotionStudio() {
   const previousQueueRef = useRef<MotionRenderJob[]>([]);
   const previousProjectsRef = useRef<MotionSavedProject[]>([]);
   const previewRef = useRef<HTMLIFrameElement>(null);
+  const previewWrapRef = useRef<HTMLDivElement>(null);
   const codeHighlightRef = useRef<HTMLPreElement>(null);
   const codeLineNumbersRef = useRef<HTMLDivElement>(null);
   const renderPreviewRef = useRef<HTMLIFrameElement>(null);
@@ -309,7 +340,6 @@ export default function MotionStudio() {
   const playClock = useRef<number | null>(null);
   const lastTick = useRef(0);
 
-  const selectedResolution = resolutions.find((item) => item.id === resolution) || resolutions[0];
   const outputSize = resolveOutputSize(resolution, aspectRatio, customAspectWidth, customAspectHeight);
   const previewDocument = useMemo(() => html ? addPreviewBridge(inlineAssets(html, assets)) : '', [html, assets]);
 
@@ -372,11 +402,35 @@ export default function MotionStudio() {
   }, [currentTime, html]);
 
   useEffect(() => {
+    const element = previewWrapRef.current;
+    if (!element) return;
+    const updateBounds = () => {
+      const ratio = aspectRatio === 'Custom' ? customAspectWidth / customAspectHeight : Number(aspectRatio.split(':')[0]) / Number(aspectRatio.split(':')[1]);
+      if (!Number.isFinite(ratio) || ratio <= 0) return;
+      const width = Math.floor(Math.min(element.clientWidth, element.clientHeight * ratio));
+      const height = Math.floor(width / ratio);
+      setPreviewBounds((current) => current.width === width && current.height === height ? current : { width, height });
+    };
+    const observer = new ResizeObserver(updateBounds);
+    observer.observe(element);
+    updateBounds();
+    return () => observer.disconnect();
+  }, [aspectRatio, customAspectWidth, customAspectHeight]);
+
+  useEffect(() => {
     const onPreviewMessage = (event: MessageEvent) => {
-      if (event.source === previewRef.current?.contentWindow && event.data?.type === 'mcu-motion-preview-error') {
-        setPreviewError(String(event.data.error || 'Animation could not be rendered').slice(0, 500));
-        setPlaying(false);
-        setStatus(`Preview error: ${String(event.data.error || 'Animation could not be rendered').slice(0, 180)}`);
+      if (event.source === previewRef.current?.contentWindow) {
+        if (event.data?.type === 'mcu-motion-preview-error') {
+          setPreviewError(String(event.data.error || 'Animation could not be rendered').slice(0, 500));
+          setPlaying(false);
+          setStatus(`Preview error: ${String(event.data.error || 'Animation could not be rendered').slice(0, 180)}`);
+        } else if (event.data?.type === 'mcu-motion-layers') {
+          setSceneLayers(Array.isArray(event.data.layers) ? event.data.layers : []);
+        } else if (event.data?.type === 'mcu-motion-layers') {
+          setSceneLayers(Array.isArray(event.data.layers) ? event.data.layers : []);
+        } else if (event.data?.type === 'mcu-motion-preview-zoom') {
+          setPreviewZoom((value) => Math.max(0.5, Math.min(2.5, Number((value + (event.data.delta < 0 ? 0.1 : -0.1)).toFixed(2)))));
+        }
       }
       if (event.source === renderPreviewRef.current?.contentWindow && event.data?.type === 'mcu-motion-preview-error') {
         setStatus(`Render error: ${String(event.data.error || 'Animation could not be rendered').slice(0, 180)}`);
@@ -917,6 +971,17 @@ export default function MotionStudio() {
     setStatus('Source edited · preview updated');
   };
 
+  const applySceneLayerAction = (layer: SceneLayer, action: 'toggle' | 'remove') => {
+    const nextHtml = updateSceneLayer(html, layer.id, action, layer.visible);
+    if (nextHtml === html) return;
+    const previousVersions = codeHistory.slice(0, historyCursor + 1);
+    const versions = [...previousVersions, ...(previousVersions.at(-1) === html ? [] : [html]), nextHtml].slice(-30);
+    setCodeHistory(versions);
+    setHistoryCursor(versions.length - 1);
+    setHtml(nextHtml);
+    setStatus(action === 'remove' ? `Removed ${layer.kind} layer` : `${layer.visible ? 'Hid' : 'Showed'} ${layer.kind} layer`);
+  };
+
   const saveCodeVersion = () => {
     if (!html || codeHistory[historyCursor] === html) return;
     const versions = [...codeHistory.slice(0, historyCursor + 1), html].slice(-30);
@@ -963,10 +1028,6 @@ export default function MotionStudio() {
           <div className="text-xs font-semibold tracking-wide text-[var(--text-secondary)]">Motion Studio</div>
           <input aria-label="Project name" className="motion-project-title" value={projectName} onChange={(event) => setProjectName(event.target.value)} maxLength={60} />
         </div>
-        <div className="ml-2 flex h-9 items-center gap-1 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] p-1">
-          <button type="button" onClick={() => setMode('prompt')} className={`h-7 rounded-md px-3 text-xs font-medium transition-colors ${mode === 'prompt' ? 'bg-[var(--card-bg)] text-primary shadow-sm' : 'text-[var(--text-secondary)] hover:text-foreground'}`}><span className="flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5" />AI Prompt</span></button>
-          <button type="button" onClick={() => setMode('presets')} className={`h-7 rounded-md px-3 text-xs font-medium transition-colors ${mode === 'presets' ? 'bg-[var(--card-bg)] text-primary shadow-sm' : 'text-[var(--text-secondary)] hover:text-foreground'}`}><span className="flex items-center gap-1.5"><Clapperboard className="h-3.5 w-3.5" />Presets</span></button>
-        </div>
         <div className="ml-auto flex items-center gap-1.5">
           <button type="button" onClick={startNewProject} title="New project" className="motion-studio-icon-button"><span>New</span></button>
           <button type="button" onClick={() => { setCurrentProjectId(null); setProjectName(`${projectName.trim() || 'Untitled motion'} copy`); setStatus('Duplicate ready · save to add it to your project library'); }} title="Duplicate current project" disabled={!html} className="motion-studio-icon-button disabled:opacity-40"><span>Duplicate</span></button>
@@ -986,31 +1047,31 @@ export default function MotionStudio() {
 
       {busy === 'render' && <div className="h-0.5 shrink-0 bg-[var(--input-bg)]"><div className="h-full bg-primary transition-[width]" style={{ width: `${progress}%` }} /></div>}
 
-      <div className={`motion-studio-grid min-h-0 flex-1 overflow-hidden p-2.5 ${inspectorCollapsed ? 'inspector-is-collapsed' : ''}`} style={{ '--inspector-width': `${inspectorWidth}px` } as React.CSSProperties}>
+      <div className={`motion-studio-grid min-h-0 flex-1 overflow-hidden p-1.5 ${inspectorCollapsed ? 'inspector-is-collapsed' : ''}`} style={{ '--inspector-width': `${inspectorWidth}px` } as React.CSSProperties}>
         <nav className="motion-tool-rail" aria-label="Studio tools">
           {[
-            { id: 'generate' as const, label: 'Generate', icon: <WandSparkles className="h-4 w-4" /> },
-            { id: 'assets' as const, label: 'Assets', icon: <Upload className="h-4 w-4" /> },
-            { id: 'templates' as const, label: 'Templates', icon: <Clapperboard className="h-4 w-4" /> },
-            { id: 'motion' as const, label: 'Motion', icon: <Settings2 className="h-4 w-4" /> },
-            { id: 'layers' as const, label: 'Layers', icon: <Layers3 className="h-4 w-4" /> },
-            { id: 'code' as const, label: 'Code editor', icon: <Code2 className="h-4 w-4" /> },
-            { id: 'history' as const, label: 'History', icon: <History className="h-4 w-4" /> },
-          ].map((tool) => <button key={tool.id} type="button" aria-label={tool.label} title={tool.label} aria-pressed={activeTool === tool.id} onClick={() => {
+            { id: 'assets' as const, label: 'Assets', title: 'Upload image assets for this scene', icon: <Upload className="h-4 w-4" /> },
+            { id: 'motion' as const, label: 'Motion settings', title: 'Jump to duration, frame rate, and export settings', icon: <Settings2 className="h-4 w-4" /> },
+            { id: 'layers' as const, label: 'Scene layers', title: 'Show, hide, or remove text and image elements', icon: <Layers3 className="h-4 w-4" /> },
+            { id: 'code' as const, label: 'Source editor', title: 'Edit the scene HTML, CSS, or JavaScript manually', icon: <Code2 className="h-4 w-4" /> },
+            { id: 'queue' as const, label: 'Render queue', title: 'View queued and completed video renders', icon: <History className="h-4 w-4" /> },
+          ].map((tool) => <button key={tool.id} type="button" aria-label={tool.label} title={tool.title} aria-pressed={activeTool === tool.id} onClick={() => {
             setActiveTool(tool.id);
-            if (tool.id === 'generate') setMode('prompt');
             if (tool.id === 'assets') uploadRef.current?.click();
-            if (tool.id === 'templates') setMode('presets');
             if (tool.id === 'motion') document.getElementById('motion-duration')?.scrollIntoView({ block: 'nearest' });
-            if (tool.id === 'layers') setStatus(html ? 'Current composition · 1 HTML scene' : 'No layers yet');
+            if (tool.id === 'layers') { setShowLayers((value) => !value); previewRef.current?.contentWindow?.postMessage({ type: 'mcu-motion-inspect' }, '*'); window.setTimeout(() => document.getElementById('motion-scene-layers')?.scrollIntoView({ block: 'nearest' }), 0); }
             if (tool.id === 'code') setShowCodeEditor((value) => !value);
-            if (tool.id === 'history') setStatus(`${codeHistory.length} source versions in this session`);
+            if (tool.id === 'queue') document.getElementById('motion-render-queue')?.scrollIntoView({ block: 'nearest' });
           }} className={`motion-tool-button ${activeTool === tool.id ? 'is-active' : ''}`}>{tool.icon}</button>)}
         </nav>
 
         <div role="separator" aria-orientation="vertical" aria-label="Resize inspector panel" title="Drag to resize inspector" onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)} onPointerMove={(event) => { if (event.buttons & 1) setInspectorWidth(Math.max(260, Math.min(480, window.innerWidth - event.clientX - 18))); }} className="motion-panel-resizer" style={{ display: inspectorCollapsed ? 'none' : undefined }} />
-        <aside className="motion-studio-panel min-h-0 overflow-y-auto rounded-lg border border-[var(--card-border)] bg-[var(--card-bg)] p-3" style={{ gridColumn: 4, display: inspectorCollapsed ? 'none' : undefined }}>
-          <div className="mb-3 flex items-center justify-between"><div className="text-xs font-semibold">{mode === 'prompt' ? 'AI motion' : 'Motion presets'}</div><WandSparkles className="h-4 w-4 text-primary" /></div>
+        <aside className="motion-studio-panel min-h-0 overflow-y-auto rounded-lg border border-[var(--card-border)] bg-[var(--card-bg)] p-2.5" style={{ gridColumn: 4, display: inspectorCollapsed ? 'none' : undefined }}>
+          <div className="mb-2 flex items-center justify-between"><div className="text-xs font-semibold">Motion setup</div><WandSparkles className="h-4 w-4 text-primary" /></div>
+          <div className="mb-3 grid grid-cols-2 gap-1 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] p-1" aria-label="Motion creation mode">
+            <button type="button" aria-pressed={mode === 'prompt'} onClick={() => setMode('prompt')} className={`flex h-8 items-center justify-center gap-1.5 rounded-md px-2 text-[10px] font-semibold transition-colors ${mode === 'prompt' ? 'bg-[var(--card-bg)] text-primary shadow-sm' : 'text-[var(--text-secondary)] hover:text-foreground'}`}><Sparkles className="h-3.5 w-3.5" />AI Prompt</button>
+            <button type="button" aria-pressed={mode === 'presets'} onClick={() => setMode('presets')} className={`flex h-8 items-center justify-center gap-1.5 rounded-md px-2 text-[10px] font-semibold transition-colors ${mode === 'presets' ? 'bg-[var(--card-bg)] text-primary shadow-sm' : 'text-[var(--text-secondary)] hover:text-foreground'}`}><Clapperboard className="h-3.5 w-3.5" />Presets</button>
+          </div>
           <label className="motion-label" htmlFor="motion-project-name">Project name</label>
           <input id="motion-project-name" className="motion-input" value={projectName} onChange={(event) => setProjectName(event.target.value)} maxLength={60} />
           <div className="mt-2 flex gap-1.5">
@@ -1021,6 +1082,11 @@ export default function MotionStudio() {
             </select>
             {currentProjectId && <button type="button" onClick={() => void deleteSavedProject()} title="Delete saved project" className="motion-studio-icon-button">Delete</button>}
           </div>
+
+          {showLayers && <section id="motion-scene-layers" className="mt-3 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] p-2.5" aria-label="Scene layers">
+            <div className="flex items-center justify-between gap-2"><div><div className="text-[10px] font-semibold">Scene layers</div><div className="text-[9px] text-[var(--text-secondary)]">Hide or remove text and objects</div></div><button type="button" disabled={!html} onClick={() => previewRef.current?.contentWindow?.postMessage({ type: 'mcu-motion-inspect' }, '*')} className="rounded-md border border-[var(--card-border)] px-2 py-1 text-[9px] text-[var(--text-secondary)] disabled:opacity-40">Refresh</button></div>
+            {!html ? <p className="mt-2 text-[9px] text-[var(--text-secondary)]">Generate a scene first to inspect its layers.</p> : sceneLayers.length === 0 ? <p className="mt-2 text-[9px] text-[var(--text-secondary)]">No editable text or image layers were detected in this scene.</p> : <div className="mt-2 max-h-44 space-y-1 overflow-y-auto">{sceneLayers.map((layer) => <div key={layer.id} className="flex min-w-0 items-center gap-1.5 rounded-md border border-[var(--card-border)] bg-[var(--card-bg)] px-2 py-1.5"><span className="w-8 shrink-0 text-[8px] uppercase text-[var(--text-secondary)]">{layer.kind}</span><span className="min-w-0 flex-1 truncate text-[9px]" title={layer.label}>{layer.label}</span><button type="button" aria-label={`${layer.visible ? 'Hide' : 'Show'} ${layer.label}`} title={layer.visible ? 'Hide layer' : 'Show layer'} onClick={() => applySceneLayerAction(layer, 'toggle')} className="grid h-6 w-6 shrink-0 place-items-center rounded hover:bg-primary/10">{layer.visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5 text-primary" />}</button><button type="button" aria-label={`Remove ${layer.label}`} title="Remove layer" onClick={() => applySceneLayerAction(layer, 'remove')} className="grid h-6 w-6 shrink-0 place-items-center rounded text-red-500 hover:bg-red-500/10"><Trash2 className="h-3.5 w-3.5" /></button></div>)}</div>}
+          </section>}
 
           {mode === 'prompt' ? <>
             <label className="motion-label mt-3" htmlFor="motion-prompt">Prompt</label>
@@ -1061,7 +1127,7 @@ export default function MotionStudio() {
             <div><label className="motion-label" htmlFor="motion-format">Format</label><select id="motion-format" className="motion-input" value={format} onChange={(event) => setFormat(event.target.value as 'mp4' | 'mov' | 'webm')}><option value="mp4">MP4 · H.264</option><option value="mov">QuickTime MOV · H.264</option><option value="webm">WebM · alpha</option></select></div>
           </div>
 
-          <section className="mt-3 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] p-2.5" aria-label="Sequential render queue">
+          <section id="motion-render-queue" className="mt-3 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] p-2.5" aria-label="Sequential render queue">
             <div className="flex items-center justify-between gap-2"><span className="text-[10px] font-semibold">Render queue</span><span className="rounded-full border border-[var(--card-border)] px-2 py-0.5 text-[9px] text-[var(--text-secondary)]">{renderQueue.filter((job) => job.state === 'queued' || job.state === 'rendering').length} pending</span></div>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <button type="button" onClick={addRenderToQueue} disabled={!queueReady || !html || queueRunning || renderQueue.filter((job) => job.state === 'queued' || job.state === 'rendering').length >= 5} className="rounded-md border border-[var(--card-border)] px-2 py-2 text-[10px] font-medium disabled:opacity-45">Add current</button>
@@ -1109,18 +1175,21 @@ export default function MotionStudio() {
         </aside>
 
         <section className="motion-studio-preview-panel flex min-w-0 min-h-0 flex-col overflow-hidden rounded-lg border border-[var(--card-border)] bg-[var(--card-bg)]" style={{ gridColumn: 2, gridRow: 1 }}>
-          <div className="flex min-h-11 shrink-0 items-center gap-2 border-b border-[var(--card-border)] px-3 sm:px-4">
+            <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-[var(--card-border)] px-2.5 py-1.5 sm:px-3">
             <span className="h-1.5 w-1.5 rounded-full bg-primary" /><span className="text-[11px] font-semibold">Preview</span>
-            <span className="truncate text-[10px] text-[var(--text-secondary)]">{modelLabel || `${selectedResolution.width} × ${selectedResolution.height}`}</span>
-            <label className="sr-only" htmlFor="motion-aspect-ratio">Aspect ratio</label><select id="motion-aspect-ratio" value={aspectRatio} onChange={(event) => setAspectRatio(event.target.value)} className="motion-studio-select ml-auto"><option>16:9</option><option>9:16</option><option>1:1</option><option>4:5</option><option>Custom</option></select>
+            <span className="truncate text-[9px] text-[var(--text-secondary)]">{modelLabel || 'Scene preview'}</span>
+            <span className="rounded border border-primary/25 bg-primary/5 px-2 py-1 font-mono text-[9px] font-semibold text-primary">{aspectRatio === 'Custom' ? `${customAspectWidth}:${customAspectHeight}` : aspectRatio} · {outputSize.width} × {outputSize.height}</span>
+            <label className="sr-only" htmlFor="motion-aspect-ratio">Aspect ratio</label><select id="motion-aspect-ratio" value={aspectRatio} onChange={(event) => setAspectRatio(event.target.value)} className="motion-studio-select"><option>16:9</option><option>9:16</option><option>1:1</option><option>4:5</option><option>Custom</option></select>
             {aspectRatio === 'Custom' && <span className="flex items-center gap-1"><input aria-label="Custom aspect width" type="number" min={64} max={7680} value={customAspectWidth} onChange={(event) => setCustomAspectWidth(Math.max(64, Math.min(7680, Number(event.target.value) || 64)))} className="motion-studio-dimension" /><span>:</span><input aria-label="Custom aspect height" type="number" min={64} max={7680} value={customAspectHeight} onChange={(event) => setCustomAspectHeight(Math.max(64, Math.min(7680, Number(event.target.value) || 64)))} className="motion-studio-dimension" /></span>}
             <label className="sr-only" htmlFor="motion-preview-quality">Preview quality</label><select id="motion-preview-quality" value={previewQuality} onChange={(event) => setPreviewQuality(event.target.value)} className="motion-studio-select"><option value="draft">Draft</option><option value="standard">Standard</option><option value="high">High</option></select>
             {previewError && <button type="button" onClick={repairPreview} disabled={busy !== null} className="motion-studio-icon-button text-amber-600 disabled:opacity-40">AI Fix</button>}
-            {html && <span className="ml-auto truncate text-[10px] text-[var(--text-secondary)]">{projectName}</span>}
+            <div className="ml-auto flex shrink-0 items-center gap-1" aria-label="Preview zoom controls"><button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => setPreviewZoom((value) => Math.max(0.5, Number((value - 0.1).toFixed(2))))} className="grid h-7 w-7 place-items-center rounded border border-[var(--card-border)] text-[var(--text-secondary)] hover:text-foreground"><ZoomOut className="h-3.5 w-3.5" /></button><span className="w-10 text-center font-mono text-[9px]">{Math.round(previewZoom * 100)}%</span><button type="button" aria-label="Zoom in" title="Zoom in" onClick={() => setPreviewZoom((value) => Math.min(2.5, Number((value + 0.1).toFixed(2))))} className="grid h-7 w-7 place-items-center rounded border border-[var(--card-border)] text-[var(--text-secondary)] hover:text-foreground"><ZoomIn className="h-3.5 w-3.5" /></button><button type="button" onClick={() => setPreviewZoom(1)} className="h-7 rounded border border-[var(--card-border)] px-2 text-[9px] text-[var(--text-secondary)] hover:text-foreground">Fit</button></div>
           </div>
-          <div className="motion-stage-wrap flex min-h-0 flex-1 items-center justify-center overflow-hidden p-3 sm:p-6">
-            <div className="motion-stage relative w-full max-w-5xl overflow-hidden rounded-md border border-[var(--card-border)] bg-[#101114] shadow-xl" data-quality={previewQuality} style={{ aspectRatio: aspectRatio === 'Custom' ? `${customAspectWidth} / ${customAspectHeight}` : aspectRatio.replace(':', ' / ') }}>
-              {html ? <iframe ref={previewRef} key={html} title="Motion scene preview" sandbox="allow-scripts" srcDoc={previewDocument} className="h-full w-full border-0" /> : <div className="motion-empty-scene absolute inset-0 grid place-items-center overflow-hidden"><div className="motion-grid-lines absolute inset-0 opacity-30" /><div className="relative text-center"><div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl border border-white/10 bg-white/[0.04] text-primary shadow-[0_0_55px_rgba(22,199,132,.14)]"><Clapperboard className="h-6 w-6" /></div><div className="text-sm font-semibold text-white">Your canvas is ready</div><div className="mt-1 text-xs text-white/50">Describe a motion or choose a preset to begin</div><div className="mx-auto mt-5 flex w-fit items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[10px] text-white/60"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />1280 × 720 · transparent export available</div></div></div>}
+          <div ref={previewWrapRef} className="motion-stage-wrap flex min-h-0 flex-1 items-center justify-center overflow-hidden p-1.5 sm:p-2.5" onWheel={(event) => { event.preventDefault(); setPreviewZoom((value) => Math.max(0.5, Math.min(2.5, Number((value + (event.deltaY < 0 ? 0.1 : -0.1)).toFixed(2))))); }} title="Scroll to zoom the preview">
+            <div className="motion-stage relative w-full max-w-full overflow-hidden rounded-md border border-[var(--card-border)] bg-[#101114] shadow-xl" data-quality={previewQuality} style={{ width: previewBounds.width || undefined, height: previewBounds.height || undefined, aspectRatio: aspectRatio === 'Custom' ? `${customAspectWidth} / ${customAspectHeight}` : aspectRatio.replace(':', ' / ') }}>
+              <div className="absolute inset-0" style={{ transform: `scale(${previewZoom})`, transformOrigin: 'center', transition: 'transform 100ms ease-out' }}>
+                {html ? <iframe ref={previewRef} key={html} title="Motion scene preview" sandbox="allow-scripts" srcDoc={previewDocument} onLoad={() => previewRef.current?.contentWindow?.postMessage({ type: 'mcu-motion-inspect' }, '*')} className="h-full w-full border-0" /> : <div className="motion-empty-scene absolute inset-0 grid place-items-center overflow-hidden"><div className="motion-grid-lines absolute inset-0 opacity-30" /><div className="relative text-center"><div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl border border-white/10 bg-white/[0.04] text-primary shadow-[0_0_55px_rgba(22,199,132,.14)]"><Clapperboard className="h-6 w-6" /></div><div className="text-sm font-semibold text-white">Your canvas is ready</div><div className="mt-1 text-xs text-white/50">Describe a motion or choose a preset to begin</div><div className="mx-auto mt-5 flex w-fit items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[10px] text-white/60"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />{outputSize.width} × {outputSize.height} · {aspectRatio} canvas</div></div></div>}
+              </div>
             </div>
           </div>
         </section>
