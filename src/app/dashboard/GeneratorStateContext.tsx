@@ -13,6 +13,7 @@ export interface GeneratorImageFile {
   preview: string;
   isVideo?: boolean;
   previewDataUrl?: string;
+  previewStatus?: "loading" | "ready" | "server" | "unavailable";
   status: "pending" | "generating" | "done" | "error";
   error?: string;
   metadata?: {
@@ -56,9 +57,13 @@ export function GeneratorStateProvider({ children }: { children: React.ReactNode
       if (savedImages.length) {
         const restored = savedImages.map((image) => ({
           ...image,
-          preview: image.fileOnDisk
-            ? image.previewDataUrl || (image.thumbnail ? URL.createObjectURL(image.thumbnail) : "")
-            : URL.createObjectURL(image.file),
+          preview: image.previewDataUrl
+            || (image.fileOnDisk
+              ? image.thumbnail ? URL.createObjectURL(image.thumbnail) : ""
+              : URL.createObjectURL(image.file)),
+          previewStatus: image.previewStatus === "loading"
+            ? image.file.size <= 4 * 1024 * 1024 ? "server" : "unavailable"
+            : image.previewStatus,
           status: image.status === "generating" ? "pending" : image.status,
         }));
         previousImages.current = restored;

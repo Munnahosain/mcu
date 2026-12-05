@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, shell, session } = require("electron");
+const { app, BrowserWindow, ipcMain, shell, session } = require("electron");
 const { exiftool } = require("exiftool-vendored");
 const { autoUpdater } = require("electron-updater");
 const fs = require("node:fs/promises");
@@ -19,12 +19,32 @@ const MAX_LINKED_FILES = 5000;
 const ALLOWED_ORIGINS = new Set([new URL(APP_URL).origin, "http://localhost:3000", "http://127.0.0.1:3000"]);
 let mainWindow = null;
 let externalLoginState = "";
-let updatePromptOpen = false;
 let updateDownloadInProgress = false;
 let updateCheckTimer = null;
 let deferredUpdateVersion = "";
 let linkedFiles = null;
 let fileQueue = Promise.resolve();
+const updateState = {
+  status: "idle",
+  currentVersion: app.getVersion(),
+  version: "",
+  percent: 0,
+  prompt: false,
+  error: "",
+};
+
+function publishUpdateState(patch = {}) {
+  Object.assign(updateState, patch);
+  const snapshot = { ...updateState };
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send("mcustock:update-state", snapshot);
+  }
+  return snapshot;
+}
+
+function getUpdateState() {
+  return { ...updateState };
+}
 
 function getAppWebOrigin() {
   return new URL(APP_URL).origin;
@@ -347,6 +367,61 @@ ipcMain.handle("mcustock:window-control", (event, action) => {
   return { maximized: mainWindow.isMaximized() };
 });
 
+ipcMain.handle("mcustock:update:get-state", (event) => {
+  if (!isMainWindowEvent(event)) throw new Error("Updates are only available to the main MCUSTOCK window.");
+  return getUpdateState();
+});
+
+ipcMain.handle("mcustock:update:check", async (event) => {
+  if (!isMainWindowEvent(event)) throw new Error("Updates are only available to the main MCUSTOCK window.");
+  if (!app.isPackaged) return publishUpdateState({ status: "unsupported", prompt: false, error: "In-app updates are available in the installed app." });
+  if (["checking", "downloaded", "installing"].includes(updateState.status) || updateDownloadInProgress) return getUpdateState();
+  publishUpdateState({ status: "checking", prompt: false, error: "", percent: 0 });
+  try {
+    await autoUpdater.checkForUpdates();
+  } catch (error) {
+    publishUpdateState({ status: "error", prompt: false, error: error instanceof Error ? error.message : "Could not check for updates." });
+  }
+  return getUpdateState();
+});
+
+ipcMain.handle("mcustock:update:download", async (event) => {
+  if (!isMainWindowEvent(event)) throw new Error("Updates are only available to the main MCUSTOCK window.");
+  if (!app.isPackaged) return publishUpdateState({ status: "unsupported", prompt: false, error: "In-app updates are available in the installed app." });
+  if (updateDownloadInProgress || updateState.status === "downloaded") return getUpdateState();
+  deferredUpdateVersion = "";
+  const deferredVersionPath = path.join(app.getPath("userData"), "deferred-update-version.txt");
+  await fs.rm(deferredVersionPath, { force: true }).catch(() => undefined);
+  updateDownloadInProgress = true;
+  publishUpdateState({ status: "downloading", prompt: true, percent: 0, error: "" });
+  try {
+    await autoUpdater.downloadUpdate();
+  } catch (error) {
+    updateDownloadInProgress = false;
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(-1);
+    publishUpdateState({ status: "error", prompt: false, error: error instanceof Error ? error.message : "Update download failed." });
+  }
+  return getUpdateState();
+});
+
+ipcMain.handle("mcustock:update:defer", async (event) => {
+  if (!isMainWindowEvent(event)) throw new Error("Updates are only available to the main MCUSTOCK window.");
+  if (updateState.version && updateState.status === "available") {
+    deferredUpdateVersion = updateState.version;
+    const deferredVersionPath = path.join(app.getPath("userData"), "deferred-update-version.txt");
+    await fs.writeFile(deferredVersionPath, deferredUpdateVersion, "utf8").catch((error) => console.warn("Could not save deferred update choice:", error));
+  }
+  return publishUpdateState({ prompt: false });
+});
+
+ipcMain.handle("mcustock:update:install", (event) => {
+  if (!isMainWindowEvent(event)) throw new Error("Updates are only available to the main MCUSTOCK window.");
+  if (updateState.status !== "downloaded") return getUpdateState();
+  publishUpdateState({ status: "installing", prompt: false });
+  autoUpdater.quitAndInstall(false, true);
+  return getUpdateState();
+});
+
 function createWindow() {
   const window = new BrowserWindow({
     ...(process.platform === "win32" ? { frame: false, thickFrame: true } : {}),
@@ -489,74 +564,28 @@ app.whenReady().then(async () => {
     // Download only after the user accepts. If they choose "Later" after the
     // download completes, install the staged update the next time they quit.
     autoUpdater.autoInstallOnAppQuit = true;
-    autoUpdater.on("update-available", async (info) => {
-      if (deferredUpdateVersion === info.version) return;
-      if (updatePromptOpen || !mainWindow || mainWindow.isDestroyed()) return;
-      updatePromptOpen = true;
-      try {
-        const choice = await dialog.showMessageBox(mainWindow, {
-          type: "info",
-          title: "MCUSTOCK AI update available",
-          message: `MCUSTOCK AI ${info.version} is available.`,
-          detail: "Download the update now? The app will show its progress in the taskbar. You can keep using MCUSTOCK AI while it downloads.",
-          buttons: ["Download update", "Later"],
-          defaultId: 0,
-          cancelId: 1,
-        });
-        if (choice.response !== 0) {
-          deferredUpdateVersion = info.version;
-          await fs.writeFile(deferredVersionPath, info.version, "utf8").catch((error) => {
-            console.warn("Could not save deferred update choice:", error);
-          });
-          return;
-        }
-
-        deferredUpdateVersion = "";
-        await fs.rm(deferredVersionPath, { force: true }).catch(() => undefined);
-        updateDownloadInProgress = true;
-        try {
-          await autoUpdater.downloadUpdate();
-        } catch (error) {
-          updateDownloadInProgress = false;
-          if (mainWindow && !mainWindow.isDestroyed()) {
-            const retry = await dialog.showMessageBox(mainWindow, {
-              type: "warning",
-              title: "Update download failed",
-              message: "MCUSTOCK AI could not download the update.",
-              detail: "Check your internet connection and try again from the download page.",
-              buttons: ["Open download page", "Close"],
-              defaultId: 0,
-              cancelId: 1,
-            });
-            if (retry.response === 0) await shell.openExternal(DOWNLOAD_PAGE_URL);
-          }
-          console.warn("Update download failed:", error);
-        }
-      } catch (error) {
-        console.warn("Could not prompt for update:", error);
-      } finally {
-        updatePromptOpen = false;
-      }
+    autoUpdater.on("update-available", (info) => {
+      publishUpdateState({
+        status: "available",
+        version: info.version,
+        percent: 0,
+        error: "",
+        prompt: deferredUpdateVersion !== info.version,
+      });
+    });
+    autoUpdater.on("update-not-available", (info) => {
+      publishUpdateState({ status: "not-available", currentVersion: app.getVersion(), version: info?.version || "", percent: 0, prompt: false, error: "" });
     });
     autoUpdater.on("download-progress", (progress) => {
+      publishUpdateState({ status: "downloading", percent: Math.max(0, Math.min(100, Math.round(progress.percent))), prompt: true });
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.setProgressBar(Math.min(1, Math.max(0, progress.percent / 100)));
       }
     });
-    autoUpdater.on("update-downloaded", async (info) => {
+    autoUpdater.on("update-downloaded", (info) => {
       updateDownloadInProgress = false;
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(-1);
-      if (!mainWindow || mainWindow.isDestroyed()) return;
-      const choice = await dialog.showMessageBox(mainWindow, {
-        type: "info",
-        title: "Update ready to install",
-        message: `MCUSTOCK AI ${info.version} is ready.`,
-        detail: "Restart the app now to finish updating, or choose Later and it will install when you next close the app.",
-        buttons: ["Restart and update", "Later"],
-        defaultId: 0,
-        cancelId: 1,
-      });
-      if (choice.response === 0) autoUpdater.quitAndInstall();
+      publishUpdateState({ status: "downloaded", version: info.version, percent: 100, prompt: true, error: "" });
     });
     autoUpdater.on("error", (error) => {
       if (updateDownloadInProgress) {
@@ -564,6 +593,7 @@ app.whenReady().then(async () => {
         if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(-1);
       }
       console.warn("Auto-update error:", error);
+      publishUpdateState({ status: "error", prompt: false, error: error instanceof Error ? error.message : "The update could not be completed." });
     });
     void autoUpdater.checkForUpdates().catch((error) => {
       console.warn("Update check failed:", error);
@@ -571,7 +601,7 @@ app.whenReady().then(async () => {
     // A release may be published while the desktop app is already open. Check
     // again periodically so users do not have to restart to see the update.
     updateCheckTimer = setInterval(() => {
-      if (updatePromptOpen || updateDownloadInProgress) return;
+      if (updateState.prompt || updateDownloadInProgress || updateState.status === "downloaded") return;
       void autoUpdater.checkForUpdates().catch((error) => {
         console.warn("Scheduled update check failed:", error);
       });

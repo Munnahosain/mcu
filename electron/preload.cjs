@@ -10,6 +10,16 @@ async function linkFile(file) {
 contextBridge.exposeInMainWorld("mcustockDesktop", {
   isDesktop: true,
   openDownloadPage: () => ipcRenderer.invoke("mcustock:open-download-page"),
+  getUpdateState: () => ipcRenderer.invoke("mcustock:update:get-state"),
+  checkForUpdates: () => ipcRenderer.invoke("mcustock:update:check"),
+  downloadUpdate: () => ipcRenderer.invoke("mcustock:update:download"),
+  installUpdate: () => ipcRenderer.invoke("mcustock:update:install"),
+  deferUpdate: () => ipcRenderer.invoke("mcustock:update:defer"),
+  onUpdateState: (callback) => {
+    const listener = (_event, state) => callback(state);
+    ipcRenderer.on("mcustock:update-state", listener);
+    return () => ipcRenderer.removeListener("mcustock:update-state", listener);
+  },
   customTitleBar: process.platform === "win32",
   windowControl: (action) => ipcRenderer.invoke("mcustock:window-control", action),
   getWindowState: () => ipcRenderer.invoke("mcustock:get-window-state"),

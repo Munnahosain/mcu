@@ -5,7 +5,6 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   UploadCloud,
-  Download,
   Wrench,
   Pause,
   Play,
@@ -28,7 +27,7 @@ import Switch from "@/components/ui/Switch";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import { StoredProviderKey, getActiveProvider, getProviderKeys, getProviderModels, syncProviderKeys } from "@/lib/ai-settings";
 import { useGeneratorState, GeneratorImageFile } from "../GeneratorStateContext";
-import { createVideoContactSheet, isVectorFile, isVideoFile, prepareImageForUpload } from "@/lib/client-image";
+import { createVectorPreview, createVideoContactSheet, isVectorFile, isVideoFile, prepareImageForUpload } from "@/lib/client-image";
 import { downloadText, downloadJson } from "@/lib/downloadHelper";
 import { monotonicNow } from "@/lib/timing";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
@@ -61,7 +60,6 @@ type GeneratorSettings = {
   negativePromptText: string;
   batchMode: boolean;
   exportExtension: ExportExtension;
-  embedMetadata: boolean;
   renameFiles: boolean;
 };
 
@@ -99,10 +97,11 @@ export default function GeneratorPage() {
   const [activeProvider, setActiveProvider] = useState("Groq");
   const [apiKeys, setApiKeys] = useState<StoredProviderKey[]>([]);
   const [batchMode, setBatchMode] = useState(false);
-  const [embedMetadata, setEmbedMetadata] = useState(true);
   const [renameFiles, setRenameFiles] = useState(true);
   const [canManageFiles, setCanManageFiles] = useState(false);
   const [savingFileId, setSavingFileId] = useState<string | null>(null);
+  const [isBulkEmbedding, setIsBulkEmbedding] = useState(false);
+  const [bulkEmbedProgress, setBulkEmbedProgress] = useState(0);
   const fileLinksRef = useRef(new Map<string, Promise<string>>());
   const keysSyncRef = useRef<Promise<StoredProviderKey[]> | null>(null);
   const [keysLoaded, setKeysLoaded] = useState(false);
@@ -179,7 +178,6 @@ export default function GeneratorPage() {
         if (typeof settings.useNegativePrompt === 'boolean') setUseNegativePrompt(settings.useNegativePrompt);
         if (typeof settings.negativePromptText === 'string') setNegativePromptText(settings.negativePromptText);
         if (typeof settings.batchMode === 'boolean') setBatchMode(settings.batchMode);
-        if (typeof settings.embedMetadata === 'boolean') setEmbedMetadata(settings.embedMetadata);
         if (typeof settings.renameFiles === 'boolean') setRenameFiles(settings.renameFiles);
         if (['Default', 'jpg', 'jpeg', 'png', 'svg', 'eps', 'ai', 'mp4'].includes(settings.exportExtension || '')) {
           setExportExtension(settings.exportExtension as ExportExtension);
@@ -200,10 +198,10 @@ export default function GeneratorPage() {
       additionalKeywords, negativeTitleWords, negativeKeywords, autoCsvDownload,
       whiteBg, cameraParams, promptLength, usePrefix, prefixText, useSuffix,
       suffixText, useNegativePrompt, negativePromptText, batchMode,
-      exportExtension, embedMetadata, renameFiles,
+      exportExtension, renameFiles,
     };
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-  }, [settingsHydrated, activeTab, promptMode, platform, titleLength, descriptionLength, keywordsCount, additionalKeywords, negativeTitleWords, negativeKeywords, autoCsvDownload, whiteBg, cameraParams, promptLength, usePrefix, prefixText, useSuffix, suffixText, useNegativePrompt, negativePromptText, batchMode, exportExtension, embedMetadata, renameFiles]);
+  }, [settingsHydrated, activeTab, promptMode, platform, titleLength, descriptionLength, keywordsCount, additionalKeywords, negativeTitleWords, negativeKeywords, autoCsvDownload, whiteBg, cameraParams, promptLength, usePrefix, prefixText, useSuffix, suffixText, useNegativePrompt, negativePromptText, batchMode, exportExtension, renameFiles]);
 
   useEffect(() => {
     startTransition(() => setCanManageFiles(Boolean(window.mcustockDesktop?.linkFile)));
@@ -243,13 +241,12 @@ export default function GeneratorPage() {
   const saveToLocalFile = async (img: ImageFile, metadata: NonNullable<ImageFile['metadata']>, thumbnail?: Blob) => {
     const desktop = window.mcustockDesktop;
     if (!desktop?.isDesktop) return { metadataEmbedStatus: 'unavailable' as const };
-    if (desktop.linkFile && !embedMetadata && !renameFiles) return { metadataEmbedStatus: undefined };
     try {
       let ref = img.desktopFileRef;
       let result: { embedded: boolean; renamed?: boolean; fileName: string };
       if (desktop.writeLinkedMetadata) {
         ref = ref || await linkLocalFile(img.id, img.file);
-        result = await desktop.writeLinkedMetadata(ref, metadata, { embed: embedMetadata, rename: renameFiles });
+        result = await desktop.writeLinkedMetadata(ref, metadata, { embed: true, rename: renameFiles });
       } else {
         if (!desktop.writeMetadata) throw new Error('Desktop metadata writing is unavailable.');
         if (img.fileOnDisk) throw new Error('Update the MCUSTOCK app, or add this file again.');
@@ -284,6 +281,29 @@ export default function GeneratorPage() {
     const changes = await saveToLocalFile(img, img.metadata);
     setImages(prev => prev.map(i => i.id === img.id ? { ...i, ...changes } : i));
     setSavingFileId(null);
+  };
+
+  const embedAllMetadata = async () => {
+    const ready = images.filter(image => image.status === 'done' && image.metadata);
+    if (!canManageFiles || !ready.length || isGenerating || isBulkEmbedding || savingFileId) return;
+    setIsBulkEmbedding(true);
+    setBulkEmbedProgress(0);
+    try {
+      for (let index = 0; index < ready.length; index += 1) {
+        const image = ready[index];
+        if (!image.metadata) continue;
+        setSavingFileId(image.id);
+        setImages(prev => prev.map(item => item.id === image.id
+          ? { ...item, metadataEmbedStatus: 'embedding', metadataEmbedError: undefined }
+          : item));
+        const changes = await saveToLocalFile(image, image.metadata);
+        setImages(prev => prev.map(item => item.id === image.id ? { ...item, ...changes } : item));
+        setBulkEmbedProgress(index + 1);
+      }
+    } finally {
+      setSavingFileId(null);
+      setIsBulkEmbedding(false);
+    }
   };
 
   // Any saved key works: the server falls back to another provider when the selected one has none.
@@ -324,6 +344,7 @@ export default function GeneratorPage() {
         file,
         originalName: file.name,
         preview: canRenderAsPreview ? URL.createObjectURL(file) : isVectorFile(file) ? '' : URL.createObjectURL(file),
+        previewStatus: isVectorFile(file) && !canRenderAsPreview ? 'loading' as const : undefined,
         isVideo: isVideoFile(file),
         status: 'pending' as const,
       };
@@ -332,18 +353,33 @@ export default function GeneratorPage() {
     // Link while the path is still known, so the files stay editable after a restart.
     if (window.mcustockDesktop?.linkFile) newImages.forEach(img => void linkLocalFile(img.id, img.file).catch(() => undefined));
 
-    // Asynchronously try to extract embedded XMP thumbnail for vector files so the user sees a preview immediately
+    // Build local vector thumbnails immediately, so EPS/AI previews don't wait for AI generation.
     newImages.forEach(img => {
-      if (isVectorFile(img.file) && !img.preview) {
-        img.file.slice(0, Math.min(img.file.size, 2 * 1024 * 1024)).text().then(text => {
-          const match = text.match(/<xmpGImg:image>([A-Za-z0-9+/=\s]+)<\/xmpGImg:image>/i);
-          if (match) {
-            const b64 = match[1].replace(/\s+/g, '');
-            const dataUrl = `data:image/jpeg;base64,${b64}`;
-            setImages(current => current.map(item => item.id === img.id && !item.preview ? { ...item, preview: dataUrl } : item));
-          }
-        }).catch(() => undefined);
-      }
+      if (!isVectorFile(img.file) || img.preview) return;
+      void createVectorPreview(img.file).then(async previewFile => {
+        if (!previewFile) {
+          setImages(current => current.map(item => item.id === img.id ? {
+            ...item,
+            previewStatus: img.file.size <= 4 * 1024 * 1024 ? 'server' : 'unavailable',
+          } : item));
+          return;
+        }
+        const thumbnail = new Blob([await previewFile.arrayBuffer()], { type: previewFile.type || 'image/jpeg' });
+        const reader = new FileReader();
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read vector thumbnail.'));
+          reader.onerror = () => reject(new Error('Could not read vector thumbnail.'));
+          reader.readAsDataURL(thumbnail);
+        });
+        setImages(current => current.map(item => item.id === img.id ? {
+          ...item, preview: dataUrl, previewDataUrl: dataUrl, thumbnail, previewStatus: 'ready',
+        } : item));
+      }).catch(() => {
+        setImages(current => current.map(item => item.id === img.id ? {
+          ...item,
+          previewStatus: img.file.size <= 4 * 1024 * 1024 ? 'server' : 'unavailable',
+        } : item));
+      });
     });
 
     if (newImages.length < supportedFiles.length) alert('The queue is full. Only 500 assets can be queued at once.');
@@ -395,9 +431,12 @@ export default function GeneratorPage() {
       // EPS and AI files often cannot be rendered; a same-named JPG/PNG in the queue shows the same artwork.
       const companion = findCompanionImage(img);
       const sourceFile = await readSourceFile(companion ?? img);
+      const uploadTarget = companion ?? img;
       const uploadImage = img.isVideo
         ? await createVideoContactSheet(sourceFile)
-        : await prepareImageForUpload(sourceFile);
+        : uploadTarget === img && isVectorFile(sourceFile) && img.thumbnail
+          ? new File([img.thumbnail], img.file.name.replace(/\.[^.]+$/, '.jpg'), { type: img.thumbnail.type || 'image/jpeg', lastModified: img.file.lastModified })
+          : await prepareImageForUpload(sourceFile);
       // Copied into memory before the original is touched, so the preview survives the change.
       const thumbnail = window.mcustockDesktop?.isDesktop && uploadImage.type.startsWith('image/') && uploadImage.size <= 4 * 1024 * 1024
         ? new Blob([await uploadImage.arrayBuffer()], { type: uploadImage.type })
@@ -503,6 +542,7 @@ export default function GeneratorPage() {
           generationProgress: undefined,
           preview: data.previewDataUrl || i.preview,
           previewDataUrl: data.previewDataUrl,
+          previewStatus: data.previewDataUrl ? 'ready' : i.previewStatus,
         } : i));
 
         // Save to MongoDB history in background without blocking UI or batch queue
@@ -534,6 +574,7 @@ export default function GeneratorPage() {
           generationProgress: undefined,
           preview: data.previewDataUrl || i.preview,
           previewDataUrl: data.previewDataUrl,
+          previewStatus: data.previewDataUrl ? 'ready' : i.previewStatus,
         } : i));
       } else {
         throw new Error('The AI returned an empty result. Please retry this file.');
@@ -685,8 +726,7 @@ export default function GeneratorPage() {
     <StudioWorkspace
       badge={<span className="studio-chip">{images.length} {images.length === 1 ? "asset" : "assets"}</span>}
       centerActions={null}
-      exportOptions={isAdvancedPrompt ? undefined : [{ label: "Export CSV", onClick: exportCSV }]}
-      exportDisabled={images.filter(image => image.status === 'done').length === 0}
+      exportOptions={undefined}
       hudLeft={
         <>
           <span className="hidden text-[12px] font-semibold text-[var(--s-on-surface-variant)] sm:inline">Asset Queue</span>
@@ -724,12 +764,13 @@ export default function GeneratorPage() {
           </div>
         </section>
         {activeTab === 'Metadata' && (
-          <section className="space-y-2 p-4" aria-label="Metadata export">
-            <h3 className="studio-section-title">Metadata export</h3>
-            <button type="button" className="studio-row-btn w-full justify-center" onClick={exportCSV} disabled={!images.some(image => image.status === 'done' && image.metadata)}>
-              <Download className="h-4 w-4" />Download CSV
-              <span className="studio-mono ml-auto">{images.filter(image => image.status === 'done' && image.metadata).length}</span>
+          <section className="space-y-2 p-4" aria-label="Bulk metadata embedding">
+            <h3 className="studio-section-title">Metadata actions</h3>
+            <button type="button" className="studio-btn-primary w-full" onClick={() => void embedAllMetadata()} disabled={!canManageFiles || !images.some(image => image.status === 'done' && image.metadata) || isGenerating || isBulkEmbedding || savingFileId !== null}>
+              {isBulkEmbedding ? `Embedding ${bulkEmbedProgress}/${images.filter(image => image.status === 'done' && image.metadata).length}…` : 'Embed metadata for all'}
+              {!isBulkEmbedding && <span className="studio-mono ml-auto">{images.filter(image => image.status === 'done' && image.metadata).length}</span>}
             </button>
+            {!canManageFiles && <p className="text-[10px] text-[var(--text-secondary)]">Open this feature in the MCUSTOCK desktop app to embed metadata into source files.</p>}
           </section>
         )}
         {isAdvancedPrompt ? (
@@ -747,7 +788,7 @@ export default function GeneratorPage() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Wrench className="w-4 h-4 text-primary" />
-              <h3 className="font-bold text-[11px] text-foreground uppercase tracking-[0.18em]">Parameters</h3>
+              <h3 className="font-bold text-[11px] text-foreground uppercase tracking-[0.18em]">{activeTab === 'Prompt' ? 'Prompt settings' : 'Metadata settings'}</h3>
             </div>
           </div>
 
@@ -798,15 +839,15 @@ export default function GeneratorPage() {
                   <span>Batch mode <span className="text-[10px] font-normal text-[var(--text-secondary)]">(up to 500)</span></span>
                   <Switch label="Batch mode" checked={batchMode} onChange={setBatchMode} />
                 </div>
-                {canManageFiles && ([
-                  ['Embed metadata', embedMetadata, setEmbedMetadata],
-                  ['Rename files', renameFiles, setRenameFiles],
-                ] as const).map(([label, enabled, setEnabled]) => (
-                  <div key={label} className="flex items-center justify-between gap-3 text-xs font-semibold text-foreground">
-                    <span>{label}</span>
-                    <Switch label={label} checked={enabled} onChange={setEnabled} />
+                {canManageFiles && (
+                  <div className="space-y-1.5 text-xs font-semibold text-foreground">
+                    <div className="flex items-center justify-between gap-3">
+                      <span>Rename file after embedding</span>
+                      <Switch label="Rename file after embedding" checked={renameFiles} onChange={setRenameFiles} disabled={isBulkEmbedding || savingFileId !== null} />
+                    </div>
+                    <p className="text-[10px] font-normal text-[var(--text-secondary)]">Off embeds metadata without changing the filename.</p>
                   </div>
-                ))}
+                )}
               </div>
 
               <PremiumSlider label="TITLE LENGTH" value={titleLength} min={10} max={200} suffix=" CHARS" onChange={setTitleLength} />
@@ -958,7 +999,7 @@ export default function GeneratorPage() {
                   ) : isVectorFile(img.file) ? (
                     <div className="flex h-full flex-col items-center justify-center gap-2 text-primary/70">
                       <FileJson className="h-8 w-8" />
-                      <span className="text-[10px] font-bold uppercase tracking-wider">Preview on generate</span>
+                      <span className="px-2 text-center text-[10px] font-bold uppercase tracking-wider">{img.previewStatus === 'loading' ? 'Preparing vector preview…' : img.previewStatus === 'unavailable' ? 'Preview unavailable · save as PDF-compatible AI or SVG' : 'Preview on generate'}</span>
                     </div>
                   ) : null}
                   <span className={`absolute left-2 top-2 rounded-full border px-2 py-1 text-[9px] font-bold uppercase tracking-wide backdrop-blur ${img.status === 'error' ? 'border-red-400/30 bg-red-950/80 text-red-200' : img.status === 'done' ? 'border-emerald-300/30 bg-emerald-950/75 text-emerald-200' : 'border-white/15 bg-black/65 text-white/85'}`}>
@@ -1062,8 +1103,8 @@ export default function GeneratorPage() {
                     <div className="flex flex-wrap gap-2 border-t border-[var(--card-border)] pt-3">
                       <button onClick={() => navigator.clipboard.writeText(`${img.metadata!.title}\n\n${img.metadata!.description}\n\n${img.metadata!.keywords.join(', ')}`)} className="inline-flex items-center gap-1.5 rounded-xl border border-primary/20 px-3 py-2 text-[10px] font-bold text-primary hover:bg-primary/5"><Copy className="h-3 w-3" /> Copy all</button>
                       <button onClick={() => downloadMetadataJson(img)} className="inline-flex items-center gap-1.5 rounded-xl border border-primary/20 px-3 py-2 text-[10px] font-bold text-primary hover:bg-primary/5"><FileJson className="h-3 w-3" /> JSON</button>
-                      <button type="button" onClick={() => void saveEditedMetadata(img)} disabled={isGenerating || savingFileId !== null || (!embedMetadata && !renameFiles)} className="inline-flex items-center gap-1.5 rounded-xl border border-primary/20 px-3 py-2 text-[10px] font-bold text-primary hover:bg-primary/5 disabled:opacity-50">
-                        <FileJson className="h-3 w-3" />{savingFileId === img.id ? 'Embedding…' : img.metadataEmbedStatus === 'embedded' ? 'Embed again' : embedMetadata ? 'Embed metadata' : 'Apply to file'}
+                      <button type="button" onClick={() => void saveEditedMetadata(img)} disabled={isGenerating || savingFileId !== null || isBulkEmbedding} className="inline-flex items-center gap-1.5 rounded-xl border border-primary/20 px-3 py-2 text-[10px] font-bold text-primary hover:bg-primary/5 disabled:opacity-50">
+                        <FileJson className="h-3 w-3" />{savingFileId === img.id ? 'Embedding…' : img.metadataEmbedStatus === 'embedded' ? 'Embed again' : 'Embed metadata'}
                       </button>
                     </div>
                     {img.metadataEmbedStatus === 'embedding' && <p className="text-[11px] text-[var(--text-secondary)]">Embedding metadata into the original file…</p>}

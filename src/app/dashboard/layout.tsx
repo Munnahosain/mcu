@@ -366,20 +366,21 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     <GeneratorStateProvider>
       <StudioSlotsProvider inspectorEl={inspectorEl} actionsEl={actionsEl} centerEl={centerEl} badgeEl={badgeEl} inspectorOpen={inspectorOpen} toggleInspector={toggleInspector} onInspectorChange={setHasInspector}>
       <div data-chrome={chromeHidden ? "collapsed" : "open"} className={`studio-app relative flex w-full flex-col ${isCanvasRoute ? "h-dvh overflow-hidden" : "min-h-dvh"}`}>
-        <button
-          type="button"
-          onClick={toggleChrome}
-          aria-label="Toggle topbar and sidebar"
-          aria-expanded={!chromeHidden}
-          aria-pressed={chromeHidden}
-          data-no-drag
-          title="Toggle workspace chrome"
-          className="studio-logo-trigger fixed left-3 top-2 z-[95] flex h-9 w-9 items-center justify-center rounded-full border border-transparent hover:bg-[var(--s-surface-container)]"
-        >
-          <Image src="/MCU-LOGO-0.2V-1.png" alt="MCUSTOCK" width={28} height={28} className="h-7 w-7 shrink-0 rounded-full object-contain" priority />
-        </button>
         {/* Topbar (52px) */}
         <header className="studio-topbar studio-chrome-header fixed left-0 right-0 top-0 z-[80] flex w-full shrink-0 items-center justify-between gap-4 px-3">
+          <button
+            type="button"
+            onClick={toggleChrome}
+            aria-label="Toggle topbar and sidebar"
+            aria-expanded={!chromeHidden}
+            aria-pressed={chromeHidden}
+            data-no-drag
+            title="Toggle workspace chrome"
+            className="studio-logo-trigger fixed left-3 top-2 z-[95] flex h-9 w-9 items-center justify-center rounded-full border border-transparent hover:bg-[var(--s-surface-container)]"
+            style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
+          >
+            <Image src="/MCU-LOGO-0.2V-1.png" alt="MCUSTOCK" width={28} height={28} className="h-7 w-7 shrink-0 rounded-full object-contain" priority />
+          </button>
           <div className="flex min-w-0 items-center gap-3">
             <span className="block h-7 w-9 shrink-0" aria-hidden="true" />
             <span className="studio-divider-v" aria-hidden="true" />

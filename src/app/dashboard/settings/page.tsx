@@ -18,7 +18,7 @@ import { StoredProviderKey, getActiveProvider, getProviderKeys, getProviderModel
 import { CUSTOM_STUDIO_SHORTCUT_TARGETS, DEFAULT_STUDIO_SHORTCUTS, formatStudioShortcut, getCustomStudioShortcuts, getStudioShortcut, resetStudioShortcuts, saveCustomStudioShortcuts, setStudioShortcut, shortcutFromKeyboardEvent, STUDIO_SHORTCUTS, type CustomStudioShortcut, type StudioShortcut, type StudioShortcutId } from "@/lib/studio-shortcuts";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 
-const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "0.1.9";
+const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "0.1.12";
 
 const PROVIDER_KEY_URLS: Record<string, string> = {
   Groq: "https://console.groq.com/keys",
@@ -50,6 +50,24 @@ export default function SettingsPage() {
   const [customShortcutHref, setCustomShortcutHref] = useState<string>(CUSTOM_STUDIO_SHORTCUT_TARGETS[0].href);
   const [customShortcutDraft, setCustomShortcutDraft] = useState<StudioShortcut | null>(null);
   const [shortcutError, setShortcutError] = useState("");
+  const [desktopUpdate, setDesktopUpdate] = useState<DesktopUpdateState | null>(null);
+  const [isDesktopApp, setIsDesktopApp] = useState(false);
+
+  useEffect(() => {
+    const desktop = window.mcustockDesktop;
+    if (!desktop?.isDesktop || !desktop.getUpdateState || !desktop.onUpdateState) return;
+    let eventReceived = false;
+    const unsubscribe = desktop.onUpdateState((next) => {
+      eventReceived = true;
+      setIsDesktopApp(true);
+      setDesktopUpdate(next);
+    });
+    void desktop.getUpdateState().then((initial) => {
+      if (!eventReceived) setDesktopUpdate(initial);
+      setIsDesktopApp(true);
+    }).catch(() => undefined);
+    return unsubscribe;
+  }, []);
 
   useEffect(() => {
     const refresh = () => setShortcuts({
@@ -448,19 +466,44 @@ export default function SettingsPage() {
               <div className="divide-y divide-[var(--s-outline-variant)]">
                 <div className="flex items-center justify-between px-4 py-3.5"><span className="studio-label !text-[var(--s-on-surface)]">Cloud Engine</span><span className="studio-mono text-[12px] text-[var(--primary)]">{diag ? (diag.online ? "Online" : "Offline") : "Checking"}</span></div>
                 <div className="flex items-center justify-between px-4 py-3.5"><span className="studio-label !text-[var(--s-on-surface)]">WebGPU</span><span className="studio-mono text-[12px] text-[var(--primary)]">{diag ? (diag.webgpu ? "Supported" : "Not available") : "Checking"}</span></div>
-                <div className="flex items-center justify-between px-4 py-3.5"><span className="studio-label !text-[var(--s-on-surface)]">App Version</span><span className="studio-mono text-[12px] text-[var(--s-on-surface)]">v{APP_VERSION}</span></div>
-                <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+                <div className="flex items-center justify-between px-4 py-3.5"><span className="studio-label !text-[var(--s-on-surface)]">App Version</span><span className="studio-mono text-[12px] text-[var(--s-on-surface)]">v{desktopUpdate?.currentVersion || APP_VERSION}</span></div>
+                <div className="space-y-3 px-4 py-3.5">
                   <div>
                     <div className="studio-label !text-[var(--s-on-surface)]">Latest version</div>
-                    <p className="mt-1 text-[11px] text-[var(--s-on-surface-variant)]">Download the newest installer if you chose Later.</p>
+                    <p className="mt-1 text-[11px] text-[var(--s-on-surface-variant)]">Check, download, and install updates here without leaving the app.</p>
                   </div>
-                  <button type="button" className="studio-btn-primary !px-3 !py-1.5" onClick={() => {
-                    if (window.mcustockDesktop?.isDesktop && window.mcustockDesktop.openDownloadPage) {
-                      void window.mcustockDesktop.openDownloadPage();
-                    } else {
-                      window.open("/download", "_blank", "noopener,noreferrer");
-                    }
-                  }}>Download latest</button>
+                  {isDesktopApp ? (
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <p aria-live="polite" className={`text-[11px] ${desktopUpdate?.status === "error" ? "text-red-600" : desktopUpdate?.status === "not-available" ? "text-emerald-700 dark:text-emerald-300" : "text-[var(--s-on-surface-variant)]"}`}>
+                          {desktopUpdate?.status === "checking" ? "Checking GitHub releases…" :
+                            desktopUpdate?.status === "available" ? `Version ${desktopUpdate.version} is available.` :
+                            desktopUpdate?.status === "downloading" ? `Downloading update… ${desktopUpdate.percent}%` :
+                            desktopUpdate?.status === "downloaded" ? `Version ${desktopUpdate.version} is downloaded and ready.` :
+                            desktopUpdate?.status === "installing" ? "Restarting to install the update…" :
+                            desktopUpdate?.status === "not-available" ? "You are up to date." :
+                            desktopUpdate?.status === "unsupported" ? "In-app updates are available in the installed app." :
+                            desktopUpdate?.status === "error" ? desktopUpdate.error || "Could not check for updates." :
+                            "Check whether a new version is available."}
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {desktopUpdate?.status === "available" && <button type="button" className="studio-btn-primary !px-3 !py-1.5" onClick={() => void window.mcustockDesktop?.downloadUpdate?.()}>Download update</button>}
+                          {desktopUpdate?.status === "downloaded" && <button type="button" className="studio-btn-primary !px-3 !py-1.5" onClick={() => void window.mcustockDesktop?.installUpdate?.()}>Restart &amp; install</button>}
+                          <button type="button" className="studio-hbtn" disabled={desktopUpdate?.status === "checking" || desktopUpdate?.status === "downloading" || desktopUpdate?.status === "downloaded" || desktopUpdate?.status === "installing"} onClick={() => void window.mcustockDesktop?.checkForUpdates?.()}>
+                            {desktopUpdate?.status === "checking" ? "Checking…" : "Check for updates"}
+                          </button>
+                        </div>
+                      </div>
+                      {desktopUpdate?.status === "downloading" && (
+                        <div className="space-y-1.5" aria-label={`Update download progress ${desktopUpdate.percent}%`}>
+                          <div className="h-2 overflow-hidden rounded-full bg-[var(--s-surface-container)]"><div className="h-full rounded-full bg-[var(--primary)] transition-[width] duration-300" style={{ width: `${desktopUpdate.percent}%` }} /></div>
+                          <div className="text-right font-mono text-[10px] text-[var(--s-on-surface-variant)]">{desktopUpdate.percent}%</div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <Link href="/download" className="studio-btn-primary inline-flex !px-3 !py-1.5">Open download page</Link>
+                  )}
                 </div>
               </div>
             </section>

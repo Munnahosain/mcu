@@ -1,33 +1,74 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
-  Clapperboard, Download, FolderOpen, LoaderCircle, Pause, Play, Save, Sparkles, Upload, WandSparkles,
+  Clapperboard, Code2, Download, FolderOpen, History, Layers3, LoaderCircle, Pause, Play, Save, Settings2, Sparkles, Upload, WandSparkles,
 } from '@/components/ui/icon-compat';
 import { AI_DEFAULT_MODELS, AI_PROVIDERS } from '@/lib/ai-models';
 import { ensureAccessToken } from '@/lib/auth';
 import { getActiveProvider, getProviderModels } from '@/lib/ai-settings';
+import { idbGetCollection, idbSyncCollection } from '@/lib/safeStorage';
+import { SHA256 } from '@noble/hashes/sha2';
+import { uploadFileToS3 } from '@/lib/storage/s3-client';
 
 type MotionAsset = { name: string; data: string };
 type MotionReference = { name: string; data: string };
 type StockMetadata = { title: string; description: string; keywords: string[]; category: string };
-type MotionRenderJob = { id: string; name: string; html: string; assets: MotionAsset[]; duration: number; fps: number; resolution: string; format: 'mp4' | 'mov' | 'webm'; backgroundVideo: File | null; music: File | null; state: 'queued' | 'rendering' | 'done' | 'failed' };
-type StudioProject = { version: 1; prompt: string; html: string; duration: number; fps: number; resolution: string; format: string; assets: MotionAsset[]; references?: MotionReference[]; stockMetadata?: StockMetadata; backgroundVideo?: { name: string; data: string }; music?: { name: string; data: string }; brand: { enabled: boolean; primary: string; secondary: string; font: string } };
+type MotionProjectManifest = { version: 1; source: { html: string }; duration: number; fps: number; canvas: { width: number; height: number }; aspectRatio?: string; assets: string[]; dependencies: string[]; loop: { enabled: boolean; durationSeconds: number }; motionParameters: { seed: number }; rendering: { frameSeek: string; preview: string; outputResolution: string; deterministic: boolean } };
+type MotionQualityReport = { width: number; height: number; expectedWidth: number; expectedHeight: number; measuredDuration: number; expectedDuration: number; fps: number; codec: string; bitrateKbps: number; bytes: number; blackSamples: number; nearDuplicateSamples: number; brightnessJumps: number; analyzedSamples: number; audioIncluded: boolean; loopSimilarity: number; perceptualHashes: string[]; potentialMatch?: { name: string; similarity: number } };
+type MotionRenderJob = { id: string; name: string; html: string; assets: MotionAsset[]; duration: number; fps: number; resolution: string; format: 'mp4' | 'mov' | 'webm'; aspectRatio?: string; customAspectWidth?: number; customAspectHeight?: number; backgroundVideo: File | null; music: File | null; state: 'queued' | 'rendering' | 'done' | 'failed' | 'cancelled'; prompt?: string; provider?: string; model?: string; seed?: number; generatedAt?: number; referenceAssets?: string[]; progress?: number; uploadProgress?: number; cloudFileKey?: string; cloudUrl?: string; error?: string; analysisWarning?: string; output?: Blob; outputName?: string; quality?: MotionQualityReport; originality?: { prompt: string; source: string; provider: string; model: string; generatedAt: number; seed: number; outputHash: string; exportSettings: { width: number; height: number; fps: number; duration: number; format: string }; referenceAssets: string[] }; completedAt?: number };
+type StudioProject = { version: 1; prompt: string; html: string; manifest?: MotionProjectManifest; seed?: number; generatedAt?: number; duration: number; fps: number; resolution: string; format: string; assets: MotionAsset[]; references?: MotionReference[]; stockMetadata?: StockMetadata; history?: string[]; backgroundVideo?: { name: string; data: string }; music?: { name: string; data: string }; brand: { enabled: boolean; primary: string; secondary: string; font: string } };
+type MotionSavedProject = { id: string; name: string; updatedAt: number; project: StudioProject };
 type MotionProvider = keyof typeof AI_PROVIDERS;
 
 const promptTemplates = [
-  { name: 'Neon title', prompt: 'A 5-second neon title that says OPEN SOURCE with a precise glitch reveal and a glowing line sweep on a dark background.' },
-  { name: 'Lower third', prompt: 'A clean lower-third name tag: name “Your Name”, role “Your Role”, slides in from the left, transparent background.' },
-  { name: 'Logo reveal', prompt: 'Reveal the logo in assets/logo.png with a polished light sweep, subtle particles and a dark background.' },
-  { name: 'Subtitle pop', prompt: 'Karaoke-style subtitle that reveals one word at a time, white text with a bright mint highlight, transparent background.' },
-  { name: 'Counter', prompt: 'A premium number counter animating from 0 to 10,000 with the label Subscribers and a clean gradient background.' },
-  { name: 'Subscribe CTA', prompt: 'A polished subscribe button animation with a gentle bell ring and cursor click, transparent background.' },
+  { category: 'Type', name: 'Neon title', prompt: 'Create a 5-second neon title animation that says OPEN SOURCE, using a precise glitch reveal, a glowing line sweep, and a restrained dark set.' },
+  { category: 'Type', name: 'Lower third', prompt: 'Create a clean lower-third name tag with editable Your Name and Your Role text. Slide it in from the left over a transparent background.' },
+  { category: 'Type', name: 'Kinetic subtitle', prompt: 'Create a karaoke subtitle animation that reveals one word at a time with a bright mint highlight and transparent background.' },
+  { category: 'Brand', name: 'Logo reveal', prompt: 'Create an elegant logo reveal using the uploaded logo asset. Build the reveal from a light sweep and a few restrained particles on a dark background.' },
+  { category: 'Brand', name: 'Brand ident', prompt: 'Create a minimal brand ident with an outlined geometric symbol that assembles from independently moving pieces, then settles into a clean lockup.' },
+  { category: 'UI', name: 'Subscribe CTA', prompt: 'Create a polished subscribe button animation with a gentle bell ring, subtle pointer click, and a transparent background.' },
+  { category: 'UI', name: 'App promo', prompt: 'Create a cinematic mobile app promo: three interface screens unfold in depth, move through a precise camera pan, and resolve to a clean hero screen.' },
+  { category: 'Data', name: 'Counter', prompt: 'Create a premium number counter from 0 to 10,000 with the label Subscribers, separated digits, and a clean graph that draws behind it.' },
+  { category: 'Data', name: 'Data pulse', prompt: 'Create an abstract data flow animation with branching paths that light sequentially, a few flowing nodes, and a calm high-contrast palette.' },
+  { category: 'Abstract', name: 'Liquid motion', prompt: 'Create an abstract fluid animation from interlocking organic shapes that expand and contract in an offset, loopable rhythm.' },
+  { category: 'Abstract', name: 'Gradient flow', prompt: 'Create a calm gradient background with sweeping light bands that cross in layered parallax and return to their initial arrangement.' },
+  { category: 'Abstract', name: 'Organic waves', prompt: 'Create flowing ribbon waves that bend and weave across a wide frame, with several layers moving at distinct speeds.' },
+  { category: 'Abstract', name: 'Fluid shapes', prompt: 'Create soft-edged fluid forms that merge, split, and reform into a new balanced composition.' },
+  { category: 'Abstract', name: 'Abstract pattern', prompt: 'Create an elegant abstract pattern from geometric marks whose wave-like offsets travel across the frame.' },
+  { category: 'Technology', name: 'Digital network', prompt: 'Create a digital network map with connected nodes that send light pulses along separate branches.' },
+  { category: 'Technology', name: 'Futuristic HUD', prompt: 'Create a fictional heads-up display with a circular scanning ring, readable data ticks, and independently animated indicators.' },
+  { category: 'Technology', name: 'Circuit grid', prompt: 'Create a circuit board pattern where energy travels around corners, branches into a new path, and softly fades.' },
+  { category: 'Particles', name: 'Glowing particles', prompt: 'Create gently glowing particles that drift at different depths and form a loose moving network.' },
+  { category: 'Particles', name: 'Energy field', prompt: 'Create an abstract energy field with sparks attracted toward a rotating center, leaving short trails.' },
+  { category: 'Geometric', name: 'Rotating forms', prompt: 'Create outlined geometric forms that rotate around staggered axes and cast clean graphic shadows.' },
+  { category: 'Geometric', name: 'Morphing shapes', prompt: 'Create shapes that morph through matched vertices and a smoothly changing camera scale.' },
+  { category: '3D', name: 'Camera orbit', prompt: 'Create an abstract dimensional sculpture from faceted forms and execute a slow, controlled camera orbit around it.' },
+  { category: 'Light', name: 'Light trails', prompt: 'Create long-exposure light trails that weave past each other at varying depths and resolve into a balanced still frame.' },
+  { category: 'Background', name: 'Seamless motion', prompt: 'Create a commercial-ready abstract background whose motion returns to the exact position, scale, and opacity at the loop boundary.' },
+  { category: 'Background', name: 'Minimal backdrop', prompt: 'Create a restrained commercial background with one central soft shape, two secondary forms, and subtle texture.' },
 ];
 const resolutions = [
+  { id: '720p', label: '720p', width: 1280, height: 720 },
   { id: '1080p', label: '1080p', width: 1920, height: 1080 },
+  { id: '1440p', label: '1440p', width: 2560, height: 1440 },
   { id: '2k', label: '2K', width: 2560, height: 1440 },
   { id: '4k', label: '4K', width: 3840, height: 2160 },
 ];
+
+function resolveOutputSize(resolution: string, ratio: string, customWidth: number, customHeight: number): { width: number; height: number } {
+  const base = resolutions.find((item) => item.id === resolution) || resolutions[1];
+  if (ratio === '16:9') return { width: base.width, height: base.height };
+  if (ratio === '9:16') return { width: base.height, height: base.width };
+  if (ratio === '1:1') return { width: base.height, height: base.height };
+  if (ratio === '4:5') return { width: base.height, height: Math.round(base.height * 1.25) };
+  const width = Math.max(64, customWidth);
+  const height = Math.max(64, customHeight);
+  return width >= height
+    ? { width: base.width, height: Math.max(1, Math.round(base.width * height / width)) }
+    : { width: Math.max(1, Math.round(base.width * width / height)), height: base.width };
+}
 
 function fileToDataUrl(file: File) {
   return new Promise<string>((resolve, reject) => {
@@ -68,7 +109,7 @@ function inlineAssets(html: string, assets: MotionAsset[]) {
 
 function addPreviewBridge(html: string) {
   const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self' https://cdnjs.cloudflare.com; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; media-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">`;
-  const bridge = `<script src="/motion-studio/html-to-image.js"><\/script><script>(function(){addEventListener('message',async function(event){var data=event.data;if(!data||data.type!=='mcu-motion-capture')return;try{if(typeof window.seek==='function')window.seek(data.time);else document.getAnimations().forEach(function(animation){animation.pause();animation.currentTime=data.time*1000});await new Promise(function(resolve){requestAnimationFrame(function(){requestAnimationFrame(resolve)})});if(!window.htmlToImage)throw new Error('Frame renderer did not load');var canvas=await window.htmlToImage.toCanvas(document.documentElement,{width:1280,height:720,pixelRatio:1,skipAutoScale:true});parent.postMessage({type:'mcu-motion-frame',id:data.id,image:canvas.toDataURL('image/png')},'*')}catch(error){parent.postMessage({type:'mcu-motion-frame-error',id:data.id,error:String(error&&error.message||error)},'*')}})})();<\/script>`;
+  const bridge = `<script src="/motion-studio/html-to-image.js"><\/script><script>(function(){function seek(time){if(typeof window.seek==='function')window.seek(time);else document.getAnimations().forEach(function(animation){animation.pause();animation.currentTime=time*1000})}function report(message){parent.postMessage({type:'mcu-motion-preview-error',error:message},'*')}addEventListener('error',function(event){report(event.message||'Animation script failed')});addEventListener('unhandledrejection',function(event){report(String(event.reason&&event.reason.message||event.reason||'Animation promise failed'))});addEventListener('securitypolicyviolation',function(event){report('Blocked '+event.violatedDirective+' resource '+event.blockedURI)});var originalError=console.error;console.error=function(){report(Array.prototype.map.call(arguments,String).join(' ').slice(0,500));originalError.apply(console,arguments)};addEventListener('message',async function(event){if(event.source!==parent)return;var data=event.data;if(!data)return;if(data.type==='mcu-motion-seek'){try{seek(data.time);parent.postMessage({type:'mcu-motion-seeked',time:data.time},'*')}catch(error){report(String(error&&error.message||error))}return}if(data.type!=='mcu-motion-capture')return;try{seek(data.time);await new Promise(function(resolve){requestAnimationFrame(function(){requestAnimationFrame(resolve)})});if(!window.htmlToImage)throw new Error('Frame renderer did not load');var baseWidth=1280;var baseHeight=data.height||720;var scale=(data.width||1280)/baseWidth;var canvas=await window.htmlToImage.toCanvas(document.documentElement,{width:baseWidth,height:baseHeight,pixelRatio:scale,skipAutoScale:true});parent.postMessage({type:'mcu-motion-frame',id:data.id,image:canvas.toDataURL('image/png')},'*')}catch(error){parent.postMessage({type:'mcu-motion-frame-error',id:data.id,error:String(error&&error.message||error)},'*')}})})();<\/script>`;
   const secured = /<head[^>]*>/i.test(html) ? html.replace(/<head([^>]*)>/i, `<head$1>${policy}`) : `${policy}${html}`;
   return /<\/body\s*>/i.test(secured) ? secured.replace(/<\/body\s*>/i, `${bridge}</body>`) : `${secured}${bridge}`;
 }
@@ -87,6 +128,105 @@ function extractMotionDocument(text: string) {
   const start = cleaned.search(/<!doctype\s+html|<html\b/i);
   const end = cleaned.toLowerCase().lastIndexOf('</html>');
   return start >= 0 && end >= start ? cleaned.slice(start, end + 7).trim() : cleaned;
+}
+
+function readCodeTab(source: string, tab: 'HTML' | 'CSS' | 'JavaScript') {
+  if (tab === 'HTML') return source;
+  const tag = tab === 'CSS' ? 'style' : 'script';
+  const match = source.match(new RegExp(`<${tag}(?![^>]*\\bsrc=)[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
+  return match?.[1] ?? '';
+}
+
+function writeCodeTab(source: string, tab: 'HTML' | 'CSS' | 'JavaScript', value: string) {
+  if (tab === 'HTML') return value;
+  if (!/<html\b/i.test(source)) source = '<!doctype html><html><head><meta charset="utf-8"><style></style></head><body><main></main><script></script></body></html>';
+  const tag = tab === 'CSS' ? 'style' : 'script';
+  const expression = new RegExp(`(<${tag}(?![^>]*\\bsrc=)[^>]*>)[\\s\\S]*?(<\\/${tag}>)`, 'i');
+  if (expression.test(source)) return source.replace(expression, `$1${value.replace(/\$/g, '$$$$')}$2`);
+  const injection = `<${tag}>${value}</${tag}>`;
+  return /<\/head>/i.test(source) && tag === 'style'
+    ? source.replace(/<\/head>/i, `${injection}</head>`)
+    : source.replace(/<\/body>/i, `${injection}</body>`);
+}
+
+function escapeCodeHtml(value: string) {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function highlightCode(source: string, tab: 'HTML' | 'CSS' | 'JavaScript') {
+  const tokenPattern = tab === 'HTML'
+    ? /(<!--[\s\S]*?-->|<!doctype\b[^>]*>|<\/?[a-z][^>]*>)/gi
+    : /(\/\*[\s\S]*?\*\/|\/\/[^\n]*|`(?:\\.|[^`])*`|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#[0-9a-fA-F]{3,8}\b|\b(?:const|let|var|function|return|if|else|for|while|new|class|async|await|true|false|null|undefined|this|window|document)\b|\b\d+(?:\.\d+)?\b)/g;
+  return source.split(tokenPattern).map((token, index) => {
+    if (!token) return '';
+    const safe = escapeCodeHtml(token);
+    if (tab === 'HTML') return token.startsWith('<!--') ? `<span class="code-comment">${safe}</span>` : token.startsWith('<!') ? `<span class="code-keyword">${safe}</span>` : `<span class="code-tag">${safe}</span>`;
+    let kind = 'code-plain';
+    if (/^(\/\*|\/\/)/.test(token)) kind = 'code-comment';
+    else if (/^["'`]/.test(token) || /^#/.test(token)) kind = 'code-string';
+    else if (/^(const|let|var|function|return|if|else|for|while|new|class|async|await|true|false|null|undefined|this|window|document)$/.test(token)) kind = 'code-keyword';
+    else if (/^\d/.test(token)) kind = 'code-number';
+    return `<span class="${kind}" data-token="${index}">${safe}</span>`;
+  }).join('');
+}
+
+async function inspectRenderedVideo(blob: Blob, duration: number, fps: number, expectedWidth: number, expectedHeight: number, audioIncluded: boolean) {
+  const url = URL.createObjectURL(blob);
+  const video = document.createElement('video');
+  video.preload = 'auto'; video.muted = true; video.src = url;
+  const revoke = () => URL.revokeObjectURL(url);
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timer = window.setTimeout(() => reject(new Error('Encoded video metadata could not be read.')), 20_000);
+      video.onloadeddata = () => { window.clearTimeout(timer); resolve(); };
+      video.onerror = () => { window.clearTimeout(timer); reject(new Error('The encoded output could not be decoded for quality checks.')); };
+      video.load();
+    });
+    const positions = Array.from(new Set([0, Math.min(0.1, duration / 10), duration * 0.25, duration * 0.5, duration * 0.75, Math.max(0, duration - 0.1), Math.max(0, duration - 1 / fps)].map((time) => Math.min(Math.max(0, time), Math.max(0, video.duration - 1 / fps)))));
+    const canvas = document.createElement('canvas'); canvas.width = 9; canvas.height = 8;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) throw new Error('Quality analyzer could not allocate a frame sample.');
+    const frames: Array<{ hash: string; brightness: number }> = [];
+    for (const time of positions) {
+      await new Promise<void>((resolve, reject) => {
+        const timer = window.setTimeout(() => reject(new Error('A video frame could not be inspected.')), 8_000);
+        const onSeeked = () => { window.clearTimeout(timer); resolve(); };
+        if (Math.abs(video.currentTime - time) < 0.001) { window.clearTimeout(timer); resolve(); return; }
+        video.addEventListener('seeked', onSeeked, { once: true });
+        video.currentTime = time;
+      });
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      const gray: number[] = [];
+      let brightness = 0;
+      for (let index = 0; index < pixels.length; index += 4) {
+        const value = Math.round(pixels[index] * 0.299 + pixels[index + 1] * 0.587 + pixels[index + 2] * 0.114);
+        gray.push(value); brightness += value;
+      }
+      let hash = '';
+      for (let y = 0; y < 8; y += 1) for (let x = 0; x < 8; x += 1) hash += gray[y * 9 + x] > gray[y * 9 + x + 1] ? '1' : '0';
+      frames.push({ hash, brightness: brightness / gray.length });
+    }
+    const distance = (left: string, right: string) => Array.from(left).reduce((sum, bit, index) => sum + (bit === right[index] ? 0 : 1), 0);
+    const blackSamples = frames.filter((frame) => frame.brightness < 3).length;
+    let nearDuplicateSamples = 0;
+    let brightnessJumps = 0;
+    for (let index = 1; index < frames.length; index += 1) if (distance(frames[index - 1].hash, frames[index].hash) <= 1) nearDuplicateSamples += 1;
+    for (let index = 1; index < frames.length; index += 1) if (Math.abs(frames[index - 1].brightness - frames[index].brightness) >= 70) brightnessJumps += 1;
+    const loopSimilarity = frames.length > 1 ? Math.round((1 - distance(frames[0].hash, frames.at(-1)!.hash) / 64) * 100) : 0;
+    return { width: video.videoWidth, height: video.videoHeight, expectedWidth, expectedHeight, measuredDuration: video.duration, expectedDuration: duration, fps, codec: blob.type || 'unknown', bitrateKbps: Math.round(blob.size * 8 / Math.max(0.001, video.duration) / 1000), bytes: blob.size, blackSamples, nearDuplicateSamples, brightnessJumps, analyzedSamples: frames.length, audioIncluded, loopSimilarity, perceptualHashes: [frames[1]?.hash || frames[0]?.hash || '', frames[Math.floor(frames.length / 2)]?.hash || '', frames.at(-2)?.hash || frames.at(-1)?.hash || ''] } satisfies Omit<MotionQualityReport, 'potentialMatch'>;
+  } finally {
+    video.pause(); video.removeAttribute('src'); video.load(); revoke();
+  }
+}
+
+async function hashBlobSha256(blob: Blob) {
+  const digest = new SHA256();
+  const chunkSize = 4 * 1024 * 1024;
+  for (let offset = 0; offset < blob.size; offset += chunkSize) {
+    digest.update(new Uint8Array(await blob.slice(offset, offset + chunkSize).arrayBuffer()));
+  }
+  return Array.from(digest.digest(), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 function downloadJson(value: unknown, filename: string) {
@@ -108,13 +248,21 @@ export default function MotionStudio() {
   const [resolution, setResolution] = useState('1080p');
   const [format, setFormat] = useState<'mp4' | 'mov' | 'webm'>('mp4');
   const [html, setHtml] = useState('');
+  const [manifest, setManifest] = useState<MotionProjectManifest | null>(null);
+  const [randomSeed, setRandomSeed] = useState(20261205);
+  const [generatedAt, setGeneratedAt] = useState<number | null>(null);
   const [assets, setAssets] = useState<MotionAsset[]>([]);
   const [referenceFrames, setReferenceFrames] = useState<MotionReference[]>([]);
   const [stockMetadata, setStockMetadata] = useState<StockMetadata | null>(null);
   const [stockPlatform, setStockPlatform] = useState('Adobe Stock');
   const [renderQueue, setRenderQueue] = useState<MotionRenderJob[]>([]);
   const [queueRunning, setQueueRunning] = useState(false);
-  const [renderFrameSource, setRenderFrameSource] = useState<{ key: string; html: string } | null>(null);
+  const [uploadingJobId, setUploadingJobId] = useState<string | null>(null);
+  const [queueReady, setQueueReady] = useState(false);
+  const [savedProjects, setSavedProjects] = useState<MotionSavedProject[]>([]);
+  const [projectLibraryReady, setProjectLibraryReady] = useState(false);
+  const [currentProjectId, setCurrentProjectId] = useState<string | null>(null);
+  const [renderFrameSource, setRenderFrameSource] = useState<{ key: string; html: string; width: number; height: number } | null>(null);
   const [backgroundVideo, setBackgroundVideo] = useState<File | null>(null);
   const [music, setMusic] = useState<File | null>(null);
   const [brandEnabled, setBrandEnabled] = useState(false);
@@ -126,10 +274,32 @@ export default function MotionStudio() {
   const [busy, setBusy] = useState<'generate' | 'render' | 'metadata' | null>(null);
   const [progress, setProgress] = useState(0);
   const [status, setStatus] = useState('Ready for a new motion scene');
+  const [previewError, setPreviewError] = useState('');
+  const [aiExplanation, setAiExplanation] = useState('');
   const [projectName, setProjectName] = useState('Untitled motion');
   const [modelLabel, setModelLabel] = useState('');
   const [selectedTemplate, setSelectedTemplate] = useState('');
+  const [activeTool, setActiveTool] = useState<'generate' | 'assets' | 'templates' | 'motion' | 'layers' | 'code' | 'history'>('generate');
+  const [aspectRatio, setAspectRatio] = useState('16:9');
+  const [customAspectWidth, setCustomAspectWidth] = useState(1280);
+  const [customAspectHeight, setCustomAspectHeight] = useState(720);
+  const [previewQuality, setPreviewQuality] = useState('standard');
+  const [playbackSpeed, setPlaybackSpeed] = useState(1);
+  const [loopPreview, setLoopPreview] = useState(true);
+  const [showCodeEditor, setShowCodeEditor] = useState(false);
+  const [codeTab, setCodeTab] = useState<'HTML' | 'CSS' | 'JavaScript'>('HTML');
+  const [renderCancelled, setRenderCancelled] = useState(false);
+  const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
+  const [inspectorWidth, setInspectorWidth] = useState(320);
+  const [timelineHeight, setTimelineHeight] = useState(136);
+  const [codeHistory, setCodeHistory] = useState<string[]>([]);
+  const [historyCursor, setHistoryCursor] = useState(-1);
+  const renderCancelledRef = useRef(false);
+  const previousQueueRef = useRef<MotionRenderJob[]>([]);
+  const previousProjectsRef = useRef<MotionSavedProject[]>([]);
   const previewRef = useRef<HTMLIFrameElement>(null);
+  const codeHighlightRef = useRef<HTMLPreElement>(null);
+  const codeLineNumbersRef = useRef<HTMLDivElement>(null);
   const renderPreviewRef = useRef<HTMLIFrameElement>(null);
   const renderFrameReady = useRef<{ resolve: () => void; reject: (error: Error) => void; timeout: number } | null>(null);
   const loadRef = useRef<HTMLInputElement>(null);
@@ -141,7 +311,44 @@ export default function MotionStudio() {
   const lastTick = useRef(0);
 
   const selectedResolution = resolutions.find((item) => item.id === resolution) || resolutions[0];
+  const outputSize = resolveOutputSize(resolution, aspectRatio, customAspectWidth, customAspectHeight);
   const previewDocument = useMemo(() => html ? addPreviewBridge(inlineAssets(html, assets)) : '', [html, assets]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void Promise.all([
+      idbGetCollection<MotionRenderJob>('mcustock-motion-render-queue'),
+      idbGetCollection<MotionSavedProject>('mcustock-motion-projects'),
+    ]).then(([storedQueue, storedProjects]) => {
+      if (cancelled) return;
+      const queue = storedQueue.map((job) => job.state === 'rendering'
+        ? { ...job, state: 'failed' as const, error: 'Render was interrupted when the workspace closed.' }
+        : job);
+      previousQueueRef.current = queue;
+      previousProjectsRef.current = storedProjects;
+      setRenderQueue(queue);
+      setSavedProjects(storedProjects);
+      setQueueReady(true);
+      setProjectLibraryReady(true);
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    if (!queueReady) return;
+    void idbSyncCollection('mcustock-motion-render-queue', renderQueue, previousQueueRef.current).then((stored) => {
+      if (!stored) setStatus('Render queue is active, but browser storage could not persist its latest state.');
+    });
+    previousQueueRef.current = renderQueue;
+  }, [queueReady, renderQueue]);
+
+  useEffect(() => {
+    if (!projectLibraryReady) return;
+    void idbSyncCollection('mcustock-motion-projects', savedProjects, previousProjectsRef.current).then((stored) => {
+      if (!stored) setStatus('Project changes could not be saved to browser storage. Export a project JSON backup.');
+    });
+    previousProjectsRef.current = savedProjects;
+  }, [projectLibraryReady, savedProjects]);
 
   const syncAiSettings = useCallback(() => {
     const active = getActiveProvider() as MotionProvider;
@@ -162,8 +369,23 @@ export default function MotionStudio() {
 
   useEffect(() => {
     if (!previewRef.current || !html) return;
-    previewRef.current.contentWindow?.postMessage({ seek: currentTime }, '*');
+    previewRef.current.contentWindow?.postMessage({ type: 'mcu-motion-seek', time: currentTime }, '*');
   }, [currentTime, html]);
+
+  useEffect(() => {
+    const onPreviewMessage = (event: MessageEvent) => {
+      if (event.source === previewRef.current?.contentWindow && event.data?.type === 'mcu-motion-preview-error') {
+        setPreviewError(String(event.data.error || 'Animation could not be rendered').slice(0, 500));
+        setPlaying(false);
+        setStatus(`Preview error: ${String(event.data.error || 'Animation could not be rendered').slice(0, 180)}`);
+      }
+      if (event.source === renderPreviewRef.current?.contentWindow && event.data?.type === 'mcu-motion-preview-error') {
+        setStatus(`Render error: ${String(event.data.error || 'Animation could not be rendered').slice(0, 180)}`);
+      }
+    };
+    window.addEventListener('message', onPreviewMessage);
+    return () => window.removeEventListener('message', onPreviewMessage);
+  }, []);
 
   useEffect(() => {
     if (!playing) {
@@ -175,12 +397,20 @@ export default function MotionStudio() {
     const tick = (now: number) => {
       const delta = (now - lastTick.current) / 1000;
       lastTick.current = now;
-      setCurrentTime((value) => value + delta >= duration ? 0 : value + delta);
+      setCurrentTime((value) => {
+        const next = value + delta * playbackSpeed;
+        if (next >= duration) {
+          if (loopPreview) return next % duration;
+          setPlaying(false);
+          return duration;
+        }
+        return next;
+      });
       playClock.current = requestAnimationFrame(tick);
     };
     playClock.current = requestAnimationFrame(tick);
     return () => { if (playClock.current !== null) cancelAnimationFrame(playClock.current); };
-  }, [playing, duration]);
+  }, [playing, duration, loopPreview, playbackSpeed]);
 
   const addAssets = async (files: FileList | null) => {
     if (!files?.length) return;
@@ -207,8 +437,8 @@ export default function MotionStudio() {
     }
   };
 
-  const generate = async () => {
-    if (!prompt.trim() && referenceFrames.length === 0) { setStatus('Describe the scene or add a reference frame first.'); return; }
+  const generate = async (requestedPrompt = prompt, operation: 'generate' | 'explain' = 'generate') => {
+    if (!requestedPrompt.trim() && referenceFrames.length === 0) { setStatus('Describe the scene or add a reference frame first.'); return; }
     setBusy('generate');
     setStockMetadata(null);
     setStatus('Designing your motion scene…');
@@ -218,18 +448,30 @@ export default function MotionStudio() {
       const brand = brandEnabled ? `Brand kit: primary ${brandPrimary}, secondary ${brandSecondary}${brandFont.trim() ? `, font-family ${brandFont.trim()}` : ''}.` : '';
       const response = await fetch('/api/motion-studio/generate', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ prompt: prompt.trim(), duration, provider, model, assets: assets.map(({ name }) => ({ name })), references: referenceFrames.map((image) => image.data), current: html || undefined, brand }),
+        body: JSON.stringify({ prompt: requestedPrompt.trim(), operation, duration, fps, seed: randomSeed, resolution, aspectRatio, canvas: outputSize, provider, model, assets: assets.map(({ name }) => ({ name })), references: referenceFrames.map((image) => image.data), current: html || undefined, brand }),
       });
-      const result = await response.json() as { success?: boolean; html?: string; error?: string; model?: string };
-      if (!response.ok || !result.html) {
+      const result = await response.json() as { success?: boolean; html?: string; manifest?: MotionProjectManifest; explanation?: string; error?: string; model?: string };
+      if (!response.ok) {
         const providerIsBusy = response.status === 429 || response.status >= 500 || /high demand|temporarily busy|try again later/i.test(result.error || '');
         throw new Error(providerIsBusy ? 'AI provider is busy right now. Try again in a moment.' : result.error || 'Motion generation failed.');
       }
+      if (operation === 'explain') {
+        if (!result.explanation) throw new Error(result.error || 'The AI explanation was empty.');
+        setAiExplanation(result.explanation);
+        setStatus('Source explanation ready');
+        return;
+      }
+      if (!result.html) throw new Error(result.error || 'Motion generation failed.');
       const scene = extractMotionDocument(result.html);
       if (!/<html\b/i.test(scene) || !/<body\b/i.test(scene) || !/<\/html>/i.test(scene)) {
         throw new Error('The AI response did not contain a usable motion scene. Try again or choose another preset.');
       }
       setHtml(scene);
+      setManifest(result.manifest || null);
+      setPreviewError('');
+      setGeneratedAt(Date.now());
+      setCodeHistory((previous) => [...previous.slice(0, Math.max(0, historyCursor + 1)), scene].slice(-30));
+      setHistoryCursor((previous) => Math.min(previous + 1, 29));
       setCurrentTime(0);
       setPlaying(false);
       setModelLabel(result.model || model);
@@ -241,7 +483,12 @@ export default function MotionStudio() {
     }
   };
 
-  const addCaptureFrame = (time: number, index: number, source: 'preview' | 'render' = 'preview') => new Promise<string>((resolve, reject) => {
+  const repairPreview = () => {
+    if (!previewError || busy !== null) return;
+    void generate(`Fix this isolated preview error. Keep the existing composition and only change the code required to recover. Error: ${previewError}`, 'generate');
+  };
+
+  const addCaptureFrame = (time: number, index: number, source: 'preview' | 'render' = 'preview', width = 1280, height = 720) => new Promise<string>((resolve, reject) => {
     const frameWindow = (source === 'render' ? renderPreviewRef : previewRef).current?.contentWindow;
     if (!frameWindow) { reject(new Error('Preview is not ready yet.')); return; }
     const id = `${Date.now()}-${index}`;
@@ -254,7 +501,7 @@ export default function MotionStudio() {
       else if (event.data.type === 'mcu-motion-frame' && typeof event.data.image === 'string') resolve(event.data.image);
     };
     window.addEventListener('message', onMessage);
-    frameWindow.postMessage({ type: 'mcu-motion-capture', id, time }, '*');
+    frameWindow.postMessage({ type: 'mcu-motion-capture', id, time, width, height }, '*');
   });
 
   const generateStockMetadata = async () => {
@@ -310,6 +557,13 @@ export default function MotionStudio() {
     }
   };
 
+  const createVariation = () => {
+    const base = prompt.trim() || promptTemplates.find((item) => item.name === selectedTemplate)?.prompt || 'Create an original commercial abstract animation.';
+    setPrompt(`${base}\n\nCreate a genuine composition variation. Change the main subject, layout, geometry, movement path, and layer relationships. Preserve the brief and palette direction where practical. Do not just recolor, resize, or rotate the current scene.`);
+    setRandomSeed((value) => (value + 1) >>> 0);
+    setStatus('Variation brief prepared · generate to create a new composition');
+  };
+
   const downloadStockCsv = () => {
     if (!stockMetadata) return;
     const rows = [
@@ -322,7 +576,7 @@ export default function MotionStudio() {
 
   const createRenderJob = (): MotionRenderJob => ({
     id: crypto.randomUUID(), name: projectName, html, assets: [...assets], duration, fps, resolution, format,
-    backgroundVideo, music, state: 'queued',
+    aspectRatio, customAspectWidth, customAspectHeight, backgroundVideo, music, state: 'queued', prompt, provider, model, seed: randomSeed, generatedAt: generatedAt || Date.now(), referenceAssets: referenceFrames.map((reference) => reference.name), progress: 0,
   });
 
   const addRenderToQueue = () => {
@@ -333,17 +587,42 @@ export default function MotionStudio() {
     setStatus('Render added to the sequential queue.');
   };
 
+  const retryRenderJob = (id: string) => setRenderQueue((current) => current.map((job) => job.id === id ? { ...job, state: 'queued', progress: 0, error: undefined, output: undefined, outputName: undefined, quality: undefined, originality: undefined, analysisWarning: undefined } : job));
+  const cancelQueuedRenderJob = (id: string) => setRenderQueue((current) => current.map((job) => job.id === id && job.state === 'queued' ? { ...job, state: 'cancelled', error: 'Cancelled before rendering.' } : job));
+  const removeRenderJob = (id: string) => {
+    const job = renderQueue.find((item) => item.id === id);
+    if (!job || !window.confirm(`Remove “${job.name}” and its locally stored output?`)) return;
+    setRenderQueue((current) => current.filter((item) => item.id !== id));
+  };
+
+  const uploadRenderOutput = async (job: MotionRenderJob) => {
+    if (!job.output || !job.outputName || uploadingJobId) return;
+    setUploadingJobId(job.id); setStatus(`Uploading ${job.outputName} to configured cloud storage…`);
+    const result = await uploadFileToS3(job.output, job.outputName, { folder: 'exports', onProgress: (percent) => setRenderQueue((current) => current.map((item) => item.id === job.id ? { ...item, uploadProgress: percent } : item)) });
+    setUploadingJobId(null);
+    if (!result.success) { setStatus(result.error || 'Cloud upload failed. The local output remains available.'); return; }
+    setRenderQueue((current) => current.map((item) => item.id === job.id ? { ...item, cloudFileKey: result.fileKey, cloudUrl: result.publicUrl, uploadProgress: 100 } : item));
+    setStatus('Cloud upload complete');
+  };
+
   const renderVideo = async (queuedJob?: MotionRenderJob): Promise<boolean> => {
     const job = queuedJob || createRenderJob();
-    const jobResolution = resolutions.find((item) => item.id === job.resolution) || resolutions[0];
+    const jobResolution = resolveOutputSize(job.resolution, job.aspectRatio || '16:9', job.customAspectWidth || 1280, job.customAspectHeight || 720);
+    const designFrameHeight = Math.max(1, Math.round(1280 * jobResolution.height / jobResolution.width));
     if (!job.html) { setStatus('Generate a scene or choose a preset before exporting.'); return false; }
     if (typeof MediaRecorder === 'undefined' || (!MediaRecorder.isTypeSupported('video/webm;codecs=vp9') && !MediaRecorder.isTypeSupported('video/webm'))) {
       setStatus('This browser cannot record video. Try the current desktop app or Chrome.'); return false;
     }
     setPlaying(false);
+    renderCancelledRef.current = false;
+    setRenderCancelled(false);
+    if (!queuedJob) {
+      job.state = 'rendering';
+      setRenderQueue((current) => [...current.slice(-29), job]);
+    }
     setBusy('render');
     setProgress(0);
-    setStatus(`Rendering ${jobResolution.id} frames for ${job.name}… keep this window open`);
+    setStatus(`Rendering ${jobResolution.width}×${jobResolution.height} frames for ${job.name}… keep this window open`);
     const frameDocument = addPreviewBridge(inlineAssets(job.html, job.assets));
     try {
       await new Promise<void>((resolve, reject) => {
@@ -356,7 +635,7 @@ export default function MotionStudio() {
           reject: (error) => { window.clearTimeout(timeout); renderFrameReady.current = null; reject(error); },
           timeout,
         };
-        setRenderFrameSource({ key: job.id, html: frameDocument });
+        setRenderFrameSource({ key: job.id, html: frameDocument, width: 1280, height: designFrameHeight });
       });
     } catch (error) {
       setRenderFrameSource(null);
@@ -422,8 +701,9 @@ export default function MotionStudio() {
       if (audioElement) await audioElement.play();
       const frames = Math.ceil(job.duration * job.fps);
       for (let frame = 0; frame < frames; frame += 1) {
+        if (renderCancelledRef.current) throw new Error('Render cancelled.');
         if (document.visibilityState !== 'visible') throw new Error('Keep this window visible until the export finishes.');
-        const imageUrl = await addCaptureFrame(frame / job.fps, frame, 'render');
+        const imageUrl = await addCaptureFrame(frame / job.fps, frame, 'render', 1280, designFrameHeight);
         const image = await createImageBitmap(await (await fetch(imageUrl)).blob());
         context.clearRect(0, 0, canvas.width, canvas.height);
         if (background && background.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
@@ -435,7 +715,9 @@ export default function MotionStudio() {
         context.drawImage(image, 0, 0, canvas.width, canvas.height);
         image.close();
         videoTrack.requestFrame();
-        setProgress(Math.round(((frame + 1) / frames) * 90));
+        const frameProgress = Math.round(((frame + 1) / frames) * 90);
+        setProgress(frameProgress);
+        if (frameProgress % 5 === 0) setRenderQueue((current) => current.map((item) => item.id === job.id ? { ...item, progress: frameProgress } : item));
         await new Promise((resolve) => window.setTimeout(resolve, Math.max(8, Math.floor(1000 / job.fps))));
       }
       recorder.stop();
@@ -444,17 +726,45 @@ export default function MotionStudio() {
         setStatus(`Encoding ${job.format.toUpperCase()} (H.264)… keep this window open`);
         const { convertVideoToMov, convertVideoToMp4 } = await import('@/components/SvgMotionStudio/exportEngine');
         output = job.format === 'mov'
-          ? await convertVideoToMov(output, job.fps, (percent) => setProgress(90 + Math.round(percent * 0.1)))
-          : await convertVideoToMp4(output, job.fps, (percent) => setProgress(90 + Math.round(percent * 0.1)));
+          ? await convertVideoToMov(output, job.fps, (percent) => setProgress(90 + Math.round(percent * 0.1)), Math.ceil(job.duration * job.fps))
+          : await convertVideoToMp4(output, job.fps, (percent) => setProgress(90 + Math.round(percent * 0.1)), Math.ceil(job.duration * job.fps));
       }
       const cleanName = job.name.trim().replace(/[^a-z0-9-_]+/gi, '-').replace(/^-+|-+$/g, '') || 'motion';
-      downloadMotionFile(output, `${cleanName}.${job.format}`, output.type);
+      const outputName = `${cleanName}.${job.format}`;
+      downloadMotionFile(output, outputName, output.type);
       setProgress(100);
-      setStatus(`${job.format.toUpperCase()} export is ready`);
+      let quality: MotionQualityReport | undefined;
+      let qualityError = '';
+      try {
+        quality = await inspectRenderedVideo(output, job.duration, job.fps, jobResolution.width, jobResolution.height, Boolean(job.music));
+        const distance = (left: string, right: string) => Array.from(left).reduce((sum, bit, index) => sum + (bit === right[index] ? 0 : 1), 0);
+        let bestMatch: MotionQualityReport['potentialMatch'];
+        for (const previous of (previousQueueRef.current.length ? previousQueueRef.current : renderQueue)) {
+          if (previous.id === job.id || !previous.quality?.perceptualHashes.length) continue;
+          const count = Math.min(quality.perceptualHashes.length, previous.quality.perceptualHashes.length);
+          if (!count) continue;
+          const similarity = Math.round(quality.perceptualHashes.slice(0, count).reduce((sum, hash, index) => sum + (1 - distance(hash, previous.quality!.perceptualHashes[index]) / 64), 0) / count * 100);
+          if (similarity >= 88 && (!bestMatch || similarity > bestMatch.similarity)) bestMatch = { name: previous.name, similarity };
+        }
+        quality.potentialMatch = bestMatch;
+      } catch (error) {
+        qualityError = error instanceof Error ? error.message : 'Output analysis was unavailable.';
+      }
+      const outputHash = await hashBlobSha256(output).catch(() => 'SHA-256 unavailable');
+      const originality: NonNullable<MotionRenderJob['originality']> = {
+        prompt: job.prompt || '', source: job.html, provider: job.provider || '', model: job.model || '',
+        generatedAt: job.generatedAt || Date.now(), seed: job.seed ?? 0, outputHash,
+        exportSettings: { width: jobResolution.width, height: jobResolution.height, fps: job.fps, duration: job.duration, format: job.format },
+        referenceAssets: job.referenceAssets || [],
+      };
+      setRenderQueue((current) => current.map((item) => item.id === job.id ? { ...item, state: queuedJob ? item.state : 'done', output, outputName, quality, originality, progress: 100, completedAt: Date.now(), analysisWarning: qualityError || undefined } : item));
+      setStatus(`${job.format.toUpperCase()} ready · ${quality ? `${quality.width}×${quality.height} · ${quality.measuredDuration.toFixed(2)}s · SHA-256 saved` : `quality check unavailable: ${qualityError}`}`);
       return true;
     } catch (error) {
       if (recorder.state === 'recording') recorder.stop();
-      setStatus(error instanceof Error ? error.message : 'Video export failed.');
+      const errorMessage = error instanceof Error ? error.message : 'Video export failed.';
+      setRenderQueue((current) => current.map((item) => item.id === job.id ? { ...item, state: renderCancelledRef.current ? 'cancelled' : queuedJob ? item.state : 'failed', error: errorMessage } : item));
+      setStatus(errorMessage);
       return false;
     } finally {
       stream.getTracks().forEach((track) => track.stop());
@@ -465,6 +775,7 @@ export default function MotionStudio() {
       if (backgroundUrl) URL.revokeObjectURL(backgroundUrl);
       setRenderFrameSource(null);
       setBusy(null);
+      setRenderCancelled(false);
     }
   };
 
@@ -478,6 +789,10 @@ export default function MotionStudio() {
       for (const job of jobs) {
         setRenderQueue((current) => current.map((item) => item.id === job.id ? { ...item, state: 'rendering' } : item));
         const success = await renderVideo(job);
+        if (renderCancelledRef.current) {
+          setRenderQueue((current) => current.map((item) => item.id === job.id ? { ...item, state: 'cancelled', error: 'Cancelled by user.' } : item));
+          break;
+        }
         if (success) completed += 1; else failed += 1;
         setRenderQueue((current) => current.map((item) => item.id === job.id ? { ...item, state: success ? 'done' : 'failed' } : item));
       }
@@ -487,25 +802,66 @@ export default function MotionStudio() {
     }
   };
 
-  const saveProject = () => {
-    void (async () => {
-      const project: StudioProject = {
-        version: 1, prompt, html, duration, fps, resolution, format, assets, references: referenceFrames, stockMetadata: stockMetadata || undefined,
-        backgroundVideo: backgroundVideo ? { name: backgroundVideo.name, data: await fileToDataUrl(backgroundVideo) } : undefined,
-        music: music ? { name: music.name, data: await fileToDataUrl(music) } : undefined,
-        brand: { enabled: brandEnabled, primary: brandPrimary, secondary: brandSecondary, font: brandFont },
-      };
+  const buildProjectSnapshot = async (): Promise<StudioProject> => ({
+    version: 1, prompt, html, manifest: manifest ? { ...manifest, source: { html }, duration, fps, canvas: outputSize, aspectRatio, motionParameters: { seed: randomSeed }, rendering: { ...manifest.rendering, outputResolution: resolution } } : undefined, seed: randomSeed, generatedAt: generatedAt || undefined, duration, fps, resolution, format, assets, references: referenceFrames,
+    stockMetadata: stockMetadata || undefined, history: codeHistory,
+    backgroundVideo: backgroundVideo ? { name: backgroundVideo.name, data: await fileToDataUrl(backgroundVideo) } : undefined,
+    music: music ? { name: music.name, data: await fileToDataUrl(music) } : undefined,
+    brand: { enabled: brandEnabled, primary: brandPrimary, secondary: brandSecondary, font: brandFont },
+  });
+
+  const saveProject = async () => {
+    setStatus('Saving project to this browser…');
+    try {
+      const id = currentProjectId || crypto.randomUUID();
+      const record: MotionSavedProject = { id, name: projectName.trim() || 'Untitled motion', updatedAt: Date.now(), project: await buildProjectSnapshot() };
+      const next = [...savedProjects.filter((item) => item.id !== id), record].sort((left, right) => right.updatedAt - left.updatedAt);
+      if (!await idbSyncCollection('mcustock-motion-projects', next, savedProjects)) throw new Error('Browser storage is unavailable or full. Export a project JSON backup instead.');
+      setSavedProjects(next); setCurrentProjectId(id); setStatus('Project saved in this browser');
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Project could not be saved.');
+    }
+  };
+
+  const exportProject = async () => {
+    try {
+      const project = await buildProjectSnapshot();
       downloadJson(project, `${projectName.trim().replace(/[^a-z0-9-_]+/gi, '-') || 'motion-project'}.json`);
-      setStatus('Project file saved');
-    })().catch((error) => setStatus(error instanceof Error ? error.message : 'Project file could not be saved.'));
+      setStatus('Project JSON backup downloaded');
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Project JSON export failed.');
+    }
+  };
+
+  const openSavedProject = async (id: string) => {
+    const record = savedProjects.find((item) => item.id === id);
+    if (!record) return;
+    const file = new File([JSON.stringify(record.project)], `${record.name}.json`, { type: 'application/json' });
+    await loadProject(file);
+    setCurrentProjectId(record.id);
+    setProjectName(record.name);
+    setStatus(`Opened ${record.name}`);
+  };
+
+  const deleteSavedProject = async () => {
+    const record = savedProjects.find((item) => item.id === currentProjectId);
+    if (!record || !window.confirm(`Delete saved project “${record.name}”?`)) return;
+    const next = savedProjects.filter((item) => item.id !== record.id);
+    setSavedProjects(next);
+    setCurrentProjectId(null);
+    setStatus('Saved project deleted');
   };
 
   const loadProject = async (file: File) => {
     try {
       const project = JSON.parse(await file.text()) as Partial<StudioProject>;
       if (project.version !== 1) throw new Error('This project file version is not supported.');
-      setPrompt(project.prompt || ''); setHtml(project.html || ''); setDuration(Math.max(1, Math.min(60, Number(project.duration) || 5)));
-      setFps([24, 30, 60].includes(Number(project.fps)) ? Number(project.fps) : 30);
+      setPrompt(project.prompt || ''); setHtml(project.html || ''); setManifest(project.manifest || null); setRandomSeed(Number.isInteger(project.seed) ? Number(project.seed) : 20261205); setGeneratedAt(Number(project.generatedAt) || null);
+      setManifest(project.manifest || null); setRandomSeed(Number.isInteger(project.seed) ? Number(project.seed) : 20261205);
+      const versions = Array.isArray(project.history) ? project.history.filter((version) => typeof version === 'string').slice(-30) : [];
+      const restoredVersions = project.html && versions.at(-1) !== project.html ? [...versions, project.html].slice(-30) : versions;
+      setCodeHistory(restoredVersions); setHistoryCursor(restoredVersions.length - 1); setDuration(Math.max(1, Math.min(60, Number(project.duration) || 5)));
+      setFps([24, 25, 30, 50, 60].includes(Number(project.fps)) ? Number(project.fps) : 30);
       setResolution(resolutions.some((option) => option.id === project.resolution) ? project.resolution || '1080p' : '1080p');
       setFormat(project.format === 'webm' || project.format === 'mov' ? project.format : 'mp4');
       setAssets(Array.isArray(project.assets) ? project.assets.filter((asset) => asset?.name && asset?.data).slice(0, 10) : []);
@@ -518,7 +874,7 @@ export default function MotionStudio() {
         ? new File([await (await fetch(project.music.data)).blob()], project.music.name || 'motion-audio')
         : null);
       setBrandEnabled(Boolean(project.brand?.enabled)); setBrandPrimary(project.brand?.primary || '#16c784'); setBrandSecondary(project.brand?.secondary || '#4f8cff'); setBrandFont(project.brand?.font || '');
-      setProjectName(file.name.replace(/\.json$/i, '') || 'Imported motion'); setCurrentTime(0); setStatus('Project loaded');
+      setProjectName(file.name.replace(/\.json$/i, '') || 'Imported motion'); setCurrentProjectId(null); setCurrentTime(0); setStatus('Project loaded');
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Project file could not be opened.');
     }
@@ -529,6 +885,59 @@ export default function MotionStudio() {
     const cleanName = projectName.trim().replace(/[^a-z0-9-_]+/gi, '-').replace(/^-+|-+$/g, '') || 'motion';
     downloadMotionFile(new Blob([inlineAssets(html, assets)], { type: 'text/html;charset=utf-8' }), `${cleanName}.html`, 'text/html');
     setStatus('Standalone HTML scene downloaded');
+  };
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target;
+      const editing = target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+      if (editing) return;
+      const modifier = event.ctrlKey || event.metaKey;
+      if (modifier && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        void saveProject();
+      } else if (modifier && event.key.toLowerCase() === 'z') {
+        event.preventDefault();
+        const next = historyCursor + (event.shiftKey ? 1 : -1);
+        if (next >= 0 && next < codeHistory.length) { setHistoryCursor(next); setHtml(codeHistory[next]); }
+      } else if (event.code === 'Space' && html) {
+        event.preventDefault();
+        setPlaying((value) => !value);
+      } else if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && html) {
+        event.preventDefault();
+        setPlaying(false);
+        setCurrentTime((value) => Math.max(0, Math.min(duration, value + (event.key === 'ArrowRight' ? 1 : -1) / fps)));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [duration, fps, html, historyCursor, codeHistory, currentProjectId, projectName, prompt, assets, referenceFrames, stockMetadata, brandEnabled, brandPrimary, brandSecondary, brandFont, backgroundVideo, music, resolution, format, manifest, randomSeed, savedProjects, projectLibraryReady]);
+
+  const changeCode = (value: string) => {
+    setHtml((current) => writeCodeTab(current, codeTab, value));
+    setStatus('Source edited · preview updated');
+  };
+
+  const saveCodeVersion = () => {
+    if (!html || codeHistory[historyCursor] === html) return;
+    const versions = [...codeHistory.slice(0, historyCursor + 1), html].slice(-30);
+    setCodeHistory(versions);
+    setHistoryCursor(versions.length - 1);
+  };
+
+  const restoreHistory = (direction: -1 | 1) => {
+    const next = historyCursor + direction;
+    if (next < 0 || next >= codeHistory.length) return;
+    setHistoryCursor(next);
+    setHtml(codeHistory[next]);
+    setStatus(direction < 0 ? 'Previous source restored' : 'Source change restored');
+  };
+
+  const startNewProject = () => {
+    if ((html || prompt || assets.length) && !window.confirm('Start a new project? Save your current project first if you want to keep it.')) return;
+    setProjectName('Untitled motion'); setCurrentProjectId(null); setPrompt(''); setHtml(''); setManifest(null); setGeneratedAt(null); setAssets([]); setReferenceFrames([]); setStockMetadata(null);
+    setBackgroundVideo(null); setMusic(null); setBrandEnabled(false); setDuration(5); setFps(30); setResolution('1080p'); setFormat('mp4');
+    setCurrentTime(0); setPlaying(false); setCodeHistory([]); setHistoryCursor(-1); setStatus('New project');
   };
 
   return (
@@ -546,19 +955,32 @@ export default function MotionStudio() {
         sandbox="allow-scripts"
         srcDoc={renderFrameSource.html}
         onLoad={() => renderFrameReady.current?.resolve()}
-        className="pointer-events-none fixed -left-[10000px] top-0 h-[720px] w-[1280px] border-0 opacity-0"
+        style={{ width: renderFrameSource.width, height: renderFrameSource.height }}
+        className="pointer-events-none fixed -left-[10000px] top-0 border-0 opacity-0"
       />}
 
-      <header className="flex min-h-14 shrink-0 items-center gap-3 border-b border-[var(--card-border)] bg-[var(--card-bg)] px-3 sm:px-5">
-        <div className="min-w-0 text-sm font-semibold tracking-tight">Motion Studio</div>
+      <header className="motion-studio-topbar flex min-h-14 shrink-0 items-center gap-2 border-b border-[var(--card-border)] bg-[var(--card-bg)] px-3 sm:px-4">
+        <div className="motion-studio-brandmark" aria-hidden="true"><Clapperboard className="h-4 w-4" /></div>
+        <div className="min-w-0">
+          <div className="text-[10px] font-semibold tracking-wide text-[var(--text-secondary)]">MCUSTOCK · MOTION</div>
+          <input aria-label="Project name" className="motion-project-title" value={projectName} onChange={(event) => setProjectName(event.target.value)} maxLength={60} />
+        </div>
         <div className="ml-2 flex h-9 items-center gap-1 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] p-1">
           <button type="button" onClick={() => setMode('prompt')} className={`h-7 rounded-md px-3 text-xs font-medium transition-colors ${mode === 'prompt' ? 'bg-[var(--card-bg)] text-primary shadow-sm' : 'text-[var(--text-secondary)] hover:text-foreground'}`}><span className="flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5" />AI Prompt</span></button>
           <button type="button" onClick={() => setMode('presets')} className={`h-7 rounded-md px-3 text-xs font-medium transition-colors ${mode === 'presets' ? 'bg-[var(--card-bg)] text-primary shadow-sm' : 'text-[var(--text-secondary)] hover:text-foreground'}`}><span className="flex items-center gap-1.5"><Clapperboard className="h-3.5 w-3.5" />Presets</span></button>
         </div>
+        <Link href="/dashboard/svg-motion-studio" title="Open the existing SVG animation editor" className="motion-studio-icon-button"><span>SVG editor</span></Link>
         <div className="ml-auto flex items-center gap-1.5">
+          <button type="button" onClick={startNewProject} title="New project" className="motion-studio-icon-button"><span>New</span></button>
+          <button type="button" onClick={() => { setCurrentProjectId(null); setProjectName(`${projectName.trim() || 'Untitled motion'} copy`); setStatus('Duplicate ready · save to add it to your project library'); }} title="Duplicate current project" disabled={!html} className="motion-studio-icon-button disabled:opacity-40"><span>Duplicate</span></button>
+          <button type="button" onClick={() => restoreHistory(-1)} disabled={historyCursor <= 0} title="Undo source change" className="motion-studio-icon-button disabled:opacity-40"><span>Undo</span></button>
+          <button type="button" onClick={() => restoreHistory(1)} disabled={historyCursor >= codeHistory.length - 1} title="Redo source change" className="motion-studio-icon-button disabled:opacity-40"><span>Redo</span></button>
+          <button type="button" onClick={() => setInspectorCollapsed((value) => !value)} title={inspectorCollapsed ? 'Show inspector' : 'Hide inspector'} className="motion-studio-icon-button"><Settings2 className="h-4 w-4" /></button>
           <button type="button" onClick={() => loadRef.current?.click()} title="Open project" className="motion-studio-icon-button"><FolderOpen className="h-4 w-4" /><span className="hidden lg:inline">Open</span></button>
           <button type="button" onClick={saveProject} title="Save project" className="motion-studio-icon-button"><Save className="h-4 w-4" /><span className="hidden lg:inline">Save</span></button>
+          <button type="button" onClick={() => void exportProject()} title="Download project JSON" className="motion-studio-icon-button"><Download className="h-4 w-4" /><span className="hidden xl:inline">JSON</span></button>
           <button type="button" onClick={exportHtml} disabled={!html} className="motion-studio-icon-button disabled:cursor-not-allowed disabled:opacity-45"><Download className="h-4 w-4" /><span className="hidden lg:inline">HTML</span></button>
+          {busy === 'render' && <button type="button" onClick={() => { renderCancelledRef.current = true; setRenderCancelled(true); setStatus('Cancelling render…'); }} className="motion-studio-icon-button">{renderCancelled ? 'Stopping…' : 'Cancel'}</button>}
           <button type="button" onClick={() => void renderVideo()} disabled={!html || busy !== null || queueRunning} className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3.5 text-xs font-semibold text-[var(--brand-ink,#071b17)] shadow-sm transition hover:brightness-105 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45">
             {busy === 'render' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{busy === 'render' ? `${progress}%` : 'Render video'}
           </button>
@@ -567,11 +989,41 @@ export default function MotionStudio() {
 
       {busy === 'render' && <div className="h-0.5 shrink-0 bg-[var(--input-bg)]"><div className="h-full bg-primary transition-[width]" style={{ width: `${progress}%` }} /></div>}
 
-      <div className="motion-studio-grid flex min-h-0 flex-1 gap-3 overflow-hidden p-3">
-        <aside className="motion-studio-panel min-h-0 overflow-y-auto rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] p-3.5">
+      <div className={`motion-studio-grid min-h-0 flex-1 overflow-hidden p-2.5 ${inspectorCollapsed ? 'inspector-is-collapsed' : ''}`} style={{ '--inspector-width': `${inspectorWidth}px` } as React.CSSProperties}>
+        <nav className="motion-tool-rail" aria-label="Studio tools">
+          {[
+            { id: 'generate' as const, label: 'Generate', icon: <WandSparkles className="h-4 w-4" /> },
+            { id: 'assets' as const, label: 'Assets', icon: <Upload className="h-4 w-4" /> },
+            { id: 'templates' as const, label: 'Templates', icon: <Clapperboard className="h-4 w-4" /> },
+            { id: 'motion' as const, label: 'Motion', icon: <Settings2 className="h-4 w-4" /> },
+            { id: 'layers' as const, label: 'Layers', icon: <Layers3 className="h-4 w-4" /> },
+            { id: 'code' as const, label: 'Code editor', icon: <Code2 className="h-4 w-4" /> },
+            { id: 'history' as const, label: 'History', icon: <History className="h-4 w-4" /> },
+          ].map((tool) => <button key={tool.id} type="button" aria-label={tool.label} title={tool.label} aria-pressed={activeTool === tool.id} onClick={() => {
+            setActiveTool(tool.id);
+            if (tool.id === 'generate') setMode('prompt');
+            if (tool.id === 'assets') uploadRef.current?.click();
+            if (tool.id === 'templates') setMode('presets');
+            if (tool.id === 'motion') document.getElementById('motion-duration')?.scrollIntoView({ block: 'nearest' });
+            if (tool.id === 'layers') setStatus(html ? 'Current composition · 1 HTML scene' : 'No layers yet');
+            if (tool.id === 'code') setShowCodeEditor((value) => !value);
+            if (tool.id === 'history') setStatus(`${codeHistory.length} source versions in this session`);
+          }} className={`motion-tool-button ${activeTool === tool.id ? 'is-active' : ''}`}>{tool.icon}</button>)}
+        </nav>
+
+        <div role="separator" aria-orientation="vertical" aria-label="Resize inspector panel" title="Drag to resize inspector" onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)} onPointerMove={(event) => { if (event.buttons & 1) setInspectorWidth(Math.max(260, Math.min(480, window.innerWidth - event.clientX - 18))); }} className="motion-panel-resizer" style={{ display: inspectorCollapsed ? 'none' : undefined }} />
+        <aside className="motion-studio-panel min-h-0 overflow-y-auto rounded-lg border border-[var(--card-border)] bg-[var(--card-bg)] p-3" style={{ gridColumn: 4, display: inspectorCollapsed ? 'none' : undefined }}>
           <div className="mb-3 flex items-center justify-between"><div className="text-xs font-semibold">{mode === 'prompt' ? 'AI motion' : 'Motion presets'}</div><WandSparkles className="h-4 w-4 text-primary" /></div>
           <label className="motion-label" htmlFor="motion-project-name">Project name</label>
           <input id="motion-project-name" className="motion-input" value={projectName} onChange={(event) => setProjectName(event.target.value)} maxLength={60} />
+          <div className="mt-2 flex gap-1.5">
+            <label className="sr-only" htmlFor="motion-saved-projects">Saved projects</label>
+            <select id="motion-saved-projects" value={currentProjectId || ''} onChange={(event) => { if (event.target.value) void openSavedProject(event.target.value); }} className="motion-input min-w-0 flex-1 py-1.5" disabled={!projectLibraryReady}>
+              <option value="">Open saved project · {savedProjects.length}</option>
+              {savedProjects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+            {currentProjectId && <button type="button" onClick={() => void deleteSavedProject()} title="Delete saved project" className="motion-studio-icon-button">Delete</button>}
+          </div>
 
           {mode === 'prompt' ? <>
             <label className="motion-label mt-3" htmlFor="motion-prompt">Prompt</label>
@@ -579,10 +1031,11 @@ export default function MotionStudio() {
             <div className="mt-1 text-right text-[9px] text-[var(--text-secondary)]">{prompt.length}/4000</div>
           </> : <>
             <div className="mt-3 grid grid-cols-2 gap-2" role="list" aria-label="Motion prompt presets">
-              {promptTemplates.map((item) => <button key={item.name} type="button" aria-pressed={selectedTemplate === item.name} onClick={() => { setSelectedTemplate(item.name); setPrompt(item.prompt); }} className={`min-h-14 rounded-lg border p-2 text-left text-[10px] font-medium transition-colors ${selectedTemplate === item.name ? 'border-primary bg-primary/10 text-primary' : 'border-[var(--card-border)] bg-[var(--input-bg)] hover:border-primary/50'}`}>{item.name}</button>)}
+              {promptTemplates.map((item) => <button key={item.name} type="button" aria-pressed={selectedTemplate === item.name} onClick={() => { setSelectedTemplate(item.name); setPrompt(item.prompt); }} title={item.category} className={`min-h-14 rounded-lg border p-2 text-left text-[10px] font-medium transition-colors ${selectedTemplate === item.name ? 'border-primary bg-primary/10 text-primary' : 'border-[var(--card-border)] bg-[var(--input-bg)] hover:border-primary/50'}`}><span className="block text-[8px] font-normal text-[var(--text-secondary)]">{item.category}</span>{item.name}</button>)}
             </div>
             <label className="motion-label mt-3" htmlFor="motion-prompt">Prompt</label>
             <textarea id="motion-prompt" className="motion-input min-h-24 resize-y leading-relaxed" maxLength={4000} value={prompt} onChange={(event) => { setPrompt(event.target.value); setSelectedTemplate(''); }} placeholder="Choose a preset or describe your motion…" />
+            <button type="button" onClick={createVariation} disabled={busy !== null} className="mt-2 motion-studio-icon-button">Create variation</button>
           </>}
 
           <button type="button" onClick={() => uploadRef.current?.click()} className="mt-4 flex w-full items-center justify-between rounded-lg border border-dashed border-[var(--card-border)] bg-[var(--input-bg)] px-3 py-2.5 text-left transition hover:border-primary/50">
@@ -605,7 +1058,8 @@ export default function MotionStudio() {
           <div className="mb-2 text-[11px] font-semibold">Output settings</div>
           <div className="grid grid-cols-2 gap-2">
             <div><label className="motion-label" htmlFor="motion-duration">Duration</label><div className="relative"><input id="motion-duration" className="motion-input pr-9" type="number" min={1} max={60} value={duration} onChange={(event) => setDuration(Math.max(1, Math.min(60, Number(event.target.value) || 1)))} /><span className="pointer-events-none absolute right-3 top-2 text-[10px] text-[var(--text-secondary)]">sec</span></div></div>
-            <div><label className="motion-label" htmlFor="motion-fps">Frame rate</label><select id="motion-fps" className="motion-input" value={fps} onChange={(event) => setFps(Number(event.target.value))}><option value={24}>24 FPS</option><option value={30}>30 FPS</option><option value={60}>60 FPS</option></select></div>
+            <div><label className="motion-label" htmlFor="motion-seed">Random seed</label><div className="flex gap-1"><input id="motion-seed" className="motion-input" type="number" min={0} max={4294967295} value={randomSeed} onChange={(event) => setRandomSeed(Math.max(0, Math.min(4294967295, Math.floor(Number(event.target.value) || 0))))} /><button type="button" onClick={() => setRandomSeed(Math.floor(Math.random() * 4294967296))} title="Generate a new seed" className="motion-studio-icon-button">New</button></div></div>
+            <div><label className="motion-label" htmlFor="motion-fps">Frame rate</label><select id="motion-fps" className="motion-input" value={fps} onChange={(event) => setFps(Number(event.target.value))}><option value={24}>24 FPS</option><option value={25}>25 FPS</option><option value={30}>30 FPS</option><option value={50}>50 FPS</option><option value={60}>60 FPS</option></select></div>
             <div><label className="motion-label" htmlFor="motion-resolution">Resolution</label><select id="motion-resolution" className="motion-input" value={resolution} onChange={(event) => setResolution(event.target.value)}>{resolutions.map((item) => <option key={item.id} value={item.id}>{item.label} · {item.width}×{item.height}</option>)}</select></div>
             <div><label className="motion-label" htmlFor="motion-format">Format</label><select id="motion-format" className="motion-input" value={format} onChange={(event) => setFormat(event.target.value as 'mp4' | 'mov' | 'webm')}><option value="mp4">MP4 · H.264</option><option value="mov">QuickTime MOV · H.264</option><option value="webm">WebM · alpha</option></select></div>
           </div>
@@ -613,10 +1067,17 @@ export default function MotionStudio() {
           <section className="mt-3 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] p-2.5" aria-label="Sequential render queue">
             <div className="flex items-center justify-between gap-2"><span className="text-[10px] font-semibold">Render queue</span><span className="rounded-full border border-[var(--card-border)] px-2 py-0.5 text-[9px] text-[var(--text-secondary)]">{renderQueue.filter((job) => job.state === 'queued' || job.state === 'rendering').length} pending</span></div>
             <div className="mt-2 grid grid-cols-2 gap-2">
-              <button type="button" onClick={addRenderToQueue} disabled={!html || queueRunning || renderQueue.filter((job) => job.state === 'queued' || job.state === 'rendering').length >= 5} className="rounded-md border border-[var(--card-border)] px-2 py-2 text-[10px] font-medium disabled:opacity-45">Add current</button>
+              <button type="button" onClick={addRenderToQueue} disabled={!queueReady || !html || queueRunning || renderQueue.filter((job) => job.state === 'queued' || job.state === 'rendering').length >= 5} className="rounded-md border border-[var(--card-border)] px-2 py-2 text-[10px] font-medium disabled:opacity-45">Add current</button>
               <button type="button" onClick={() => void runRenderQueue()} disabled={!renderQueue.some((job) => job.state === 'queued') || queueRunning || busy !== null} className="rounded-md bg-primary px-2 py-2 text-[10px] font-semibold text-[var(--brand-ink,#071b17)] disabled:opacity-45">{queueRunning ? 'Queue running…' : `Render queue (${renderQueue.filter((job) => job.state === 'queued').length})`}</button>
             </div>
-            {renderQueue.length > 0 && <div className="mt-2 max-h-24 space-y-1 overflow-y-auto border-t border-[var(--card-border)] pt-2">{renderQueue.slice(-8).map((job) => <div key={job.id} className="flex items-center gap-2 text-[9px]"><span className="min-w-0 flex-1 truncate">{job.name} · {job.resolution.toUpperCase()} · {job.format.toUpperCase()}</span><span className={job.state === 'failed' ? 'text-red-500' : job.state === 'done' ? 'text-emerald-500' : 'text-[var(--text-secondary)]'}>{job.state}</span></div>)}</div>}
+            {renderQueue.length > 0 && <div className="mt-2 max-h-48 space-y-2 overflow-y-auto border-t border-[var(--card-border)] pt-2">{renderQueue.slice(-8).map((job) => <div key={job.id} className="rounded-md border border-[var(--card-border)] p-2 text-[9px]">
+              <div className="flex items-center gap-2"><span className="min-w-0 flex-1 truncate">{job.name} · {job.resolution.toUpperCase()} · {job.fps} FPS · {job.duration}s · {job.format.toUpperCase()}</span><span className={job.state === 'failed' ? 'text-red-500' : job.state === 'done' ? 'text-emerald-500' : job.state === 'cancelled' ? 'text-amber-600' : 'text-[var(--text-secondary)]'}>{job.state}</span></div>
+              {(job.state === 'rendering' || job.state === 'queued') && <div className="mt-1.5 h-1 overflow-hidden rounded bg-[var(--card-border)]"><div className="h-full bg-primary transition-[width]" style={{ width: `${job.progress || 0}%` }} /></div>}
+              {job.error && <p className="mt-1 text-red-500">{job.error}</p>}
+              {job.analysisWarning && <p className="mt-1 text-amber-600">Analysis: {job.analysisWarning}</p>}
+              <div className="mt-1 flex flex-wrap gap-1">{job.output && job.outputName && <button type="button" onClick={() => downloadMotionFile(job.output!, job.outputName!, job.output!.type)} className="rounded px-2 py-1 text-primary hover:bg-primary/10">Download</button>}{job.output && !job.cloudUrl && <button type="button" disabled={uploadingJobId !== null} onClick={() => void uploadRenderOutput(job)} className="rounded px-2 py-1 text-primary hover:bg-primary/10 disabled:opacity-40">{uploadingJobId === job.id ? `Uploading ${job.uploadProgress || 0}%` : 'Upload to S3'}</button>}{job.cloudUrl && <a href={job.cloudUrl} target="_blank" rel="noreferrer" className="rounded px-2 py-1 text-primary hover:bg-primary/10">Open cloud output</a>}{job.state === 'queued' && <button type="button" onClick={() => cancelQueuedRenderJob(job.id)} className="rounded px-2 py-1 text-[var(--text-secondary)] hover:text-foreground">Cancel</button>}{(job.state === 'failed' || job.state === 'cancelled') && <button type="button" disabled={queueRunning || busy !== null} onClick={() => retryRenderJob(job.id)} className="rounded px-2 py-1 text-primary hover:bg-primary/10 disabled:opacity-40">Retry</button>}{job.state !== 'rendering' && <button type="button" onClick={() => removeRenderJob(job.id)} className="rounded px-2 py-1 text-[var(--text-secondary)] hover:text-red-500">Remove</button>}</div>
+              {job.quality && <details className="mt-1 border-t border-[var(--card-border)] pt-1"><summary className="cursor-pointer text-[var(--text-secondary)]">Production checks · {job.quality.width}×{job.quality.height} · {job.quality.codec}</summary><div className="mt-1 space-y-1 text-[var(--text-secondary)]"><div>Dimensions {job.quality.width}×{job.quality.height} (target {job.quality.expectedWidth}×{job.quality.expectedHeight}) · duration {job.quality.measuredDuration.toFixed(2)}s / {job.quality.expectedDuration}s · target {job.quality.fps} FPS</div><div>{job.quality.bitrateKbps} kb/s · {(job.quality.bytes / (1024 * 1024)).toFixed(1)} MB · audio {job.quality.audioIncluded ? 'included' : 'none selected'} · {job.quality.analyzedSamples} sampled frames</div><div>{job.quality.blackSamples} black samples · {job.quality.nearDuplicateSamples} near-duplicate pairs · {job.quality.brightnessJumps} large brightness changes</div><div>First/last perceptual similarity {job.quality.loopSimilarity}% (screening signal only)</div>{job.quality.potentialMatch && <div className="text-amber-600">Potential local similarity: {job.quality.potentialMatch.name} ({job.quality.potentialMatch.similarity}%)</div>}<div>Similarity checks only compare completed items in this local render queue. Loop similarity does not guarantee a seamless loop.</div>{job.originality && <div>SHA-256 {job.originality.outputHash} · seed {job.originality.seed} · {job.originality.provider}/{job.originality.model}</div>}</div></details>}
+            </div>)}</div>}
           </section>
 
           <div className="my-4 h-px bg-[var(--card-border)]" />
@@ -650,28 +1111,52 @@ export default function MotionStudio() {
           </button>
         </aside>
 
-        <section className="motion-studio-preview-panel flex min-w-0 min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)]">
+        <section className="motion-studio-preview-panel flex min-w-0 min-h-0 flex-col overflow-hidden rounded-lg border border-[var(--card-border)] bg-[var(--card-bg)]" style={{ gridColumn: 2, gridRow: 1 }}>
           <div className="flex min-h-11 shrink-0 items-center gap-2 border-b border-[var(--card-border)] px-3 sm:px-4">
             <span className="h-1.5 w-1.5 rounded-full bg-primary" /><span className="text-[11px] font-semibold">Preview</span>
             <span className="truncate text-[10px] text-[var(--text-secondary)]">{modelLabel || `${selectedResolution.width} × ${selectedResolution.height}`}</span>
+            <label className="sr-only" htmlFor="motion-aspect-ratio">Aspect ratio</label><select id="motion-aspect-ratio" value={aspectRatio} onChange={(event) => setAspectRatio(event.target.value)} className="motion-studio-select ml-auto"><option>16:9</option><option>9:16</option><option>1:1</option><option>4:5</option><option>Custom</option></select>
+            {aspectRatio === 'Custom' && <span className="flex items-center gap-1"><input aria-label="Custom aspect width" type="number" min={64} max={7680} value={customAspectWidth} onChange={(event) => setCustomAspectWidth(Math.max(64, Math.min(7680, Number(event.target.value) || 64)))} className="motion-studio-dimension" /><span>:</span><input aria-label="Custom aspect height" type="number" min={64} max={7680} value={customAspectHeight} onChange={(event) => setCustomAspectHeight(Math.max(64, Math.min(7680, Number(event.target.value) || 64)))} className="motion-studio-dimension" /></span>}
+            <label className="sr-only" htmlFor="motion-preview-quality">Preview quality</label><select id="motion-preview-quality" value={previewQuality} onChange={(event) => setPreviewQuality(event.target.value)} className="motion-studio-select"><option value="draft">Draft</option><option value="standard">Standard</option><option value="high">High</option></select>
+            {previewError && <button type="button" onClick={repairPreview} disabled={busy !== null} className="motion-studio-icon-button text-amber-600 disabled:opacity-40">AI Fix</button>}
             {html && <span className="ml-auto truncate text-[10px] text-[var(--text-secondary)]">{projectName}</span>}
           </div>
           <div className="motion-stage-wrap flex min-h-0 flex-1 items-center justify-center overflow-hidden p-3 sm:p-6">
-            <div className="motion-stage relative aspect-video w-full max-w-5xl overflow-hidden rounded-lg border border-[var(--card-border)] bg-[#101114] shadow-2xl">
+            <div className="motion-stage relative w-full max-w-5xl overflow-hidden rounded-md border border-[var(--card-border)] bg-[#101114] shadow-xl" data-quality={previewQuality} style={{ aspectRatio: aspectRatio === 'Custom' ? `${customAspectWidth} / ${customAspectHeight}` : aspectRatio.replace(':', ' / ') }}>
               {html ? <iframe ref={previewRef} key={html} title="Motion scene preview" sandbox="allow-scripts" srcDoc={previewDocument} className="h-full w-full border-0" /> : <div className="motion-empty-scene absolute inset-0 grid place-items-center overflow-hidden"><div className="motion-grid-lines absolute inset-0 opacity-30" /><div className="relative text-center"><div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl border border-white/10 bg-white/[0.04] text-primary shadow-[0_0_55px_rgba(22,199,132,.14)]"><Clapperboard className="h-6 w-6" /></div><div className="text-sm font-semibold text-white">Your canvas is ready</div><div className="mt-1 text-xs text-white/50">Describe a motion or choose a preset to begin</div><div className="mx-auto mt-5 flex w-fit items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[10px] text-white/60"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />1280 × 720 · transparent export available</div></div></div>}
             </div>
           </div>
-          <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-t border-[var(--card-border)] px-3 sm:px-4">
-            <button type="button" aria-label={playing ? 'Pause preview' : 'Play preview'} disabled={!html} onClick={() => setPlaying((current) => !current)} className="motion-play-button disabled:opacity-40">{playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}</button>
-            <span className="w-24 font-mono text-[10px] tabular-nums text-[var(--text-secondary)]">{currentTime.toFixed(2)} / {duration.toFixed(2)}s</span>
-            <input aria-label="Preview timeline" disabled={!html} type="range" min={0} max={duration} step={0.01} value={Math.min(currentTime, duration)} onChange={(event) => { setPlaying(false); setCurrentTime(Number(event.target.value)); }} className="motion-scrubber min-w-20 flex-1" />
-            <button type="button" onClick={() => { setPlaying(false); setCurrentTime(0); }} className="ml-1 h-8 rounded-md border border-[var(--card-border)] px-2.5 text-[10px] text-[var(--text-secondary)] hover:border-primary/50 hover:text-foreground">Reset</button>
-          </div>
-          <div className="flex min-h-9 shrink-0 items-center border-t border-[var(--card-border)] px-3 sm:px-4"><span className="truncate text-[10px] text-[var(--text-secondary)]" role="status" aria-live="polite">{status}</span><span className="ml-auto shrink-0 pl-2 text-[9px] text-[var(--text-secondary)]">{format.toUpperCase()} · {fps} FPS · {resolution.toUpperCase()}</span></div>
         </section>
 
       </div>
-      <div className="flex min-h-7 shrink-0 items-center gap-2 border-t border-[var(--card-border)] bg-[var(--card-bg)] px-3 text-[9px] text-[var(--text-secondary)]"><span className="h-1.5 w-1.5 rounded-full bg-primary/80" />{busy === 'render' ? 'Rendering frame by frame · keep this workspace open' : busy === 'generate' ? 'AI is building the scene' : 'Workspace ready'}</div>
+      <section className="motion-timeline-dock shrink-0 border-t border-[var(--card-border)] bg-[var(--card-bg)]" style={{ height: timelineHeight }} aria-label="Animation timeline">
+        <div role="separator" aria-orientation="horizontal" aria-label="Resize timeline" onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)} onPointerMove={(event) => { if (event.buttons & 1) setTimelineHeight(Math.max(100, Math.min(280, window.innerHeight - event.clientY - 60))); }} className="motion-timeline-resizer" />
+        <div className="flex h-9 items-center gap-2 border-b border-[var(--card-border)] px-3">
+          <span className="text-[10px] font-semibold">Timeline</span><span className="font-mono text-[9px] text-[var(--text-secondary)]">{currentTime.toFixed(2)} / {duration.toFixed(2)}s</span>
+          <span className="rounded border border-[var(--card-border)] px-1.5 py-0.5 text-[9px] text-[var(--text-secondary)]">{fps} FPS</span>
+          <span className="rounded border border-[var(--card-border)] px-1.5 py-0.5 text-[9px] text-[var(--text-secondary)]">{resolution.toUpperCase()}</span>
+          <div className="ml-auto flex items-center gap-1"><button type="button" aria-label={playing ? 'Pause preview' : 'Play preview'} disabled={!html} onClick={() => setPlaying((current) => !current)} className="motion-play-button disabled:opacity-40">{playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}</button><button type="button" aria-label="Previous frame" onClick={() => { setPlaying(false); setCurrentTime((value) => Math.max(0, value - 1 / fps)); }} className="motion-studio-icon-button">−1f</button><button type="button" aria-label="Next frame" onClick={() => { setPlaying(false); setCurrentTime((value) => Math.min(duration, value + 1 / fps)); }} className="motion-studio-icon-button">+1f</button><label className="sr-only" htmlFor="motion-playback-speed">Playback speed</label><select id="motion-playback-speed" value={playbackSpeed} onChange={(event) => setPlaybackSpeed(Number(event.target.value))} className="motion-studio-select"><option value={0.5}>0.5×</option><option value={1}>1×</option><option value={1.5}>1.5×</option><option value={2}>2×</option></select><button type="button" aria-pressed={loopPreview} onClick={() => setLoopPreview((value) => !value)} className={`motion-studio-icon-button ${loopPreview ? 'text-primary' : ''}`}>Loop</button><button type="button" onClick={() => { setPlaying(false); setCurrentTime(0); }} className="motion-studio-icon-button">Reset</button>{html && <button type="button" onClick={() => { void addCaptureFrame(currentTime, 0).then(async (image) => downloadMotionFile(await (await fetch(image)).blob(), `${projectName || 'motion'}-frame.png`, 'image/png')).catch((error) => setStatus(error instanceof Error ? error.message : 'Frame capture failed.')); }} className="motion-studio-icon-button">Frame</button>}</div>
+        </div>
+        <div className="motion-timeline-ruler" aria-hidden="true">{[0, 25, 50, 75, 100].map((tick) => <span key={tick} style={{ left: `${tick}%` }}>{(duration * tick / 100).toFixed(tick === 0 || tick === 100 ? 0 : 1)}s</span>)}</div>
+        <input aria-label="Timeline playhead" disabled={!html} type="range" min={0} max={duration} step={1 / fps} value={Math.min(currentTime, duration)} onChange={(event) => { setPlaying(false); setCurrentTime(Number(event.target.value)); }} className="motion-scrubber motion-timeline-scrubber" />
+        <div className="motion-timeline-track"><span className="motion-timeline-track-name">Scene</span><div className="motion-timeline-clip" title="Generated animation source">{html ? projectName : 'No scene'}</div></div>
+        {backgroundVideo && <div className="motion-timeline-track"><span className="motion-timeline-track-name">Video</span><div className="motion-timeline-clip motion-timeline-media">{backgroundVideo.name}</div></div>}
+        {music && <div className="motion-timeline-track"><span className="motion-timeline-track-name">Audio</span><div className="motion-timeline-clip motion-timeline-audio">{music.name}</div></div>}
+      </section>
+      {showCodeEditor && <section className="motion-code-dock shrink-0 border-t border-[var(--card-border)] bg-[var(--card-bg)]" aria-label="Motion source editor">
+        <div className="flex h-10 items-center gap-2 border-b border-[var(--card-border)] px-3">
+          <Code2 className="h-4 w-4 text-primary" /><span className="text-[11px] font-semibold">Source</span>
+          {(['HTML', 'CSS', 'JavaScript'] as const).map((tab) => <button key={tab} type="button" aria-pressed={codeTab === tab} onClick={() => setCodeTab(tab)} className={`motion-code-tab ${codeTab === tab ? 'is-active' : ''}`}>{tab}</button>)}
+          <div className="ml-auto flex items-center gap-1"><button type="button" disabled={!html || busy !== null} onClick={() => void generate(`Explain this ${codeTab} source. Summarize the structure and animation behavior.`, 'explain')} className="motion-studio-icon-button">AI Explain</button><button type="button" disabled={!html || busy !== null} onClick={() => void generate(`Modify the current ${codeTab} source according to this request: ${prompt || 'Improve code quality while preserving the composition.'}`)} className="motion-studio-icon-button">AI Modify</button><button type="button" disabled={!html || busy !== null} onClick={() => void generate(`Fix errors in the current scene source. Preview error: ${previewError || 'Check for syntax and runtime errors.'}`)} className="motion-studio-icon-button">AI Fix</button><button type="button" disabled={!html || busy !== null} onClick={() => void generate('Optimize the current source for deterministic seeking and efficient frame rendering. Preserve the exact composition and visual style.') } className="motion-studio-icon-button">Optimize</button><button type="button" onClick={() => { void navigator.clipboard.writeText(html).then(() => setStatus('Source copied')).catch(() => setStatus('Clipboard permission was not available.')); }} disabled={!html} className="motion-studio-icon-button">Copy</button><button type="button" onClick={() => exportHtml()} disabled={!html} className="motion-studio-icon-button">Download</button></div>
+        </div>
+        <div className="motion-code-editor-wrap" style={{ height: aiExplanation ? 'calc(100% - 6.5rem)' : undefined }}>
+          <div ref={codeLineNumbersRef} className="motion-code-line-numbers" aria-hidden="true">{Array.from({ length: Math.max(1, readCodeTab(html, codeTab).split('\n').length) }, (_, index) => <span key={index}>{index + 1}</span>)}</div>
+          <pre ref={codeHighlightRef} aria-hidden="true" className="motion-code-highlight"><code dangerouslySetInnerHTML={{ __html: highlightCode(readCodeTab(html, codeTab), codeTab) }} /></pre>
+          <textarea aria-label={`${codeTab} source code`} spellCheck={false} value={readCodeTab(html, codeTab)} onChange={(event) => changeCode(event.target.value)} onBlur={saveCodeVersion} onScroll={(event) => { if (codeHighlightRef.current) { codeHighlightRef.current.scrollTop = event.currentTarget.scrollTop; codeHighlightRef.current.scrollLeft = event.currentTarget.scrollLeft; } if (codeLineNumbersRef.current) codeLineNumbersRef.current.scrollTop = event.currentTarget.scrollTop; }} className="motion-code-editor" placeholder="Generate a scene or enter source code…" />
+        </div>
+        {aiExplanation && <div className="motion-ai-explanation" aria-live="polite"><div className="flex items-center justify-between"><span>AI explanation</span><button type="button" onClick={() => setAiExplanation('')} aria-label="Close explanation">×</button></div><p>{aiExplanation}</p></div>}
+      </section>}
+      <div className="flex min-h-7 shrink-0 items-center gap-2 border-t border-[var(--card-border)] bg-[var(--card-bg)] px-3 text-[9px] text-[var(--text-secondary)]"><span className="h-1.5 w-1.5 rounded-full bg-primary/80" />{busy === 'render' ? 'Local browser render · keep this workspace open' : busy === 'generate' ? 'AI request · uses configured MCUSTOCK credits or your selected provider key' : 'Browser-saved projects and queue · local render · optional S3 output upload'}</div>
     </div>
   );
 }

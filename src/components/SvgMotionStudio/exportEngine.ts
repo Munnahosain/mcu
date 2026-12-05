@@ -413,7 +413,8 @@ async function convertVideoToContainer(
   webm: Blob,
   fps: number,
   container: 'mp4' | 'mov',
-  onProgress?: (percent: number) => void
+  onProgress?: (percent: number) => void,
+  expectedFrameCount?: number
 ): Promise<Blob> {
   const ffmpeg = await loadFfmpeg();
   await ffmpeg.deleteFile('input.webm').catch(() => undefined);
@@ -429,6 +430,7 @@ async function convertVideoToContainer(
       '-i', 'input.webm',
       '-map', '0:v:0',
       '-map', '0:a?',
+      ...(expectedFrameCount ? ['-vf', `setpts=N/(${fps}*TB),fps=${fps}`, '-frames:v', String(expectedFrameCount)] : []),
       '-c:v', 'libx264',
       '-preset', 'medium',
       '-profile:v', 'high',
@@ -438,6 +440,7 @@ async function convertVideoToContainer(
       '-tag:v', 'avc1',
       '-c:a', 'aac',
       '-b:a', '192k',
+      ...(expectedFrameCount ? ['-shortest'] : []),
       ...(container === 'mp4' ? ['-movflags', '+faststart'] : []),
       outputName,
     ]);
@@ -454,12 +457,12 @@ async function convertVideoToContainer(
   }
 }
 
-export function convertVideoToMp4(webm: Blob, fps: number, onProgress?: (percent: number) => void) {
-  return convertVideoToContainer(webm, fps, 'mp4', onProgress);
+export function convertVideoToMp4(webm: Blob, fps: number, onProgress?: (percent: number) => void, expectedFrameCount?: number) {
+  return convertVideoToContainer(webm, fps, 'mp4', onProgress, expectedFrameCount);
 }
 
-export function convertVideoToMov(webm: Blob, fps: number, onProgress?: (percent: number) => void) {
-  return convertVideoToContainer(webm, fps, 'mov', onProgress);
+export function convertVideoToMov(webm: Blob, fps: number, onProgress?: (percent: number) => void, expectedFrameCount?: number) {
+  return convertVideoToContainer(webm, fps, 'mov', onProgress, expectedFrameCount);
 }
 
 /**

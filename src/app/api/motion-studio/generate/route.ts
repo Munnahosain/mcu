@@ -7,7 +7,7 @@ import { fetchWithTimeout, runWithKeyPool } from '@/server/services/vision-servi
 
 export const maxDuration = 60;
 
-const SYSTEM = `You are MCUSTOCK AI Motion Studio, a motion-graphics developer creating original, stock-conscious animation. Return one complete self-contained HTML document with inline CSS and JavaScript. The stage is 1280x720. Define window.seek(t) so it sets the complete visual state deterministically for any time from zero to the requested duration. Do not use timers, requestAnimationFrame, or Date for animation. Use system fonts. Images may only use the supplied assets/ filenames. For transparent output, leave html and body backgrounds transparent. Avoid brand names, logos, copyrighted characters, misleading claims, and rapid flashing unless explicitly requested. If needed, GSAP 3.12.5 may be loaded from cdnjs.cloudflare.com and must use a paused timeline controlled by seek(t). Output HTML only, without markdown fences or commentary.`;
+const SYSTEM = `You are MCUSTOCK AI Motion Studio, a motion-graphics developer creating original, stock-conscious animation. Return one complete self-contained HTML document with inline CSS and JavaScript. Build a responsive stage at the supplied canvas dimensions and aspect ratio; make its main composition resize without stretching or cropping. Define window.seek(t) so it sets the complete visual state deterministically for any time from zero to the requested duration. Use the supplied random seed and a seeded pseudo-random generator for procedural variation; never call Math.random directly. Do not use timers, requestAnimationFrame, or Date for animation. Use system fonts. Images may only use the supplied assets/ filenames. For transparent output, leave html and body backgrounds transparent. Avoid brand names, logos, copyrighted characters, misleading claims, and rapid flashing unless explicitly requested. If needed, GSAP 3.12.5 may be loaded from cdnjs.cloudflare.com and must use a paused timeline controlled by seek(t). Output HTML only, without markdown fences or commentary.`;
 
 type MotionReference = { mimeType: 'image/jpeg'; base64: string; dataUrl: string };
 
@@ -22,12 +22,12 @@ function normalizeMotionHtml(output: string) {
   return html;
 }
 
-function providerRequest(provider: string, model: string, apiKey: string, user: string, timeoutMs: number, references: MotionReference[]) {
+function providerRequest(provider: string, model: string, apiKey: string, user: string, timeoutMs: number, references: MotionReference[], systemPrompt = SYSTEM) {
   if (provider === 'Google Gemini') {
     const modelName = encodeURIComponent(model || 'gemini-2.5-flash-lite');
     const parts = [
       ...references.map((image) => ({ inline_data: { mime_type: image.mimeType, data: image.base64 } })),
-      { text: `${references.length ? 'Use the attached reference frame(s) for visual direction and recreate their style as an original, deterministic motion scene. ' : ''}${SYSTEM}\n\n${user}` },
+      { text: `${references.length ? 'Use the attached reference frame(s) for visual direction and recreate their style as an original, deterministic motion scene. ' : ''}${systemPrompt}\n\n${user}` },
     ];
     return fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`, {
       method: 'POST',
@@ -58,7 +58,7 @@ function providerRequest(provider: string, model: string, apiKey: string, user: 
     body: JSON.stringify({
       model,
       messages: [
-        { role: 'system', content: SYSTEM },
+        { role: 'system', content: systemPrompt },
         { role: 'user', content: references.length ? [
           ...references.map((image) => ({ type: 'image_url', image_url: { url: image.dataUrl } })),
           { type: 'text', text: `Use the attached reference frame(s) for visual direction and recreate their style as an original, deterministic motion scene.\n${user}` },
@@ -88,7 +88,7 @@ export async function POST(req: Request) {
 
     const body = await req.json() as {
       prompt?: string; duration?: number; provider?: string; model?: string;
-      assets?: Array<{ name?: string }>; current?: string; brand?: string; references?: string[];
+      assets?: Array<{ name?: string }>; current?: string; brand?: string; references?: string[]; fps?: number; seed?: number; resolution?: string; operation?: string; aspectRatio?: string; canvas?: { width?: number; height?: number };
     };
     const prompt = body.prompt?.trim() || '';
     const rawReferences = Array.isArray(body.references) ? body.references : [];
@@ -105,22 +105,53 @@ export async function POST(req: Request) {
     }
     if (referenceBytes > 3_200_000) return NextResponse.json({ success: false, error: 'Reference images are too large. Add fewer or smaller images.' }, { status: 413 });
     const duration = Number(body.duration ?? 5);
+    const fps = Number(body.fps ?? 30);
+    const seed = Number(body.seed ?? 0);
+    const resolution = typeof body.resolution === 'string' ? body.resolution.slice(0, 16) : '1080p';
+    const operation = body.operation === 'explain' ? 'explain' : 'generate';
+    const canvasWidth = Number(body.canvas?.width ?? 1920);
+    const canvasHeight = Number(body.canvas?.height ?? 1080);
+    const aspectRatio = typeof body.aspectRatio === 'string' ? body.aspectRatio.slice(0, 32) : '16:9';
     const provider = body.provider || 'Groq';
     const model = body.model || '';
     if (!prompt && !references.length) return NextResponse.json({ success: false, error: 'Describe the motion or add a reference frame first.' }, { status: 400 });
     if (prompt.length > 4000 || (body.current?.length ?? 0) > 100_000) return NextResponse.json({ success: false, error: 'Prompt or current scene is too large.' }, { status: 413 });
     if (!Number.isFinite(duration) || duration < 1 || duration > 60) return NextResponse.json({ success: false, error: 'Duration must be between 1 and 60 seconds.' }, { status: 400 });
+    if (![24, 25, 30, 50, 60].includes(fps)) return NextResponse.json({ success: false, error: 'Choose a supported frame rate.' }, { status: 400 });
+    if (!Number.isSafeInteger(seed) || seed < 0 || seed > 4_294_967_295) return NextResponse.json({ success: false, error: 'Seed must be an unsigned 32-bit integer.' }, { status: 400 });
+    if (!['720p', '1080p', '1440p', '2k', '4k'].includes(resolution)) return NextResponse.json({ success: false, error: 'Choose a supported output size.' }, { status: 400 });
+    if (!Number.isInteger(canvasWidth) || !Number.isInteger(canvasHeight) || canvasWidth < 64 || canvasHeight < 64 || canvasWidth > 7680 || canvasHeight > 7680 || canvasWidth * canvasHeight > 33_177_600) return NextResponse.json({ success: false, error: 'Canvas dimensions exceed the supported render limit.' }, { status: 400 });
+    if (!['16:9', '9:16', '1:1', '4:5', 'Custom'].includes(aspectRatio)) return NextResponse.json({ success: false, error: 'Choose a supported aspect ratio.' }, { status: 400 });
     if (!['Groq', 'Google Gemini', 'OpenAI', 'OpenRouter', 'Mistral AI'].includes(provider)) return NextResponse.json({ success: false, error: 'Choose a supported AI provider.' }, { status: 400 });
 
-    const user = `Duration: ${duration} seconds. Available image assets: ${(body.assets || []).map((asset) => `assets/${String(asset.name || '').replace(/[^\w.-]/g, '')}`).join(', ') || 'none'}.\n${body.brand || ''}\n${body.current ? `Current HTML:\n${body.current}\n\nChange request: ${prompt || 'Refine the current scene using the attached reference frames.'}` : `Request: ${prompt || 'Create an original animation inspired by the attached reference frames.'}`}`;
+    const assetList = (body.assets || []).map((asset) => `assets/${String(asset.name || '').replace(/[^\w.-]/g, '')}`).join(', ') || 'none';
+    const user = operation === 'explain'
+      ? `Explain this animation source in concise, practical terms for its editor. Describe composition, timing, color/motion systems, and limitations. Do not output replacement HTML.\nPrompt: ${prompt || 'Explain this source.'}\nCanvas: ${canvasWidth}×${canvasHeight} (${aspectRatio}). Duration: ${duration}s at ${fps} FPS. Seed: ${seed}.\nCurrent HTML:\n${body.current || ''}`
+      : `Duration: ${duration} seconds. Frame rate: ${fps} FPS. Output target: ${resolution}, ${canvasWidth}×${canvasHeight} (${aspectRatio}). Random seed: ${seed}. Available image assets: ${assetList}.\n${body.brand || ''}\n${body.current ? `Current HTML:\n${body.current}\n\nChange request: ${prompt || 'Refine the current scene using the attached reference frames.'}` : `Request: ${prompt || 'Create an original animation inspired by the attached reference frames.'}`}`;
     receipt = (await consumeCredits(userId, 1, 'Motion Studio generation', 'svg_motion', { usesOwnApiKey: true })).receipt;
     creditReserved = true;
     const result = await runWithKeyPool(
       { userId, preferredProvider: provider, preferredModel: model, deadlineAt: Date.now() + 52_000 },
-      ({ provider: keyProvider, apiKey: key, model: keyModel }, timeoutMs) => providerRequest(keyProvider, keyModel || model, key, user, timeoutMs, references),
+      ({ provider: keyProvider, apiKey: key, model: keyModel }, timeoutMs) => providerRequest(keyProvider, keyModel || model, key, user, timeoutMs, references, operation === 'explain' ? 'Explain source code clearly. Return concise plain text or Markdown only; do not generate replacement code.' : SYSTEM),
     );
+    if (operation === 'explain') return NextResponse.json({ success: true, explanation: result.text, provider: result.provider, model: result.model });
     const html = normalizeMotionHtml(result.text);
-    return NextResponse.json({ success: true, html, provider: result.provider, model: result.model });
+    const dependencies = Array.from(html.matchAll(/(?:src|href)=["'](https?:\/\/[^"']+)["']/gi), (match) => match[1]).filter((value, index, all) => all.indexOf(value) === index);
+    const requiredAssets = (body.assets || []).map((asset) => `assets/${String(asset.name || '').replace(/[^\w.-]/g, '')}`).filter((value) => value !== 'assets/');
+    const manifest = {
+      version: 1,
+      source: { html },
+      duration,
+      fps,
+      canvas: { width: canvasWidth, height: canvasHeight },
+      assets: requiredAssets,
+      dependencies,
+      loop: { enabled: /\b(loop|seamless|repeat)\b/i.test(prompt), durationSeconds: duration },
+      motionParameters: { seed },
+      rendering: { frameSeek: 'window.seek(seconds)', preview: 'sandboxed iframe', outputResolution: resolution, deterministic: /window\.seek\s*=|function\s+seek\s*\(/i.test(html) },
+      aspectRatio,
+    };
+    return NextResponse.json({ success: true, html, manifest, provider: result.provider, model: result.model });
   } catch (error) {
     if (creditReserved && userId) {
       await refundCredits(userId, receipt ?? 1, 'Failed Motion Studio generation refund', 'svg_motion').catch(() => undefined);
