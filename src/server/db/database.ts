@@ -94,10 +94,50 @@ export async function createUser({ name, email, password }: { name: string; emai
   });
 }
 
-export async function listUserHistory(userId: string) {
-  if (!hasMongoDbConfig()) return [];
+export type HistoryQuery = {
+  limit: number;
+  /** Cursor of the last item already loaded: `<ISO createdAt>_<id>`. */
+  before?: string | null;
+  search?: string | null;
+  from?: Date | null;
+  to?: Date | null;
+};
+
+export async function listUserHistory(userId: string, query: HistoryQuery) {
+  if (!hasMongoDbConfig()) return { items: [], total: 0, nextCursor: null };
   await connectToDatabase();
-  return await MetadataHistory.find({ userId }).sort({ createdAt: -1 }).lean();
+
+  const filter: Record<string, unknown> = { userId };
+  const range: Record<string, Date> = {};
+  if (query.from) range.$gte = query.from;
+  if (query.to) range.$lt = query.to;
+  if (query.from || query.to) filter.createdAt = range;
+  const term = query.search?.trim().slice(0, 100);
+  if (term) {
+    const pattern = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    filter.$or = [{ filename: pattern }, { title: pattern }, { description: pattern }];
+  }
+
+  const [cursorTime, cursorId] = (query.before || '').split('_');
+  const cursorDate = new Date(cursorTime);
+  const pageFilter = /^[a-f\d]{24}$/i.test(cursorId || '') && !Number.isNaN(cursorDate.getTime())
+    ? { $and: [filter, { $or: [{ createdAt: { $lt: cursorDate } }, { createdAt: cursorDate, _id: { $lt: cursorId } }] }] }
+    : filter;
+
+  const [rows, total] = await Promise.all([
+    MetadataHistory.find(pageFilter)
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(query.limit + 1)
+      .select('filename title description keywords category createdAt')
+      .lean(),
+    MetadataHistory.countDocuments(filter),
+  ]);
+  const items = rows.slice(0, query.limit);
+  const last = items[items.length - 1];
+  const nextCursor = rows.length > query.limit && last
+    ? `${new Date(last.createdAt as Date).toISOString()}_${String(last._id)}`
+    : null;
+  return { items, total, nextCursor };
 }
 
 export async function createHistoryItem(input: {
@@ -156,8 +196,13 @@ export function normalizeHistoryItem(item: Record<string, unknown> | null) {
     description: String(item.description ?? ''),
     keywords,
     category: String(item.category ?? ''),
-    createdAt: String(item.createdAt ?? item.created_at ?? new Date().toISOString()),
+    createdAt: toIsoDate(item.createdAt ?? item.created_at),
   };
+}
+
+function toIsoDate(value: unknown) {
+  const date = value ? new Date(value as string) : new Date();
+  return Number.isNaN(date.getTime()) ? String(value) : date.toISOString();
 }
 
 export function getDatabaseProviderDescription() {
