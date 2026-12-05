@@ -23,6 +23,7 @@ const ALLOWED_CONTENT_TYPES = new Set([
   // Video (if studio animations exported)
   'video/mp4',
   'video/webm',
+  'video/quicktime',
 ]);
 
 const ALLOWED_FOLDERS: Set<S3Folder> = new Set([

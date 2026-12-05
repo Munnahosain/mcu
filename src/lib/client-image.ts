@@ -2,6 +2,8 @@ const MAX_UPLOAD_BYTES = 500_000;
 const MAX_DIMENSION = 800;
 const VECTOR_FILE_PATTERN = /\.(ai|eps|epsf|svg|pdf)$/i;
 const VIDEO_FILE_PATTERN = /\.(mp4|mov|webm|m4v)$/i;
+const VECTOR_UPLOAD_LIMIT = 4 * 1024 * 1024;
+const vectorPreviewCache = new WeakMap<File, Promise<File | null>>();
 
 export function isVectorFile(file: File) {
   return VECTOR_FILE_PATTERN.test(file.name);
@@ -50,6 +52,12 @@ async function rasterizeSvgForUpload(file: File): Promise<File> {
   } finally {
     URL.revokeObjectURL(objectUrl);
   }
+}
+
+async function rasterizeSvgMarkup(svg: string, source: File): Promise<File> {
+  const safeMarkup = svg.replace(/<script\b[\s\S]*?<\/script>/gi, '').replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+  const svgFile = new File([safeMarkup], source.name.replace(/\.[^.]+$/, '.svg'), { type: 'image/svg+xml', lastModified: source.lastModified });
+  return rasterizeSvgForUpload(svgFile);
 }
 
 let pdfjsPromise: Promise<any> | null = null;
@@ -235,31 +243,46 @@ async function extractEmbeddedJpeg(file: File): Promise<File | null> {
 export async function prepareImageForUpload(file: File): Promise<File> {
   if (isSvgFile(file)) return rasterizeSvgForUpload(file);
   if (isVectorFile(file)) {
-    // 1. Try XMP thumbnail extraction across chunks (first 4MB, last 4MB, etc.)
+    const preview = await createVectorPreview(file);
+    if (preview) return preview;
+    // Small source vectors can be rendered by the server's Ghostscript fallback.
+    if (file.size <= VECTOR_UPLOAD_LIMIT) return file;
+    throw new Error(`Could not create a preview from "${file.name}" (${(file.size / (1024 * 1024)).toFixed(1)} MB). Large AI/EPS files need an embedded preview or readable vector paths. In Illustrator, save AI with “Create PDF Compatible File” checked, save EPS as PostScript LanguageLevel 2/3, or export SVG/JPG.`);
+  }
+  return compressImageForUpload(file);
+}
+
+/** Create a small safe raster from embedded artwork or parseable EPS/AI paths. */
+export function createVectorPreview(file: File): Promise<File | null> {
+  const cached = vectorPreviewCache.get(file);
+  if (cached) return cached;
+  const pending = (async (): Promise<File | null> => {
+    if (isSvgFile(file)) return rasterizeSvgForUpload(file);
     const xmpThumb = await extractXmpThumbnail(file);
     if (xmpThumb) return xmpThumb;
 
-    // 2. Try PDF.js rendering for PDF/AI vector assets
     if (/\.(ai|pdf)$/i.test(file.name)) {
       const pdfThumb = await renderPdfWithPdfJs(file);
       if (pdfThumb) return pdfThumb;
     }
 
-    // 3. Try embedded JPEG stream extraction
     const jpegThumb = await extractEmbeddedJpeg(file);
     if (jpegThumb) return jpegThumb;
 
-    // 4. If under 4MB, safe to upload raw file for server Ghostscript rendering
-    if (file.size <= 4 * 1024 * 1024) {
-      return file;
+    if (/\.(ai|eps|epsf)$/i.test(file.name)) {
+      try {
+        // Parses PostScript into SVG paths without executing the EPS program.
+        const { processEPSFile } = await import('@/services/epsParser');
+        const parsed = await processEPSFile(file);
+        if (parsed.fullSvg) return await rasterizeSvgMarkup(parsed.fullSvg, file);
+      } catch {
+        // Some Illustrator EPS variants contain compressed private data; try server rendering if small enough.
+      }
     }
-
-    // 5. File is over 4MB and cannot be rendered on client
-    throw new Error(
-      `The vector file "${file.name}" (${(file.size / (1024 * 1024)).toFixed(1)} MB) exceeds the upload size limit (4MB). In Adobe Illustrator, please save with "Create PDF Compatible File" checked, or export as SVG/JPG.`
-    );
-  }
-  return compressImageForUpload(file);
+    return null;
+  })();
+  vectorPreviewCache.set(file, pending);
+  return pending;
 }
 
 export async function createVideoContactSheet(file: File): Promise<File> {

@@ -2,10 +2,26 @@
 export {};
 
 declare global {
+  type DesktopUpdateStatus = "idle" | "checking" | "available" | "not-available" | "downloading" | "downloaded" | "installing" | "error" | "unsupported";
+  type DesktopUpdateState = {
+    status: DesktopUpdateStatus;
+    currentVersion: string;
+    version?: string;
+    percent: number;
+    prompt: boolean;
+    error?: string;
+  };
+
   interface Window {
     mcustockDesktop?: {
       isDesktop: boolean;
       customTitleBar?: boolean;
+      getUpdateState?: () => Promise<DesktopUpdateState>;
+      checkForUpdates?: () => Promise<DesktopUpdateState>;
+      downloadUpdate?: () => Promise<DesktopUpdateState>;
+      installUpdate?: () => Promise<DesktopUpdateState>;
+      deferUpdate?: () => Promise<DesktopUpdateState>;
+      onUpdateState?: (callback: (state: DesktopUpdateState) => void) => () => void;
       windowControl?: (action: "minimize" | "toggle-maximize" | "close") => Promise<{ maximized: boolean }>;
       getWindowState?: () => Promise<{ maximized: boolean }>;
       onWindowMaximizedChange?: (callback: (maximized: boolean) => void) => () => void;
