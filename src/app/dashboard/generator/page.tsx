@@ -360,7 +360,7 @@ export default function GeneratorPage() {
         if (!previewFile) {
           setImages(current => current.map(item => item.id === img.id ? {
             ...item,
-            previewStatus: img.file.size <= 4 * 1024 * 1024 ? 'server' : 'unavailable',
+            previewStatus: /\.(ai|eps|epsf)$/i.test(img.file.name) || img.file.size <= 4 * 1024 * 1024 ? 'server' : 'unavailable',
           } : item));
           return;
         }
@@ -377,7 +377,7 @@ export default function GeneratorPage() {
       }).catch(() => {
         setImages(current => current.map(item => item.id === img.id ? {
           ...item,
-          previewStatus: img.file.size <= 4 * 1024 * 1024 ? 'server' : 'unavailable',
+          previewStatus: /\.(ai|eps|epsf)$/i.test(img.file.name) || img.file.size <= 4 * 1024 * 1024 ? 'server' : 'unavailable',
         } : item));
       });
     });
@@ -434,7 +434,7 @@ export default function GeneratorPage() {
       const uploadTarget = companion ?? img;
       const uploadImage = img.isVideo
         ? await createVideoContactSheet(sourceFile)
-        : uploadTarget === img && isVectorFile(sourceFile) && img.thumbnail
+        : uploadTarget === img && isVectorFile(sourceFile) && !sourceFile.size && img.thumbnail
           ? new File([img.thumbnail], img.file.name.replace(/\.[^.]+$/, '.jpg'), { type: img.thumbnail.type || 'image/jpeg', lastModified: img.file.lastModified })
           : await prepareImageForUpload(sourceFile);
       // Copied into memory before the original is touched, so the preview survives the change.
