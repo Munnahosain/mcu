@@ -4,10 +4,12 @@ import { enforceRateLimit } from '@/server/auth/rate-limit';
 import { consumeCredits, InsufficientCreditsError, refundCredits, type CreditReceipt } from '@/server/services/credit-service';
 import { getFeatureFlagDenial } from '@/server/services/feature-flag-service';
 import { fetchWithTimeout, runWithKeyPool } from '@/server/services/vision-service';
+import { resolveModel } from '@/lib/ai-models';
+import { stageSize } from '@/components/MotionStudio/stage';
 
 export const maxDuration = 60;
 
-const SYSTEM = `You are MCUSTOCK AI Motion Studio, a motion-graphics developer creating original, stock-conscious animation. Return one complete self-contained HTML document with inline CSS and JavaScript. Build a responsive stage at the supplied canvas dimensions and aspect ratio; make its main composition resize without stretching or cropping. Define window.seek(t) so it sets the complete visual state deterministically for any time from zero to the requested duration. Use the supplied random seed and a seeded pseudo-random generator for procedural variation; never call Math.random directly. Treat each variation key as a new art direction: vary composition, visual metaphor, shape language, palette relationships, timing, and movement paths, not merely random particle positions. Avoid copying a recent scene when a different key is supplied. Do not use timers, requestAnimationFrame, or Date for animation. Use system fonts. Images may only use the supplied assets/ filenames. For transparent output, leave html and body backgrounds transparent. Avoid brand names, logos, copyrighted characters, misleading claims, and rapid flashing unless explicitly requested. If needed, GSAP 3.12.5 may be loaded from cdnjs.cloudflare.com and must use a paused timeline controlled by seek(t). Output HTML only, without markdown fences or commentary.`;
+const SYSTEM = `You are MCUSTOCK AI Motion Studio, a motion-graphics developer creating original, stock-conscious animation. Return one complete self-contained HTML document with inline CSS and JavaScript. The request may be a detailed description, a short title, or only a keyword. When it is short, art-direct it yourself: a concept that fits the topic, a clear visual hierarchy, layered background, midground and foreground, and several elements moving with eased, staggered timing. Show the user\'s words as on-screen text only when they read like a title or message, spelled exactly as given and in their language; never add placeholder text. Lay the scene out for the stage size given in the request: set html and body to fill it with no margin and hidden overflow, and keep text inside a 6% safe margin. The studio scales the stage up for export, so build with HTML, CSS and inline SVG to stay sharp; if a canvas is unavoidable, size its backing store by (window.__motionScale || 1) inside seek. Define window.seek(t) so it sets the complete visual state deterministically for any time from zero to the requested duration. Use the supplied random seed and a seeded pseudo-random generator for procedural variation; never call Math.random directly. Treat each variation key as a new art direction: vary composition, visual metaphor, shape language, palette relationships, timing, and movement paths, not merely random particle positions. Avoid copying a recent scene when a different key is supplied. Do not use timers, requestAnimationFrame, CSS transitions, or Date for animation. Use system fonts. Images may only use the supplied assets/ filenames. For transparent output, leave html and body backgrounds transparent. Avoid brand names, logos, copyrighted characters, misleading claims, and rapid flashing unless explicitly requested. If needed, GSAP 3.12.5 may be loaded from cdnjs.cloudflare.com and must use a paused timeline controlled by seek(t). Output HTML only, without markdown fences or commentary.`;
 const VARIATION_DIRECTIONS = {
   composition: ['centered hero with generous negative space', 'asymmetric diagonal balance', 'edge-to-edge layered panorama', 'framed composition with a moving aperture', 'small focal object against expansive space', 'modular grid with one intentional break', 'circular orbit around an offset center', 'bold split-screen with contrasting zones'],
   motif: ['ribbons and flowing contours', 'precision typography and rules', 'faceted geometric solids', 'soft organic silhouettes', 'rings, arcs, and radial marks', 'particles connected by fine paths', 'stacked cards and interface planes', 'light beams and translucent glass'],
@@ -30,7 +32,7 @@ function normalizeMotionHtml(output: string) {
 
 function providerRequest(provider: string, model: string, apiKey: string, user: string, timeoutMs: number, references: MotionReference[], systemPrompt = SYSTEM) {
   if (provider === 'Google Gemini') {
-    const modelName = encodeURIComponent(model || 'gemini-2.5-flash-lite');
+    const modelName = encodeURIComponent(resolveModel(provider, model));
     const parts = [
       ...references.map((image) => ({ inline_data: { mime_type: image.mimeType, data: image.base64 } })),
       { text: `${references.length ? 'Use the attached reference frame(s) for visual direction and recreate their style as an original, deterministic motion scene. ' : ''}${systemPrompt}\n\n${user}` },
@@ -62,7 +64,9 @@ function providerRequest(provider: string, model: string, apiKey: string, user: 
       ...(provider === 'OpenRouter' ? { 'HTTP-Referer': 'https://mcustock.ai', 'X-Title': 'MCUSTOCK AI Motion Studio' } : {}),
     },
     body: JSON.stringify({
-      model,
+      model: resolveModel(provider, model),
+      // Qwen thinks by default, which spends the time and token budget before any HTML is written.
+      ...(provider === 'Groq' && resolveModel(provider, model).startsWith('qwen/') ? { reasoning_effort: 'none' } : {}),
       messages: [
         { role: 'system', content: systemPrompt },
         { role: 'user', content: references.length ? [
@@ -133,10 +137,11 @@ export async function POST(req: Request) {
     if (!['16:9', '9:16', '1:1', '4:5', 'Custom'].includes(aspectRatio)) return NextResponse.json({ success: false, error: 'Choose a supported aspect ratio.' }, { status: 400 });
     if (!['Groq', 'Google Gemini', 'OpenAI', 'OpenRouter', 'Mistral AI'].includes(provider)) return NextResponse.json({ success: false, error: 'Choose a supported AI provider.' }, { status: 400 });
 
+    const stage = stageSize(canvasWidth, canvasHeight);
     const assetList = (body.assets || []).map((asset) => `assets/${String(asset.name || '').replace(/[^\w.-]/g, '')}`).join(', ') || 'none';
     const user = operation === 'explain'
       ? `Explain this animation source in concise, practical terms for its editor. Describe composition, timing, color/motion systems, and limitations. Do not output replacement HTML.\nPrompt: ${prompt || 'Explain this source.'}\nCanvas: ${canvasWidth}×${canvasHeight} (${aspectRatio}). Duration: ${duration}s at ${fps} FPS. Seed: ${seed}.\nCurrent HTML:\n${body.current || ''}`
-      : `Duration: ${duration} seconds. Frame rate: ${fps} FPS. Output target: ${resolution}, ${canvasWidth}×${canvasHeight} (${aspectRatio}). Random seed: ${seed}. Variation key: ${variationKey}. ${designDirection} Follow this art direction while honoring the user's brief. Treat this as a fresh visual direction, even when the text prompt matches an earlier request. Available image assets: ${assetList}.\n${body.brand || ''}\n${body.current ? `Current HTML:\n${body.current}\n\nChange request: ${prompt || 'Refine the current scene using the attached reference frames.'}` : `Request: ${prompt || 'Create an original animation inspired by the attached reference frames.'}`}`;
+      : `Stage size: ${stage.width}x${stage.height} CSS pixels. Duration: ${duration} seconds. Frame rate: ${fps} FPS. Output target: ${resolution}, ${canvasWidth}×${canvasHeight} (${aspectRatio}). Random seed: ${seed}. Variation key: ${variationKey}. ${designDirection} Follow this art direction while honoring the user's brief. Treat this as a fresh visual direction, even when the text prompt matches an earlier request. Available image assets: ${assetList}.\n${body.brand || ''}\n${body.current ? `Current HTML:\n${body.current}\n\nChange request: ${prompt || 'Refine the current scene using the attached reference frames.'}` : `Request: ${prompt || 'Create an original animation inspired by the attached reference frames.'}`}`;
     receipt = (await consumeCredits(userId, 1, 'Motion Studio generation', 'svg_motion', { usesOwnApiKey: true })).receipt;
     creditReserved = true;
     const result = await runWithKeyPool(
