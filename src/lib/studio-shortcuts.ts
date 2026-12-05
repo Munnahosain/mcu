@@ -21,7 +21,6 @@ export const CUSTOM_STUDIO_SHORTCUT_TARGETS = [
   { href: "/dashboard/generator", label: "Metadata Studio" },
   { href: "/dashboard/3d-icon-studio", label: "3D Icon Studio" },
   { href: "/dashboard/svg-motion", label: "Motion Studio" },
-  { href: "/dashboard/svg-motion-studio", label: "SVG Motion Studio" },
   { href: "/dashboard/vector-editor", label: "Mata Pattern Studio" },
   { href: "/dashboard/photo-studio", label: "Photo Studio" },
   { href: "/dashboard/bg-remover", label: "Background Remover" },

@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import {
   Clapperboard, Code2, Download, FolderOpen, History, Layers3, LoaderCircle, Pause, Play, Save, Settings2, Sparkles, Upload, WandSparkles,
 } from '@/components/ui/icon-compat';
@@ -960,16 +959,14 @@ export default function MotionStudio() {
       />}
 
       <header className="motion-studio-topbar flex min-h-14 shrink-0 items-center gap-2 border-b border-[var(--card-border)] bg-[var(--card-bg)] px-3 sm:px-4">
-        <div className="motion-studio-brandmark" aria-hidden="true"><Clapperboard className="h-4 w-4" /></div>
         <div className="min-w-0">
-          <div className="text-[10px] font-semibold tracking-wide text-[var(--text-secondary)]">MCUSTOCK · MOTION</div>
+          <div className="text-xs font-semibold tracking-wide text-[var(--text-secondary)]">Motion Studio</div>
           <input aria-label="Project name" className="motion-project-title" value={projectName} onChange={(event) => setProjectName(event.target.value)} maxLength={60} />
         </div>
         <div className="ml-2 flex h-9 items-center gap-1 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] p-1">
           <button type="button" onClick={() => setMode('prompt')} className={`h-7 rounded-md px-3 text-xs font-medium transition-colors ${mode === 'prompt' ? 'bg-[var(--card-bg)] text-primary shadow-sm' : 'text-[var(--text-secondary)] hover:text-foreground'}`}><span className="flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5" />AI Prompt</span></button>
           <button type="button" onClick={() => setMode('presets')} className={`h-7 rounded-md px-3 text-xs font-medium transition-colors ${mode === 'presets' ? 'bg-[var(--card-bg)] text-primary shadow-sm' : 'text-[var(--text-secondary)] hover:text-foreground'}`}><span className="flex items-center gap-1.5"><Clapperboard className="h-3.5 w-3.5" />Presets</span></button>
         </div>
-        <Link href="/dashboard/svg-motion-studio" title="Open the existing SVG animation editor" className="motion-studio-icon-button"><span>SVG editor</span></Link>
         <div className="ml-auto flex items-center gap-1.5">
           <button type="button" onClick={startNewProject} title="New project" className="motion-studio-icon-button"><span>New</span></button>
           <button type="button" onClick={() => { setCurrentProjectId(null); setProjectName(`${projectName.trim() || 'Untitled motion'} copy`); setStatus('Duplicate ready · save to add it to your project library'); }} title="Duplicate current project" disabled={!html} className="motion-studio-icon-button disabled:opacity-40"><span>Duplicate</span></button>
