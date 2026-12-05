@@ -35,16 +35,23 @@ export const clearAccessToken = () => {
   accessToken = null;
 };
 
+type RefreshPayload = { accessToken?: string; user?: Omit<AuthUser, 'signedInAt'> };
+let refreshInFlight: Promise<{ ok: boolean; data: RefreshPayload }> | null = null;
+
+// Components that mount together share one refresh call instead of racing.
+function requestRefresh() {
+  refreshInFlight ??= fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' })
+    .then(async (response) => ({ ok: response.ok, data: await response.json() as RefreshPayload }))
+    .finally(() => { refreshInFlight = null; });
+  return refreshInFlight;
+}
+
 export async function ensureAccessToken() {
   if (logoutRequested) return null;
   if (accessToken) return accessToken;
   try {
-    const response = await fetch('/api/auth/refresh', {
-      method: 'POST',
-      credentials: 'include',
-    });
-    const data = await response.json() as { accessToken?: string; user?: Omit<AuthUser, 'signedInAt'> };
-    if (!logoutRequested && response.ok && data.accessToken) {
+    const { ok, data } = await requestRefresh();
+    if (!logoutRequested && ok && data.accessToken) {
       accessToken = data.accessToken;
       if (data.user) {
         const existing = getAuthUser();
@@ -62,9 +69,8 @@ export async function ensureAccessToken() {
 export async function refreshAuthSession() {
   if (logoutRequested) return null;
   try {
-    const response = await fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' });
-    const data = await response.json() as { accessToken?: string; user?: Omit<AuthUser, 'signedInAt'> };
-    if (!logoutRequested && response.ok && data.accessToken && data.user) {
+    const { ok, data } = await requestRefresh();
+    if (!logoutRequested && ok && data.accessToken && data.user) {
       accessToken = data.accessToken;
       const existing = getAuthUser();
       const mergedPlan = data.user.plan || existing?.plan;

@@ -35,4 +35,7 @@ const MetadataHistorySchema = new Schema({
   },
 });
 
+// Serves the per-user, newest-first history pages without scanning the collection.
+MetadataHistorySchema.index({ userId: 1, createdAt: -1, _id: -1 });
+
 export const MetadataHistory = models.MetadataHistory || model('MetadataHistory', MetadataHistorySchema);

@@ -989,7 +989,7 @@ export default function GeneratorPage() {
             </div>
             <div className="max-h-[calc(100vh-190px)] space-y-4 overflow-y-auto pr-1 sm:max-h-[calc(100vh-210px)]">
               {images.map(img => (
-                <article key={img.id} className="group grid min-w-0 gap-4 overflow-hidden rounded-2xl border border-[var(--card-border)] bg-[var(--input-bg)] p-3 transition-colors hover:border-primary/25 sm:gap-5 sm:p-4 md:grid-cols-[200px_minmax(0,1fr)] lg:grid-cols-[220px_minmax(0,1fr)]">
+                <article key={img.id} className="[content-visibility:auto] [contain-intrinsic-size:auto_300px] group grid min-w-0 gap-4 overflow-hidden rounded-2xl border border-[var(--card-border)] bg-[var(--input-bg)] p-3 transition-colors hover:border-primary/25 sm:gap-5 sm:p-4 md:grid-cols-[200px_minmax(0,1fr)] lg:grid-cols-[220px_minmax(0,1fr)]">
               <div className="flex min-w-0 flex-col gap-2.5">
                 <div className="relative aspect-video overflow-hidden rounded-xl border border-[var(--card-border)] bg-black">
                   {img.isVideo && !img.fileOnDisk ? (

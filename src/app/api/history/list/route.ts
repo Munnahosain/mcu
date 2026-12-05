@@ -20,10 +20,24 @@ export async function GET(req: Request) {
       );
     }
 
-    const history = await listUserHistory(userId);
+    const params = new URL(req.url).searchParams;
+    const parseDate = (value: string | null) => {
+      const date = value ? new Date(value) : null;
+      return date && !Number.isNaN(date.getTime()) ? date : null;
+    };
+    const limit = Math.min(200, Math.max(1, Math.floor(Number(params.get('limit')) || 50)));
+    const { items, total, nextCursor } = await listUserHistory(userId, {
+      limit,
+      before: params.get('before'),
+      search: params.get('q'),
+      from: parseDate(params.get('from')),
+      to: parseDate(params.get('to')),
+    });
     return NextResponse.json({
       success: true,
-      history: history.map((item) => normalizeHistoryItem(item)),
+      history: items.map((item) => normalizeHistoryItem(item as unknown as Record<string, unknown>)),
+      total,
+      nextCursor,
     });
   } catch (error: unknown) {
     console.error('History list fetch error:', error);

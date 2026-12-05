@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Download, File as FileIcon, Search, Calendar, Clock3, Trash2 } from "@/components/ui/icon-compat";
 import { ensureAccessToken, getAuthUser, getDownloadsKey } from "@/lib/auth";
 
@@ -36,6 +36,10 @@ export default function DownloadsPage() {
   const [work, setWork] = useState<WorkRecord[]>([]);
   const [historyError, setHistoryError] = useState("");
   const [loadingWork, setLoadingWork] = useState(true);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [query, setQuery] = useState("");
+  const requestId = useRef(0);
 
   useEffect(() => {
     const user = getAuthUser();
@@ -53,38 +57,63 @@ export default function DownloadsPage() {
     }
   }, []);
 
+  // Search and date run on the server so they cover pages that are not loaded yet.
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const token = await ensureAccessToken();
-        const response = await fetch("/api/history/list", { headers: token ? { Authorization: `Bearer ${token}` } : {}, credentials: "include" });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "Could not load recent work.");
-        if (!cancelled) setWork(Array.isArray(data.history) ? data.history : []);
-      } catch (error) {
-        if (!cancelled) setHistoryError(error instanceof Error ? error.message : "Could not load recent work.");
-      } finally { if (!cancelled) setLoadingWork(false); }
-    })();
-    return () => { cancelled = true; };
-  }, []);
+    const timer = window.setTimeout(() => setQuery(search.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  const loadWork = useCallback(async (before: string | null) => {
+    const id = ++requestId.current;
+    if (before) setLoadingMore(true); else setLoadingWork(true);
+    try {
+      const params = new URLSearchParams({ limit: "50" });
+      if (before) params.set("before", before);
+      if (query) params.set("q", query);
+      if (dateFilter) {
+        const from = new Date(`${dateFilter}T00:00:00`);
+        const to = new Date(from);
+        to.setDate(to.getDate() + 1);
+        if (!Number.isNaN(from.getTime())) {
+          params.set("from", from.toISOString());
+          params.set("to", to.toISOString());
+        }
+      }
+      const token = await ensureAccessToken();
+      const response = await fetch(`/api/history/list?${params}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, credentials: "include" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not load recent work.");
+      if (id !== requestId.current) return;
+      const page: WorkRecord[] = Array.isArray(data.history) ? data.history : [];
+      setWork((current) => (before ? [...current, ...page] : page));
+      setNextCursor(data.nextCursor || null);
+      setHistoryError("");
+    } catch (error) {
+      if (id === requestId.current) setHistoryError(error instanceof Error ? error.message : "Could not load recent work.");
+    } finally {
+      if (id === requestId.current) { setLoadingWork(false); setLoadingMore(false); }
+    }
+  }, [query, dateFilter]);
+
+  useEffect(() => {
+    void loadWork(null);
+  }, [loadWork]);
 
   const filteredDownloads = useMemo(() => {
     const term = search.trim().toLowerCase();
     return downloads.filter((item) => (!term || item.fileName.toLowerCase().includes(term)) && (!dateFilter || item.date.slice(0, 10) === dateFilter));
   }, [downloads, search, dateFilter]);
 
-  const filteredWork = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    return work.filter(item => (!term || `${item.filename} ${item.title} ${item.description}`.toLowerCase().includes(term)) && (!dateFilter || item.createdAt.slice(0, 10) === dateFilter));
-  }, [work, search, dateFilter]);
-
   const clearWorkHistory = async () => {
     if (!window.confirm("Delete all recent work history?")) return;
     const token = await ensureAccessToken();
     const response = await fetch("/api/history/delete", { method: "DELETE", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, credentials: "include", body: JSON.stringify({ clear: true }) });
     if (!response.ok) { setHistoryError("Could not clear history."); return; }
+    requestId.current += 1;
     setWork([]);
+    setNextCursor(null);
+    setLoadingWork(false);
+    setLoadingMore(false);
   };
 
   const handleDownload = (item: DownloadRecord) => {
@@ -132,7 +161,8 @@ export default function DownloadsPage() {
          </div>
          {activeTab === "work" ? (
          <div className="divide-y divide-white/5">
-           {loadingWork ? <p className="px-6 py-12 text-center text-gray-400">Loading recent work…</p> : historyError ? <p className="px-6 py-12 text-center text-amber-300">{historyError}</p> : filteredWork.length === 0 ? <p className="px-6 py-16 text-center text-gray-500">No recent generated work found.</p> : filteredWork.map(item => <article key={item._id} className="px-6 py-4"><div className="flex justify-between gap-4"><div><h3 className="font-semibold">{item.title || item.filename}</h3><p className="text-xs text-gray-400 mt-1">{item.filename}{item.category ? ` · ${item.category}` : ""}</p><p className="text-sm text-gray-300 mt-2">{item.description}</p><p className="text-xs text-gray-500 mt-2">{item.keywords.slice(0, 12).join(", ")}</p></div><time className="text-xs text-gray-500 whitespace-nowrap">{new Date(item.createdAt).toLocaleString()}</time></div></article>)}
+           {loadingWork ? <div role="status" aria-label="Loading recent work">{[0, 1, 2, 3].map(row => <div key={row} className="animate-pulse space-y-2 px-6 py-4"><div className="h-4 w-1/3 rounded bg-white/10" /><div className="h-3 w-1/5 rounded bg-white/5" /><div className="h-3 w-2/3 rounded bg-white/5" /></div>)}</div> : historyError && work.length === 0 ? <p className="px-6 py-12 text-center text-amber-300">{historyError}</p> : work.length === 0 ? <p className="px-6 py-16 text-center text-gray-500">No recent generated work found.</p> : work.map(item => <article key={item._id} className="px-6 py-4"><div className="flex justify-between gap-4"><div><h3 className="font-semibold">{item.title || item.filename}</h3><p className="text-xs text-gray-400 mt-1">{item.filename}{item.category ? ` · ${item.category}` : ""}</p><p className="text-sm text-gray-300 mt-2">{item.description}</p><p className="text-xs text-gray-500 mt-2">{item.keywords.slice(0, 12).join(", ")}</p></div><time className="text-xs text-gray-500 whitespace-nowrap">{new Date(item.createdAt).toLocaleString()}</time></div></article>)}
+           {!loadingWork && nextCursor && <div className="px-6 py-4 text-center">{historyError && <p className="mb-2 text-sm text-amber-300">{historyError}</p>}<button onClick={() => void loadWork(nextCursor)} disabled={loadingMore} className="rounded-lg border border-white/10 px-4 py-2 text-sm text-gray-300 hover:text-white disabled:opacity-50">{loadingMore ? "Loading…" : "Load more"}</button></div>}
          </div>) : (
          <div className="w-full">
            <table className="w-full text-sm text-left">
