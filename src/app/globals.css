@@ -31,7 +31,7 @@
   --toggle-dur: 0.5s;
 }
 
-.motion-studio-grid { --inspector-width: 320px; display: grid; grid-template-columns: 42px minmax(0, 1fr) 6px var(--inspector-width); gap: 0.45rem; }
+.motion-studio-grid { --inspector-width: 320px; display: grid; grid-template-columns: 42px minmax(0, 1fr) 3px var(--inspector-width); gap: 0.25rem; }
 .motion-studio-grid.inspector-is-collapsed { grid-template-columns: 42px minmax(0, 1fr); }
 .motion-studio-grid > .motion-studio-panel { grid-column: 4; grid-row: 1; }
 .motion-studio-grid > .motion-studio-preview-panel { grid-column: 2; grid-row: 1; }
@@ -68,9 +68,6 @@
 .motion-timeline-clip { min-width: 0; height: 1rem; flex: 1; overflow: hidden; border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--card-border)); border-radius: 0.25rem; background: color-mix(in srgb, var(--primary) 14%, var(--card-bg)); padding: 0.08rem 0.4rem; color: var(--primary); font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
 .motion-timeline-media { border-color: color-mix(in srgb, #5b9aff 36%, var(--card-border)); background: color-mix(in srgb, #5b9aff 12%, var(--card-bg)); color: #5b9aff; }
 .motion-timeline-audio { border-color: color-mix(in srgb, #e4a83b 36%, var(--card-border)); background: color-mix(in srgb, #e4a83b 12%, var(--card-bg)); color: #e4a83b; }
-.motion-studio-brandmark { position: relative; display: grid; width: 2rem; height: 2rem; flex: none; place-items: center; overflow: hidden; border: 1px solid color-mix(in srgb, var(--primary) 36%, #d98b57); border-radius: 0.7rem; background: linear-gradient(145deg, color-mix(in srgb, var(--primary) 88%, #fff), #d98b57 58%, #8a63d2); color: #fff; box-shadow: 0 3px 12px color-mix(in srgb, var(--primary) 22%, transparent), inset 0 1px 0 rgba(255,255,255,.45); }
-.motion-studio-brandmark::after { position: absolute; top: 4px; right: 4px; width: 4px; height: 4px; border-radius: 50%; background: #fff4c7; box-shadow: 0 0 7px #fff4c7; content: ""; }
-.motion-studio-brandmark svg { filter: drop-shadow(0 1px 1px rgba(44,20,45,.25)); }
 .motion-studio-grid-presets { grid-template-columns: minmax(0, 1fr); }
 .motion-studio-panel { scrollbar-color: var(--text-muted) transparent; }
 .motion-input { display: block; width: 100%; min-width: 0; border: 1px solid var(--card-border); border-radius: 0.5rem; background: var(--input-bg); color: var(--foreground); padding: 0.5rem 0.625rem; font-size: 0.7rem; line-height: 1.35; outline: none; }

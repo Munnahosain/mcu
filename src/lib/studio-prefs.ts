@@ -15,7 +15,6 @@ export const STARTUP_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "/dashboard/generator", label: "Metadata" },
   { value: "/dashboard/3d-icon-studio", label: "3D Icon Studio" },
   { value: "/dashboard/svg-motion", label: "Motion Studio" },
-  { value: "/dashboard/svg-motion-studio", label: "SVG Motion Studio" },
   { value: "/dashboard/photo-studio", label: "Photo Studio" },
   { value: "/dashboard/bg-remover", label: "Background Remover" },
   { value: "/dashboard/bento", label: "Bento" },

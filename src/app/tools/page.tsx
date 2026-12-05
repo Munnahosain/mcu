@@ -10,7 +10,6 @@ import {
   PenTool,
   Sparkles,
   Type,
-  Film,
 } from "@/components/ui/icon-compat";
 import MarketingChrome from "../../components/MarketingChrome";
 import MarketingFooter from "../../components/MarketingFooter";
@@ -37,14 +36,6 @@ const tools = [
       "Turn SVGs into polished 3D icons with customizable materials, bevels, lighting, and export options.",
     isNew: true,
     href: "/dashboard/3d-icon-studio",
-  },
-  {
-    icon: <Film className="h-8 w-8 text-primary" />,
-    title: "MCU SVG Motion Studio",
-    description:
-      "Browser-based vector animation suite. Upload SVGs, detect layers, rig semantic characters, and animate with timeline keyframes.",
-    isNew: true,
-    href: "/svg-motion-studio",
   },
   {
     icon: <PenTool className="h-8 w-8 text-primary" />,
