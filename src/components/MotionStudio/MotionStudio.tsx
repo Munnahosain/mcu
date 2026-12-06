@@ -11,6 +11,7 @@ import { idbGetCollection, idbSyncCollection } from '@/lib/safeStorage';
 import { SHA256 } from '@noble/hashes/sha2';
 import { uploadFileToS3 } from '@/lib/storage/s3-client';
 import { stageSize } from './stage';
+import { ASSET_MOTIONS, ASSET_POSITIONS, describeAsset, extractPalette, inlineAssets, placeAsset, readAssetPlacement, safeAssetName, sceneUsesAsset, type AssetMotion, type AssetPlacement, type AssetPosition } from './sceneAssets';
 
 type MotionAsset = { name: string; data: string };
 type MotionReference = { name: string; data: string };
@@ -105,13 +106,9 @@ async function prepareReferenceFrame(file: File): Promise<MotionReference> {
   }
 }
 
-function inlineAssets(html: string, assets: MotionAsset[]) {
-  return assets.reduce((result, asset) => result.split(`assets/${asset.name}`).join(asset.data), html);
-}
-
 function addPreviewBridge(html: string) {
   const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self' https://cdnjs.cloudflare.com; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; media-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">`;
-  const bridge = `<script src="/motion-studio/html-to-image.js"></script><script>(function(){function seek(time){document.getAnimations().forEach(function(animation){animation.pause();animation.currentTime=time*1000});if(typeof window.seek==='function')window.seek(time)}function freeze(){var saved=new Map();document.getAnimations().forEach(function(animation){var el=animation.effect&&animation.effect.target;if(!el||!el.style||animation.effect.pseudoElement)return;if(!saved.has(el))saved.set(el,el.getAttribute('style'));try{animation.commitStyles()}catch(error){}});saved.forEach(function(value,el){el.style.animation='none'});return function(){saved.forEach(function(value,el){if(value===null)el.removeAttribute('style');else el.setAttribute('style',value)})}}function report(message){parent.postMessage({type:'mcu-motion-preview-error',error:message},'*')}addEventListener('error',function(event){report(event.message||'Animation script failed')});addEventListener('unhandledrejection',function(event){report(String(event.reason&&event.reason.message||event.reason||'Animation promise failed'))});addEventListener('securitypolicyviolation',function(event){report('Blocked '+event.violatedDirective+' resource '+event.blockedURI)});var originalError=console.error;console.error=function(){report(Array.prototype.map.call(arguments,String).join(' ').slice(0,500));originalError.apply(console,arguments)};addEventListener('message',async function(event){if(event.source!==parent)return;var data=event.data;if(!data)return;if(data.type==='mcu-motion-seek'){try{seek(data.time);parent.postMessage({type:'mcu-motion-seeked',time:data.time},'*')}catch(error){report(String(error&&error.message||error))}return}if(data.type!=='mcu-motion-capture')return;try{window.__motionScale=data.scale;seek(data.time);await new Promise(function(resolve){requestAnimationFrame(function(){requestAnimationFrame(resolve)})});if(!window.htmlToImage)throw new Error('Frame renderer did not load');var restore=freeze();try{var canvas=await window.htmlToImage.toCanvas(document.documentElement,{width:data.width,height:data.height,pixelRatio:data.scale,skipAutoScale:true})}finally{restore()}var bitmap=await createImageBitmap(canvas);parent.postMessage({type:'mcu-motion-frame',id:data.id,image:bitmap},'*',[bitmap])}catch(error){parent.postMessage({type:'mcu-motion-frame-error',id:data.id,error:String(error&&error.message||error)},'*')}})})();</script>`;
+  const bridge = `<script src="/motion-studio/html-to-image.js"></script><script>(function(){function seek(time){document.getAnimations().forEach(function(animation){animation.pause();animation.currentTime=time*1000});if(typeof window.seek==='function')window.seek(time)}function paintCanvas(){var root=document.documentElement,body=document.body,rs=getComputedStyle(root),bs=getComputedStyle(body),a=root.getAttribute('style'),b=body.getAttribute('style');if(rs.backgroundImage==='none'&&rs.backgroundColor==='rgba(0, 0, 0, 0)'){['backgroundColor','backgroundImage','backgroundSize','backgroundPosition','backgroundRepeat'].map(function(key){return[key,bs[key]]}).forEach(function(pair){root.style[pair[0]]=pair[1]});root.style.minHeight='100%';body.style.background='none'}root.style.display='flow-root';return function(){if(a===null)root.removeAttribute('style');else root.setAttribute('style',a);if(b===null)body.removeAttribute('style');else body.setAttribute('style',b)}}function freeze(){var saved=new Map();document.getAnimations().forEach(function(animation){var el=animation.effect&&animation.effect.target;if(!el||!el.style||animation.effect.pseudoElement)return;if(!saved.has(el))saved.set(el,el.getAttribute('style'));try{animation.commitStyles()}catch(error){}});saved.forEach(function(value,el){el.style.animation='none'});return function(){saved.forEach(function(value,el){if(value===null)el.removeAttribute('style');else el.setAttribute('style',value)})}}function report(message){parent.postMessage({type:'mcu-motion-preview-error',error:message},'*')}addEventListener('error',function(event){report(event.message||'Animation script failed')});addEventListener('unhandledrejection',function(event){report(String(event.reason&&event.reason.message||event.reason||'Animation promise failed'))});addEventListener('securitypolicyviolation',function(event){report('Blocked '+event.violatedDirective+' resource '+event.blockedURI)});var originalError=console.error;console.error=function(){report(Array.prototype.map.call(arguments,String).join(' ').slice(0,500));originalError.apply(console,arguments)};addEventListener('message',async function(event){if(event.source!==parent)return;var data=event.data;if(!data)return;if(data.type==='mcu-motion-seek'){try{seek(data.time);parent.postMessage({type:'mcu-motion-seeked',time:data.time},'*')}catch(error){report(String(error&&error.message||error))}return}if(data.type!=='mcu-motion-capture')return;try{window.__motionScale=data.scale;seek(data.time);await new Promise(function(resolve){requestAnimationFrame(function(){requestAnimationFrame(resolve)})});if(!window.htmlToImage)throw new Error('Frame renderer did not load');var unfreeze=freeze(),unpaint=paintCanvas();try{var canvas=await window.htmlToImage.toCanvas(document.documentElement,{width:data.width,height:data.height,pixelRatio:data.scale,skipAutoScale:true})}finally{unpaint();unfreeze()}var bitmap=await createImageBitmap(canvas);parent.postMessage({type:'mcu-motion-frame',id:data.id,image:bitmap},'*',[bitmap])}catch(error){parent.postMessage({type:'mcu-motion-frame-error',id:data.id,error:String(error&&error.message||error)},'*')}})})();</script>`;
   const layerBridge = `<script>(function(){function report(){var index=0;var layers=Array.from(document.body.querySelectorAll('*')).filter(function(el){if(el.matches('script,style,link,meta,defs,symbol'))return false;return Array.from(el.childNodes).some(function(node){return node.nodeType===3&&node.textContent.trim()})||/^(IMG|VIDEO|SVG|G|PATH|RECT|CIRCLE|ELLIPSE|LINE|POLYLINE|POLYGON|TEXT|USE|FOREIGNOBJECT)$/i.test(el.tagName)}).slice(0,80).map(function(el){var id=String(index++);el.setAttribute('data-mcu-motion-layer',id);var label=(el.id||el.getAttribute('alt')||el.getAttribute('aria-label')||el.textContent||'').trim().slice(0,64);var style=getComputedStyle(el);return{id:id,label:label||el.tagName.toLowerCase(),kind:el.tagName.toLowerCase(),visible:style.display!=='none'&&style.visibility!=='hidden'&&el.getAttribute('data-mcu-motion-hidden')!=='true'}});parent.postMessage({type:'mcu-motion-layers',layers:layers},'*')}addEventListener('message',function(event){if(event.source===parent&&event.data&&event.data.type==='mcu-motion-inspect')report()});document.addEventListener('wheel',function(event){event.preventDefault();parent.postMessage({type:'mcu-motion-preview-zoom',delta:event.deltaY},'*')},{passive:false});setTimeout(report,400)})();</script>`;
   const secured = /<head[^>]*>/i.test(html) ? html.replace(/<head([^>]*)>/i, `<head$1>${policy}`) : `${policy}${html}`;
   return /<\/body\s*>/i.test(secured) ? secured.replace(/<\/body\s*>/i, `${bridge}${layerBridge}</body>`) : `${secured}${bridge}${layerBridge}`;
@@ -336,6 +333,7 @@ export default function MotionStudio() {
   const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
   const [timelineHeight, setTimelineHeight] = useState(136);
   const [codeHistory, setCodeHistory] = useState<string[]>([]);
+  const [editCurrent, setEditCurrent] = useState(false);
   const [historyCursor, setHistoryCursor] = useState(-1);
   const renderCancelledRef = useRef(false);
   const previousQueueRef = useRef<MotionRenderJob[]>([]);
@@ -497,8 +495,14 @@ export default function MotionStudio() {
     if (!files?.length) return;
     try {
       const incoming = await Promise.all(Array.from(files).filter((file) => file.type.startsWith('image/')).map(async (file) => ({ name: file.name, data: await fileToDataUrl(file) })));
-      setAssets((current) => [...current, ...incoming].slice(0, 10));
-      setStatus(`${incoming.length} image asset${incoming.length === 1 ? '' : 's'} added`);
+      const taken = assets.map((asset) => asset.name);
+      const named = incoming.slice(0, Math.max(0, 10 - assets.length)).map((asset) => {
+        const name = safeAssetName(asset.name, taken);
+        taken.push(name);
+        return { ...asset, name };
+      });
+      setAssets((current) => [...current, ...named].slice(0, 10));
+      setStatus(`${named.length} image asset${named.length === 1 ? '' : 's'} added · generate, or use “Add to scene”`);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Could not add those assets.');
     }
@@ -518,7 +522,8 @@ export default function MotionStudio() {
     }
   };
 
-  const generate = async (requestedPrompt = prompt, operation: 'generate' | 'explain' = 'generate') => {
+  const generate = async (requestedPrompt = prompt, operation: 'generate' | 'explain' = 'generate', editing = editCurrent) => {
+    const current = (editing || operation === 'explain') && html ? html : undefined;
     if (!requestedPrompt.trim() && referenceFrames.length === 0) { setStatus('Describe the scene or add a reference frame first.'); return; }
     setBusy('generate');
     const generationSeed = operation === 'generate' ? crypto.getRandomValues(new Uint32Array(1))[0] : randomSeed;
@@ -529,9 +534,20 @@ export default function MotionStudio() {
       const token = await ensureAccessToken();
       if (!token) throw new Error('Sign in again to use Motion Studio.');
       const brand = brandEnabled ? `Brand kit: primary ${brandPrimary}, secondary ${brandSecondary}${brandFont.trim() ? `, font-family ${brandFont.trim()}` : ''}.` : '';
+      const [assetDetails, palette] = await Promise.all([
+        Promise.all(assets.map(describeAsset)),
+        extractPalette(referenceFrames.map((image) => image.data)).catch(() => []),
+      ]);
+      // Keep the request under the hosting body limit: drop asset pictures once the budget is used.
+      let previewBudget = 3_600_000 - referenceFrames.reduce((sum, image) => sum + image.data.length, 0);
+      const assetPayload = assetDetails.map((asset) => {
+        if (!('preview' in asset) || !asset.preview || asset.preview.length > previewBudget) return { ...asset, preview: undefined };
+        previewBudget -= asset.preview.length;
+        return asset;
+      });
       const response = await fetch('/api/motion-studio/generate', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ prompt: requestedPrompt.trim(), operation, duration, fps, seed: generationSeed, variationKey: crypto.randomUUID(), resolution, aspectRatio, canvas: outputSize, provider, model, assets: assets.map(({ name }) => ({ name })), references: referenceFrames.map((image) => image.data), current: html || undefined, brand }),
+        body: JSON.stringify({ prompt: requestedPrompt.trim(), operation, duration, fps, seed: generationSeed, variationKey: crypto.randomUUID(), resolution, aspectRatio, canvas: outputSize, provider, model, assets: assetPayload, references: referenceFrames.map((image) => image.data), palette, current, brand }),
       });
       const result = await response.json() as { success?: boolean; html?: string; manifest?: MotionProjectManifest; explanation?: string; error?: string; model?: string };
       if (!response.ok) {
@@ -545,20 +561,24 @@ export default function MotionStudio() {
         return;
       }
       if (!result.html) throw new Error(result.error || 'Motion generation failed.');
-      const scene = extractMotionDocument(result.html);
+      let scene = extractMotionDocument(result.html);
       if (!/<html\b/i.test(scene) || !/<body\b/i.test(scene) || !/<\/html>/i.test(scene)) {
         throw new Error('The AI response did not contain a usable motion scene. Try again or choose another preset.');
       }
+      // A new scene must show every upload; place the ones the AI left out.
+      const missing = current ? [] : assets.filter((asset) => !sceneUsesAsset(scene, asset.name));
+      const spots: AssetPosition[] = ['center', 'bottom', 'top', 'left', 'right', 'bottom-left', 'bottom-right', 'top-left', 'top-right'];
+      missing.forEach((asset, index) => { scene = placeAsset(scene, asset.name, { position: spots[index % spots.length], size: 24, motion: 'zoom' }); });
       setHtml(scene);
       setManifest(result.manifest || null);
       setPreviewError('');
       setGeneratedAt(Date.now());
       setCodeHistory((previous) => [...previous.slice(0, Math.max(0, historyCursor + 1)), scene].slice(-30));
       setHistoryCursor((previous) => Math.min(previous + 1, 29));
-      setCurrentTime(0);
+      setCurrentTime(missing.length ? Math.min(1.5, duration) : 0);
       setPlaying(false);
       setModelLabel(result.model || model);
-      setStatus('Scene ready · review it, refine if needed, then export');
+      setStatus(missing.length ? `Scene ready · the AI left out ${missing.length} image${missing.length === 1 ? '' : 's'}, so the studio added ${missing.length === 1 ? 'it' : 'them'}; adjust below the asset list` : 'Scene ready · review it, refine if needed, then export');
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Motion generation failed.');
     } finally {
@@ -568,7 +588,7 @@ export default function MotionStudio() {
 
   const repairPreview = () => {
     if (!previewError || busy !== null) return;
-    void generate(`Fix this isolated preview error. Keep the existing composition and only change the code required to recover. Error: ${previewError}`, 'generate');
+    void generate(`Fix this isolated preview error. Keep the existing composition and only change the code required to recover. Error: ${previewError}`, 'generate', true);
   };
 
   const addCaptureFrame = (time: number, index: number, source: 'preview' | 'render', frameStage: { width: number; height: number }, scale: number) => new Promise<ImageBitmap>((resolve, reject) => {
@@ -986,6 +1006,25 @@ export default function MotionStudio() {
     setStatus(action === 'remove' ? `Removed ${layer.kind} layer` : `${layer.visible ? 'Hid' : 'Showed'} ${layer.kind} layer`);
   };
 
+  // Entrance animations start invisible, so move the playhead past them after a change.
+  const showSettledFrame = () => { if (!playing) setCurrentTime((time) => Math.max(time, Math.min(1.5, duration))); };
+
+  const applyAssetPlacement = (name: string, placement: AssetPlacement | null) => {
+    const nextHtml = placeAsset(html, name, placement);
+    if (nextHtml === html) return;
+    const previousVersions = codeHistory.slice(0, historyCursor + 1);
+    const versions = [...previousVersions, ...(!html || previousVersions.at(-1) === html ? [] : [html]), nextHtml].slice(-30);
+    setCodeHistory(versions);
+    setHistoryCursor(versions.length - 1);
+    setHtml(nextHtml);
+    showSettledFrame();
+  };
+
+  const removeAsset = (name: string) => {
+    applyAssetPlacement(name, null);
+    setAssets((current) => current.filter((asset) => asset.name !== name));
+  };
+
   const saveCodeVersion = () => {
     if (!html || codeHistory[historyCursor] === html) return;
     const versions = [...codeHistory.slice(0, historyCursor + 1), html].slice(-30);
@@ -1087,6 +1126,7 @@ export default function MotionStudio() {
             <label className="motion-label mt-3" htmlFor="motion-prompt">Prompt</label>
             <textarea id="motion-prompt" className="motion-input min-h-28 resize-y leading-relaxed" maxLength={4000} value={prompt} onChange={(event) => { setPrompt(event.target.value); setSelectedTemplate(''); }} placeholder="Type a keyword or title, e.g. “Eid sale”, or describe the motion…" />
             <div className="mt-1 text-right text-[9px] text-[var(--text-secondary)]">{prompt.length}/4000</div>
+            {html && <label className="flex items-center gap-2 text-[10px] text-[var(--text-secondary)]"><input type="checkbox" checked={editCurrent} onChange={(event) => setEditCurrent(event.target.checked)} />Edit the current scene (off: design a new one)</label>}
           </> : <>
             <div className="mt-3 flex items-center justify-between gap-2"><span className="text-[10px] font-semibold">Animation templates</span><span className="text-[9px] text-[var(--text-secondary)]">{templates.length} saved</span></div>
             <div className="mt-2 flex flex-wrap gap-1" aria-label="Filter templates">{['All', 'CSS', 'SVG', 'Canvas'].map((filter) => <button key={filter} type="button" aria-pressed={templateFilter === filter} onClick={() => setTemplateFilter(filter)} className={`rounded-full border px-2 py-1 text-[9px] ${templateFilter === filter ? 'border-primary bg-primary/10 text-primary' : 'border-[var(--card-border)] text-[var(--text-secondary)]'}`}>{filter}</button>)}</div>
@@ -1097,7 +1137,24 @@ export default function MotionStudio() {
           <button type="button" onClick={() => uploadRef.current?.click()} className="mt-4 flex w-full items-center justify-between rounded-lg border border-dashed border-[var(--card-border)] bg-[var(--input-bg)] px-3 py-2.5 text-left transition hover:border-primary/50">
             <span className="flex items-center gap-2"><Upload className="h-4 w-4 text-primary" /><span><span className="block text-[11px] font-medium">Add image assets</span><span className="text-[9px] text-[var(--text-secondary)]">Logos, artwork · up to 10 files</span></span></span><span className="text-[10px] text-[var(--text-secondary)]">{assets.length}</span>
           </button>
-          {assets.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{assets.map((asset, index) => <button key={`${asset.name}-${index}`} type="button" title="Remove image asset" onClick={() => setAssets((current) => current.filter((_, itemIndex) => itemIndex !== index))} className="max-w-full truncate rounded-md border border-[var(--card-border)] bg-[var(--input-bg)] px-2 py-1 text-[9px] text-[var(--text-secondary)] hover:border-primary/50">{asset.name} <span className="ml-1 text-primary">×</span></button>)}</div>}
+          {assets.length > 0 && <ul className="mt-2 space-y-1.5">{assets.map((asset) => {
+            const placement = readAssetPlacement(html, asset.name);
+            const change = (patch: Partial<AssetPlacement>) => { if (placement) applyAssetPlacement(asset.name, { ...placement, ...patch }); };
+            return <li key={asset.name} className="rounded-md border border-[var(--card-border)] bg-[var(--input-bg)] p-2 text-[10px]">
+              <div className="flex items-center gap-2">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={asset.data} alt="" className="h-7 w-7 shrink-0 rounded object-contain" />
+                <span className="min-w-0 flex-1 truncate">{asset.name}</span>
+                <button type="button" disabled={busy !== null} onClick={() => applyAssetPlacement(asset.name, placement ? null : { position: 'center', size: 30, motion: 'fade' })} className="text-primary disabled:opacity-50">{placement ? 'Take off' : 'Add to scene'}</button>
+                <button type="button" disabled={busy !== null} onClick={() => removeAsset(asset.name)} className="text-[var(--text-secondary)] disabled:opacity-50">Delete</button>
+              </div>
+              {placement && <div className="mt-2 grid grid-cols-2 gap-1.5">
+                <select aria-label={`${asset.name} position`} className="motion-input" value={placement.position} onChange={(event) => change({ position: event.target.value as AssetPosition })}>{Object.entries(ASSET_POSITIONS).map(([value, [label]]) => <option key={value} value={value}>{label}</option>)}</select>
+                <select aria-label={`${asset.name} animation`} className="motion-input" value={placement.motion} onChange={(event) => change({ motion: event.target.value as AssetMotion })}>{Object.entries(ASSET_MOTIONS).map(([value, [label]]) => <option key={value} value={value}>{label}</option>)}</select>
+                <label className="col-span-2 flex items-center gap-2 text-[var(--text-secondary)]">Size<input type="range" min={5} max={100} value={placement.size} onChange={(event) => change({ size: Number(event.target.value) })} className="flex-1" /><span className="w-8 text-right">{placement.size}%</span></label>
+              </div>}
+            </li>;
+          })}</ul>}
 
           <div className="mt-3 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] p-2.5">
             <div className="flex items-center justify-between gap-2"><span className="text-[10px] font-semibold">Reference frames</span><span className="text-[9px] text-[var(--text-secondary)]">{referenceFrames.length}/4</span></div>
@@ -1216,7 +1273,7 @@ export default function MotionStudio() {
         <div className="flex h-10 items-center gap-2 border-b border-[var(--card-border)] px-3">
           <Code2 className="h-4 w-4 text-primary" /><span className="text-[11px] font-semibold">Source</span>
           {(['HTML', 'CSS', 'JavaScript'] as const).map((tab) => <button key={tab} type="button" aria-pressed={codeTab === tab} onClick={() => setCodeTab(tab)} className={`motion-code-tab ${codeTab === tab ? 'is-active' : ''}`}>{tab}</button>)}
-          <div className="ml-auto flex items-center gap-1"><button type="button" disabled={!html || busy !== null} onClick={() => void generate(`Explain this ${codeTab} source. Summarize the structure and animation behavior.`, 'explain')} className="motion-studio-icon-button">AI Explain</button><button type="button" disabled={!html || busy !== null} onClick={() => void generate(`Modify the current ${codeTab} source according to this request: ${prompt || 'Improve code quality while preserving the composition.'}`)} className="motion-studio-icon-button">AI Modify</button><button type="button" disabled={!html || busy !== null} onClick={() => void generate(`Fix errors in the current scene source. Preview error: ${previewError || 'Check for syntax and runtime errors.'}`)} className="motion-studio-icon-button">AI Fix</button><button type="button" disabled={!html || busy !== null} onClick={() => void generate('Optimize the current source for deterministic seeking and efficient frame rendering. Preserve the exact composition and visual style.') } className="motion-studio-icon-button">Optimize</button><button type="button" onClick={() => { void navigator.clipboard.writeText(html).then(() => setStatus('Source copied')).catch(() => setStatus('Clipboard permission was not available.')); }} disabled={!html} className="motion-studio-icon-button">Copy</button><button type="button" onClick={() => exportHtml()} disabled={!html} className="motion-studio-icon-button">Download</button></div>
+          <div className="ml-auto flex items-center gap-1"><button type="button" disabled={!html || busy !== null} onClick={() => void generate(`Explain this ${codeTab} source. Summarize the structure and animation behavior.`, 'explain')} className="motion-studio-icon-button">AI Explain</button><button type="button" disabled={!html || busy !== null} onClick={() => void generate(`Modify the current ${codeTab} source according to this request: ${prompt || 'Improve code quality while preserving the composition.'}`, 'generate', true)} className="motion-studio-icon-button">AI Modify</button><button type="button" disabled={!html || busy !== null} onClick={() => void generate(`Fix errors in the current scene source. Preview error: ${previewError || 'Check for syntax and runtime errors.'}`, 'generate', true)} className="motion-studio-icon-button">AI Fix</button><button type="button" disabled={!html || busy !== null} onClick={() => void generate('Optimize the current source for deterministic seeking and efficient frame rendering. Preserve the exact composition and visual style.', 'generate', true) } className="motion-studio-icon-button">Optimize</button><button type="button" onClick={() => { void navigator.clipboard.writeText(html).then(() => setStatus('Source copied')).catch(() => setStatus('Clipboard permission was not available.')); }} disabled={!html} className="motion-studio-icon-button">Copy</button><button type="button" onClick={() => exportHtml()} disabled={!html} className="motion-studio-icon-button">Download</button></div>
         </div>
         <div className="motion-code-editor-wrap" style={{ height: aiExplanation ? 'calc(100% - 6.5rem)' : undefined }}>
           <div ref={codeLineNumbersRef} className="motion-code-line-numbers" aria-hidden="true">{Array.from({ length: Math.max(1, readCodeTab(html, codeTab).split('\n').length) }, (_, index) => <span key={index}>{index + 1}</span>)}</div>
