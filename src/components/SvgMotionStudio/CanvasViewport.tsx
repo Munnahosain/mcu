@@ -223,8 +223,14 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
   const initialFitDoneRef = useRef(false);
   useEffect(() => {
     if (!initialFitDoneRef.current) {
-      initialFitDoneRef.current = true;
-      handleFitToScreen();
+      // Wait until the dashboard's route/layout changes have reached the DOM
+      // before measuring. Measuring during the mount frame can use the old
+      // workspace width and make the canvas visibly jump when it is corrected.
+      const frameId = requestAnimationFrame(() => {
+        initialFitDoneRef.current = true;
+        handleFitToScreen();
+      });
+      return () => cancelAnimationFrame(frameId);
     }
   }, [handleFitToScreen]);
 
@@ -693,7 +699,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
             left: 0,
             top: 0,
           }}
-          className="relative transition-transform duration-75 ease-out shadow-2xl ring-1 ring-[var(--card-border)]"
+          className="relative shadow-2xl ring-1 ring-[var(--card-border)]"
         >
           {/* Canvas Background Surface */}
           <div

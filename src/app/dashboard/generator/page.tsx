@@ -328,6 +328,28 @@ export default function GeneratorPage() {
     downloadJson({ filename: image.file.name, ...image.metadata }, filename);
   };
 
+  const requestServerVectorPreview = useCallback(async (image: ImageFile) => {
+    if (image.file.size > 25 * 1024 * 1024) throw new Error('Vector preview is limited to 25 MB.');
+    const formData = new FormData();
+    formData.append('image', image.file);
+    const token = await ensureAccessToken();
+    const response = await fetch('/api/vector-preview', {
+      method: 'POST',
+      credentials: 'include',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      body: formData,
+    });
+    const result = await response.json() as { success?: boolean; previewDataUrl?: string; error?: string };
+    if (!response.ok || !result.previewDataUrl) throw new Error(result.error || 'Could not prepare the vector preview.');
+    const thumbnail = await fetch(result.previewDataUrl).then((res) => res.blob());
+    setImages(current => current.map(item => item.id === image.id ? {
+      ...item,
+      preview: result.previewDataUrl!,
+      previewDataUrl: result.previewDataUrl,
+      thumbnail,
+      previewStatus: 'ready',
+    } : item));
+  }, [setImages]);
 
   const handleFiles = useCallback((files: FileList | null) => {
     if (!files) return;
@@ -353,15 +375,24 @@ export default function GeneratorPage() {
     // Link while the path is still known, so the files stay editable after a restart.
     if (window.mcustockDesktop?.linkFile) newImages.forEach(img => void linkLocalFile(img.id, img.file).catch(() => undefined));
 
-    // Build local vector thumbnails immediately, so EPS/AI previews don't wait for AI generation.
+    // Start vector previews as soon as files enter the queue; AI generation is independent.
     newImages.forEach(img => {
       if (!isVectorFile(img.file) || img.preview) return;
+      if (/\.(ai|eps|epsf)$/i.test(img.file.name)) {
+        setImages(current => current.map(item => item.id === img.id ? { ...item, previewStatus: 'server' } : item));
+        void requestServerVectorPreview(img).catch(() => {
+          setImages(current => current.map(item => item.id === img.id ? { ...item, previewStatus: 'unavailable' } : item));
+        });
+        return;
+      }
       void createVectorPreview(img.file).then(async previewFile => {
         if (!previewFile) {
-          setImages(current => current.map(item => item.id === img.id ? {
-            ...item,
-            previewStatus: img.file.size <= 4 * 1024 * 1024 ? 'server' : 'unavailable',
-          } : item));
+          if (img.file.size <= 25 * 1024 * 1024) {
+            setImages(current => current.map(item => item.id === img.id ? { ...item, previewStatus: 'server' } : item));
+            await requestServerVectorPreview(img);
+          } else {
+            setImages(current => current.map(item => item.id === img.id ? { ...item, previewStatus: 'unavailable' } : item));
+          }
           return;
         }
         const thumbnail = new Blob([await previewFile.arrayBuffer()], { type: previewFile.type || 'image/jpeg' });
@@ -377,13 +408,13 @@ export default function GeneratorPage() {
       }).catch(() => {
         setImages(current => current.map(item => item.id === img.id ? {
           ...item,
-          previewStatus: img.file.size <= 4 * 1024 * 1024 ? 'server' : 'unavailable',
+          previewStatus: 'unavailable',
         } : item));
       });
     });
 
     if (newImages.length < supportedFiles.length) alert('The queue is full. Only 500 assets can be queued at once.');
-  }, [images.length, linkLocalFile, setImages]);
+  }, [images.length, linkLocalFile, requestServerVectorPreview, setImages]);
 
   // Files dropped anywhere on the page are queued instead of the browser opening them.
   useEffect(() => {
@@ -726,7 +757,8 @@ export default function GeneratorPage() {
     <StudioWorkspace
       badge={<span className="studio-chip">{images.length} {images.length === 1 ? "asset" : "assets"}</span>}
       centerActions={null}
-      exportOptions={undefined}
+      exportOptions={activeTab === 'Metadata' ? [{ label: 'Export CSV', onClick: exportCSV }] : undefined}
+      exportDisabled={!images.some(image => image.status === 'done' && image.metadata)}
       hudLeft={
         <>
           <span className="hidden text-[12px] font-semibold text-[var(--s-on-surface-variant)] sm:inline">Asset Queue</span>
@@ -845,7 +877,6 @@ export default function GeneratorPage() {
                       <span>Rename file after embedding</span>
                       <Switch label="Rename file after embedding" checked={renameFiles} onChange={setRenameFiles} disabled={isBulkEmbedding || savingFileId !== null} />
                     </div>
-                    <p className="text-[10px] font-normal text-[var(--text-secondary)]">Off embeds metadata without changing the filename.</p>
                   </div>
                 )}
               </div>
@@ -999,7 +1030,7 @@ export default function GeneratorPage() {
                   ) : isVectorFile(img.file) ? (
                     <div className="flex h-full flex-col items-center justify-center gap-2 text-primary/70">
                       <FileJson className="h-8 w-8" />
-                      <span className="px-2 text-center text-[10px] font-bold uppercase tracking-wider">{img.previewStatus === 'loading' ? 'Preparing vector preview…' : img.previewStatus === 'unavailable' ? 'Preview unavailable · save as PDF-compatible AI or SVG' : 'Preview on generate'}</span>
+                      <span className="px-2 text-center text-[10px] font-bold uppercase tracking-wider">{img.previewStatus === 'loading' || img.previewStatus === 'server' ? 'Preparing vector preview…' : img.previewStatus === 'unavailable' ? 'Preview unavailable · save as PDF-compatible AI or SVG' : 'Preview on generate'}</span>
                     </div>
                   ) : null}
                   <span className={`absolute left-2 top-2 rounded-full border px-2 py-1 text-[9px] font-bold uppercase tracking-wide backdrop-blur ${img.status === 'error' ? 'border-red-400/30 bg-red-950/80 text-red-200' : img.status === 'done' ? 'border-emerald-300/30 bg-emerald-950/75 text-emerald-200' : 'border-white/15 bg-black/65 text-white/85'}`}>
