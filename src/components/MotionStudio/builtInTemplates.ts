@@ -19,7 +19,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
   {
     id: 'title-reveal', name: 'Title reveal', note: 'Big headline with a rule and subtitle', duration: 5,
     html: page(DARK,
-      `<div class="glow" id="glow"></div><div class="center"><h1 id="t1" data-mcu-id="title">Your Title Here</h1><div class="rule" id="rule"></div><p id="t2" data-mcu-id="subtitle">A short supporting line</p></div>`,
+      `<div class="glow" id="glow"></div><div class="center"><h1 id="t1">Your Title Here</h1><div class="rule" id="rule"></div><p id="t2">A short supporting line</p></div>`,
       `var h=document.getElementById('t1'),sub=document.getElementById('t2'),rule=document.getElementById('rule'),glow=document.getElementById('glow');
 var words=MCU.splitText(h,'words');
 window.seek=function(t){
@@ -34,7 +34,7 @@ window.seek=function(t){
   {
     id: 'sale-promo', name: 'Sale promo', note: 'Offer with a bold percentage and call to action', duration: 5,
     html: page(WARM,
-      `<div class="burst" id="burst"></div><div class="center"><div id="kicker" data-mcu-id="kicker">Limited time</div><div id="big" data-mcu-id="offer">50% OFF</div><div id="cta" data-mcu-id="cta">Shop now</div></div>`,
+      `<div class="burst" id="burst"></div><div class="center"><div id="kicker">Limited time</div><div id="big">50% OFF</div><div id="cta">Shop now</div></div>`,
       `var kicker=document.getElementById('kicker'),big=document.getElementById('big'),cta=document.getElementById('cta'),burst=document.getElementById('burst');
 window.seek=function(t){
  burst.style.transform='translate(-50%,-50%) rotate('+(t*12)+'deg) scale('+(.6+MCU.tween(t,0,1.2,MCU.ease.outBack)*.4)+')';
@@ -47,7 +47,7 @@ window.seek=function(t){
   {
     id: 'lower-third', name: 'Lower third', note: 'Name and role bar over transparent background', duration: 5,
     html: page(CLEAN,
-      `<div class="bar" id="bar"><div class="accent" id="acc"></div><div class="txt"><div id="name" data-mcu-id="name">Full Name</div><div id="role" data-mcu-id="role">Role or Company</div></div></div>`,
+      `<div class="bar" id="bar"><div class="accent" id="acc"></div><div class="txt"><div id="name">Full Name</div><div id="role">Role or Company</div></div></div>`,
       `var bar=document.getElementById('bar'),acc=document.getElementById('acc'),nm=document.getElementById('name'),role=document.getElementById('role');
 document.documentElement.style.background='transparent';document.body.style.background='transparent';
 window.seek=function(t){
@@ -60,7 +60,7 @@ window.seek=function(t){
   {
     id: 'number-counter', name: 'Number counter', note: 'Counting figure with a progress ring and label', duration: 5,
     html: page(DARK,
-      `<div class="center"><svg id="ring" viewBox="0 0 200 200"><circle cx="100" cy="100" r="86" class="track"/><circle id="arc" cx="100" cy="100" r="86" class="arc"/></svg><div id="num" data-mcu-id="figure">0</div><div id="lab" data-mcu-id="label">Happy customers</div></div>`,
+      `<div class="center"><svg id="ring" viewBox="0 0 200 200"><circle cx="100" cy="100" r="86" class="track"/><circle id="arc" cx="100" cy="100" r="86" class="arc"/></svg><div id="num">0</div><div id="lab">Happy customers</div></div>`,
       `var arc=document.getElementById('arc'),num=document.getElementById('num'),lab=document.getElementById('lab'),ring=document.getElementById('ring');
 var target=12500;
 window.seek=function(t){
@@ -73,7 +73,7 @@ window.seek=function(t){
   {
     id: 'quote-card', name: 'Quote card', note: 'Quote with a large mark and author line', duration: 6,
     html: page(INK,
-      `<div class="center"><div id="mark">“</div><div id="quote" data-mcu-id="quote">Design is not just what it looks like. Design is how it works.</div><div id="line"></div><div id="by" data-mcu-id="author">Author Name</div></div>`,
+      `<div class="center"><div id="mark">“</div><div id="quote">Design is not just what it looks like. Design is how it works.</div><div id="line"></div><div id="by">Author Name</div></div>`,
       `var q=document.getElementById('quote'),mark=document.getElementById('mark'),line=document.getElementById('line'),by=document.getElementById('by');
 var words=MCU.splitText(q,'words');
 window.seek=function(t){
@@ -86,7 +86,7 @@ window.seek=function(t){
   {
     id: 'shapes-intro', name: 'Shapes intro', note: 'Geometric shapes assemble around a title', duration: 5,
     html: page(CLEAN,
-      `<div id="shapes"></div><div class="center"><h1 id="t" data-mcu-id="title">Brand Intro</h1></div>`,
+      `<div id="shapes"></div><div class="center"><h1 id="t">Brand Intro</h1></div>`,
       `var wrap=document.getElementById('shapes'),title=document.getElementById('t'),r=MCU.rng(7),cols=['var(--primary)','var(--accent)','var(--surface)'],items=[];
 for(var i=0;i<14;i++){var d=document.createElement('div');d.className='s';var size=6+r()*14;d.style.cssText='width:'+size+'vmin;height:'+size+'vmin;left:'+(r()*100)+'%;top:'+(r()*100)+'%;background:'+cols[i%3]+';border-radius:'+(i%3===0?'50%':i%3===1?'12%':'0')+';';wrap.appendChild(d);items.push({el:d,rot:r()*180,dx:(r()-.5)*60,dy:(r()-.5)*60,at:r()*1.2});}
 window.seek=function(t){
