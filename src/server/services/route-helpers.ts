@@ -1,8 +1,9 @@
+import { gunzipSync } from 'node:zlib';
 import { NextResponse } from 'next/server';
 import { getFriendlyProviderMessage, getStatusCode, isProviderKeyError } from '@/server/services/vision-service';
 
 const RASTER_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'tif', 'tiff', 'avif', 'heic', 'heif'];
-const VECTOR_EXTENSIONS = ['svg', 'eps', 'ai', 'pdf'];
+const VECTOR_EXTENSIONS = ['svg', 'eps', 'epsf', 'ai', 'pdf'];
 const VIDEO_EXTENSIONS = ['mp4', 'mov', 'webm', 'm4v'];
 
 export const MAX_RASTER_UPLOAD_BYTES = 10 * 1024 * 1024;
@@ -11,6 +12,28 @@ export const MAX_VECTOR_UPLOAD_BYTES = 25 * 1024 * 1024;
 function extensionOf(name: string) {
   const match = name.toLowerCase().match(/\.([a-z0-9]+)$/);
   return match ? match[1] : '';
+}
+
+/**
+ * Large EPS/AI files arrive gzipped (`name.eps.gz`) to fit the request size limit.
+ * Returns the unpacked file, other uploads unchanged, or an error response.
+ */
+export async function unpackVectorUpload(file: File | null): Promise<{ file: File | null; error?: NextResponse }> {
+  const name = file?.name.match(/^(.*\.(?:eps|epsf|ai))\.gz$/i)?.[1];
+  if (!file || !name) return { file };
+  try {
+    const unpacked = gunzipSync(Buffer.from(await file.arrayBuffer()), { maxOutputLength: MAX_VECTOR_UPLOAD_BYTES });
+    return { file: new File([new Uint8Array(unpacked)], name, { type: 'application/postscript' }) };
+  } catch (error) {
+    const tooLarge = (error as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE';
+    return {
+      file: null,
+      error: NextResponse.json(
+        { success: false, error: tooLarge ? 'The vector file is larger than 25 MB.' : 'The compressed vector file is damaged. Please retry.' },
+        { status: tooLarge ? 413 : 400 },
+      ),
+    };
+  }
 }
 
 /**

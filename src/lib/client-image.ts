@@ -3,6 +3,8 @@ const MAX_DIMENSION = 800;
 const VECTOR_FILE_PATTERN = /\.(ai|eps|epsf|svg|pdf)$/i;
 const VIDEO_FILE_PATTERN = /\.(mp4|mov|webm|m4v)$/i;
 const VECTOR_UPLOAD_LIMIT = 4 * 1024 * 1024;
+/** Matches the server's limit for a vector file after unpacking. */
+const VECTOR_SOURCE_LIMIT = 25 * 1024 * 1024;
 const vectorPreviewCache = new WeakMap<File, Promise<File | null>>();
 
 export function isVectorFile(file: File) {
@@ -243,13 +245,46 @@ async function extractEmbeddedJpeg(file: File): Promise<File | null> {
 export async function prepareImageForUpload(file: File): Promise<File> {
   if (isSvgFile(file)) return rasterizeSvgForUpload(file);
   if (isVectorFile(file)) {
+    const embedded = await readStoredPreview(file);
+    if (embedded) return embedded;
+    // The server really renders PostScript; the in-browser path parser only approximates it.
+    if (isPostScriptFile(file)) {
+      const source = await packVectorForUpload(file);
+      if (source) return source;
+    }
     const preview = await createVectorPreview(file);
     if (preview) return preview;
-    // Small source vectors can be rendered by the server's Ghostscript fallback.
     if (file.size <= VECTOR_UPLOAD_LIMIT) return file;
-    throw new Error(`Could not create a preview from "${file.name}" (${(file.size / (1024 * 1024)).toFixed(1)} MB). Large AI/EPS files need an embedded preview or readable vector paths. In Illustrator, save AI with “Create PDF Compatible File” checked, save EPS as PostScript LanguageLevel 2/3, or export SVG/JPG.`);
+    throw new Error(`"${file.name}" (${(file.size / (1024 * 1024)).toFixed(1)} MB) is still too large to upload after compression and has no readable preview. Add a JPG with the same file name to the queue, or export it as SVG/JPG.`);
   }
   return compressImageForUpload(file);
+}
+
+function isPostScriptFile(file: File) {
+  return /\.(ai|eps|epsf)$/i.test(file.name);
+}
+
+/** A preview that the design program saved inside the file, or the page of a PDF-based file. */
+async function readStoredPreview(file: File): Promise<File | null> {
+  const xmpThumb = await extractXmpThumbnail(file);
+  if (xmpThumb) return xmpThumb;
+  if (/\.(ai|pdf)$/i.test(file.name)) {
+    const pdfThumb = await renderPdfWithPdfJs(file);
+    if (pdfThumb) return pdfThumb;
+  }
+  return extractEmbeddedJpeg(file);
+}
+
+/**
+ * The source file as it can be sent to the server: unchanged when small enough, otherwise gzipped
+ * (PostScript is text, so it usually shrinks a lot). Null when it cannot be made small enough.
+ */
+async function packVectorForUpload(file: File): Promise<File | null> {
+  if (file.size <= VECTOR_UPLOAD_LIMIT) return file;
+  if (file.size > VECTOR_SOURCE_LIMIT || typeof CompressionStream === 'undefined') return null;
+  const packed = await new Response(file.stream().pipeThrough(new CompressionStream('gzip'))).blob();
+  if (packed.size > VECTOR_UPLOAD_LIMIT) return null;
+  return new File([packed], `${file.name}.gz`, { type: 'application/gzip', lastModified: file.lastModified });
 }
 
 /** Create a small safe raster from embedded artwork or parseable EPS/AI paths. */
@@ -258,16 +293,8 @@ export function createVectorPreview(file: File): Promise<File | null> {
   if (cached) return cached;
   const pending = (async (): Promise<File | null> => {
     if (isSvgFile(file)) return rasterizeSvgForUpload(file);
-    const xmpThumb = await extractXmpThumbnail(file);
-    if (xmpThumb) return xmpThumb;
-
-    if (/\.(ai|pdf)$/i.test(file.name)) {
-      const pdfThumb = await renderPdfWithPdfJs(file);
-      if (pdfThumb) return pdfThumb;
-    }
-
-    const jpegThumb = await extractEmbeddedJpeg(file);
-    if (jpegThumb) return jpegThumb;
+    const stored = await readStoredPreview(file);
+    if (stored) return stored;
 
     if (/\.(ai|eps|epsf)$/i.test(file.name)) {
       try {
