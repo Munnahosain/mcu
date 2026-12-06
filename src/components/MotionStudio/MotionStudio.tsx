@@ -333,6 +333,8 @@ export default function MotionStudio() {
   const [progress, setProgress] = useState(0);
   const [status, setStatus] = useState('Ready for a new motion scene');
   const [previewError, setPreviewError] = useState('');
+  const previewErrorRef = useRef('');
+  useEffect(() => { previewErrorRef.current = previewError; }, [previewError]);
   const [aiExplanation, setAiExplanation] = useState('');
   const [projectName, setProjectName] = useState('Untitled motion');
   const [modelLabel, setModelLabel] = useState('');
@@ -559,8 +561,9 @@ export default function MotionStudio() {
     } catch { return 'ok'; }
   };
 
-  const generate = async (requestedPrompt = prompt, operation: 'generate' | 'explain' = 'generate', editing = editCurrent, retried = false) => {
-    const current = (editing || operation === 'explain') && html ? html : undefined;
+  const generate = async (requestedPrompt = prompt, operation: 'generate' | 'explain' = 'generate', editing = editCurrent, retried = false, baseHtml?: string) => {
+    const sourceHtml = baseHtml ?? html;
+    const current = (editing || operation === 'explain') && sourceHtml ? sourceHtml : undefined;
     if (!requestedPrompt.trim() && referenceFrames.length === 0) { setStatus('Describe the scene or add a reference frame first.'); return; }
     const timingKey = `${provider}:${model}`;
     const startedAt = Date.now();
@@ -623,10 +626,14 @@ export default function MotionStudio() {
       if (result.direction) rememberDirection(result.direction);
       if (!current) {
         const nextStatus = await checkSceneQuality(duration);
-        if (nextStatus === 'blank' && !retried) {
-          setStatus('The scene came out blank, so the studio is regenerating it once (this uses 1 more credit).');
+        const brokenWith = previewErrorRef.current;
+        if ((brokenWith || nextStatus === 'blank') && !retried) {
+          // Repair the scene we just got instead of starting over, so the composition is kept.
+          setStatus(brokenWith ? 'The scene threw an error, so the studio is repairing it once (this uses 1 more credit).' : 'The scene came out blank, so the studio is repairing it once (this uses 1 more credit).');
           setBusy(null);
-          void generate(requestedPrompt, 'generate', false, true);
+          void generate(brokenWith
+            ? `Fix this preview error. Keep the existing composition and change only the code required to recover. Error: ${brokenWith}`
+            : 'This scene renders blank. Keep the composition and make sure window.seek(t) draws visible, animated content on the stage from t=0, with an explicit background and no missing elements.', 'generate', true, true, scene);
           return;
         }
         if (nextStatus === 'blank') setStatus('The scene still looks blank. Try a more specific prompt or another model.');
