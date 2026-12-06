@@ -6,6 +6,8 @@ import { getFeatureFlagDenial } from '@/server/services/feature-flag-service';
 import { fetchWithTimeout, runWithKeyPool } from '@/server/services/vision-service';
 import { resolveModel } from '@/lib/ai-models';
 import { stageSize } from '@/components/MotionStudio/stage';
+import { pickDirection } from '@/components/MotionStudio/designSystem';
+import { injectMotionKit, stripMotionKit } from '@/components/MotionStudio/motionKit';
 
 export const maxDuration = 120;
 
@@ -14,16 +16,9 @@ const MAX_IMAGES = 5; // the lowest per-request image limit among the supported 
 const SYSTEM = `You are MCUSTOCK AI Motion Studio, a motion-graphics developer creating original, stock-conscious animation. Return one complete self-contained HTML document with inline CSS and JavaScript. The request may be a detailed description, a short title, or only a keyword. When it is short, art-direct it yourself: a concept that fits the topic, a clear visual hierarchy, layered background, midground and foreground, and several elements moving with eased, staggered timing. Show the user\'s words as on-screen text only when they read like a title or message, spelled exactly as given and in their language; never add placeholder text. Lay the scene out for the stage size given in the request: set html and body to fill it with no margin and hidden overflow, and keep text inside a 6% safe margin. The studio scales the stage up for export, so build with HTML, CSS and inline SVG to stay sharp; if a canvas is unavoidable, size its backing store by (window.__motionScale || 1) inside seek. Define window.seek(t) so it sets the complete visual state deterministically for any time from zero to the requested duration. Use the supplied random seed and a seeded pseudo-random generator for procedural variation; never call Math.random directly. Treat each variation key as a new art direction: vary composition, visual metaphor, shape language, palette relationships, timing, and movement paths, not merely random particle positions. Avoid copying a recent scene when a different key is supplied. Do not use timers, requestAnimationFrame, CSS transitions, or Date for animation. Use system fonts. Images may only use the supplied assets/ filenames. For transparent output, leave html and body backgrounds transparent. Avoid brand names, logos, copyrighted characters, misleading claims, and rapid flashing unless explicitly requested. 
 Follow the user\'s request first: its subject, wording, colours, layout and movement override every other suggestion.
 Quality bar, unless the request asks for something minimal: a finished broadcast-grade piece, not a demo. Plan three phases across the duration (build-in, development with a focal moment, resolve or seamless return). Use at least four visual layers (textured or gradient background, atmosphere such as light, grain or particles, main subject, typography or detail accents). Build the subject from detailed inline SVG and CSS, not a few plain circles and boxes. Combine several techniques: per-letter or per-word type animation, SVG path drawing, clip-path or mask reveals, parallax depth, scale with overshoot, motion blur or glow. Something must be visibly moving in every second.
-Compute motion inside seek(t) with helpers for clamp, progress(t,start,end), easeOutExpo, easeInOutCubic and easeOutBack, and give elements different start times. Create elements once, outside seek; seek only updates them.
+A helper library is already loaded as window.MCU (do not redefine it): MCU.clamp, MCU.p(t,start,end) progress 0..1, MCU.ease.{outExpo,outCubic,outQuart,inOutCubic,inOutSine,outBack,outElastic}, MCU.tween(t,start,dur,easing), MCU.lerp, MCU.rng(seed), MCU.splitText(el,'words'|'chars') returning spans, MCU.draw(pathEl,progress) for stroke drawing, MCU.place(el,x,y,scale,rotDeg,opacity), MCU.loop(t,period), MCU.wave(t,period,phase), MCU.grain(opacity) returning a film-grain div. Compute motion inside seek(t) with these helpers, and give elements different start times. When the request gives a colour system, declare it as CSS variables on :root and use only them (plus tints and shades). Create elements once, outside seek; seek only updates them.
 Every image listed as an asset must appear in the scene as <img src="assets/NAME"> with the exact name, sized by its stated aspect ratio, never redrawn, stretched or cropped, and animated as a hero element.
 If needed, GSAP 3.12.5 may be loaded from cdnjs.cloudflare.com and must use a paused timeline controlled by seek(t). Output HTML only, without markdown fences or commentary.`;
-const VARIATION_DIRECTIONS = {
-  composition: ['centered hero with generous negative space', 'asymmetric diagonal balance', 'edge-to-edge layered panorama', 'framed composition with a moving aperture', 'small focal object against expansive space', 'modular grid with one intentional break', 'circular orbit around an offset center', 'bold split-screen with contrasting zones'],
-  motif: ['ribbons and flowing contours', 'precision typography and rules', 'faceted geometric solids', 'soft organic silhouettes', 'rings, arcs, and radial marks', 'particles connected by fine paths', 'stacked cards and interface planes', 'light beams and translucent glass'],
-  palette: ['warm ivory, vermilion, and ink', 'deep navy, cyan, and electric violet', 'sage, cream, and muted coral', 'charcoal with one vivid lime accent', 'sand, cobalt, and pale sky', 'plum, rose, and warm white', 'forest green, mint, and soft gold', 'monochrome with a restrained amber signal'],
-  motion: ['slow easing with one decisive accent', 'staggered reveals in a clear sequence', 'continuous looping drift with a clean reset', 'measured orbit and gentle parallax', 'snappy directional entry and calm hold', 'morphing forms with staggered timing', 'light sweep followed by small settling motion', 'alternating pulses with varied phase offsets'],
-};
-
 type MotionImage = { label: string; mimeType: 'image/jpeg' | 'image/png'; base64: string; dataUrl: string };
 
 const CUT_OFF = 'The AI model ran out of output length before finishing the scene. Choose a larger model (for example Gemini 3.5 Flash) or simplify the request.';
@@ -109,7 +104,7 @@ export async function POST(req: Request) {
 
     const body = await req.json() as {
       prompt?: string; duration?: number; provider?: string; model?: string; variationKey?: string;
-      assets?: Array<{ name?: string; width?: number; height?: number; preview?: string }>; palette?: string[]; current?: string; brand?: string; references?: string[]; fps?: number; seed?: number; resolution?: string; operation?: string; aspectRatio?: string; canvas?: { width?: number; height?: number };
+      assets?: Array<{ name?: string; width?: number; height?: number; preview?: string }>; palette?: string[]; recent?: { styles?: unknown; palettes?: unknown }; current?: string; brand?: string; references?: string[]; fps?: number; seed?: number; resolution?: string; operation?: string; aspectRatio?: string; canvas?: { width?: number; height?: number };
     };
     const prompt = body.prompt?.trim() || '';
     const rawReferences = Array.isArray(body.references) ? body.references : [];
@@ -129,8 +124,9 @@ export async function POST(req: Request) {
     const fps = Number(body.fps ?? 30);
     const seed = Number(body.seed ?? 0);
     const variationKey = String(body.variationKey || seed).replace(/[^\w-]/g, '').slice(0, 64);
-    const pick = (values: string[], shift: number) => values[(seed >>> shift) % values.length];
-    const designDirection = `Distinct visual direction: composition ${pick(VARIATION_DIRECTIONS.composition, 0)}; motif ${pick(VARIATION_DIRECTIONS.motif, 8)}; palette ${pick(VARIATION_DIRECTIONS.palette, 16)}; motion ${pick(VARIATION_DIRECTIONS.motion, 24)}.`;
+        const recent = body.recent && typeof body.recent === 'object' ? body.recent : {};
+    const cleanList = (value: unknown) => (Array.isArray(value) ? value : []).filter((item): item is string => typeof item === 'string').map((item) => item.replace(/[^\w-]/g, '').slice(0, 40)).slice(0, 12);
+    const designDirection = pickDirection(prompt, seed, { styles: cleanList(recent.styles), palettes: cleanList(recent.palettes) });
     const resolution = typeof body.resolution === 'string' ? body.resolution.slice(0, 16) : '1080p';
     const operation = body.operation === 'explain' ? 'explain' : 'generate';
     const canvasWidth = Number(body.canvas?.width ?? 1920);
@@ -167,12 +163,12 @@ export async function POST(req: Request) {
       ? `\nThe reference images are the art direction. Before writing code, study their layout, shapes, illustration style, typography, lighting and mood, and reproduce that look closely as an original animated scene.${palette.length ? ` Use these colours sampled from them, most dominant first: ${palette.join(', ')}.` : ''}`
       : '';
     // The random direction only adds variety when nothing else defines the look.
-    const direction = body.current || references.length ? '' : ` Only where the request leaves it open: ${designDirection}`;
+    const direction = body.current || references.length ? '' : ` Art direction, to follow wherever the request leaves it open: ${designDirection.brief}`;
     const settings = `Stage size: ${stage.width}x${stage.height} CSS pixels. Duration: ${duration} seconds. Frame rate: ${fps} FPS. Output target: ${resolution}, ${canvasWidth}×${canvasHeight} (${aspectRatio}). Random seed: ${seed}. Variation key: ${variationKey}. Available image assets: ${assetList}.\n${body.brand || ''}${referenceBrief}`;
     const user = operation === 'explain'
-      ? `Explain this animation source in concise, practical terms for its editor. Describe composition, timing, color/motion systems, and limitations. Do not output replacement HTML.\nPrompt: ${prompt || 'Explain this source.'}\nCanvas: ${canvasWidth}×${canvasHeight} (${aspectRatio}). Duration: ${duration}s at ${fps} FPS. Seed: ${seed}.\nCurrent HTML:\n${body.current || ''}`
+      ? `Explain this animation source in concise, practical terms for its editor. Describe composition, timing, color/motion systems, and limitations. Do not output replacement HTML.\nPrompt: ${prompt || 'Explain this source.'}\nCanvas: ${canvasWidth}×${canvasHeight} (${aspectRatio}). Duration: ${duration}s at ${fps} FPS. Seed: ${seed}.\nCurrent HTML:\n${stripMotionKit(body.current || '')}`
       : body.current
-        ? `${settings}\nCurrent HTML:\n${body.current}\n\nChange request (apply exactly this, keep everything else, and return the whole document): ${prompt || 'Refine the current scene using the attached images.'}`
+        ? `${settings}\nCurrent HTML:\n${stripMotionKit(body.current)}\n\nChange request (apply exactly this, keep everything else, and return the whole document): ${prompt || 'Refine the current scene using the attached images.'}`
         : `${settings}${direction}\n\nRequest: ${prompt || 'Create an original animation inspired by the attached reference images.'}`;
     receipt = (await consumeCredits(userId, 1, 'Motion Studio generation', 'svg_motion', { usesOwnApiKey: true })).receipt;
     creditReserved = true;
@@ -181,7 +177,7 @@ export async function POST(req: Request) {
       ({ provider: keyProvider, apiKey: key, model: keyModel }, timeoutMs) => providerRequest(keyProvider, keyModel || model, key, user, timeoutMs, images, operation === 'explain' ? 'Explain source code clearly. Return concise plain text or Markdown only; do not generate replacement code.' : SYSTEM),
     );
     if (operation === 'explain') return NextResponse.json({ success: true, explanation: result.text, provider: result.provider, model: result.model });
-    const html = normalizeMotionHtml(result.text);
+    const html = injectMotionKit(normalizeMotionHtml(result.text));
     const dependencies = Array.from(html.matchAll(/(?:src|href)=["'](https?:\/\/[^"']+)["']/gi), (match) => match[1]).filter((value, index, all) => all.indexOf(value) === index);
     const requiredAssets = assets.map((asset) => `assets/${asset.name}`);
     const manifest = {
@@ -197,7 +193,7 @@ export async function POST(req: Request) {
       rendering: { frameSeek: 'window.seek(seconds)', preview: 'sandboxed iframe', outputResolution: resolution, deterministic: /window\.seek\s*=|function\s+seek\s*\(/i.test(html) },
       aspectRatio,
     };
-    return NextResponse.json({ success: true, html, manifest, provider: result.provider, model: result.model });
+    return NextResponse.json({ success: true, html, manifest, provider: result.provider, model: result.model, direction: body.current ? undefined : { style: designDirection.archetype.id, palette: designDirection.palette?.id } });
   } catch (error) {
     if (creditReserved && userId) {
       await refundCredits(userId, receipt ?? 1, 'Failed Motion Studio generation refund', 'svg_motion').catch(() => undefined);

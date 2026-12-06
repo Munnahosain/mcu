@@ -13,6 +13,7 @@ import { uploadFileToS3 } from '@/lib/storage/s3-client';
 import { stageSize } from './stage';
 import { CustomizePanel } from './CustomizePanel';
 import { annotateScene, readSpeed } from './sceneCustomize';
+import { analyseFrames } from './sceneQuality';
 import { GenerationProgress, readGenerationEstimate, recordGenerationTime } from './GenerationProgress';
 import { ASSET_MOTIONS, ASSET_POSITIONS, describeAsset, extractPalette, inlineAssets, placeAsset, readAssetPlacement, safeAssetName, sceneUsesAsset, type AssetMotion, type AssetPlacement, type AssetPosition } from './sceneAssets';
 
@@ -27,6 +28,21 @@ type StudioProject = { version: 1; prompt: string; html: string; manifest?: Moti
 type MotionSavedProject = { id: string; name: string; updatedAt: number; project: StudioProject };
 type SceneLayer = { id: string; label: string; kind: string; visible: boolean };
 type MotionProvider = keyof typeof AI_PROVIDERS;
+
+const RECENT_KEY = 'mcu-motion-recent';
+function readRecentDirections(): { styles: string[]; palettes: string[] } {
+  try {
+    const value = JSON.parse(window.localStorage.getItem(RECENT_KEY) || '{}') as { styles?: string[]; palettes?: string[] };
+    return { styles: Array.isArray(value.styles) ? value.styles : [], palettes: Array.isArray(value.palettes) ? value.palettes : [] };
+  } catch { return { styles: [], palettes: [] }; }
+}
+function rememberDirection(direction: { style?: string; palette?: string }) {
+  try {
+    const recent = readRecentDirections();
+    const push = (list: string[], id?: string) => (id ? [id, ...list.filter((item) => item !== id)].slice(0, 8) : list);
+    window.localStorage.setItem(RECENT_KEY, JSON.stringify({ styles: push(recent.styles, direction.style), palettes: push(recent.palettes, direction.palette) }));
+  } catch { /* storage unavailable */ }
+}
 
 const promptTemplates = [
   { category: 'Type', name: 'Neon title', prompt: 'Create a 5-second neon title animation that says OPEN SOURCE, using a precise glitch reveal, a glowing line sweep, and a restrained dark set.' },
@@ -531,7 +547,18 @@ export default function MotionStudio() {
     }
   };
 
-  const generate = async (requestedPrompt = prompt, operation: 'generate' | 'explain' = 'generate', editing = editCurrent) => {
+  const checkSceneQuality = async (sceneDuration: number): Promise<'ok' | 'blank' | 'static'> => {
+    try {
+      await new Promise((resolve) => window.setTimeout(resolve, 1600));
+      const frames: ImageBitmap[] = [];
+      for (const [index, portion] of [0.15, 0.5, 0.85].entries()) frames.push(await addCaptureFrame(Math.min(sceneDuration - 0.001, sceneDuration * portion), 900 + index, 'preview', stage, 96 / stage.width));
+      const quality = analyseFrames(frames);
+      frames.forEach((frame) => frame.close());
+      return quality?.blank ? 'blank' : quality?.static ? 'static' : 'ok';
+    } catch { return 'ok'; }
+  };
+
+  const generate = async (requestedPrompt = prompt, operation: 'generate' | 'explain' = 'generate', editing = editCurrent, retried = false) => {
     const current = (editing || operation === 'explain') && html ? html : undefined;
     if (!requestedPrompt.trim() && referenceFrames.length === 0) { setStatus('Describe the scene or add a reference frame first.'); return; }
     const timingKey = `${provider}:${model}`;
@@ -559,9 +586,9 @@ export default function MotionStudio() {
       });
       const response = await fetch('/api/motion-studio/generate', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ prompt: requestedPrompt.trim(), operation, duration, fps, seed: generationSeed, variationKey: crypto.randomUUID(), resolution, aspectRatio, canvas: outputSize, provider, model, assets: assetPayload, references: referenceFrames.map((image) => image.data), palette, current, brand }),
+        body: JSON.stringify({ prompt: requestedPrompt.trim(), operation, duration, fps, seed: generationSeed, variationKey: crypto.randomUUID(), recent: readRecentDirections(), resolution, aspectRatio, canvas: outputSize, provider, model, assets: assetPayload, references: referenceFrames.map((image) => image.data), palette, current, brand }),
       });
-      const result = await response.json() as { success?: boolean; html?: string; manifest?: MotionProjectManifest; explanation?: string; error?: string; model?: string };
+      const result = await response.json() as { success?: boolean; html?: string; manifest?: MotionProjectManifest; explanation?: string; error?: string; model?: string; direction?: { style?: string; palette?: string } };
       if (!response.ok) {
         const providerIsBusy = response.status === 429 || response.status >= 500 || /high demand|temporarily busy|try again later/i.test(result.error || '');
         throw new Error(providerIsBusy ? 'AI provider is busy right now. Try again in a moment.' : result.error || 'Motion generation failed.');
@@ -592,6 +619,18 @@ export default function MotionStudio() {
       setPlaying(false);
       setModelLabel(result.model || model);
       setStatus(missing.length ? `Scene ready · the AI left out ${missing.length} image${missing.length === 1 ? '' : 's'}, so the studio added ${missing.length === 1 ? 'it' : 'them'}; adjust below the asset list` : 'Scene ready · review it, refine if needed, then export');
+      if (result.direction) rememberDirection(result.direction);
+      if (!current) {
+        const nextStatus = await checkSceneQuality(duration);
+        if (nextStatus === 'blank' && !retried) {
+          setStatus('The scene came out blank, so the studio is regenerating it once (this uses 1 more credit).');
+          setBusy(null);
+          void generate(requestedPrompt, 'generate', false, true);
+          return;
+        }
+        if (nextStatus === 'blank') setStatus('The scene still looks blank. Try a more specific prompt or another model.');
+        else if (nextStatus === 'static') setStatus('Scene ready · little movement was detected, so you may want to ask for stronger motion in the prompt');
+      }
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Motion generation failed.');
     } finally {
