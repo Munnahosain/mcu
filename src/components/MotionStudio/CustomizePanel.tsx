@@ -1,14 +1,18 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { readColors, readScene, replaceColor, setBackground, setLayerStyle, setSpeed, setText, type LayerStyle, type SceneBackground } from './sceneCustomize';
+import { readColors, readKeys, readScene, replaceColor, setKeys, type Keyframe, setBackground, setLayerStyle, setSpeed, setText, type LayerStyle, type SceneBackground } from './sceneCustomize';
 
-const TABS = ['Colors', 'Text', 'Layers', 'Speed', 'Background'] as const;
+const TABS = ['Colors', 'Text', 'Layers', 'Motion', 'Speed', 'Background'] as const;
+const KEY_FIELDS: Array<{ key: Exclude<keyof Keyframe, 't'>; name: string; step: number; fallback: number }> = [
+  { key: 'x', name: 'X', step: 1, fallback: 0 }, { key: 'y', name: 'Y', step: 1, fallback: 0 }, { key: 'scale', name: 'Size', step: 0.05, fallback: 1 }, { key: 'rotate', name: 'Turn', step: 5, fallback: 0 }, { key: 'opacity', name: 'Fade', step: 0.05, fallback: 1 },
+];
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
 type Props = {
   html: string;
   duration: number;
+  currentTime: number;
   disabled: boolean;
   onChange: (html: string) => void;
   onSpeed: (html: string, duration: number) => void;
@@ -35,7 +39,7 @@ function LiveInput({ value, onCommit, ...props }: { value: string | number; onCo
 const label = 'flex items-center gap-2 text-[10px] text-[var(--text-secondary)]';
 const link = 'text-[10px] text-primary disabled:opacity-50';
 
-export function CustomizePanel({ html, duration, disabled, onChange, onSpeed, onFocusLayer }: Props) {
+export function CustomizePanel({ html, duration, currentTime, disabled, onChange, onSpeed, onFocusLayer }: Props) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<(typeof TABS)[number]>('Colors');
   const [layerId, setLayerId] = useState('');
@@ -43,8 +47,19 @@ export function CustomizePanel({ html, duration, disabled, onChange, onSpeed, on
   const colors = useMemo(() => open ? readColors(html) : [], [html, open]);
   const layer = scene?.layers.find((item) => item.id === layerId);
 
-  useEffect(() => { onFocusLayer(open && tab === 'Layers' && layerId ? layerId : null); }, [open, tab, layerId, html, onFocusLayer]);
+  useEffect(() => { onFocusLayer(open && (tab === 'Layers' || tab === 'Motion') && layerId ? layerId : null); }, [open, tab, layerId, html, onFocusLayer]);
 
+  const keys = useMemo(() => open && layerId && tab === 'Motion' ? readKeys(html, layerId) : [], [html, open, layerId, tab]);
+  const saveKeys = (next: Keyframe[] | null) => onChange(setKeys(html, layerId, next));
+  const addKey = () => {
+    const time = Math.round(Math.max(0, Math.min(duration, currentTime)) * 10) / 10;
+    // The first keyframe pair starts at rest at 0s; if the playhead is at 0s the second one goes to the middle.
+    const base = keys.length ? keys : [{ t: 0 }];
+    const at = !keys.length && time < 0.05 ? Math.round(duration * 5) / 10 : time;
+    if (base.some((key) => Math.abs(key.t - at) < 0.05)) return;
+    saveKeys([...base, { t: at }]);
+  };
+  const editKey = (index: number, patch: Partial<Keyframe>) => saveKeys(keys.map((key, at) => at === index ? { ...key, ...patch } : key));
   const style = (id: string, patch: LayerStyle | null) => onChange(setLayerStyle(html, id, patch));
   const slider = (name: string, key: 'x' | 'y' | 'scale' | 'opacity' | 'appear', min: number, max: number, step: number, fallback: number, unit: string) => layer && (
     <label className={label}><span className="w-14 shrink-0">{name}</span>
@@ -85,6 +100,22 @@ export function CustomizePanel({ html, duration, disabled, onChange, onSpeed, on
             {slider('Opacity', 'opacity', 0, 1, 0.05, 1, '')}
             {slider('Appear at', 'appear', 0, Math.max(1, Math.floor(duration)), 0.1, 0, 's')}
             <div className="flex gap-3"><button type="button" className={link} onClick={() => style(layer.id, { hidden: !layer.style.hidden })}>{layer.style.hidden ? 'Show layer' : 'Hide layer'}</button><button type="button" className={link} onClick={() => style(layer.id, null)}>Reset layer</button></div>
+          </>}
+        </div>}
+
+        {tab === 'Motion' && <div className="space-y-2">
+          <select aria-label="Layer to animate" className="motion-input" value={layerId} onChange={(event) => setLayerId(event.target.value)}><option value="">Choose a layer…</option>{scene.layers.map((item, index) => <option key={item.id} value={item.id}>{index + 1}. {item.label}</option>)}</select>
+          {layerId && <>
+            <p className="text-[10px] text-[var(--text-secondary)]">Keyframes add movement on top of what the scene already does. Move the timeline to a time, press Add keyframe, then set the values for that moment.</p>
+            {keys.length === 0 && <p className="text-[10px] text-[var(--text-secondary)]">No keyframes on this layer yet.</p>}
+            <ul className="space-y-2">{keys.map((key, index) => <li key={`${index}-${key.t}`} className="space-y-1 rounded-md border border-[var(--card-border)] p-1.5">
+              <div className="flex items-center gap-2"><span className="text-[10px] text-[var(--text-secondary)]">Time (s)</span>
+                <LiveInput aria-label={`Keyframe ${index + 1} time`} type="number" min={0} max={duration} step={0.1} className="motion-input w-16" value={key.t} onCommit={(value) => editKey(index, { t: Number(value) || 0 })} />
+                <button type="button" className={`${link} ml-auto`} onClick={() => saveKeys(keys.length > 1 ? keys.filter((_, at) => at !== index) : null)}>Delete</button></div>
+              <div className="grid grid-cols-5 gap-1">{KEY_FIELDS.map((field) => <label key={field.key} className="text-[9px] text-[var(--text-secondary)]">{field.name}
+                <LiveInput aria-label={`Keyframe ${index + 1} ${field.name}`} type="number" step={field.step} className="motion-input w-full" value={key[field.key] ?? field.fallback} onCommit={(value) => editKey(index, { [field.key]: Number(value) })} /></label>)}</div>
+            </li>)}</ul>
+            <div className="flex gap-3"><button type="button" className={link} onClick={addKey}>Add keyframe at {Math.round(currentTime * 10) / 10}s</button>{keys.length > 0 && <button type="button" className={link} onClick={() => saveKeys(null)}>Remove all</button>}</div>
           </>}
         </div>}
 

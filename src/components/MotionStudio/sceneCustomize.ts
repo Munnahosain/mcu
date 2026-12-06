@@ -7,6 +7,7 @@ const SKIP = 'script,style,link,meta,title,defs,symbol,defs *,symbol *,br,img[da
 const MAX_LAYERS = 80;
 
 export type LayerStyle = { x?: number; y?: number; scale?: number; opacity?: number; appear?: number; hidden?: boolean; fontSize?: number; color?: string };
+export type Keyframe = { t: number; x?: number; y?: number; scale?: number; rotate?: number; opacity?: number };
 export type SceneLayerInfo = { id: string; label: string; style: LayerStyle };
 export type SceneText = { id: string; index: number; value: string; style: LayerStyle };
 export type SceneBackground = { type: 'original' } | { type: 'none' } | { type: 'solid'; from: string } | { type: 'gradient'; from: string; to: string; angle: number };
@@ -239,4 +240,34 @@ export function replaceColor(source: string, from: string, to: string) {
     const color = parseColor(literal);
     return color.hex === from ? withAlpha(to.toLowerCase(), literal, color.alpha) : literal;
   });
+}
+
+export function readKeys(source: string, id: string): Keyframe[] {
+  const element = parse(source).querySelector(`[data-mcu-id="${Number(id)}"]`);
+  try {
+    const value = JSON.parse(element?.getAttribute('data-mcu-keys') || '[]') as Keyframe[];
+    return Array.isArray(value) ? value : [];
+  } catch { return []; }
+}
+
+/** Stores timeline keyframes on a layer; the preview and export bridge add them on top of the scene's own motion. */
+export function setKeys(source: string, id: string, keys: Keyframe[] | null) {
+  return edit(source, (document) => {
+    const element = document.querySelector(`[data-mcu-id="${Number(id)}"]`);
+    if (!element) return;
+    const clean = (keys ?? []).slice(0, 24).map((key) => ({
+      t: clamp(key.t, 0, 600, 0),
+      ...(key.x !== undefined ? { x: clamp(key.x, -200, 200, 0) } : {}),
+      ...(key.y !== undefined ? { y: clamp(key.y, -200, 200, 0) } : {}),
+      ...(key.scale !== undefined ? { scale: clamp(key.scale, 0.05, 10, 1) } : {}),
+      ...(key.rotate !== undefined ? { rotate: clamp(key.rotate, -3600, 3600, 0) } : {}),
+      ...(key.opacity !== undefined ? { opacity: clamp(key.opacity, 0, 1, 1) } : {}),
+    })).sort((a, b) => a.t - b.t);
+    if (clean.length) element.setAttribute('data-mcu-keys', JSON.stringify(clean));
+    else element.removeAttribute('data-mcu-keys');
+  });
+}
+
+export function countKeyedLayers(source: string) {
+  return (source.match(/data-mcu-keys=/g) || []).length;
 }
