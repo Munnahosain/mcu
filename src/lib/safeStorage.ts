@@ -72,6 +72,14 @@ export async function idbSet<T>(key: string, value: T): Promise<boolean> {
 type CollectionManifest = { __collectionVersion: 1; ids: string[] };
 const collectionItemKey = (key: string, id: string) => `__collection:${key}:${id}`;
 
+function yieldToMainThread() {
+  return new Promise<void>((resolve) => {
+    // A frame can paint before we continue; the timer covers hidden tabs where animation frames are paused.
+    const fallback = window.setTimeout(resolve, 50);
+    window.requestAnimationFrame(() => window.setTimeout(() => { window.clearTimeout(fallback); resolve(); }, 0));
+  });
+}
+
 /** Load an IndexedDB collection stored as individual records, with legacy-array migration support. */
 export async function idbGetCollection<T extends { id: string }>(key: string): Promise<T[]> {
   const cached = memoryCache.get(key);
@@ -89,12 +97,18 @@ export async function idbGetCollection<T extends { id: string }>(key: string): P
       return manifest;
     }
     if (!manifest || !('__collectionVersion' in manifest) || manifest.__collectionVersion !== 1) return [];
-    const tx = db.transaction(STORE_NAME, "readonly");
-    const items = await Promise.all(manifest.ids.map((id) => new Promise<unknown>((resolve) => {
-      const req = tx.objectStore(STORE_NAME).get(collectionItemKey(key, id));
-      req.onsuccess = () => resolve(req.result ?? null);
-      req.onerror = () => resolve(null);
-    })));
+    // Read one record at a time and hand the main thread back between large ones: decoding big stored
+    // projects and render jobs is synchronous, and reading them all at once froze the page.
+    const items: unknown[] = [];
+    let sliceStart = performance.now();
+    for (const id of manifest.ids) {
+      items.push(await new Promise<unknown>((resolve) => {
+        const req = db.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).get(collectionItemKey(key, id));
+        req.onsuccess = () => resolve(req.result ?? null);
+        req.onerror = () => resolve(null);
+      }));
+      if (performance.now() - sliceStart > 12) { await yieldToMainThread(); sliceStart = performance.now(); }
+    }
     const result = items.filter((item) => item !== null) as T[];
     memoryCache.set(key, result);
     return result;

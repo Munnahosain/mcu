@@ -2,6 +2,7 @@ import DesktopTitleBar from "@/components/DesktopTitleBar";
 import DesktopUpdateCenter from "@/components/DesktopUpdateCenter";
 import type { Metadata } from "next";
 import "./globals.css";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import { GlobalControlBehavior } from "@/components/ui/GlobalControlBehavior";
 
 export const metadata: Metadata = {
@@ -12,9 +13,9 @@ export const metadata: Metadata = {
     description: "MCUSTOCK AI creative workspace for metadata, image editing, vector design, and exports.",
   },
   icons: {
-    icon: "/MCU-LOGO-0.2V-1.png",
-    apple: "/MCU-LOGO-0.2V-1.png",
-    shortcut: "/MCU-LOGO-0.2V-1.png",
+    icon: "/mcu-icon-192.png",
+    apple: "/mcu-icon-192.png",
+    shortcut: "/mcu-icon-192.png",
   },
 };
 
@@ -63,6 +64,8 @@ export default function RootLayout({
         <DesktopTitleBar />
         <DesktopUpdateCenter />
         {children}
+        {/* The collector script only exists on Vercel, not in local or desktop builds. */}
+        {process.env.VERCEL ? <SpeedInsights /> : null}
       </body>
     </html>
   );

@@ -8033,3 +8033,8 @@ input[type="radio"] { accent-color: var(--primary); }
   .studio-popover,
   html body select::picker(select) { transition: none !important; animation: none !important; }
 }
+
+/* Motion Studio: shown while the AI is generating a scene. */
+.mcu-generate-bar { height: 100%; transform-origin: bottom; animation: mcuGenerateBar 1s ease-in-out infinite; }
+@keyframes mcuGenerateBar { 0%, 100% { transform: scaleY(.25); opacity: .5; } 50% { transform: scaleY(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .mcu-generate-bar { animation: none; transform: scaleY(.6); } }

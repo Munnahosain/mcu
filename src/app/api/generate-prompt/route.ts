@@ -11,7 +11,7 @@ import { consumeCredits, InsufficientCreditsError, refundCredits, type CreditRec
 import { getFirstFeatureFlagDenial } from '@/server/services/feature-flag-service';
 import { incrementUsage } from '@/server/services/usage-service';
 import { getVectorFormat, prepareVectorPreview, VectorPreviewError } from '@/server/services/vector-preview';
-import { providerErrorResponse, validateImageUpload, withImageDecode } from '@/server/services/route-helpers';
+import { providerErrorResponse, unpackVectorUpload, validateImageUpload, withImageDecode } from '@/server/services/route-helpers';
 
 export const maxDuration = 60;
 
@@ -40,7 +40,9 @@ export async function POST(req: Request) {
     if (rateLimitError) return rateLimitError;
 
     const formData = await req.formData();
-    const image = formData.get('image') as File | null;
+    const upload = await unpackVectorUpload(formData.get('image') as File | null);
+    if (upload.error) return upload.error;
+    const image = upload.file;
     const clientKey = (formData.get('apiKey') as string | null)?.trim() || '';
     const providerHint = (formData.get('provider') as string) || 'Groq';
     const modelHint = (formData.get('model') as string) || '';

@@ -23,6 +23,7 @@ export async function GET() {
     const response = await fetch(RELEASE_URL, {
       headers,
       cache: "no-store",
+      signal: AbortSignal.timeout(8000),
     });
     if (!response.ok) {
       return NextResponse.json({ error: "Latest release is not available." }, { status: 502 });

@@ -640,6 +640,8 @@ export interface KeyPoolOptions {
   preferredProvider: string;
   preferredModel?: string;
   clientKey?: string;
+  /** Longest a single key may take; long generations need more than the default. */
+  callTimeoutMs?: number;
   /** Absolute timestamp (ms) by which we must have an answer. */
   deadlineAt: number;
 }
@@ -687,7 +689,7 @@ export async function runWithKeyPool(options: KeyPoolOptions, invoke: InvokeWith
     }
     const model = key.provider === preferredProvider ? (preferredModel || key.model) : key.model;
     try {
-      const text = await invoke({ provider: key.provider, apiKey: key.apiKey, model }, Math.min(AI_PROVIDER_TIMEOUT_MS, remaining - 1500));
+      const text = await invoke({ provider: key.provider, apiKey: key.apiKey, model }, Math.min(options.callTimeoutMs ?? AI_PROVIDER_TIMEOUT_MS, remaining - 1500));
       if (key.provider !== preferredProvider || key !== pool.usable[0]) {
         console.log(`[key-pool] switched to ${key.provider} key …${key.apiKey.slice(-4)}`);
       }
