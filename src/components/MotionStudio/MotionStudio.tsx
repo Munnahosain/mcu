@@ -13,6 +13,8 @@ import { uploadFileToS3 } from '@/lib/storage/s3-client';
 import { stageSize } from './stage';
 import { CustomizePanel } from './CustomizePanel';
 import { annotateScene, readSpeed } from './sceneCustomize';
+import { analyseFrames } from './sceneQuality';
+import { BUILT_IN_TEMPLATES } from './builtInTemplates';
 import { GenerationProgress, readGenerationEstimate, recordGenerationTime } from './GenerationProgress';
 import { ASSET_MOTIONS, ASSET_POSITIONS, describeAsset, extractPalette, inlineAssets, placeAsset, readAssetPlacement, safeAssetName, sceneUsesAsset, type AssetMotion, type AssetPlacement, type AssetPosition } from './sceneAssets';
 
@@ -27,6 +29,21 @@ type StudioProject = { version: 1; prompt: string; html: string; manifest?: Moti
 type MotionSavedProject = { id: string; name: string; updatedAt: number; project: StudioProject };
 type SceneLayer = { id: string; label: string; kind: string; visible: boolean };
 type MotionProvider = keyof typeof AI_PROVIDERS;
+
+const RECENT_KEY = 'mcu-motion-recent';
+function readRecentDirections(): { styles: string[]; palettes: string[] } {
+  try {
+    const value = JSON.parse(window.localStorage.getItem(RECENT_KEY) || '{}') as { styles?: string[]; palettes?: string[] };
+    return { styles: Array.isArray(value.styles) ? value.styles : [], palettes: Array.isArray(value.palettes) ? value.palettes : [] };
+  } catch { return { styles: [], palettes: [] }; }
+}
+function rememberDirection(direction: { style?: string; palette?: string }) {
+  try {
+    const recent = readRecentDirections();
+    const push = (list: string[], id?: string) => (id ? [id, ...list.filter((item) => item !== id)].slice(0, 8) : list);
+    window.localStorage.setItem(RECENT_KEY, JSON.stringify({ styles: push(recent.styles, direction.style), palettes: push(recent.palettes, direction.palette) }));
+  } catch { /* storage unavailable */ }
+}
 
 const promptTemplates = [
   { category: 'Type', name: 'Neon title', prompt: 'Create a 5-second neon title animation that says OPEN SOURCE, using a precise glitch reveal, a glowing line sweep, and a restrained dark set.' },
@@ -369,11 +386,11 @@ export default function MotionStudio() {
 
   useEffect(() => {
     let cancelled = false;
-    void Promise.all([
-      idbGetCollection<MotionRenderJob>('mcustock-motion-render-queue'),
-      idbGetCollection<MotionSavedProject>('mcustock-motion-projects'),
-      idbGetCollection<MotionTemplate>('mcustock-motion-templates'),
-    ]).then(([storedQueue, storedProjects, storedTemplates]) => {
+    // Wait until the studio has painted, then load the saved library without competing with the first frames.
+    const timer = window.setTimeout(() => void (async () => {
+      const storedTemplates = await idbGetCollection<MotionTemplate>('mcustock-motion-templates');
+      const storedQueue = await idbGetCollection<MotionRenderJob>('mcustock-motion-render-queue');
+      const storedProjects = await idbGetCollection<MotionSavedProject>('mcustock-motion-projects');
       if (cancelled) return;
       const queue = storedQueue.map((job) => job.state === 'rendering'
         ? { ...job, state: 'failed' as const, error: 'Render was interrupted when the workspace closed.' }
@@ -386,8 +403,8 @@ export default function MotionStudio() {
       setTemplates(storedTemplates);
       setQueueReady(true);
       setProjectLibraryReady(true);
-    });
-    return () => { cancelled = true; };
+    })(), 350);
+    return () => { cancelled = true; window.clearTimeout(timer); };
   }, []);
 
   useEffect(() => {
@@ -531,7 +548,18 @@ export default function MotionStudio() {
     }
   };
 
-  const generate = async (requestedPrompt = prompt, operation: 'generate' | 'explain' = 'generate', editing = editCurrent) => {
+  const checkSceneQuality = async (sceneDuration: number): Promise<'ok' | 'blank' | 'static'> => {
+    try {
+      await new Promise((resolve) => window.setTimeout(resolve, 1600));
+      const frames: ImageBitmap[] = [];
+      for (const [index, portion] of [0.15, 0.5, 0.85].entries()) frames.push(await addCaptureFrame(Math.min(sceneDuration - 0.001, sceneDuration * portion), 900 + index, 'preview', stage, 96 / stage.width));
+      const quality = analyseFrames(frames);
+      frames.forEach((frame) => frame.close());
+      return quality?.blank ? 'blank' : quality?.static ? 'static' : 'ok';
+    } catch { return 'ok'; }
+  };
+
+  const generate = async (requestedPrompt = prompt, operation: 'generate' | 'explain' = 'generate', editing = editCurrent, retried = false) => {
     const current = (editing || operation === 'explain') && html ? html : undefined;
     if (!requestedPrompt.trim() && referenceFrames.length === 0) { setStatus('Describe the scene or add a reference frame first.'); return; }
     const timingKey = `${provider}:${model}`;
@@ -559,9 +587,9 @@ export default function MotionStudio() {
       });
       const response = await fetch('/api/motion-studio/generate', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ prompt: requestedPrompt.trim(), operation, duration, fps, seed: generationSeed, variationKey: crypto.randomUUID(), resolution, aspectRatio, canvas: outputSize, provider, model, assets: assetPayload, references: referenceFrames.map((image) => image.data), palette, current, brand }),
+        body: JSON.stringify({ prompt: requestedPrompt.trim(), operation, duration, fps, seed: generationSeed, variationKey: crypto.randomUUID(), recent: readRecentDirections(), resolution, aspectRatio, canvas: outputSize, provider, model, assets: assetPayload, references: referenceFrames.map((image) => image.data), palette, current, brand }),
       });
-      const result = await response.json() as { success?: boolean; html?: string; manifest?: MotionProjectManifest; explanation?: string; error?: string; model?: string };
+      const result = await response.json() as { success?: boolean; html?: string; manifest?: MotionProjectManifest; explanation?: string; error?: string; model?: string; direction?: { style?: string; palette?: string } };
       if (!response.ok) {
         const providerIsBusy = response.status === 429 || response.status >= 500 || /high demand|temporarily busy|try again later/i.test(result.error || '');
         throw new Error(providerIsBusy ? 'AI provider is busy right now. Try again in a moment.' : result.error || 'Motion generation failed.');
@@ -592,6 +620,18 @@ export default function MotionStudio() {
       setPlaying(false);
       setModelLabel(result.model || model);
       setStatus(missing.length ? `Scene ready · the AI left out ${missing.length} image${missing.length === 1 ? '' : 's'}, so the studio added ${missing.length === 1 ? 'it' : 'them'}; adjust below the asset list` : 'Scene ready · review it, refine if needed, then export');
+      if (result.direction) rememberDirection(result.direction);
+      if (!current) {
+        const nextStatus = await checkSceneQuality(duration);
+        if (nextStatus === 'blank' && !retried) {
+          setStatus('The scene came out blank, so the studio is regenerating it once (this uses 1 more credit).');
+          setBusy(null);
+          void generate(requestedPrompt, 'generate', false, true);
+          return;
+        }
+        if (nextStatus === 'blank') setStatus('The scene still looks blank. Try a more specific prompt or another model.');
+        else if (nextStatus === 'static') setStatus('Scene ready · little movement was detected, so you may want to ask for stronger motion in the prompt');
+      }
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Motion generation failed.');
     } finally {
@@ -720,9 +760,9 @@ export default function MotionStudio() {
       downloadMotionFile(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `${projectName.trim().replace(/[^a-z0-9-_]+/gi, '-') || 'motion'}-metadata.csv`, 'text/csv');
   };
 
-  const createRenderJob = (): MotionRenderJob => ({
-    id: crypto.randomUUID(), name: projectName, html, assets: [...assets], duration, fps, resolution, format,
-    aspectRatio, customAspectWidth, customAspectHeight, backgroundVideo, music, crf, encoderPreset, posterFrameTime, state: 'queued', prompt, provider, model, seed: randomSeed, generatedAt: generatedAt || Date.now(), referenceAssets: referenceFrames.map((reference) => reference.name), progress: 0,
+  const createRenderJob = (sizeOverride?: string): MotionRenderJob => ({
+    id: crypto.randomUUID(), name: sizeOverride ? `${projectName}-${sizeOverride.replace(':', 'x')}` : projectName, html, assets: [...assets], duration, fps, resolution, format,
+    aspectRatio: sizeOverride || aspectRatio, customAspectWidth, customAspectHeight, backgroundVideo, music, crf, encoderPreset, posterFrameTime, state: 'queued', prompt, provider, model, seed: randomSeed, generatedAt: generatedAt || Date.now(), referenceAssets: referenceFrames.map((reference) => reference.name), progress: 0,
   });
 
   const addRenderToQueue = () => {
@@ -731,6 +771,14 @@ export default function MotionStudio() {
     if (pending >= 5) { setStatus('The render queue can hold up to 5 pending jobs.'); return; }
     setRenderQueue((current) => [...current, createRenderJob()]);
     setStatus('Render added to the sequential queue.');
+  };
+
+  const addAllSizesToQueue = () => {
+    if (!html) { setStatus('Choose a scene before adding renders to the queue.'); return; }
+    const pending = renderQueue.filter((job) => job.state === 'queued' || job.state === 'rendering').length;
+    if (pending + 3 > 5) { setStatus('Batch export needs room for 3 jobs; the queue holds up to 5 pending renders.'); return; }
+    setRenderQueue((current) => [...current, ...['16:9', '9:16', '1:1'].map((size) => createRenderJob(size))]);
+    setStatus('Added 16:9, 9:16 and 1:1 renders to the queue. Press Run queue to render them one by one.');
   };
 
   const retryRenderJob = (id: string) => setRenderQueue((current) => current.map((job) => job.id === id ? { ...job, state: 'queued', progress: 0, error: undefined, output: undefined, outputName: undefined, quality: undefined, originality: undefined, analysisWarning: undefined } : job));
@@ -1150,6 +1198,8 @@ export default function MotionStudio() {
             <div className="mt-1 text-right text-[9px] text-[var(--text-secondary)]">{prompt.length}/4000</div>
             {html && <label className="flex items-center gap-2 text-[10px] text-[var(--text-secondary)]"><input type="checkbox" checked={editCurrent} onChange={(event) => setEditCurrent(event.target.checked)} />Edit the current scene (off: design a new one)</label>}
           </> : <>
+            <div className="mt-3 text-[10px] font-semibold">Ready-made scenes</div>
+            <div className="mt-2 grid grid-cols-2 gap-1">{BUILT_IN_TEMPLATES.map((item) => <button key={item.id} type="button" disabled={busy !== null} onClick={() => { setHtml(item.html); setDuration(item.duration); setProjectName(item.name); setEditCurrent(true); setCurrentTime(0); setPlaying(false); setCodeHistory((previous) => [...previous.slice(0, Math.max(0, historyCursor + 1)), item.html].slice(-30)); setHistoryCursor((previous) => Math.min(previous + 1, 29)); setMode('prompt'); setStatus(`“${item.name}” loaded. Change its text and colours in Customize, or describe changes in the prompt.`); }} className="rounded-md border border-[var(--card-border)] bg-[var(--input-bg)] p-1.5 text-left text-[10px] font-medium disabled:opacity-45">{item.name}<span className="block text-[8px] font-normal text-[var(--text-secondary)]">{item.note}</span></button>)}</div>
             <div className="mt-3 flex items-center justify-between gap-2"><span className="text-[10px] font-semibold">Animation templates</span><span className="text-[9px] text-[var(--text-secondary)]">{templates.length} saved</span></div>
             <div className="mt-2 flex flex-wrap gap-1" aria-label="Filter templates">{['All', 'CSS', 'SVG', 'Canvas'].map((filter) => <button key={filter} type="button" aria-pressed={templateFilter === filter} onClick={() => setTemplateFilter(filter)} className={`rounded-full border px-2 py-1 text-[9px] ${templateFilter === filter ? 'border-primary bg-primary/10 text-primary' : 'border-[var(--card-border)] text-[var(--text-secondary)]'}`}>{filter}</button>)}</div>
             {templates.length ? <div className="mt-2 max-h-64 space-y-1 overflow-y-auto">{templates.filter((item) => templateFilter === 'All' || (templateFilter === 'CSS' ? /<style|@keyframes/i.test(item.html) : templateFilter === 'SVG' ? /<svg\b/i.test(item.html) : /<canvas\b/i.test(item.html))).map((item) => <div key={item.id} className="flex items-center gap-1 rounded-md border border-[var(--card-border)] bg-[var(--input-bg)] p-1.5"><button type="button" onClick={() => { setHtml(item.html); setPrompt(item.prompt); setProjectName(item.name); setMode('prompt'); setStatus(`Template “${item.name}” loaded`); }} className="min-w-0 flex-1 truncate text-left text-[10px] font-medium">{item.name}<span className="block truncate text-[8px] font-normal text-[var(--text-secondary)]">{new Date(item.updatedAt).toLocaleDateString()}</span></button><button type="button" aria-label={`Delete ${item.name}`} onClick={() => setTemplates((current) => current.filter((entry) => entry.id !== item.id))} className="rounded px-2 py-1 text-red-500 hover:bg-red-500/10">×</button></div>)}</div> : <p className="mt-2 rounded-md border border-dashed border-[var(--card-border)] p-3 text-[9px] text-[var(--text-secondary)]">Import an HTML animation or create a scene, then choose Save template. Saved templates stay on this device.</p>}
@@ -1215,6 +1265,7 @@ export default function MotionStudio() {
             <div className="flex items-center justify-between gap-2"><span className="text-[10px] font-semibold">Render queue</span><span className="rounded-full border border-[var(--card-border)] px-2 py-0.5 text-[9px] text-[var(--text-secondary)]">{renderQueue.filter((job) => job.state === 'queued' || job.state === 'rendering').length} pending</span></div>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <button type="button" onClick={addRenderToQueue} disabled={!queueReady || !html || queueRunning || renderQueue.filter((job) => job.state === 'queued' || job.state === 'rendering').length >= 5} className="rounded-md border border-[var(--card-border)] px-2 py-2 text-[10px] font-medium disabled:opacity-45">Add current</button>
+              <button type="button" onClick={addAllSizesToQueue} disabled={!queueReady || !html || queueRunning || renderQueue.filter((job) => job.state === 'queued' || job.state === 'rendering').length > 2} className="rounded-md border border-[var(--card-border)] px-2 py-2 text-[10px] font-medium disabled:opacity-45">Add 16:9 + 9:16 + 1:1</button>
               <button type="button" onClick={() => void runRenderQueue()} disabled={!renderQueue.some((job) => job.state === 'queued') || queueRunning || busy !== null} className="rounded-md bg-primary px-2 py-2 text-[10px] font-semibold text-[var(--brand-ink,#071b17)] disabled:opacity-45">{queueRunning ? 'Queue running…' : `Render queue (${renderQueue.filter((job) => job.state === 'queued').length})`}</button>
             </div>
             {renderQueue.length > 0 && <div className="mt-2 max-h-48 space-y-2 overflow-y-auto border-t border-[var(--card-border)] pt-2">{renderQueue.slice(-8).map((job) => <div key={job.id} className="rounded-md border border-[var(--card-border)] p-2 text-[9px]">
