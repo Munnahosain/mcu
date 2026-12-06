@@ -14,6 +14,7 @@ import { stageSize } from './stage';
 import { CustomizePanel } from './CustomizePanel';
 import { annotateScene, readSpeed } from './sceneCustomize';
 import { analyseFrames } from './sceneQuality';
+import { BUILT_IN_TEMPLATES } from './builtInTemplates';
 import { GenerationProgress, readGenerationEstimate, recordGenerationTime } from './GenerationProgress';
 import { ASSET_MOTIONS, ASSET_POSITIONS, describeAsset, extractPalette, inlineAssets, placeAsset, readAssetPlacement, safeAssetName, sceneUsesAsset, type AssetMotion, type AssetPlacement, type AssetPosition } from './sceneAssets';
 
@@ -759,9 +760,9 @@ export default function MotionStudio() {
       downloadMotionFile(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `${projectName.trim().replace(/[^a-z0-9-_]+/gi, '-') || 'motion'}-metadata.csv`, 'text/csv');
   };
 
-  const createRenderJob = (): MotionRenderJob => ({
-    id: crypto.randomUUID(), name: projectName, html, assets: [...assets], duration, fps, resolution, format,
-    aspectRatio, customAspectWidth, customAspectHeight, backgroundVideo, music, crf, encoderPreset, posterFrameTime, state: 'queued', prompt, provider, model, seed: randomSeed, generatedAt: generatedAt || Date.now(), referenceAssets: referenceFrames.map((reference) => reference.name), progress: 0,
+  const createRenderJob = (sizeOverride?: string): MotionRenderJob => ({
+    id: crypto.randomUUID(), name: sizeOverride ? `${projectName}-${sizeOverride.replace(':', 'x')}` : projectName, html, assets: [...assets], duration, fps, resolution, format,
+    aspectRatio: sizeOverride || aspectRatio, customAspectWidth, customAspectHeight, backgroundVideo, music, crf, encoderPreset, posterFrameTime, state: 'queued', prompt, provider, model, seed: randomSeed, generatedAt: generatedAt || Date.now(), referenceAssets: referenceFrames.map((reference) => reference.name), progress: 0,
   });
 
   const addRenderToQueue = () => {
@@ -770,6 +771,14 @@ export default function MotionStudio() {
     if (pending >= 5) { setStatus('The render queue can hold up to 5 pending jobs.'); return; }
     setRenderQueue((current) => [...current, createRenderJob()]);
     setStatus('Render added to the sequential queue.');
+  };
+
+  const addAllSizesToQueue = () => {
+    if (!html) { setStatus('Choose a scene before adding renders to the queue.'); return; }
+    const pending = renderQueue.filter((job) => job.state === 'queued' || job.state === 'rendering').length;
+    if (pending + 3 > 5) { setStatus('Batch export needs room for 3 jobs; the queue holds up to 5 pending renders.'); return; }
+    setRenderQueue((current) => [...current, ...['16:9', '9:16', '1:1'].map((size) => createRenderJob(size))]);
+    setStatus('Added 16:9, 9:16 and 1:1 renders to the queue. Press Run queue to render them one by one.');
   };
 
   const retryRenderJob = (id: string) => setRenderQueue((current) => current.map((job) => job.id === id ? { ...job, state: 'queued', progress: 0, error: undefined, output: undefined, outputName: undefined, quality: undefined, originality: undefined, analysisWarning: undefined } : job));
@@ -1189,6 +1198,8 @@ export default function MotionStudio() {
             <div className="mt-1 text-right text-[9px] text-[var(--text-secondary)]">{prompt.length}/4000</div>
             {html && <label className="flex items-center gap-2 text-[10px] text-[var(--text-secondary)]"><input type="checkbox" checked={editCurrent} onChange={(event) => setEditCurrent(event.target.checked)} />Edit the current scene (off: design a new one)</label>}
           </> : <>
+            <div className="mt-3 text-[10px] font-semibold">Ready-made scenes</div>
+            <div className="mt-2 grid grid-cols-2 gap-1">{BUILT_IN_TEMPLATES.map((item) => <button key={item.id} type="button" disabled={busy !== null} onClick={() => { setHtml(item.html); setDuration(item.duration); setProjectName(item.name); setEditCurrent(true); setCurrentTime(0); setPlaying(false); setCodeHistory((previous) => [...previous.slice(0, Math.max(0, historyCursor + 1)), item.html].slice(-30)); setHistoryCursor((previous) => Math.min(previous + 1, 29)); setMode('prompt'); setStatus(`“${item.name}” loaded. Change its text and colours in Customize, or describe changes in the prompt.`); }} className="rounded-md border border-[var(--card-border)] bg-[var(--input-bg)] p-1.5 text-left text-[10px] font-medium disabled:opacity-45">{item.name}<span className="block text-[8px] font-normal text-[var(--text-secondary)]">{item.note}</span></button>)}</div>
             <div className="mt-3 flex items-center justify-between gap-2"><span className="text-[10px] font-semibold">Animation templates</span><span className="text-[9px] text-[var(--text-secondary)]">{templates.length} saved</span></div>
             <div className="mt-2 flex flex-wrap gap-1" aria-label="Filter templates">{['All', 'CSS', 'SVG', 'Canvas'].map((filter) => <button key={filter} type="button" aria-pressed={templateFilter === filter} onClick={() => setTemplateFilter(filter)} className={`rounded-full border px-2 py-1 text-[9px] ${templateFilter === filter ? 'border-primary bg-primary/10 text-primary' : 'border-[var(--card-border)] text-[var(--text-secondary)]'}`}>{filter}</button>)}</div>
             {templates.length ? <div className="mt-2 max-h-64 space-y-1 overflow-y-auto">{templates.filter((item) => templateFilter === 'All' || (templateFilter === 'CSS' ? /<style|@keyframes/i.test(item.html) : templateFilter === 'SVG' ? /<svg\b/i.test(item.html) : /<canvas\b/i.test(item.html))).map((item) => <div key={item.id} className="flex items-center gap-1 rounded-md border border-[var(--card-border)] bg-[var(--input-bg)] p-1.5"><button type="button" onClick={() => { setHtml(item.html); setPrompt(item.prompt); setProjectName(item.name); setMode('prompt'); setStatus(`Template “${item.name}” loaded`); }} className="min-w-0 flex-1 truncate text-left text-[10px] font-medium">{item.name}<span className="block truncate text-[8px] font-normal text-[var(--text-secondary)]">{new Date(item.updatedAt).toLocaleDateString()}</span></button><button type="button" aria-label={`Delete ${item.name}`} onClick={() => setTemplates((current) => current.filter((entry) => entry.id !== item.id))} className="rounded px-2 py-1 text-red-500 hover:bg-red-500/10">×</button></div>)}</div> : <p className="mt-2 rounded-md border border-dashed border-[var(--card-border)] p-3 text-[9px] text-[var(--text-secondary)]">Import an HTML animation or create a scene, then choose Save template. Saved templates stay on this device.</p>}
@@ -1254,6 +1265,7 @@ export default function MotionStudio() {
             <div className="flex items-center justify-between gap-2"><span className="text-[10px] font-semibold">Render queue</span><span className="rounded-full border border-[var(--card-border)] px-2 py-0.5 text-[9px] text-[var(--text-secondary)]">{renderQueue.filter((job) => job.state === 'queued' || job.state === 'rendering').length} pending</span></div>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <button type="button" onClick={addRenderToQueue} disabled={!queueReady || !html || queueRunning || renderQueue.filter((job) => job.state === 'queued' || job.state === 'rendering').length >= 5} className="rounded-md border border-[var(--card-border)] px-2 py-2 text-[10px] font-medium disabled:opacity-45">Add current</button>
+              <button type="button" onClick={addAllSizesToQueue} disabled={!queueReady || !html || queueRunning || renderQueue.filter((job) => job.state === 'queued' || job.state === 'rendering').length > 2} className="rounded-md border border-[var(--card-border)] px-2 py-2 text-[10px] font-medium disabled:opacity-45">Add 16:9 + 9:16 + 1:1</button>
               <button type="button" onClick={() => void runRenderQueue()} disabled={!renderQueue.some((job) => job.state === 'queued') || queueRunning || busy !== null} className="rounded-md bg-primary px-2 py-2 text-[10px] font-semibold text-[var(--brand-ink,#071b17)] disabled:opacity-45">{queueRunning ? 'Queue running…' : `Render queue (${renderQueue.filter((job) => job.state === 'queued').length})`}</button>
             </div>
             {renderQueue.length > 0 && <div className="mt-2 max-h-48 space-y-2 overflow-y-auto border-t border-[var(--card-border)] pt-2">{renderQueue.slice(-8).map((job) => <div key={job.id} className="rounded-md border border-[var(--card-border)] p-2 text-[9px]">
