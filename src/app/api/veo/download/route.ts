@@ -67,9 +67,13 @@ export async function POST(req: NextRequest) {
     }
 
     // Key goes in the header only, never in the URL (URLs end up in logs).
+    // Bound only the wait for a response; a large video may take longer to read.
+    const connect = new AbortController();
+    const connectTimer = setTimeout(() => connect.abort(), 20_000);
     const videoRes = await fetch(uri, {
       headers: { 'x-goog-api-key': apiKey },
-    });
+      signal: connect.signal,
+    }).finally(() => clearTimeout(connectTimer));
 
     if (!videoRes.ok) {
       return NextResponse.json(

@@ -19,6 +19,7 @@ type WorkRecord = {
 type DashboardData = {
   credits: number | null;
   recentWork: WorkRecord[];
+  recentTotal: number;
   csvExports: number;
   historyUnavailable: boolean;
 };
@@ -53,7 +54,7 @@ function scrollToSection(id: string) {
 }
 
 export default function DashboardOverview() {
-  const [data, setData] = useState<DashboardData>({ credits: null, recentWork: [], csvExports: 0, historyUnavailable: false });
+  const [data, setData] = useState<DashboardData>({ credits: null, recentWork: [], recentTotal: 0, csvExports: 0, historyUnavailable: false });
   const [loading, setLoading] = useState(true);
   const [showAllStudios, setShowAllStudios] = useState(false);
 
@@ -64,19 +65,21 @@ export default function DashboardOverview() {
       const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
       const [creditsResult, historyResult] = await Promise.allSettled([
         fetch("/api/account/credits", { credentials: "include", headers }),
-        fetch("/api/history/list", { credentials: "include", headers }),
+        fetch("/api/history/list?limit=8", { credentials: "include", headers }),
       ]);
       let credits: number | null = null;
       let recentWork: WorkRecord[] = [];
+      let recentTotal = 0;
       let historyUnavailable = true;
       if (creditsResult.status === "fulfilled" && creditsResult.value.ok) {
         const payload = await creditsResult.value.json().catch(() => null) as { credits?: { remaining?: number; total?: number }; plan?: string } | null;
         if (typeof payload?.credits?.remaining === "number") credits = payload.credits.remaining;
       }
       if (historyResult.status === "fulfilled" && historyResult.value.ok) {
-        const payload = await historyResult.value.json().catch(() => null) as { history?: WorkRecord[] } | null;
+        const payload = await historyResult.value.json().catch(() => null) as { history?: WorkRecord[]; total?: number } | null;
         if (Array.isArray(payload?.history)) {
           recentWork = payload.history;
+          recentTotal = payload.total ?? payload.history.length;
           historyUnavailable = false;
         }
       }
@@ -91,7 +94,7 @@ export default function DashboardOverview() {
         csvExports = 0;
       }
       if (!cancelled) {
-        setData({ credits, recentWork, csvExports, historyUnavailable });
+        setData({ credits, recentWork, recentTotal, csvExports, historyUnavailable });
         setLoading(false);
       }
     })();
@@ -101,7 +104,7 @@ export default function DashboardOverview() {
   const recent = useMemo(() => data.recentWork.slice(0, 8), [data.recentWork]);
   const creditText = loading ? "…" : data.credits === null ? "—" : data.credits.toLocaleString();
   const summary = [
-    { label: "Recent metadata", value: loading ? "…" : data.historyUnavailable ? "—" : data.recentWork.length.toLocaleString(), icon: "file-text", palette: "green" },
+    { label: "Recent metadata", value: loading ? "…" : data.historyUnavailable ? "—" : data.recentTotal.toLocaleString(), icon: "file-text", palette: "green" },
     { label: "CSV exports", value: loading ? "…" : data.csvExports.toLocaleString(), icon: "download", palette: "blue" },
     { label: "Available studios", value: studios.length.toString(), icon: "layers3", palette: "purple" },
     { label: "Credit balance", value: creditText, icon: "coins", palette: "yellow", accent: true },
