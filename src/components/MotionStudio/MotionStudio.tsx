@@ -386,11 +386,11 @@ export default function MotionStudio() {
 
   useEffect(() => {
     let cancelled = false;
-    void Promise.all([
-      idbGetCollection<MotionRenderJob>('mcustock-motion-render-queue'),
-      idbGetCollection<MotionSavedProject>('mcustock-motion-projects'),
-      idbGetCollection<MotionTemplate>('mcustock-motion-templates'),
-    ]).then(([storedQueue, storedProjects, storedTemplates]) => {
+    // Wait until the studio has painted, then load the saved library without competing with the first frames.
+    const timer = window.setTimeout(() => void (async () => {
+      const storedTemplates = await idbGetCollection<MotionTemplate>('mcustock-motion-templates');
+      const storedQueue = await idbGetCollection<MotionRenderJob>('mcustock-motion-render-queue');
+      const storedProjects = await idbGetCollection<MotionSavedProject>('mcustock-motion-projects');
       if (cancelled) return;
       const queue = storedQueue.map((job) => job.state === 'rendering'
         ? { ...job, state: 'failed' as const, error: 'Render was interrupted when the workspace closed.' }
@@ -403,8 +403,8 @@ export default function MotionStudio() {
       setTemplates(storedTemplates);
       setQueueReady(true);
       setProjectLibraryReady(true);
-    });
-    return () => { cancelled = true; };
+    })(), 350);
+    return () => { cancelled = true; window.clearTimeout(timer); };
   }, []);
 
   useEffect(() => {
