@@ -345,6 +345,10 @@ export interface DataRow {
   lat?: number;
   value: number;
   label?: string;
+  /** Fixed color for this region (category mode, set by the AI assistant). */
+  color?: string;
+  /** Legend label for category rows. */
+  group?: string;
 }
 
 export interface DataLayerConfig {

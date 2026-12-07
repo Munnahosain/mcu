@@ -442,6 +442,7 @@ China,7
 export interface ResolvedRegion {
   feat: WorldCountryFeature;
   value: number;
+  color?: string;
 }
 
 export interface ResolvedPoint {
@@ -456,6 +457,8 @@ export interface DataStats {
   points: ResolvedPoint[];
   unmatched: string[];
   ignored: number;
+  /** Category legend (label + color) when regions carry their own colors. */
+  categories: { label: string; color: string }[];
   min: number;
   max: number;
   breaks: number[];
@@ -495,6 +498,7 @@ export function computeDataStats(cfg: DataLayerConfig, countries: WorldCountryFe
 
   const needRegions = cfg.mode === 'choropleth';
   const seen = new Map<string, ResolvedRegion>();
+  const categoryMap = new Map<string, string>();
 
   for (const row of cfg.rows) {
     if (row.key != null) {
@@ -505,9 +509,12 @@ export function computeDataStats(cfg: DataLayerConfig, countries: WorldCountryFe
       }
       if (needRegions) {
         const existing = seen.get(feat.a3);
-        if (existing) existing.value = row.value;
-        else {
-          const r = { feat, value: row.value };
+        if (row.color && row.group && !categoryMap.has(row.group)) categoryMap.set(row.group, row.color);
+        if (existing) {
+          existing.value = row.value;
+          if (row.color) existing.color = row.color;
+        } else {
+          const r: ResolvedRegion = { feat, value: row.value, color: row.color };
           seen.set(feat.a3, r);
           regions.push(r);
         }
@@ -531,7 +538,8 @@ export function computeDataStats(cfg: DataLayerConfig, countries: WorldCountryFe
   const ranges: [number, number][] = [];
   for (let i = 0; i < n; i++) ranges.push([edges[i], edges[i + 1]]);
 
-  return { regions, points, unmatched, ignored, min, max, breaks, classColors, ranges };
+  const categories = Array.from(categoryMap, ([label, color]) => ({ label, color }));
+  return { regions, points, unmatched, ignored, categories, min, max, breaks, classColors, ranges };
 }
 
 /* ------------------------------------------------------------------ */
@@ -679,7 +687,7 @@ export function drawDataLayer(
 
   if (cfg.mode === 'choropleth') {
     for (const r of stats.regions) {
-      const color = stats.classColors[classIndex(r.value, stats.breaks)];
+      const color = r.color ?? stats.classColors[classIndex(r.value, stats.breaks)];
       const subs = featureSubpaths(r.feat, project, box);
       if (subs.length === 0) continue;
       ctx.beginPath();
@@ -695,7 +703,7 @@ export function drawDataLayer(
       ctx.lineJoin = 'round';
       ctx.stroke();
     }
-    if (cfg.showValues) {
+    if (cfg.showValues && stats.categories.length === 0) {
       for (const r of stats.regions) {
         const p = project(r.feat.centroid[0], r.feat.centroid[1]);
         if (inView(p, box)) drawValueLabel(ctx, formatValue(r.value), p[0], p[1], sf);
@@ -754,6 +762,9 @@ interface LegendLayout {
 
 function legendRows(cfg: DataLayerConfig, stats: DataStats) {
   const title = legendTitle(cfg);
+  if (cfg.mode === 'choropleth' && stats.categories.length > 0) {
+    return { title, rows: stats.categories.map((c) => ({ color: c.color, text: c.label })) };
+  }
   if (cfg.mode === 'choropleth') {
     const rows = stats.ranges.map((r, i) => ({
       color: stats.classColors[i],
@@ -883,7 +894,7 @@ export function buildDataLayerSvg(
 
   if (cfg.mode === 'choropleth') {
     for (const r of stats.regions) {
-      const color = stats.classColors[classIndex(r.value, stats.breaks)];
+      const color = r.color ?? stats.classColors[classIndex(r.value, stats.breaks)];
       const subs = featureSubpaths(r.feat, project, box);
       if (subs.length === 0) continue;
       const d = subs
@@ -893,7 +904,7 @@ export function buildDataLayerSvg(
         `<path id="data-${esc(r.feat.a3)}" data-value="${r.value}" d="${d}" fill="${color}" fill-opacity="${cfg.opacity}" fill-rule="evenodd" stroke="${cfg.borderColor}" stroke-opacity="0.85" stroke-width="${(Math.max(0.6, 1.1 * sf)).toFixed(2)}" stroke-linejoin="round"/>`
       );
     }
-    if (cfg.showValues) {
+    if (cfg.showValues && stats.categories.length === 0) {
       for (const r of stats.regions) {
         const p = project(r.feat.centroid[0], r.feat.centroid[1]);
         if (inView(p, box)) parts.push(svgValueLabel(formatValue(r.value), p[0], p[1], sf));

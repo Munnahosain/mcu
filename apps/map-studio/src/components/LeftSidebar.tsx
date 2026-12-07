@@ -115,6 +115,7 @@ interface LeftSidebarProps {
   onChangeDataLayer: (patch: Partial<DataLayerConfig>) => void;
   onReplaceDataLayer: (next: DataLayerConfig) => void;
   onClearDataLayer: () => void;
+  onAiGenerate: (prompt: string) => Promise<{ message: string; warning?: string }>;
   geoGroups: Record<string, GeoGroupEntry>;
   surfaceTextures: SurfaceTextureMeta[];
   onLoadAnimationDemo: (demoId: 'dhaka-flyover' | 'world-flight' | 'eu-spotlight' | 'clear') => void;
@@ -228,6 +229,7 @@ export function LeftSidebar({
   onChangeDataLayer,
   onReplaceDataLayer,
   onClearDataLayer,
+  onAiGenerate,
   geoGroups,
   surfaceTextures,
   onLoadAnimationDemo,
@@ -1527,6 +1529,7 @@ export function LeftSidebar({
               onChange={onChangeDataLayer}
               onReplace={onReplaceDataLayer}
               onClear={onClearDataLayer}
+              onAiGenerate={onAiGenerate}
             />
           )}
 

@@ -15,6 +15,7 @@ interface DataPanelProps {
   onChange: (patch: Partial<DataLayerConfig>) => void;
   onReplace: (next: DataLayerConfig) => void;
   onClear: () => void;
+  onAiGenerate: (prompt: string) => Promise<{ message: string; warning?: string }>;
 }
 
 const inputCls =
@@ -78,7 +79,10 @@ function Toggle({
   );
 }
 
-export function DataPanel({ dataLayer, worldCountries, onChange, onReplace, onClear }: DataPanelProps) {
+export function DataPanel({ dataLayer, worldCountries, onChange, onReplace, onClear, onAiGenerate }: DataPanelProps) {
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiNote, setAiNote] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const hasData = dataLayer.rows.length > 0;
@@ -134,9 +138,60 @@ export function DataPanel({ dataLayer, worldCountries, onChange, onReplace, onCl
     { id: 'heat', label: 'Heat' },
   ];
 
+  const runAi = async () => {
+    const text = aiPrompt.trim();
+    if (!text || aiBusy) return;
+    setAiBusy(true);
+    setAiNote(null);
+    try {
+      const res = await onAiGenerate(text);
+      setAiNote({ kind: 'ok', text: [res.message, res.warning].filter(Boolean).join(' ') });
+    } catch (err) {
+      setAiNote({ kind: 'error', text: err instanceof Error ? err.message : 'The AI request failed.' });
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
-      <div className="space-y-2.5">
+      <div className="space-y-2">
+        <div className="font-display text-[13px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
+          Describe your map
+        </div>
+        <textarea
+          value={aiPrompt}
+          onChange={(e) => setAiPrompt(e.target.value)}
+          rows={3}
+          maxLength={600}
+          placeholder="e.g. SAARC countries in green, Bangladesh in orange, title SAARC Region"
+          className={`${inputCls} resize-none leading-snug`}
+        />
+        <button
+          type="button"
+          onClick={() => void runAi()}
+          disabled={aiBusy || aiPrompt.trim().length === 0}
+          className="w-full rounded-[8px] bg-[#16C784] px-2.5 py-1.5 text-xs font-semibold text-[#003822] hover:bg-[#27E39A] disabled:opacity-50 transition-colors cursor-pointer"
+        >
+          {aiBusy ? 'Working…' : 'Generate map (1 credit)'}
+        </button>
+        {aiNote && (
+          <div
+            className={`rounded-[8px] border px-2.5 py-1.5 text-[11px] leading-snug ${
+              aiNote.kind === 'ok'
+                ? 'border-[#1E5239] bg-[#16C784]/10 text-[#8EC4A4]'
+                : 'border-[#7F1A10] bg-[#D13B2B]/10 text-[#F0786B]'
+            }`}
+          >
+            {aiNote.text}
+          </div>
+        )}
+        <p className="text-[11px] leading-snug text-[#859489]">
+          The AI picks countries, colors and a title. It does not create numbers, so use Import for real data.
+        </p>
+      </div>
+
+      <div className="space-y-2.5 border-t border-[#3C4A41] pt-3">
         <div className="font-display text-[13px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
           Data Layer
         </div>
@@ -309,7 +364,7 @@ export function DataPanel({ dataLayer, worldCountries, onChange, onReplace, onCl
             </div>
             <Toggle label="Reverse colors" checked={dataLayer.reverse} onChange={(v) => onChange({ reverse: v })} />
 
-            {dataLayer.mode === 'choropleth' && (
+            {dataLayer.mode === 'choropleth' && !dataLayer.rows.some((r) => r.color) && (
               <>
                 <Slider
                   label="Classes"

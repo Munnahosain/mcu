@@ -37,6 +37,7 @@ import {
 import { exportRasterFile, exportSvgFile, exportVisibleCsv } from './utils/exportMap';
 import { DEFAULT_ADVANCED_OPTIONS, runAdvancedExport, type AdvancedExportOptions } from './utils/exportAdvanced';
 import { ExportDialog } from './components/ExportDialog';
+import { boundsOfCountries, groupsToDataLayer, requestMapConfig, requestMetadata } from './utils/aiAssist';
 import { loadLocalSearchIndex } from './utils/searchService';
 import {
   clearStudioSettings,
@@ -732,6 +733,50 @@ export default function App() {
     exportCtxRef.current = getExportCtx;
   });
 
+  const handleAiGenerate = async (prompt: string) => {
+    const cfg = await requestMapConfig(prompt);
+    if (cfg.groups.length === 0) {
+      throw new Error('The AI could not find countries in that request. Try naming countries or a region.');
+    }
+    const { config, matched, unmatched } = groupsToDataLayer(cfg.groups, dataLayer, worldCountries);
+    if (matched.length === 0) throw new Error('None of the countries could be matched on the map.');
+    setDataLayer(config);
+    if (cfg.title || cfg.subtitle) {
+      setDetails((prev) => ({
+        ...prev,
+        title: cfg.title || prev.title,
+        subtitle: cfg.subtitle || prev.subtitle,
+        showTitleCard: true,
+      }));
+    }
+    const map = mapInstanceRef.current;
+    if (map) {
+      const box = cfg.view === 'world' ? null : boundsOfCountries(matched);
+      if (box) map.fitBounds([[box[0], box[1]], [box[2], box[3]]], { padding: 70, maxZoom: 6, duration: 1200 });
+      else map.flyTo({ center: [20, 20], zoom: 1.5, duration: 1200 });
+    }
+    return {
+      message: `${matched.length} countries in ${cfg.groups.length} group${cfg.groups.length === 1 ? '' : 's'}.`,
+      warning: unmatched.length ? `Not found: ${unmatched.slice(0, 5).join(', ')}${unmatched.length > 5 ? '…' : ''}.` : undefined,
+    };
+  };
+
+  const handleGenerateMetadata = () => {
+    const tpl = MAP_TEMPLATES.find((t) => t.id === activeTemplateId);
+    const groupLabels = Array.from(new Set(dataLayer.rows.map((r) => r.group).filter(Boolean)));
+    return requestMetadata({
+      place: locationSlug,
+      posterTitle: details.title,
+      posterSubtitle: details.subtitle,
+      style: tpl?.name ?? 'custom',
+      mode: mode === '3d' ? '3D' : '2D',
+      aspectRatio: ratio,
+      dataLayer: dataLayer.rows.length
+        ? { type: dataLayer.mode, title: dataLayer.title, groups: groupLabels, regionCount: dataLayer.rows.length }
+        : null,
+    });
+  };
+
   const handleAdvancedExport = async () => {
     setExportError(null);
     setExportBusy('Starting…');
@@ -969,6 +1014,7 @@ export default function App() {
           dataLayer={dataLayer}
           onChangeDataLayer={(patch) => setDataLayer((prev) => ({ ...prev, ...patch }))}
           onReplaceDataLayer={setDataLayer}
+          onAiGenerate={handleAiGenerate}
           onClearDataLayer={() => setDataLayer((prev) => ({ ...DEFAULT_DATA_LAYER, paletteId: prev.paletteId, reverse: prev.reverse }))}
           geoGroups={geoGroups}
           surfaceTextures={surfaceTextures}
@@ -985,6 +1031,7 @@ export default function App() {
         onChange={setExportOptions}
         onClose={() => setExportDialogOpen(false)}
         onExport={() => void handleAdvancedExport()}
+        onGenerateMetadata={handleGenerateMetadata}
       />
     </div>
   );

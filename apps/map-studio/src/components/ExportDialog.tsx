@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import type { ArtboardRatio } from '../types/map';
+import type { AiMetadata } from '../utils/aiAssist';
 import {
   DPI_OPTIONS,
   PAPER_SIZES,
@@ -19,6 +20,7 @@ interface ExportDialogProps {
   onChange: (next: AdvancedExportOptions) => void;
   onClose: () => void;
   onExport: () => void;
+  onGenerateMetadata: () => Promise<AiMetadata>;
 }
 
 function Segmented<T extends string | number>({
@@ -51,7 +53,28 @@ function Segmented<T extends string | number>({
   );
 }
 
-export function ExportDialog({ open, busyLabel, error, options, onChange, onClose, onExport }: ExportDialogProps) {
+export function ExportDialog({ open, busyLabel, error, options, onChange, onClose, onExport, onGenerateMetadata }: ExportDialogProps) {
+  const [meta, setMeta] = useState<AiMetadata | null>(null);
+  const [metaBusy, setMetaBusy] = useState(false);
+  const [metaError, setMetaError] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const generateMeta = async () => {
+    setMetaBusy(true);
+    setMetaError(null);
+    try {
+      setMeta(await onGenerateMetadata());
+    } catch (err) {
+      setMetaError(err instanceof Error ? err.message : 'The AI request failed.');
+    } finally {
+      setMetaBusy(false);
+    }
+  };
+  const copy = (key: string, text: string) => {
+    void navigator.clipboard?.writeText(text).then(() => {
+      setCopied(key);
+      window.setTimeout(() => setCopied((c) => (c === key ? null : c)), 1200);
+    }).catch(() => undefined);
+  };
   const [touched, setTouched] = useState(false);
   const set = (patch: Partial<AdvancedExportOptions>) => {
     setTouched(true);
@@ -235,6 +258,45 @@ export function ExportDialog({ open, busyLabel, error, options, onChange, onClos
             <p className="text-[11px] leading-snug text-[#859489]">
               PDF contains the map as a high-resolution image at the print size. Use SVG for editable vectors.
             </p>
+          )}
+        </div>
+
+        <div className="px-4 pb-3 space-y-2">
+          <div className="flex items-center justify-between border-t border-[#3C4A41] pt-3">
+            <span className="font-display text-[13px] font-semibold text-[#DCE5DC]">Stock metadata</span>
+            <button
+              type="button"
+              onClick={() => void generateMeta()}
+              disabled={metaBusy}
+              className="px-2.5 py-1 rounded-[8px] text-[11px] font-medium bg-[#1A211C] hover:bg-[#242C27] text-[#DCE5DC] border border-[#3C4A41] disabled:opacity-50 cursor-pointer"
+            >
+              {metaBusy ? 'Working…' : meta ? 'Regenerate (1 credit)' : 'Generate (1 credit)'}
+            </button>
+          </div>
+          {metaError && <div className="text-[11px] text-[#F0786B]">{metaError}</div>}
+          {meta && (
+            <div className="space-y-1.5">
+              {([
+                ['title', 'Title', meta.title],
+                ['description', 'Description', meta.description],
+                ['keywords', 'Keywords', meta.keywords.join(', ')],
+                ['category', 'Category', meta.category],
+              ] as const).map(([key, label, text]) => (
+                <div key={key} className="flex items-start gap-2 rounded-[8px] border border-[#3C4A41] bg-[#0E1510] px-2.5 py-1.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[10px] uppercase tracking-wide text-[#859489]">{label}</div>
+                    <div className="text-[11px] leading-snug text-[#DCE5DC] break-words">{text}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => copy(key, text)}
+                    className="shrink-0 text-[11px] text-[#47E49E] hover:underline cursor-pointer"
+                  >
+                    {copied === key ? 'Copied' : 'Copy'}
+                  </button>
+                </div>
+              ))}
+            </div>
           )}
         </div>
 
