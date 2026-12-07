@@ -4,7 +4,7 @@ import type {
   ProceduralParams,
   VectorShape,
   VideoResolution,
-} from './types';
+} from '../types/studio';
 
 // Deterministic Mulberry32 PRNG keyed by variationSeed
 function mulberry32(seed: number): () => number {
