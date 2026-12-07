@@ -36,6 +36,7 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "public/**",
+    "apps/**",
     "scratch/photocraft-source/dist/**",
     "scratch/photocraft-source/target/**",
   ]),

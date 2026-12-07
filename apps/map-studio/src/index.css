@@ -1,0 +1,83 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Space Grotesk', system-ui, sans-serif;
+    --font-sans: 'Geist', system-ui, sans-serif;
+    --font-mono: 'Space Mono', monospace;
+
+    /* MCU Studio Dark-Neutral Emerald Surface Tokens */
+    --mcu-primary: #47E49E;
+    --mcu-primary-container: #16C784;
+    --mcu-primary-bright: #27E39A;
+    --mcu-on-primary: #003822;
+    --mcu-secondary-container: #1E5239;
+    --mcu-on-secondary-container: #8EC4A4;
+
+    --mcu-bg: #0E1510;
+    --mcu-surface-lowest: #09100B;
+    --mcu-surface-low: #161D18;
+    --mcu-surface: #1A211C;
+    --mcu-surface-high: #242C27;
+    --mcu-surface-highest: #2F3731;
+    --mcu-on-surface: #DCE5DC;
+    --mcu-on-surface-variant: #BBCABE;
+    --mcu-outline: #859489;
+    --mcu-outline-variant: #3C4A41;
+
+    /* Locked Two-Tone Icon Palette */
+    --icon-orange: #FF7A1A;
+    --icon-orange-2: #FFC24D;
+    --icon-blue: #2F80FF;
+    --icon-blue-2: #8CC4FF;
+    --icon-pink: #FF4F8B;
+    --icon-pink-2: #FFA3C4;
+    --icon-purple: #9D7BFF;
+    --icon-purple-2: #C9B6FF;
+    --icon-teal: #14B8A6;
+    --icon-teal-2: #7FE3D6;
+    --icon-yellow: #FFB800;
+    --icon-yellow-2: #FFE066;
+    --icon-green: #22B34C;
+    --icon-green-2: #8BE3A0;
+    --icon-red: #F0483E;
+    --icon-red-2: #FF9A92;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--mcu-bg);
+    color: var(--mcu-on-surface);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.studio-dot-grid {
+  background-color: var(--mcu-surface-lowest);
+  background-image: radial-gradient(rgba(187, 202, 190, 0.1) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Precision dark scrollbar for MCU inspector */
+.studio-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.studio-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.studio-scroll::-webkit-scrollbar-thumb {
+  background: #3C4A41;
+  border-radius: 4px;
+}
+.studio-scroll::-webkit-scrollbar-thumb:hover {
+  background: #859489;
+}

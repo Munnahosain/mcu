@@ -387,7 +387,7 @@ async function callGemini(options: Required<Pick<CallVisionOptions, 'apiKey' | '
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({
-          contents: [{ parts: [{ inline_data: { mime_type: 'image/jpeg', data: base64 } }, { text: prompt }] }],
+          contents: [{ parts: base64 ? [{ inline_data: { mime_type: 'image/jpeg', data: base64 } }, { text: prompt }] : [{ text: prompt }] }],
           generationConfig,
         }),
       },
@@ -447,7 +447,7 @@ export async function callVisionProvider(options: CallVisionOptions): Promise<st
     retries = AI_MAX_RETRIES,
   } = options;
 
-  const imageMessage = (detail?: 'low') => ([
+  const imageMessage = (detail?: 'low') => (!dataUrl ? [{ role: 'user', content: prompt }] : [
     {
       role: 'user',
       content: [
