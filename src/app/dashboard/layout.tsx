@@ -58,7 +58,7 @@ function getDashboardFeatureGate(pathname: string | null) {
 function isDashboardNavActive(pathname: string | null, href: string) {
   if (!pathname) return false;
   if (href === "/dashboard") return pathname === "/dashboard";
-  if (href === "/dashboard/trading" && pathname === "/dashboard/map-studio") return true; // Data Studio covers both views
+  if (href === "/dashboard/map-studio" && pathname === "/dashboard/trading") return true; // Data Studio covers both views
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
@@ -66,13 +66,13 @@ const navLinks = [
   { name: "Overview", href: "/dashboard", icon: "layout-dashboard", color: "teal" },
   { name: "Metadata", href: "/dashboard/generator", icon: "sparkles", color: "purple" },
   { name: "3D Icon Studio", href: "/dashboard/3d-icon-studio", icon: "box", color: "orange" },
+  { name: DATA_STUDIO_NAME, href: "/dashboard/map-studio", icon: "map-pin", color: "green" },
   { name: "Motion Studio", href: "/dashboard/svg-motion", icon: "film", color: "pink" },
   { name: "Mata Pattern Studio", href: "/dashboard/vector-editor", icon: "pen-tool", color: "yellow" },
   { name: "Photo Studio", href: "/dashboard/photo-studio", icon: "image", color: "blue" },
   { name: "BG Remover", href: "/dashboard/bg-remover", icon: "eraser", color: "red" },
   { name: "Bento", href: "/dashboard/bento", icon: "layout-dashboard", color: "purple" },
   { name: "Grid", href: "/dashboard/grid-generator", icon: "grid3-x3", color: "pink" },
-  { name: DATA_STUDIO_NAME, href: "/dashboard/trading", icon: "bar-chart3", color: "green" },
   { name: "Palette", href: "/dashboard/palette", icon: "pipette", color: "purple" },
   { name: "Typebox", href: "/dashboard/typebox", icon: "type", color: "pink" },
   { name: "Raster Lab", href: "/dashboard/ascii", icon: "binary", color: "yellow" },
@@ -109,7 +109,7 @@ function getRouteTitle(pathname: string | null): string {
   if (!pathname) return "Workspace";
   if (pathname === "/dashboard") return "Overview";
   if (pathname === "/dashboard/splitter") return "Icon Splitter";
-  if (pathname === "/dashboard/map-studio") return DATA_STUDIO_NAME;
+  if (pathname === "/dashboard/map-studio" || pathname === "/dashboard/trading") return DATA_STUDIO_NAME;
   const match = [...commandLinks]
     .filter((link) => link.href !== "/dashboard")
     .sort((a, b) => b.href.length - a.href.length)

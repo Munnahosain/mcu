@@ -34,7 +34,7 @@ const studios = [
   { label: "SVG Motion", detail: "Animate vectors", href: "/dashboard/svg-motion", icon: "film", palette: "pink" },
   { label: "Bento & Grid", detail: "Compose layouts", href: "/dashboard/bento", icon: "layers3", palette: "blue" },
   { label: "Grid Generator", detail: "Build visual grids", href: "/dashboard/grid-generator", icon: "grid3-x3", palette: "teal" },
-  { label: "Data Studio", detail: "Trading charts & maps", href: "/dashboard/trading", icon: "bar-chart", palette: "green" },
+  { label: "Data Studio", detail: "Trading charts & maps", href: "/dashboard/map-studio", icon: "map-pin", palette: "green" },
   { label: "Color Palette", detail: "Extract color sets", href: "/dashboard/palette", icon: "palette", palette: "purple" },
   { label: "Typebox", detail: "Kinetic typography", href: "/dashboard/typebox", icon: "type", palette: "pink" },
   { label: "Raster Lab", detail: "ASCII image art", href: "/dashboard/ascii", icon: "binary", palette: "yellow" },

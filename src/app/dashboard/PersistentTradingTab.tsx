@@ -2,11 +2,11 @@
 
 import dynamic from "next/dynamic";
 import FeaturePageGate from "@/components/dashboard/FeaturePageGate";
-import { StudioActiveContext } from "@/components/studio/StudioWorkspace";
+import { StudioActiveContext, StudioLoadingState } from "@/components/studio/StudioWorkspace";
 
 const TradingStudio = dynamic(
   () => import("@/components/dashboard/TradingStudio"),
-  { ssr: false }
+  { ssr: false, loading: () => <StudioLoadingState title="Trading Studio" /> }
 );
 
 export default function PersistentTradingTab({ active }: { active: boolean }) {

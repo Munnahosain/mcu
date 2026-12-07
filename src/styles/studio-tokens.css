@@ -734,6 +734,32 @@ html.light .studio-popover { box-shadow: 0 12px 32px rgba(22, 29, 25, 0.12); }
   background-image: radial-gradient(circle, color-mix(in srgb, var(--primary) 12%, transparent) 1px, transparent 1px);
   background-size: 24px 24px;
 }
+.studio-preview-viewport {
+  container-type: size;
+  display: grid;
+  flex: 1 1 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 320px;
+  place-items: center;
+  overflow: hidden;
+  padding: 24px;
+}
+.studio-preview-frame {
+  display: flex;
+  width: min(100%, calc(100cqh * 16 / 9));
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 16 / 9;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid var(--s-outline-variant);
+  border-radius: 12px;
+  background-color: var(--s-surface-lowest);
+}
 .studio-canvas.studio-advanced-prompt-canvas {
   background-image: radial-gradient(circle, color-mix(in srgb, var(--primary) 12%, transparent) 1px, transparent 1px);
   background-size: 24px 24px;
