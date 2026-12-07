@@ -26,7 +26,7 @@ const STUDIOS: StudioInfo[] = [
   { name: "Background Remover", category: "Image", badge: "PNG · WebP · JPG · Offline" },
   { name: "Bento Grid", category: "Layout", badge: "PNG · JPG · SVG" },
   { name: "AI Smart Grid", category: "Layout", badge: "CSS · SVG" },
-  { name: "Trading Studio", category: "Data" },
+  { name: "Data Studio", category: "Data" },
   { name: "Palette", category: "Image" },
   { name: "Typebox", category: "Layout", badge: "SVG" },
   { name: "Raster Lab", category: "Image", badge: "PNG · SVG" },

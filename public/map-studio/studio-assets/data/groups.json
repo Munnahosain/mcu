@@ -1,0 +1,21 @@
+{
+  "_note": "Membership as of October 2026, hand-maintained (checked 2026-10-14: Timor-Leste joined ASEAN on 26 October 2025; the UAE left OPEC on 1 May 2026; BRICS left without Saudi Arabia, whose acceptance is unconfirmed). Codes are Natural Earth ADM0_A3 (ISO alpha-3 except where NE differs, e.g. SDS = South Sudan, KOS = Kosovo). Verify against official lists before each release.",
+  "groups": {
+    "EU": { "label": "European Union", "members": ["AUT","BEL","BGR","HRV","CYP","CZE","DNK","EST","FIN","FRA","DEU","GRC","HUN","IRL","ITA","LVA","LTU","LUX","MLT","NLD","POL","PRT","ROU","SVK","SVN","ESP","SWE"] },
+    "EUROZONE": { "label": "Eurozone", "members": ["AUT","BEL","BGR","HRV","CYP","EST","FIN","FRA","DEU","GRC","IRL","ITA","LVA","LTU","LUX","MLT","NLD","PRT","SVK","SVN","ESP"] },
+    "SCHENGEN": { "label": "Schengen Area", "members": ["AUT","BEL","BGR","HRV","CZE","DNK","EST","FIN","FRA","DEU","GRC","HUN","ISL","ITA","LVA","LIE","LTU","LUX","MLT","NLD","NOR","POL","PRT","ROU","SVK","SVN","ESP","SWE","CHE"] },
+    "NATO": { "label": "NATO", "members": ["ALB","BEL","BGR","CAN","HRV","CZE","DNK","EST","FIN","FRA","DEU","GRC","HUN","ISL","ITA","LVA","LTU","LUX","MNE","NLD","MKD","NOR","POL","PRT","ROU","SVK","SVN","ESP","SWE","TUR","GBR","USA"] },
+    "G7": { "label": "G7", "members": ["CAN","FRA","DEU","ITA","JPN","GBR","USA"] },
+    "G20": { "label": "G20", "members": ["ARG","AUS","BRA","CAN","CHN","FRA","DEU","IND","IDN","ITA","JPN","KOR","MEX","RUS","SAU","ZAF","TUR","GBR","USA"] },
+    "BRICS": { "label": "BRICS", "members": ["BRA","RUS","IND","CHN","ZAF","EGY","ETH","IRN","ARE","IDN"] },
+    "ASEAN": { "label": "ASEAN", "members": ["BRN","KHM","IDN","LAO","MYS","MMR","PHL","SGP","THA","TLS","VNM"] },
+    "GCC": { "label": "Gulf Cooperation Council", "members": ["BHR","KWT","OMN","QAT","SAU","ARE"] },
+    "OPEC": { "label": "OPEC", "members": ["DZA","COG","GNQ","GAB","IRN","IRQ","KWT","LBY","NGA","SAU","VEN"] },
+    "MERCOSUR": { "label": "Mercosur", "members": ["ARG","BOL","BRA","PRY","URY"] },
+    "AU": { "label": "African Union", "members": ["DZA","AGO","BEN","BWA","BFA","BDI","CMR","CPV","CAF","TCD","COM","COD","COG","CIV","DJI","EGY","GNQ","ERI","SWZ","ETH","GAB","GMB","GHA","GIN","GNB","KEN","LSO","LBR","LBY","MDG","MWI","MLI","MRT","MUS","MAR","MOZ","NAM","NER","NGA","RWA","SAH","STP","SEN","SYC","SLE","SOM","ZAF","SDS","SDN","TZA","TGO","TUN","UGA","ZMB","ZWE"] },
+    "COMMONWEALTH": { "label": "Commonwealth of Nations", "members": ["ATG","AUS","BHS","BGD","BRB","BLZ","BWA","BRN","CMR","CAN","CYP","DMA","SWZ","FJI","GAB","GMB","GHA","GRD","GUY","IND","JAM","KEN","KIR","LSO","MWI","MYS","MDV","MLT","MUS","MOZ","NAM","NRU","NZL","NGA","PAK","PNG","RWA","KNA","LCA","VCT","WSM","SYC","SLE","SGP","SLB","ZAF","LKA","TZA","TGO","TON","TTO","TUV","UGA","GBR","VUT","ZMB"] },
+    "FIVE_EYES": { "label": "Five Eyes", "members": ["AUS","CAN","NZL","GBR","USA"] },
+    "NORDIC": { "label": "Nordic countries", "members": ["DNK","FIN","ISL","NOR","SWE"] },
+    "UK_IRELAND": { "label": "British Isles", "members": ["GBR","IRL"] }
+  }
+}

@@ -27,6 +27,7 @@ import StudioWorkspace from "@/components/studio/StudioWorkspace";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
 import Icon, { type IconName } from "@/components/ui/Icon";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import DataStudioSwitch from "@/components/dashboard/DataStudioSwitch";
 import { consumeFeatureCredit } from "@/lib/feature-credits";
 import type { Candle, CandleInterval, ChartTemplate, ChartType, IndicatorKey, MarketSymbol, TickInterval } from "@/lib/trading/types";
 
@@ -238,7 +239,7 @@ export default function TradingStudio({ active = true }: { active?: boolean }) {
   return (
     <>
       <StudioWorkspace
-        badge={<span className="studio-chip">{symbol} · {interval}</span>}
+        badge={<><DataStudioSwitch current="trading" /><span className="studio-chip">{symbol} · {interval}</span></>}
         centerActions={
           <>
             <button type="button" className="studio-hbtn" data-active={!isPaused} onClick={() => setIsPaused((value) => !value)}>
