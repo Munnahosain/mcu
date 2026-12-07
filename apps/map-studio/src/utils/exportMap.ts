@@ -744,7 +744,7 @@ export function buildLayeredSvgString(ctx: ExportContext): string {
 </svg>`;
 }
 
-function triggerDownload(blob: Blob, filename: string): void {
+export function triggerDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -762,31 +762,43 @@ export function exportSvgFile(ctx: ExportContext, fileSlug: string): number {
   return blob.size;
 }
 
-export function exportRasterFile(
-  ctx: ExportContext,
-  format: 'png' | 'jpg',
-  fileSlug: string
-): void {
-  const dims = ARTBOARD_DIMENSIONS[ctx.ratio];
-  const offscreen = document.createElement('canvas');
-  offscreen.width = dims.exportW;
-  offscreen.height = dims.exportH;
-  const c2d = offscreen.getContext('2d');
-  if (!c2d) return;
+export interface RasterRenderOptions {
+  /** Output size in pixels. Defaults to the artboard's standard export size. */
+  exportW?: number;
+  exportH?: number;
+  /** Leave the frame margin (and rounded corners) transparent instead of filling it. */
+  transparentFrame?: boolean;
+}
 
-  const scaleFactor = dims.exportW / dims.width;
+/** Composes the current map, data layer and annotations into an offscreen canvas. */
+export function renderRasterCanvas(
+  ctx: ExportContext,
+  opts: RasterRenderOptions = {}
+): HTMLCanvasElement | null {
+  const dims = ARTBOARD_DIMENSIONS[ctx.ratio];
+  const outW = opts.exportW ?? dims.exportW;
+  const outH = opts.exportH ?? dims.exportH;
+  const offscreen = document.createElement('canvas');
+  offscreen.width = outW;
+  offscreen.height = outH;
+  const c2d = offscreen.getContext('2d');
+  if (!c2d) return null;
+
+  const scaleFactor = outW / dims.width;
   const isPosterFooter = ctx.details.frameStyle === 'poster-footer';
   const isFullBleed = ctx.details.frameStyle === 'full-bleed';
-  const framePad = isFullBleed ? 0 : Math.round(Math.min(dims.exportW, dims.exportH) * 0.032);
-  const footerH = isPosterFooter ? Math.round(dims.exportH * 0.13) : 0;
+  const framePad = isFullBleed ? 0 : Math.round(Math.min(outW, outH) * 0.032);
+  const footerH = isPosterFooter ? Math.round(outH * 0.13) : 0;
 
   const mapX = framePad;
   const mapY = framePad;
-  const mapW = dims.exportW - framePad * 2;
-  const mapH = dims.exportH - framePad * 2 - footerH;
+  const mapW = outW - framePad * 2;
+  const mapH = outH - framePad * 2 - footerH;
 
-  c2d.fillStyle = ctx.colors.frameBg;
-  c2d.fillRect(0, 0, dims.exportW, dims.exportH);
+  if (!opts.transparentFrame) {
+    c2d.fillStyle = ctx.colors.frameBg;
+    c2d.fillRect(0, 0, outW, outH);
+  }
 
   c2d.save();
   c2d.beginPath();
@@ -959,7 +971,7 @@ export function exportRasterFile(
     c2d.font = `700 ${Math.round(22 * scaleFactor)}px "Plus Jakarta Sans", sans-serif`;
     c2d.fillText(
       (ctx.details.title || 'CITY MAP').toUpperCase(),
-      dims.exportW / 2,
+      outW / 2,
       mapY + mapH + footerH * 0.48
     );
     c2d.globalAlpha = 0.7;
@@ -967,12 +979,23 @@ export function exportRasterFile(
     c2d.fillText(
       ctx.details.subtitle ||
         `${ctx.viewport.centerLat.toFixed(2)}° N · ${ctx.viewport.centerLon.toFixed(2)}° E`,
-      dims.exportW / 2,
+      outW / 2,
       mapY + mapH + footerH * 0.78
     );
     c2d.restore();
   }
 
+  return offscreen;
+}
+
+export function exportRasterFile(
+  ctx: ExportContext,
+  format: 'png' | 'jpg',
+  fileSlug: string
+): void {
+  const dims = ARTBOARD_DIMENSIONS[ctx.ratio];
+  const offscreen = renderRasterCanvas(ctx);
+  if (!offscreen) return;
   const mime = format === 'png' ? 'image/png' : 'image/jpeg';
   offscreen.toBlob(
     (blob) => {

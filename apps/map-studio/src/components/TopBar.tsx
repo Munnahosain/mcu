@@ -20,6 +20,7 @@ interface TopBarProps {
   videoProgressLabel?: string | null;
   onToggleInspector: () => void;
   onToggleTimeline: () => void;
+  onOpenExport: () => void;
   onExportPng: () => void;
   onExportJpg: () => void;
   onExportSvg: () => void;
@@ -38,6 +39,7 @@ export function TopBar({
   videoProgressLabel,
   onToggleInspector,
   onToggleTimeline,
+  onOpenExport,
   onExportPng,
   onExportJpg,
   onExportSvg,
@@ -80,6 +82,15 @@ export function TopBar({
             {videoProgressLabel || exportNotice}
           </span>
         )}
+
+        <button
+          type="button"
+          onClick={onOpenExport}
+          disabled={disabled}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-xs font-medium bg-[#1A211C] hover:bg-[#242C27] text-[#DCE5DC] border border-[#3C4A41] transition-colors duration-[120ms] ease-out cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0"
+        >
+          <span>Print / PDF…</span>
+        </button>
 
         <button
           type="button"

@@ -35,6 +35,8 @@ import {
   loadWorldCountries,
 } from './utils/studioAssets';
 import { exportRasterFile, exportSvgFile, exportVisibleCsv } from './utils/exportMap';
+import { DEFAULT_ADVANCED_OPTIONS, runAdvancedExport, type AdvancedExportOptions } from './utils/exportAdvanced';
+import { ExportDialog } from './components/ExportDialog';
 import { loadLocalSearchIndex } from './utils/searchService';
 import {
   clearStudioSettings,
@@ -102,6 +104,13 @@ export default function App() {
   // Motion & Surface Texture State
   const [animation, setAnimation] = useState<AnimationProjectState>(savedInit.animation);
   const [dataLayer, setDataLayer] = useState<DataLayerConfig>(savedInit.dataLayer);
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const [exportOptions, setExportOptions] = useState<AdvancedExportOptions>({
+    ...DEFAULT_ADVANCED_OPTIONS,
+    ratios: [savedInit.ratio],
+  });
+  const [exportBusy, setExportBusy] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [loop, setLoop] = useState(true);
@@ -718,6 +727,31 @@ export default function App() {
     };
   };
 
+  const exportCtxRef = useRef<() => ReturnType<typeof getExportCtx>>(() => null);
+  useEffect(() => {
+    exportCtxRef.current = getExportCtx;
+  });
+
+  const handleAdvancedExport = async () => {
+    setExportError(null);
+    setExportBusy('Starting…');
+    try {
+      const name = await runAdvancedExport(exportOptions, {
+        getCtx: () => exportCtxRef.current(),
+        setRatio,
+        currentRatio: ratio,
+        slug: locationSlug,
+        onProgress: setExportBusy,
+      });
+      setExportDialogOpen(false);
+      showNotice(`Saved ${name}`);
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : 'Export failed.');
+    } finally {
+      setExportBusy(null);
+    }
+  };
+
   const handleExportVideo = async () => {
     const map = mapInstanceRef.current;
     if (!map || isExportingVideo) return;
@@ -780,6 +814,11 @@ export default function App() {
         onToggleInspector={() => setInspectorOpen((o) => !o)}
         onToggleTimeline={() => setTimelineOpen((o) => !o)}
         disabled={false}
+        onOpenExport={() => {
+          setExportOptions((o) => ({ ...o, ratios: o.ratios.includes(ratio) ? o.ratios : [ratio] }));
+          setExportError(null);
+          setExportDialogOpen(true);
+        }}
         onExportPng={() => {
           const ctx = getExportCtx();
           if (ctx) {
@@ -938,6 +977,15 @@ export default function App() {
           onImportProjectJson={handleImportProjectJson}
         />
       </div>
+      <ExportDialog
+        open={exportDialogOpen}
+        busyLabel={exportBusy}
+        error={exportError}
+        options={exportOptions}
+        onChange={setExportOptions}
+        onClose={() => setExportDialogOpen(false)}
+        onExport={() => void handleAdvancedExport()}
+      />
     </div>
   );
 }
