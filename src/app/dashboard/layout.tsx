@@ -42,6 +42,7 @@ const dashboardFeatureGates = [
   { path: "/dashboard/generator", keys: ["ai_tools", "metadata_generation", "prompt_generation"], feature: "AI Generator" },
   { path: "/dashboard/prompts", keys: ["ai_tools", "prompt_generation"], feature: "Prompt Generator" },
   { path: "/dashboard/svg-motion", keys: ["ai_tools", "svg_motion"], feature: "Motion Studio AI" },
+  { path: "/dashboard/video-studio", keys: ["ai_tools"], feature: "AI Video Studio" },
   { path: "/dashboard/bg-remover", keys: ["ai_tools", "background_removal"], feature: "Background remover" },
   { path: "/dashboard/3d-icon-studio", keys: ["three_d_generation"], feature: "3D Studio" },
   { path: "/dashboard/grid-generator", keys: ["grid_generation"], feature: "Grid Generator" },
@@ -68,6 +69,7 @@ const navLinks = [
   { name: "3D Icon Studio", href: "/dashboard/3d-icon-studio", icon: "box", color: "orange" },
   { name: DATA_STUDIO_NAME, href: "/dashboard/map-studio", icon: "map-pin", color: "green" },
   { name: "Motion Studio", href: "/dashboard/svg-motion", icon: "film", color: "pink" },
+  { name: "Video Studio", href: "/dashboard/video-studio", icon: "film", color: "teal" },
   { name: "Mata Pattern Studio", href: "/dashboard/vector-editor", icon: "pen-tool", color: "yellow" },
   { name: "Photo Studio", href: "/dashboard/photo-studio", icon: "image", color: "blue" },
   { name: "BG Remover", href: "/dashboard/bg-remover", icon: "eraser", color: "red" },
@@ -357,7 +359,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
 
   const isFlush = FLUSH_ROUTES.has(pathname || "");
-  const isCanvasRoute = isSvgMotion || isVectorEditor || isPhotoStudio || isMapStudio;
+  const isCanvasRoute = isSvgMotion || isVectorEditor || isPhotoStudio || isMapStudio || pathname === "/dashboard/video-studio";
   const routeTitle = getRouteTitle(pathname);
   const showInspector = (hasInspector || INSPECTOR_ROUTES.has(pathname || "")) && !isCanvasRoute && inspectorOpen;
 

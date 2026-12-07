@@ -5,6 +5,7 @@ import {
   Box,
   FileEdit,
   FileSpreadsheet,
+  Film,
   Image as ImageIcon,
   MessageSquare,
   PenTool,
@@ -36,6 +37,14 @@ const tools = [
       "Turn SVGs into polished 3D icons with customizable materials, bevels, lighting, and export options.",
     isNew: true,
     href: "/dashboard/3d-icon-studio",
+  },
+  {
+    icon: <Film className="h-8 w-8 text-primary" />,
+    title: "AI Video Generation Studio",
+    description:
+      "Create procedural motion videos with your existing AI provider, then render and download MP4 files in your browser.",
+    isNew: true,
+    href: "/dashboard/video-studio",
   },
   {
     icon: <PenTool className="h-8 w-8 text-primary" />,
