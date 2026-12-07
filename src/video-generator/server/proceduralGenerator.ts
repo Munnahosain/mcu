@@ -95,7 +95,7 @@ export const ProceduralParamsSchema = z.object({
   freeFormCanvasCode: z.string().max(8000).optional(),
 });
 
-function getGeminiClient(overrideKey?: string | null): GoogleGenAI {
+function getGeminiClient(overrideKey?: string | null, timeoutMs?: number): GoogleGenAI {
   const key =
     overrideKey && overrideKey !== 'MY_GEMINI_API_KEY'
       ? overrideKey.trim()
@@ -105,7 +105,7 @@ function getGeminiClient(overrideKey?: string | null): GoogleGenAI {
   }
   return new GoogleGenAI({
     apiKey: key,
-    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    httpOptions: { headers: { 'User-Agent': 'aistudio-build' }, ...(timeoutMs ? { timeout: timeoutMs } : {}) },
   });
 }
 
@@ -130,14 +130,17 @@ async function callCodeLlmJson(params: {
   userPrompt: string;
 }): Promise<string> {
   if (params.providerSlug === 'gemini_code') {
-    const ai = getGeminiClient(params.apiKey);
+    // Keep each planning request bounded so the serverless plan route can
+    // return its deterministic renderer fallback before Vercel's hard limit.
+    const ai = getGeminiClient(params.apiKey, 8_000);
     const res = await generateContentResilient(ai, {
+      model: params.modelId,
       contents: params.userPrompt,
       config: {
         systemInstruction: params.systemPrompt,
         responseMimeType: 'application/json',
       },
-    });
+    }, { attemptsPerModel: 1, deadlineMs: 16_000 });
     const text = res.text?.trim();
     if (!text) throw new Error('Gemini returned empty JSON output.');
     return stripMarkdownFences(text);
@@ -172,6 +175,7 @@ async function callCodeLlmJson(params: {
     method: 'POST',
     headers,
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(8_000),
   });
   if (!res.ok) {
     const errTxt = await res.text();
@@ -397,7 +401,9 @@ Return JSON with this exact shape:
         throw apiErr;
       }
       lastError = apiErr instanceof Error ? apiErr.message : 'API error';
-      continue;
+      // A provider/network error should fall back immediately; only malformed
+      // model output gets the schema-correction retry below.
+      break;
     }
 
     try {
