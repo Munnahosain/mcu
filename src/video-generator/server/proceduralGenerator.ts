@@ -538,7 +538,9 @@ export async function verifyKeyframesWithVisionQA(params: {
   }
 
   try {
-    const ai = getGeminiClient(resolvedGeminiKey);
+    const model = params.providerSlug === 'gemini_code'
+      ? params.modelId
+      : 'gemini-3.5-flash-lite';
     const imageParts = params.keyframePngDataUris.slice(0, 6).map((uri) => ({
       inlineData: {
         mimeType: 'image/png',
@@ -559,13 +561,25 @@ Evaluate strictly:
 
 Return JSON matching the schema.`;
 
-    const res = await generateContentResilient(ai, {
-      contents: [{ role: 'user', parts: [...imageParts, { text: qaPrompt }] }],
-      config: {
-        systemInstruction:
-          'You are a strict broadcast motion-graphics QA supervisor inspecting animation keyframes.',
-        responseMimeType: 'application/json',
-        responseSchema: {
+    // Vision QA is an optional refinement. Keep it to one bounded request so
+    // provider retries cannot consume the serverless function's full runtime.
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': resolvedGeminiKey,
+        },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: 'You are a strict broadcast motion-graphics QA supervisor inspecting animation keyframes.' }],
+          },
+          contents: [{ role: 'user', parts: [...imageParts, { text: qaPrompt }] }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            maxOutputTokens: 512,
+            responseSchema: {
           type: Type.OBJECT,
           properties: {
             passed: { type: Type.BOOLEAN },
@@ -577,11 +591,21 @@ Return JSON matching the schema.`;
             summary: { type: Type.STRING },
           },
           required: ['passed', 'score', 'issues', 'summary'],
-        },
+            },
+          },
+        }),
+        signal: AbortSignal.timeout(12_000),
       },
-    });
+    );
+    if (!response.ok) throw new Error(`Vision QA request failed (${response.status}).`);
+    const responseBody = (await response.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const responseText = responseBody.candidates?.[0]?.content?.parts
+      ?.map((part) => part.text || '')
+      .join('') || '{}';
 
-    const qa = JSON.parse((res.text ?? '{}').trim()) as {
+    const qa = JSON.parse(responseText.trim()) as {
       passed?: boolean;
       score?: number;
       issues?: string[];
