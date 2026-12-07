@@ -46,6 +46,20 @@ function getUpdateState() {
   return { ...updateState };
 }
 
+function safeUpdateError(error, phase) {
+  const status = Number(error?.statusCode || error?.status || error?.response?.status || 0);
+  if (status === 404) return "The update feed or release file is unavailable. Try again later or download the latest installer.";
+  if (status === 401 || status === 403) return "The update service denied access. Please download the latest installer from MCUSTOCK.";
+  return phase === "download"
+    ? "The update could not be downloaded. Check your connection and try again."
+    : "MCUSTOCK could not check for updates. Check your connection and try again.";
+}
+
+function logUpdateFailure(phase, error) {
+  const status = Number(error?.statusCode || error?.status || error?.response?.status || 0);
+  console.warn(`[MCUSTOCK updater] ${phase} failed${status ? ` (HTTP ${status})` : ""}.`);
+}
+
 function getAppWebOrigin() {
   return new URL(APP_URL).origin;
 }
@@ -380,7 +394,8 @@ ipcMain.handle("mcustock:update:check", async (event) => {
   try {
     await autoUpdater.checkForUpdates();
   } catch (error) {
-    publishUpdateState({ status: "error", prompt: false, error: error instanceof Error ? error.message : "Could not check for updates." });
+    logUpdateFailure("check", error);
+    publishUpdateState({ status: "error", prompt: false, error: safeUpdateError(error, "check") });
   }
   return getUpdateState();
 });
@@ -399,7 +414,8 @@ ipcMain.handle("mcustock:update:download", async (event) => {
   } catch (error) {
     updateDownloadInProgress = false;
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(-1);
-    publishUpdateState({ status: "error", prompt: false, error: error instanceof Error ? error.message : "Update download failed." });
+    logUpdateFailure("download", error);
+    publishUpdateState({ status: "error", prompt: false, error: safeUpdateError(error, "download") });
   }
   return getUpdateState();
 });
@@ -561,6 +577,11 @@ app.whenReady().then(async () => {
     const deferredVersionPath = path.join(app.getPath("userData"), "deferred-update-version.txt");
     deferredUpdateVersion = (await fs.readFile(deferredVersionPath, "utf8").catch(() => "")).trim();
     autoUpdater.autoDownload = false;
+    autoUpdater.setFeedURL({
+      provider: "generic",
+      url: new URL("/api/releases/desktop/", APP_URL).toString(),
+      useMultipleRangeRequest: false,
+    });
     // Download only after the user accepts. If they choose "Later" after the
     // download completes, install the staged update the next time they quit.
     autoUpdater.autoInstallOnAppQuit = true;
@@ -588,22 +609,23 @@ app.whenReady().then(async () => {
       publishUpdateState({ status: "downloaded", version: info.version, percent: 100, prompt: true, error: "" });
     });
     autoUpdater.on("error", (error) => {
+      const wasDownloading = updateDownloadInProgress;
       if (updateDownloadInProgress) {
         updateDownloadInProgress = false;
         if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(-1);
       }
-      console.warn("Auto-update error:", error);
-      publishUpdateState({ status: "error", prompt: false, error: error instanceof Error ? error.message : "The update could not be completed." });
+      logUpdateFailure("check or download", error);
+      publishUpdateState({ status: "error", prompt: false, error: safeUpdateError(error, wasDownloading ? "download" : "check") });
     });
     void autoUpdater.checkForUpdates().catch((error) => {
-      console.warn("Update check failed:", error);
+      logUpdateFailure("startup check", error);
     });
     // A release may be published while the desktop app is already open. Check
     // again periodically so users do not have to restart to see the update.
     updateCheckTimer = setInterval(() => {
       if (updateState.prompt || updateDownloadInProgress || updateState.status === "downloaded") return;
       void autoUpdater.checkForUpdates().catch((error) => {
-        console.warn("Scheduled update check failed:", error);
+        logUpdateFailure("scheduled check", error);
       });
     }, 15 * 60 * 1000);
     updateCheckTimer.unref?.();

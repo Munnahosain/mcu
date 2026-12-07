@@ -87,7 +87,19 @@ export async function POST(req: Request) {
     }
     if(p[0]==='procedural' && p[1]==='verify') {
       const slug=body.providerSlug as ProviderSlug; const key=await getProviderKey(userId,slug); const google=await resolveUserApiKey(userId,'Google Gemini');
-      return NextResponse.json(await verifyKeyframesWithVisionQA({providerSlug:slug,modelId:body.modelId,apiKey:key.apiKey,geminiApiKey:google?.apiKey||process.env.GEMINI_API_KEY||null,baseUrl:slug==='openrouter_free'?'https://openrouter.ai/api/v1':'',...body}));
+      return NextResponse.json(await verifyKeyframesWithVisionQA({
+        providerSlug:slug,
+        modelId:String(body.modelId),
+        apiKey:key.apiKey,
+        geminiApiKey:google?.apiKey||process.env.GEMINI_API_KEY||null,
+        baseUrl:slug==='openrouter_free'?'https://openrouter.ai/api/v1':'',
+        prompt:String(body.prompt||''),
+        keyframePngDataUris:Array.isArray(body.keyframePngDataUris)?body.keyframePngDataUris:[],
+        referencePngDataUri:typeof body.referencePngDataUri==='string'?body.referencePngDataUri:undefined,
+        currentParams:body.currentParams,
+        hasAsset:Boolean(body.hasAsset),
+        iteration:Number(body.iteration)||1,
+      }));
     }
     if(p[0]==='procedural' && p[1]==='finalize') {
       const record=memory.get(body.jobId); if(!record||record.userId!==userId) return errorResponse(new Error('Generation job expired.'),404);
