@@ -28,6 +28,7 @@ import { formatStudioShortcut, getStudioShortcut, matchCustomStudioShortcut, mat
 import PersistentBentoTab from "./PersistentBentoTab";
 import PersistentTradingTab from "./PersistentTradingTab";
 import PersistentTypeboxTab from "./PersistentTypeboxTab";
+import { DATA_STUDIO_NAME } from "@/components/dashboard/DataStudioSwitch";
 import "@fontsource/space-grotesk/500.css";
 import "@fontsource/space-grotesk/600.css";
 import "@fontsource/geist-sans/400.css";
@@ -57,6 +58,7 @@ function getDashboardFeatureGate(pathname: string | null) {
 function isDashboardNavActive(pathname: string | null, href: string) {
   if (!pathname) return false;
   if (href === "/dashboard") return pathname === "/dashboard";
+  if (href === "/dashboard/trading" && pathname === "/dashboard/map-studio") return true; // Data Studio covers both views
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
@@ -70,7 +72,7 @@ const navLinks = [
   { name: "BG Remover", href: "/dashboard/bg-remover", icon: "eraser", color: "red" },
   { name: "Bento", href: "/dashboard/bento", icon: "layout-dashboard", color: "purple" },
   { name: "Grid", href: "/dashboard/grid-generator", icon: "grid3-x3", color: "pink" },
-  { name: "Trading", href: "/dashboard/trading", icon: "bar-chart3", color: "green" },
+  { name: DATA_STUDIO_NAME, href: "/dashboard/trading", icon: "bar-chart3", color: "green" },
   { name: "Palette", href: "/dashboard/palette", icon: "pipette", color: "purple" },
   { name: "Typebox", href: "/dashboard/typebox", icon: "type", color: "pink" },
   { name: "Raster Lab", href: "/dashboard/ascii", icon: "binary", color: "yellow" },
@@ -107,6 +109,7 @@ function getRouteTitle(pathname: string | null): string {
   if (!pathname) return "Workspace";
   if (pathname === "/dashboard") return "Overview";
   if (pathname === "/dashboard/splitter") return "Icon Splitter";
+  if (pathname === "/dashboard/map-studio") return DATA_STUDIO_NAME;
   const match = [...commandLinks]
     .filter((link) => link.href !== "/dashboard")
     .sort((a, b) => b.href.length - a.href.length)
@@ -340,6 +343,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const isSvgMotion = pathname?.startsWith('/dashboard/svg-motion');
   const isVectorEditor = pathname === '/dashboard/vector-editor';
   const isPhotoStudio = pathname === '/dashboard/photo-studio';
+  const isMapStudio = pathname === '/dashboard/map-studio';
 
   const currentFeatureGate = getDashboardFeatureGate(pathname);
   const filteredCommandLinks = commandLinks.filter((link) =>
@@ -353,7 +357,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
 
   const isFlush = FLUSH_ROUTES.has(pathname || "");
-  const isCanvasRoute = isSvgMotion || isVectorEditor || isPhotoStudio;
+  const isCanvasRoute = isSvgMotion || isVectorEditor || isPhotoStudio || isMapStudio;
   const routeTitle = getRouteTitle(pathname);
   const showInspector = (hasInspector || INSPECTOR_ROUTES.has(pathname || "")) && !isCanvasRoute && inspectorOpen;
 

@@ -41,6 +41,15 @@ const nextConfig: NextConfig = {
         headers: [{ key: 'Cache-Control', value: 'no-cache' }],
       },
       {
+        // Map Studio web build: hashed assets never change, index.html must revalidate.
+        source: '/map-studio/assets/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+      },
+      {
+        source: '/map-studio/index.html',
+        headers: [{ key: 'Cache-Control', value: 'no-cache' }],
+      },
+      {
         // VectorCraft web build: hashed .js/.wasm files never change, index.html must revalidate.
         source: '/vectorcraft/:path((?!index\\.html).+)',
         headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],

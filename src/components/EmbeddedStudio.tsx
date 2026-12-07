@@ -35,9 +35,13 @@ type Props = {
   icon: ReactNode;
   /** Shown when the files are not installed. */
   installHint: ReactNode;
+  /** Optional slim bar rendered above the embedded app (e.g. a view switcher). */
+  header?: ReactNode;
+  /** Set to false for embedded apps that ship their own fixed theme and ignore the host theme. */
+  syncTheme?: boolean;
 };
 
-export default function EmbeddedStudio({ title, url, icon, installHint }: Props) {
+export default function EmbeddedStudio({ title, url, icon, installHint, header, syncTheme = true }: Props) {
   const studioRef = useRef<HTMLElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [status, setStatus] = useState<Status>({ kind: "checking" });
@@ -76,6 +80,7 @@ export default function EmbeddedStudio({ title, url, icon, installHint }: Props)
   const currentThemeRef = useRef<string | null>(null);
 
   const getThemeUrl = useCallback(() => {
+    if (!syncTheme) return url;
     try {
       const u = new URL(url, window.location.href);
       const stored = typeof window !== "undefined" ? localStorage.getItem("mcustock_theme") : null;
@@ -89,9 +94,10 @@ export default function EmbeddedStudio({ title, url, icon, installHint }: Props)
     } catch {
       return url;
     }
-  }, [url]);
+  }, [url, syncTheme]);
 
   const syncEditorTheme = useCallback(() => {
+    if (!syncTheme) return;
     const frame = iframeRef.current?.contentWindow;
     if (!frame) return;
 
@@ -132,7 +138,7 @@ export default function EmbeddedStudio({ title, url, icon, installHint }: Props)
     frame.postMessage({ type: "mint-canvas:theme", mode }, editorUrl.origin);
     frame.postMessage({ type: "vectorcraft:theme", mode }, editorUrl.origin);
     frame.postMessage({ type: "mcustock:theme", mode }, editorUrl.origin);
-  }, [url]);
+  }, [url, syncTheme]);
 
   const toggleFullscreen = useCallback(async () => {
     const studio = studioRef.current;
@@ -213,6 +219,7 @@ export default function EmbeddedStudio({ title, url, icon, installHint }: Props)
         isFullscreen ? "fixed inset-0 z-[100] h-[100dvh] w-screen bg-[var(--main-bg)]" : ""
       }`}
     >
+      {header}
       {status.kind === "checking" ? (
         <div className="flex min-h-0 flex-1 items-center justify-center gap-2 text-sm text-[var(--text-secondary)]">
           <Loader2 className="h-4 w-4 animate-spin" />

@@ -19,7 +19,7 @@ const tools = [
   { icon: "eraser", label: "04 / Background remover", title: "Create transparent cutouts", text: "Process images in a batch using the configured online service or the downloaded local model." },
   { icon: "grid3-x3", label: "05 / Grid + Bento", title: "Compose visual layouts", text: "Build grid and bento compositions with reusable controls and exportable artwork." },
   { icon: "palette", label: "06 / Palette studio", title: "Build a color palette", text: "Extract and refine colors, then export reusable palette data and swatches." },
-  { icon: "bar-chart", label: "07 / Trading studio", title: "Create data-led visuals", text: "Build and export market-chart visuals with the available templates and indicators." },
+  { icon: "bar-chart", label: "07 / Data studio", title: "Create data-led visuals", text: "Build market-chart visuals and vector maps, then export them from one workspace." },
 ] as const;
 
 const supportingTools = [
