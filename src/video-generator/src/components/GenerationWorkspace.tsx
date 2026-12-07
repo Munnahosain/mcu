@@ -21,7 +21,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { apiRequest } from '../lib/api';
+import { apiRequest, finalizeProceduralVideo } from '../lib/api';
 import {
   recordProceduralVideoToWebM,
   renderKeyframesForQA,
@@ -171,15 +171,6 @@ async function normalizeVectorizableFile(
     mimeType: file.type || 'application/octet-stream',
     base64Data,
   };
-}
-
-function blobToDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error('Encode error.'));
-    reader.readAsDataURL(blob);
-  });
 }
 
 function formatElapsed(createdAt: string, completedAt: string | null): string {
@@ -487,18 +478,10 @@ export const GenerationWorkspace: React.FC<GenerationWorkspaceProps> = ({
     });
 
     setProceduralStageText('Encoding MP4...');
-    const videoDataUrl = await blobToDataUrl(webmBlob);
-    const finalized = await apiRequest<{ video: VideoRecord; job: GenerationJob }>(
-      '/api/procedural/finalize',
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          jobId: planRes.jobId,
-          videoBase64: videoDataUrl,
-          inputFormat: 'webm',
-          effect: activeParams.effect,
-        }),
-      }
+    const finalized = await finalizeProceduralVideo(
+      planRes.jobId,
+      activeParams.effect,
+      webmBlob
     );
 
     onProceduralVideoCompleted(finalized.video, finalized.job, planRes.remainingCredits);

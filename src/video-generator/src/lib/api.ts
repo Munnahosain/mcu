@@ -152,15 +152,28 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   }
 
   const result = await serverRequest<T>(path, init);
-  if (path === '/api/procedural/finalize' && init.method === 'POST') {
-    const body = JSON.parse(String(init.body || '{}')) as { videoBase64?: string };
-    const source = body.videoBase64 || '';
-    const blob = source.startsWith('data:')
-      ? await (await fetch(source)).blob()
-      : new Blob([source], { type: 'video/webm' });
-    const payload = result as { video: VideoRecord; job: GenerationJob };
-    payload.video = await saveLocalVideo(payload.video, blob);
-    return payload as T;
-  }
+  return result;
+}
+
+export async function finalizeProceduralVideo(
+  jobId: string,
+  effect: string,
+  videoBlob: Blob
+): Promise<{ video: VideoRecord; job: GenerationJob }> {
+  // Keep rendered media in the browser. Sending a base64 copy through a
+  // serverless JSON request can exceed the platform's request-body limit.
+  const result = await serverRequest<{ video: VideoRecord; job: GenerationJob }>(
+    '/api/procedural/finalize',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        jobId,
+        effect,
+        videoSizeBytes: videoBlob.size,
+        mimeType: videoBlob.type || 'video/webm',
+      }),
+    }
+  );
+  result.video = await saveLocalVideo(result.video, videoBlob);
   return result;
 }
