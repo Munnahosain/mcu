@@ -41,6 +41,24 @@ type Props = {
   syncTheme?: boolean;
 };
 
+const THEME_TOKENS = [
+  ["--mcu-bg", "--s-surface"],
+  ["--mcu-surface-lowest", "--s-surface-lowest"],
+  ["--mcu-surface-low", "--s-surface-low"],
+  ["--mcu-surface", "--s-surface-container"],
+  ["--mcu-surface-high", "--s-surface-high"],
+  ["--mcu-surface-highest", "--s-surface-highest"],
+  ["--mcu-secondary-container", "--hover-bg-strong"],
+  ["--mcu-on-secondary-container", "--primary"],
+  ["--mcu-on-surface", "--s-on-surface"],
+  ["--mcu-on-surface-variant", "--s-on-surface-variant"],
+  ["--mcu-outline", "--s-outline"],
+  ["--mcu-outline-variant", "--s-outline-variant"],
+  ["--mcu-primary", "--primary"],
+  ["--mcu-primary-hover", "--primary-hover"],
+  ["--mcu-on-primary", "--s-on-accent"],
+] as const;
+
 export default function EmbeddedStudio({ title, url, icon, installHint, header, syncTheme = true }: Props) {
   const studioRef = useRef<HTMLElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -76,8 +94,6 @@ export default function EmbeddedStudio({ title, url, icon, installHint, header, 
       controller.abort();
     };
   }, [url, attempt]);
-
-  const currentThemeRef = useRef<string | null>(null);
 
   const getThemeUrl = useCallback(() => {
     if (!syncTheme) return url;
@@ -115,26 +131,27 @@ export default function EmbeddedStudio({ title, url, icon, installHint, header, 
       localStorage.setItem("vectorcraft-theme", mode);
     } catch {}
 
-    const isThemeChange = currentThemeRef.current !== null && currentThemeRef.current !== mode;
-    currentThemeRef.current = mode;
+    const hostRoot = document.documentElement;
+    const hostStyles = window.getComputedStyle(hostRoot);
+    const frameDocument = frame.document;
+    const frameRoot = frameDocument.documentElement;
+    frameRoot.classList.remove("dark", "light");
+    frameRoot.classList.add(mode);
+    frameRoot.style.colorScheme = mode;
 
-    if (isThemeChange) {
-      try {
-        const nextUrl = new URL(url, window.location.href);
-        nextUrl.searchParams.set("theme", mode);
-        frame.location.replace(nextUrl.pathname + nextUrl.search);
-        return;
-      } catch {}
+    const palette = hostRoot.dataset.themePalette;
+    if (palette) frameRoot.dataset.themePalette = palette;
+    else delete frameRoot.dataset.themePalette;
+
+    for (const [target, source] of THEME_TOKENS) {
+      const value = hostStyles.getPropertyValue(source).trim();
+      if (value) frameRoot.style.setProperty(target, value);
     }
 
-    try {
-      if (frame.document) {
-        frame.document.documentElement.className = mode;
-        if (frame.document.body) {
-          frame.document.body.style.background = mode === 'dark' ? '#101116' : '#f7fbf9';
-        }
-      }
-    } catch {}
+    if (frameDocument.body) {
+      frameDocument.body.style.background = "var(--mcu-bg)";
+      frameDocument.body.style.color = "var(--mcu-on-surface)";
+    }
     frame.postMessage({ type: "mint-canvas:theme", mode }, editorUrl.origin);
     frame.postMessage({ type: "vectorcraft:theme", mode }, editorUrl.origin);
     frame.postMessage({ type: "mcustock:theme", mode }, editorUrl.origin);
