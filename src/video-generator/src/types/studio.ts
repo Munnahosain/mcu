@@ -282,6 +282,9 @@ export interface VectorShape {
   bbox: { x: number; y: number; width: number; height: number };
   textContent?: string;
   fontSize?: number;
+  /** Combined SVG transform as matrix(a b c d e f); the path data itself is left untouched. */
+  transform?: string;
+  fillRule?: 'nonzero' | 'evenodd';
 }
 
 export interface AssetSummary {
@@ -327,6 +330,9 @@ export interface ProceduralParams {
   };
   palette: [string, string, string, string, string];
   backdropArchetype: BackdropArchetype;
+  /** 'ai' when the planner answered, 'prompt-fallback' when a local prompt-based plan was used. */
+  planSource?: 'ai' | 'prompt-fallback';
+  planNote?: string;
   variationSeed: number;
   variationMutation: {
     hueShiftDeg: number;

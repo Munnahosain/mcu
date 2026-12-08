@@ -255,12 +255,49 @@ void main() {
     float depthGlow = fbm(p * 0.9 + loopVec * 0.4);
     col = mix(uBg1, uCol1 * 0.45, depthGlow);
     col += (uCol2 * 0.7 + uCol3 * 0.5) * caustic * (1.1 + uGlow * 0.5);
+  } else if (uArchetype == 5) {
+    // bokeh_particles: dim studio gradient with soft drifting light pools
+    float pools = 0.0;
+    for (int i = 0; i < 6; i++) {
+      float fi = float(i);
+      vec2 c = vec2(sin(theta + fi * 1.9 + uSeed * 0.01) * 0.55, cos(theta * 1.0 + fi * 2.3) * 0.38);
+      float d = length(uv - c);
+      pools += smoothstep(0.42 + 0.05 * fi, 0.0, d) * (0.35 + 0.08 * fi);
+    }
+    float haze = fbm(p * 0.5 + loopVec * 0.3);
+    col = mix(uBg1, uBg2, haze);
+    col += mix(uCol1, uCol2, clamp(vUv.x, 0.0, 1.0)) * pools * (0.55 + uGlow * 0.4);
+    col += uCol3 * pow(pools, 2.0) * 0.25;
+  } else if (uArchetype == 7) {
+    // aurora_mesh: vertical luminous curtains over a dark horizon
+    float curtain = 0.0;
+    for (int i = 0; i < 4; i++) {
+      float fi = float(i);
+      float sway = sin(uv.x * (1.6 + fi * 0.5) * uFreqScale + theta + fi * 1.7) * 0.22
+                 + fbm(vec2(uv.x * 1.4 + fi, loopVec.x * 0.6)) * 0.3;
+      float band = smoothstep(0.5, 0.0, abs(uv.y - 0.12 - sway + fi * 0.07));
+      float rays = 0.55 + 0.45 * fbm(vec2(uv.x * 9.0 + fi * 3.0, uv.y * 1.2 + loopVec.y * 0.4));
+      curtain += band * rays * (0.55 - fi * 0.08);
+      col += mix(uCol1, uCol2, fi / 3.0) * band * rays * 0.35 * (0.8 + uGlow * 0.5);
+    }
+    col += uCol3 * pow(clamp(curtain, 0.0, 1.0), 2.2) * 0.45;
+    col *= smoothstep(-0.75, 0.05, uv.y + 0.5);
+  } else if (uArchetype == 9) {
+    // smoke_plumes: domain-warped tinted smoke rising through light
+    vec2 sp = p * 0.9 + vec2(0.0, -uT * 1.0);
+    float s1 = fbm(sp + loopVec * 0.5);
+    float s2 = fbm(sp * 1.6 + vec2(s1 * 2.4, s1 * 1.1) - loopVec * 0.4);
+    float plume = smoothstep(0.25, 0.85, s2);
+    col = mix(uBg1, uBg2, s1);
+    col += mix(uCol1, uCol2, s1) * plume * (0.5 + uGlow * 0.35);
+    col += uCol3 * pow(plume, 3.0) * 0.4 * (0.5 + 0.5 * sin(theta + s1 * 6.0));
   } else if (uArchetype == 3 || uArchetype == 6) {
     // architectural_monoliths / geometric_prism: clean diagonal glass refraction planes
     float bands = 0.0;
     for (int i = 0; i < 4; i++) {
       float fi = float(i);
-      float w = sin((uv.x * (1.5 + fi * 0.6) + uv.y * 0.85) * uFreqScale + theta + fi * 1.3);
+      float slant = (uArchetype == 3) ? 0.05 : 0.85;
+      float w = sin((uv.x * (1.5 + fi * 0.6) + uv.y * slant) * uFreqScale + theta + fi * 1.3);
       float edge = smoothstep(0.06, 0.0, abs(w - 0.15));
       float body = smoothstep(-0.2, 0.75, w);
       col = mix(col, mix(uCol1, uCol2, fi / 3.0) * 0.55, body * 0.22);
@@ -272,7 +309,8 @@ void main() {
     float acc = 0.0;
     for (int i = 0; i < 5; i++) {
       float fi = float(i);
-      float wave = sin(uv.x * (2.1 + fi * 0.35) * uFreqScale + theta + fi * 0.85) * 0.28
+      float rf = (uArchetype == 8) ? 1.9 : 1.0;
+      float wave = sin(uv.x * (2.1 + fi * 0.35) * uFreqScale * rf + theta + fi * 0.85) * 0.28
                  + cos(uv.x * 1.1 - theta + fi) * 0.12;
       float d = abs(uv.y - wave + (fi - 2.0) * 0.14);
       float ribbon = smoothstep(0.14, 0.005, d);
@@ -560,6 +598,17 @@ function shapeLocalProgress(
 /**
  * Step 4 Unified Contract: setT(t) renders ANY effect deterministically at t ∈ [0, 1].
  */
+/** Path2D for a shape, with its baked SVG transform applied. */
+function buildShapePath(sh: VectorShape): Path2D {
+  const base = new Path2D(sh.d);
+  const m = sh.transform?.match(/matrix\(([^)]*)\)/);
+  if (!m) return base;
+  const [a, b, c, d, e, f] = m[1].trim().split(/\s+/).map(Number);
+  const moved = new Path2D();
+  moved.addPath(base, { a, b, c, d, e, f } as DOMMatrix2DInit);
+  return moved;
+}
+
 export function renderFrameAtT(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -639,7 +688,7 @@ export function renderFrameAtT(
     }
 
     if (!sh.d) continue;
-    const p2d = new Path2D(sh.d);
+    const p2d = buildShapePath(sh);
 
     switch (params.effect) {
       case 'sketch_reveal': {
@@ -689,7 +738,7 @@ export function renderFrameAtT(
           ctx.save();
           ctx.globalAlpha = sh.opacity * fillP;
           ctx.fillStyle = fillColor;
-          ctx.fill(p2d);
+          ctx.fill(p2d, sh.fillRule || 'nonzero');
           ctx.restore();
         }
         break;
@@ -720,7 +769,7 @@ export function renderFrameAtT(
           ctx.save();
           ctx.globalAlpha = sh.opacity * fillP;
           ctx.fillStyle = fillColor;
-          ctx.fill(p2d);
+          ctx.fill(p2d, sh.fillRule || 'nonzero');
           ctx.restore();
         }
         break;
@@ -781,14 +830,14 @@ export function renderFrameAtT(
           ctx.globalAlpha = sh.opacity * 0.55 * (1 - settle * 0.8);
           ctx.translate(-jitter, 0);
           ctx.fillStyle = '#00F5D4';
-          if (fillColor !== 'transparent') ctx.fill(p2d);
+          if (fillColor !== 'transparent') ctx.fill(p2d, sh.fillRule || 'nonzero');
           ctx.restore();
 
           ctx.save();
           ctx.globalAlpha = sh.opacity * 0.55 * (1 - settle * 0.8);
           ctx.translate(jitter, params.effect === 'chromatic_split' ? amp * 0.25 : 0);
           ctx.fillStyle = '#FF3E7F';
-          if (fillColor !== 'transparent') ctx.fill(p2d);
+          if (fillColor !== 'transparent') ctx.fill(p2d, sh.fillRule || 'nonzero');
           ctx.restore();
         }
 
@@ -796,7 +845,7 @@ export function renderFrameAtT(
         ctx.globalAlpha = sh.opacity * clamp01(localT * 1.25);
         if (fillColor !== 'transparent') {
           ctx.fillStyle = fillColor;
-          ctx.fill(p2d);
+          ctx.fill(p2d, sh.fillRule || 'nonzero');
         }
         if (sh.stroke !== 'none') {
           ctx.strokeStyle = strokeColor;
@@ -819,7 +868,7 @@ export function renderFrameAtT(
         ctx.translate(-sh.cx, -sh.cy);
         if (fillColor !== 'transparent') {
           ctx.fillStyle = fillColor;
-          ctx.fill(p2d);
+          ctx.fill(p2d, sh.fillRule || 'nonzero');
         }
         if (sh.stroke !== 'none') {
           ctx.strokeStyle = strokeColor;
@@ -838,14 +887,14 @@ export function renderFrameAtT(
           ctx.translate(depth * (l / layers), depth * 0.75 * (l / layers));
           ctx.globalAlpha = sh.opacity * 0.14 * clamp01(localT * 1.4);
           ctx.fillStyle = params.backgroundStyle.accentColor;
-          ctx.fill(p2d);
+          ctx.fill(p2d, sh.fillRule || 'nonzero');
           ctx.restore();
         }
         ctx.save();
         ctx.globalAlpha = sh.opacity * clamp01(localT * 1.3);
         if (fillColor !== 'transparent') {
           ctx.fillStyle = fillColor;
-          ctx.fill(p2d);
+          ctx.fill(p2d, sh.fillRule || 'nonzero');
         }
         ctx.restore();
         break;
@@ -875,7 +924,7 @@ export function renderFrameAtT(
           ctx.globalAlpha = sh.opacity * reveal;
           if (fillColor !== 'transparent') {
             ctx.fillStyle = fillColor;
-            ctx.fill(p2d);
+            ctx.fill(p2d, sh.fillRule || 'nonzero');
           }
           ctx.restore();
         }
@@ -892,7 +941,7 @@ export function renderFrameAtT(
         ctx.translate(-sh.cx, -sh.cy);
         if (fillColor !== 'transparent') {
           ctx.fillStyle = fillColor;
-          ctx.fill(p2d);
+          ctx.fill(p2d, sh.fillRule || 'nonzero');
         }
         if (sh.stroke !== 'none') {
           ctx.strokeStyle = strokeColor;
@@ -934,7 +983,43 @@ export function renderKeyframesForQA(
 /**
  * Step 4 Video Capture: Renders exact deterministic frames via setT(t) and captures WebM for FFmpeg H.264 transcoding.
  */
-export async function recordProceduralVideoToWebM(opts: {
+/** Frames a recording of this length contains. Shared by the recorder and the MP4 encoder. */
+export function getProceduralFrameCount(durationSec: number, fps: number): number {
+  return Math.max(24, Math.round(durationSec * fps));
+}
+
+// Recordings share one WebGL stage and one MediaRecorder pipeline, so they must never overlap.
+let recordingQueue: Promise<unknown> = Promise.resolve();
+
+function waitUntilVisible(): Promise<void> {
+  if (typeof document === 'undefined' || document.visibilityState === 'visible') return Promise.resolve();
+  return new Promise((resolve) => {
+    const onChange = () => {
+      if (document.visibilityState === 'visible') {
+        document.removeEventListener('visibilitychange', onChange);
+        resolve();
+      }
+    };
+    document.addEventListener('visibilitychange', onChange);
+  });
+}
+
+export function recordProceduralVideoToWebM(opts: {
+  canvas: HTMLCanvasElement;
+  width: number;
+  height: number;
+  params: ProceduralParams;
+  shapes: VectorShape[];
+  viewBox: AssetSummary['viewBox'];
+  fps: number;
+  onProgress: (frameIndex: number, totalFrames: number) => void;
+}): Promise<Blob> {
+  const run = recordingQueue.then(() => recordNow(opts));
+  recordingQueue = run.catch(() => undefined);
+  return run;
+}
+
+async function recordNow(opts: {
   canvas: HTMLCanvasElement;
   width: number;
   height: number;
@@ -950,19 +1035,23 @@ export async function recordProceduralVideoToWebM(opts: {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Unable to acquire 2D canvas context.');
 
-  const stream = canvas.captureStream(fps);
-  const mimeCandidates = [
-    'video/webm;codecs=vp9',
-    'video/webm;codecs=vp8',
-    'video/webm',
-  ];
+  // captureStream(0) + requestFrame() records exactly one frame per rendered frame,
+  // so slow rendering or a busy tab cannot add or drop frames.
+  const stream = canvas.captureStream(0);
+  const track = stream.getVideoTracks()[0] as (MediaStreamTrack & { requestFrame?: () => void }) | undefined;
+  if (!track || typeof track.requestFrame !== 'function') {
+    stream.getTracks().forEach((t) => t.stop());
+    throw new Error('This browser cannot capture video frame by frame. Use a recent Chrome, Edge or Firefox.');
+  }
+
+  const mimeCandidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
   const selectedMime =
     mimeCandidates.find((m) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m)) ||
     'video/webm';
 
   const recorder = new MediaRecorder(stream, {
     mimeType: selectedMime,
-    videoBitsPerSecond: 16_000_000,
+    videoBitsPerSecond: Math.min(40_000_000, Math.max(6_000_000, width * height * fps * 0.09)),
   });
 
   const chunks: BlobPart[] = [];
@@ -971,27 +1060,39 @@ export async function recordProceduralVideoToWebM(opts: {
   };
 
   const stopped = new Promise<Blob>((resolve, reject) => {
-    recorder.onstop = () => resolve(new Blob(chunks, { type: selectedMime }));
+    recorder.onstop = () => {
+      const blob = new Blob(chunks, { type: selectedMime });
+      if (blob.size === 0) reject(new Error('The recording was empty. Try again with a lower resolution.'));
+      else resolve(blob);
+    };
     recorder.onerror = () => reject(new Error('MediaRecorder failed during canvas capture.'));
   });
 
-  const totalFrames = Math.max(24, Math.round(params.durationSec * fps));
+  const totalFrames = getProceduralFrameCount(params.durationSec, fps);
+  const loops = params.motionCurve === 'linearLoop';
   const frameIntervalMs = 1000 / fps;
 
-  recorder.start(250);
-
-  for (let i = 0; i < totalFrames; i++) {
-    const frameStart = performance.now();
-    const t = totalFrames > 1 ? i / (totalFrames - 1) : 1;
-    renderFrameAtT(ctx, width, height, t, params, shapes, viewBox);
-    if (i % 6 === 0 || i === totalFrames - 1) {
-      onProgress(i + 1, totalFrames);
+  try {
+    recorder.start(250);
+    for (let i = 0; i < totalFrames; i++) {
+      await waitUntilVisible();
+      const frameStart = performance.now();
+      // A seamless loop must not repeat its first frame at the end.
+      const t = loops ? i / totalFrames : totalFrames > 1 ? i / (totalFrames - 1) : 1;
+      renderFrameAtT(ctx, width, height, t, params, shapes, viewBox);
+      track.requestFrame();
+      if (i % 6 === 0 || i === totalFrames - 1) onProgress(i + 1, totalFrames);
+      const elapsed = performance.now() - frameStart;
+      await new Promise((r) => setTimeout(r, Math.max(4, frameIntervalMs - elapsed)));
     }
-    const elapsed = performance.now() - frameStart;
-    const waitMs = Math.max(4, frameIntervalMs - elapsed);
-    await new Promise((r) => setTimeout(r, waitMs));
+    if (recorder.state === 'recording') {
+      recorder.requestData();
+      await new Promise((r) => setTimeout(r, 120));
+      recorder.stop();
+    }
+    return await stopped;
+  } finally {
+    if (recorder.state === 'recording') recorder.stop();
+    stream.getTracks().forEach((t) => t.stop());
   }
-
-  recorder.stop();
-  return stopped;
 }
