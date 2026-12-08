@@ -13,7 +13,7 @@ import type {
   DataLayerConfig,
 } from '../types/map';
 import { drawDataLayer } from './dataLayer';
-import { drawAnimationOverlay, evaluateCameraAtTime } from './animationEngine';
+import { cameraAtTime, drawAnimationOverlay, hasCameraMotion } from './animationEngine';
 import {
   draw3DPinCanvas,
   drawArrowCanvas,
@@ -68,8 +68,10 @@ export function renderCompositeArtboard(
   outW: number,
   outH: number,
   timeSec: number,
-  camState: MapViewport
+  camState: MapViewport,
+  opts?: { transparent?: boolean }
 ): void {
+  const transparent = !!opts?.transparent;
   const dims = ARTBOARD_DIMENSIONS[ctx.ratio];
   const scaleFactor = outW / dims.width;
 
@@ -83,8 +85,12 @@ export function renderCompositeArtboard(
   const mapW = outW - framePad * 2;
   const mapH = outH - framePad * 2 - footerH;
 
-  c2d.fillStyle = ctx.colors.frameBg;
-  c2d.fillRect(0, 0, outW, outH);
+  if (transparent) {
+    c2d.clearRect(0, 0, outW, outH);
+  } else {
+    c2d.fillStyle = ctx.colors.frameBg;
+    c2d.fillRect(0, 0, outW, outH);
+  }
 
   c2d.save();
   c2d.beginPath();
@@ -96,7 +102,7 @@ export function renderCompositeArtboard(
   c2d.clip();
 
   const mapCanvas = ctx.map.getCanvas();
-  c2d.drawImage(mapCanvas, mapX, mapY, mapW, mapH);
+  if (!transparent) c2d.drawImage(mapCanvas, mapX, mapY, mapW, mapH);
 
   const rect = mapCanvas.getBoundingClientRect();
   const sx = mapW / (rect.width || dims.width);
@@ -343,12 +349,21 @@ function pickVideoMimeType(): string {
   return 'video/webm';
 }
 
+function pickAlphaMimeType(): string {
+  for (const m of ['video/webm;codecs=vp9', 'video/webm;codecs=vp8']) {
+    if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m)) return m;
+  }
+  throw new Error('This browser cannot record transparent WebM. Use Chrome or Edge.');
+}
+
 export async function exportMapAnimationVideo(
   ctx: VideoExportContext,
   fileSlug: string,
   onProgress?: (pct: number, label: string) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  options?: { transparent?: boolean }
 ): Promise<boolean> {
+  const transparent = !!options?.transparent;
   const dims = ARTBOARD_DIMENSIONS[ctx.ratio];
   const maxEdge =
     ctx.animation.videoQuality === '4k'
@@ -369,15 +384,15 @@ export async function exportMapAnimationVideo(
   const fps = ctx.animation.fps || 30;
   const duration = Math.max(1, ctx.animation.duration || 10);
   const totalFrames = Math.ceil(duration * fps);
-  const mimeType = pickVideoMimeType();
+  const mimeType = transparent ? pickAlphaMimeType() : pickVideoMimeType();
   const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
 
   // Warm vector tiles at each camera keyframe / sample point first
-  if (ctx.animation.keyframes.length > 0) {
+  if (!transparent && hasCameraMotion(ctx.animation)) {
     const step = Math.max(0.4, duration / 12);
     for (let t = 0; t <= duration; t += step) {
       if (signal?.aborted) return false;
-      const cam = evaluateCameraAtTime(ctx.animation.keyframes, t, ctx.viewport);
+      const cam = cameraAtTime(ctx.animation, t, ctx.viewport);
       ctx.map.jumpTo({
         center: [cam.centerLon, cam.centerLat],
         zoom: cam.zoom,
@@ -411,8 +426,8 @@ export async function exportMapAnimationVideo(
     recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType }));
   });
 
-  const startCam = evaluateCameraAtTime(ctx.animation.keyframes, 0, ctx.viewport);
-  if (ctx.animation.keyframes.length > 0) {
+  const startCam = cameraAtTime(ctx.animation, 0, ctx.viewport);
+  if (hasCameraMotion(ctx.animation)) {
     ctx.map.jumpTo({
       center: [startCam.centerLon, startCam.centerLat],
       zoom: startCam.zoom,
@@ -420,7 +435,7 @@ export async function exportMapAnimationVideo(
       bearing: startCam.bearing,
     });
   }
-  renderCompositeArtboard(c2d, ctx, outW, outH, 0, startCam);
+  renderCompositeArtboard(c2d, ctx, outW, outH, 0, startCam, { transparent });
   recorder.start(250);
 
   const frameMs = 1000 / fps;
@@ -438,8 +453,8 @@ export async function exportMapAnimationVideo(
       }
 
       const simTime = Math.min(duration, frame / fps);
-      const cam = evaluateCameraAtTime(ctx.animation.keyframes, simTime, ctx.viewport);
-      if (ctx.animation.keyframes.length > 0) {
+      const cam = cameraAtTime(ctx.animation, simTime, ctx.viewport);
+      if (hasCameraMotion(ctx.animation)) {
         ctx.map.jumpTo({
           center: [cam.centerLon, cam.centerLat],
           zoom: cam.zoom,
@@ -447,7 +462,7 @@ export async function exportMapAnimationVideo(
           bearing: cam.bearing,
         });
       }
-      renderCompositeArtboard(c2d, ctx, outW, outH, simTime, cam);
+      renderCompositeArtboard(c2d, ctx, outW, outH, simTime, cam, { transparent });
       const pct = Math.min(100, Math.round((frame / totalFrames) * 100));
       onProgress?.(pct, `Rendering ${frame} / ${totalFrames}`);
 
@@ -470,7 +485,7 @@ export async function exportMapAnimationVideo(
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${fileSlug}-animation.${ext}`;
+  a.download = `${fileSlug}-animation${transparent ? '-transparent' : ''}.${ext}`;
   document.body.appendChild(a);
   a.click();
   a.remove();

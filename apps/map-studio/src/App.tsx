@@ -27,7 +27,7 @@ import type {
   ToolMode,
   WorldCountryFeature,
 } from './types/map';
-import { evaluateCameraAtTime, hitTestWorldCountry } from './utils/animationEngine';
+import { cameraAtTime, hasCameraMotion, hitTestWorldCountry } from './utils/animationEngine';
 import {
   loadGeoGroups,
   loadSurfaceTextures,
@@ -49,6 +49,7 @@ import {
   type PersistedStudioState,
 } from './utils/storage';
 import { exportMapAnimationVideo } from './utils/videoExporter';
+import { exportMapAnimationGif } from './utils/gifExporter';
 
 export default function App() {
   const [savedInit] = useState<PersistedStudioState>(() => loadStudioSettings());
@@ -176,8 +177,8 @@ export default function App() {
   const syncCameraToTime = useCallback(
     (t: number) => {
       const map = mapInstanceRef.current;
-      if (!map || animation.keyframes.length === 0) return;
-      const cam = evaluateCameraAtTime(animation.keyframes, t, viewport);
+      if (!map || !hasCameraMotion(animation)) return;
+      const cam = cameraAtTime(animation, t, viewport);
       map.jumpTo({
         center: [cam.centerLon, cam.centerLat],
         zoom: cam.zoom,
@@ -185,7 +186,7 @@ export default function App() {
         bearing: cam.bearing,
       });
     },
-    [animation.keyframes, viewport]
+    [animation, viewport]
   );
 
   // Playback Loop
@@ -807,8 +808,7 @@ export default function App() {
     videoAbortRef.current = abortCtrl;
 
     try {
-      const ok = await exportMapAnimationVideo(
-        {
+      const videoCtx = {
           map,
           ratio,
           viewport,
@@ -821,11 +821,15 @@ export default function App() {
           worldCountries,
           dataLayer,
           textureImage,
-        },
-        locationSlug,
-        (pct, label) => setVideoProgressLabel(`${label} (${pct}%)`),
-        abortCtrl.signal
-      );
+      };
+      const format = animation.videoFormat ?? 'video';
+      const onProgress = (pct: number, label: string) => setVideoProgressLabel(`${label} (${pct}%)`);
+      const ok =
+        format === 'gif'
+          ? await exportMapAnimationGif(videoCtx, locationSlug, onProgress, abortCtrl.signal)
+          : await exportMapAnimationVideo(videoCtx, locationSlug, onProgress, abortCtrl.signal, {
+              transparent: format === 'webm-alpha',
+            });
       if (ok) showNotice('Animation video exported');
       else showNotice('Video export cancelled');
     } catch (err) {
