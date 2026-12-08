@@ -1,6 +1,5 @@
 import { inferLookFromPrompt } from './promptLook';
 import { GoogleGenAI, Type } from '@google/genai';
-import { generateContentResilient } from './geminiResilient.ts';
 import crypto from 'crypto';
 import { z } from 'zod';
 import type {
@@ -131,17 +130,18 @@ async function callCodeLlmJson(params: {
   userPrompt: string;
 }): Promise<string> {
   if (params.providerSlug === 'gemini_code') {
-    // Keep each planning request bounded so the serverless plan route can
-    // return its deterministic renderer fallback before Vercel's hard limit.
-    const ai = getGeminiClient(params.apiKey, 8_000);
-    const res = await generateContentResilient(ai, {
+    // Gemini rejects manually configured deadlines below 10 seconds. Use one
+    // bounded call so normal prompts are planned instead of always falling
+    // back to the same generic local animation.
+    const ai = getGeminiClient(params.apiKey, 15_000);
+    const res = await ai.models.generateContent({
       model: params.modelId,
       contents: params.userPrompt,
       config: {
         systemInstruction: params.systemPrompt,
         responseMimeType: 'application/json',
       },
-    }, { attemptsPerModel: 1, deadlineMs: 16_000 });
+    });
     const text = res.text?.trim();
     if (!text) throw new Error('Gemini returned empty JSON output.');
     return stripMarkdownFences(text);
@@ -176,7 +176,7 @@ async function callCodeLlmJson(params: {
     method: 'POST',
     headers,
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(8_000),
+    signal: AbortSignal.timeout(15_000),
   });
   if (!res.ok) {
     const errTxt = await res.text();
