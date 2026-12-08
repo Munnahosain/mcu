@@ -62,6 +62,7 @@ export const DEFAULT_DATA_LAYER: DataLayerConfig = {
   showValues: false,
   noDataColor: '#7C8A80',
   borderColor: '#FFFFFF',
+  regionSet: 'world',
 };
 
 export interface PersistedStudioState {

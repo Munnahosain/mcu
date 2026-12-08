@@ -34,6 +34,7 @@ export interface VideoExportContext {
   annotations: MapAnnotation[];
   animation: AnimationProjectState;
   worldCountries: WorldCountryFeature[];
+  dataRegions?: WorldCountryFeature[];
   dataLayer?: DataLayerConfig;
   textureImage: HTMLImageElement | null;
 }
@@ -243,7 +244,7 @@ export function renderCompositeArtboard(
     drawDataLayer(
       c2d,
       ctx.dataLayer,
-      ctx.worldCountries,
+      ctx.dataRegions ?? ctx.worldCountries,
       (lon, lat) => {
         const pt = ctx.map.project([lon, lat]);
         return [pt.x * sx + mapX, pt.y * sy + mapY];

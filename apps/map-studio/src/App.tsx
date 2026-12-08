@@ -49,6 +49,7 @@ import {
   type PersistedStudioState,
 } from './utils/storage';
 import { exportMapAnimationVideo } from './utils/videoExporter';
+import { BANGLADESH_BOUNDS, loadRegionSet, type RegionSetId } from './utils/regionSets';
 import { exportMapAnimationGif } from './utils/gifExporter';
 
 export default function App() {
@@ -120,6 +121,7 @@ export default function App() {
   const [routeDraft, setRouteDraft] = useState<{ name: string; lon: number; lat: number }[]>([]);
 
   const [worldCountries, setWorldCountries] = useState<WorldCountryFeature[]>([]);
+  const [regionData, setRegionData] = useState<WorldCountryFeature[]>([]);
   const [geoGroups, setGeoGroups] = useState<Record<string, GeoGroupEntry>>({});
   const [surfaceTextures, setSurfaceTextures] = useState<SurfaceTextureMeta[]>([]);
   const [textureImage, setTextureImage] = useState<HTMLImageElement | null>(null);
@@ -726,6 +728,7 @@ export default function App() {
       annotations,
       dataLayer,
       worldCountries,
+      dataRegions,
     };
   };
 
@@ -734,12 +737,45 @@ export default function App() {
     exportCtxRef.current = getExportCtx;
   });
 
+  const regionSet = dataLayer.regionSet ?? 'world';
+  const dataRegions = regionSet === 'world' ? worldCountries : regionData;
+
+  // Load the Bangladesh boundaries the first time a saved or chosen set needs them.
+  useEffect(() => {
+    if (regionSet === 'world') return;
+    let cancelled = false;
+    loadRegionSet(regionSet)
+      .then((r) => {
+        if (!cancelled) setRegionData(r);
+      })
+      .catch(() => {
+        if (!cancelled) showNotice('Could not load the boundary data');
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [regionSet]);
+
+  const handleRegionSetChange = (id: RegionSetId) => {
+    setRegionData([]);
+    setDataLayer((prev) => ({ ...prev, regionSet: id, rows: [], sourceName: '', mode: 'choropleth' }));
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    if (id === 'world') map.flyTo({ center: [20, 20], zoom: 1.5, duration: 1200 });
+    else {
+      const [w, s, e, n] = BANGLADESH_BOUNDS;
+      map.fitBounds([[w, s], [e, n]], { padding: 60, duration: 1200, maxZoom: 8 });
+    }
+  };
+
   const handleAiGenerate = async (prompt: string) => {
     const cfg = await requestMapConfig(prompt);
     if (cfg.groups.length === 0) {
       throw new Error('The AI could not find countries in that request. Try naming countries or a region.');
     }
     const { config, matched, unmatched } = groupsToDataLayer(cfg.groups, dataLayer, worldCountries);
+    setRegionData([]);
     if (matched.length === 0) throw new Error('None of the countries could be matched on the map.');
     setDataLayer(config);
     if (cfg.title || cfg.subtitle) {
@@ -819,6 +855,7 @@ export default function App() {
           annotations,
           animation,
           worldCountries,
+          dataRegions,
           dataLayer,
           textureImage,
       };
@@ -942,6 +979,7 @@ export default function App() {
             animation={animation}
             currentTime={currentTime}
             worldCountries={worldCountries}
+            dataRegions={dataRegions}
             dataLayer={dataLayer}
             textureImage={textureImage}
             animationPickMode={animationPickMode}
@@ -1015,6 +1053,8 @@ export default function App() {
           }
           onClearRouteDraft={() => setRouteDraft([])}
           worldCountries={worldCountries}
+          dataRegions={dataRegions}
+          onRegionSetChange={handleRegionSetChange}
           dataLayer={dataLayer}
           onChangeDataLayer={(patch) => setDataLayer((prev) => ({ ...prev, ...patch }))}
           onReplaceDataLayer={setDataLayer}

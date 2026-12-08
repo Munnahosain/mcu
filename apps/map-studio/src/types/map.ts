@@ -326,6 +326,7 @@ export interface WorldCountryFeature {
   name: string;
   nameLong?: string;
   nameBn?: string;
+  aliases?: string[];
   polygons: [number, number][][][];
   centroid: [number, number];
 }
@@ -376,4 +377,6 @@ export interface DataLayerConfig {
   showValues: boolean;
   noDataColor: string;
   borderColor: string;
+  /** Which boundaries the rows are matched against. Defaults to world countries. */
+  regionSet?: 'world' | 'bd-adm1' | 'bd-adm2' | 'bd-adm3';
 }

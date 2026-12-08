@@ -1,3 +1,4 @@
+import { REGION_SETS, sampleCsvForRegions, type RegionSetId } from '../utils/regionSets';
 import { useMemo, useRef, useState } from 'react';
 import { Trash2, Upload } from 'lucide-react';
 import type { DataClassing, DataLayerConfig, DataLayerMode, WorldCountryFeature } from '../types/map';
@@ -16,6 +17,7 @@ interface DataPanelProps {
   onReplace: (next: DataLayerConfig) => void;
   onClear: () => void;
   onAiGenerate: (prompt: string) => Promise<{ message: string; warning?: string }>;
+  onRegionSetChange: (id: RegionSetId) => void;
 }
 
 const inputCls =
@@ -79,7 +81,9 @@ function Toggle({
   );
 }
 
-export function DataPanel({ dataLayer, worldCountries, onChange, onReplace, onClear, onAiGenerate }: DataPanelProps) {
+export function DataPanel({ dataLayer, worldCountries, onChange, onReplace, onClear, onAiGenerate, onRegionSetChange }: DataPanelProps) {
+  const regionSet = dataLayer.regionSet ?? 'world';
+  const sampleCsv = regionSet === 'world' ? SAMPLE_CSV : sampleCsvForRegions(worldCountries);
   const [aiPrompt, setAiPrompt] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
   const [aiNote, setAiNote] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
@@ -121,7 +125,7 @@ export function DataPanel({ dataLayer, worldCountries, onChange, onReplace, onCl
   };
 
   const downloadTemplate = () => {
-    const blob = new Blob([SAMPLE_CSV], { type: 'text/csv;charset=utf-8' });
+    const blob = new Blob([sampleCsv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -211,6 +215,26 @@ export function DataPanel({ dataLayer, worldCountries, onChange, onReplace, onCl
             e.target.value = '';
           }}
         />
+        <label className="block space-y-1">
+          <span className="text-[11px] text-[#BBCABE]">Regions</span>
+          <select
+            value={regionSet}
+            onChange={(e) => onRegionSetChange(e.target.value as RegionSetId)}
+            className={inputCls}
+          >
+            {REGION_SETS.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.label}
+                {s.count ? ` (${s.count})` : ''}
+              </option>
+            ))}
+          </select>
+          {regionSet !== 'world' && (
+            <span className="block text-[10px] leading-snug text-[#859489]">
+              Match rows by name (e.g. Chattogram, Rajshahi). Boundaries: geoBoundaries, CC BY 4.0.
+            </span>
+          )}
+        </label>
         <div className="grid grid-cols-2 gap-1.5">
           <button
             type="button"
@@ -222,7 +246,7 @@ export function DataPanel({ dataLayer, worldCountries, onChange, onReplace, onCl
           </button>
           <button
             type="button"
-            onClick={() => applyImport(SAMPLE_CSV, 'sample.csv', 'Sample data')}
+            onClick={() => applyImport(sampleCsv, 'sample.csv', 'Sample data')}
             className="rounded-[8px] border border-[#3C4A41] bg-[#1A211C] px-2.5 py-1.5 text-xs text-[#DCE5DC] hover:border-[#16C784] transition-colors cursor-pointer"
           >
             Load sample

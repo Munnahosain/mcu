@@ -96,6 +96,7 @@ interface MapViewportCanvasProps {
   animation: AnimationProjectState;
   currentTime: number;
   worldCountries: WorldCountryFeature[];
+  dataRegions: WorldCountryFeature[];
   dataLayer: DataLayerConfig;
   textureImage: HTMLImageElement | null;
   animationPickMode: AnimationPickMode;
@@ -211,6 +212,7 @@ export function MapViewportCanvas({
   animation,
   currentTime,
   worldCountries,
+  dataRegions,
   dataLayer,
   textureImage,
   animationPickMode,
@@ -678,7 +680,7 @@ export function MapViewportCanvas({
     drawDataLayer(
       ctx,
       dataLayer,
-      worldCountries,
+      dataRegions,
       (lon, lat) => {
         const pt = map.project([lon, lat]);
         return [pt.x, pt.y];
@@ -718,6 +720,7 @@ export function MapViewportCanvas({
     animation,
     currentTime,
     worldCountries,
+    dataRegions,
     dataLayer,
     textureImage,
   ]);

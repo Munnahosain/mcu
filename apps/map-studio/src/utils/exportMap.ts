@@ -41,6 +41,8 @@ export interface ExportContext {
   annotations: MapAnnotation[];
   dataLayer?: DataLayerConfig;
   worldCountries?: WorldCountryFeature[];
+  /** Boundaries the data layer is matched against (defaults to worldCountries). */
+  dataRegions?: WorldCountryFeature[];
 }
 
 function escXml(str: string): string {
@@ -553,10 +555,10 @@ export function buildLayeredSvgString(ctx: ExportContext): string {
 
   const pinGradDefs: string[] = [];
   let dataLegendSvg = '';
-  if (ctx.dataLayer && ctx.worldCountries && ctx.worldCountries.length > 0) {
+  if (ctx.dataLayer && (ctx.dataRegions ?? ctx.worldCountries) && (ctx.dataRegions ?? ctx.worldCountries)!.length > 0) {
     const built = buildDataLayerSvg(
       ctx.dataLayer,
-      ctx.worldCountries,
+      (ctx.dataRegions ?? ctx.worldCountries)!,
       (lon, lat) => {
         const pt = map.project([lon, lat]);
         return [pt.x * scaleX + mapX, pt.y * scaleY + mapY];
@@ -816,11 +818,11 @@ export function renderRasterCanvas(
   const sx = mapW / (rect.width || dims.width);
   const sy = mapH / (rect.height || dims.height);
 
-  if (ctx.dataLayer && ctx.worldCountries && ctx.worldCountries.length > 0) {
+  if (ctx.dataLayer && (ctx.dataRegions ?? ctx.worldCountries) && (ctx.dataRegions ?? ctx.worldCountries)!.length > 0) {
     drawDataLayer(
       c2d,
       ctx.dataLayer,
-      ctx.worldCountries,
+      (ctx.dataRegions ?? ctx.worldCountries)!,
       (lon, lat) => {
         const pt = ctx.map.project([lon, lat]);
         return [pt.x * sx + mapX, pt.y * sy + mapY];

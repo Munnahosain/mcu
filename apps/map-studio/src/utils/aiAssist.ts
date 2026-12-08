@@ -77,6 +77,7 @@ export function groupsToDataLayer(
     config: {
       ...base,
       enabled: true,
+      regionSet: 'world',
       mode: 'choropleth',
       rows,
       sourceName: 'AI map',
