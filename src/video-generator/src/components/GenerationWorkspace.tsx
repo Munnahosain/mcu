@@ -21,8 +21,9 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { apiRequest, finalizeProceduralVideo } from '../lib/api';
+import { apiRequest, downloadLocalVideo, finalizeProceduralVideo } from '../lib/api';
 import {
+  getProceduralFrameCount,
   recordProceduralVideoToWebM,
   renderKeyframesForQA,
   resolveOutputDimensions,
@@ -257,6 +258,7 @@ export const GenerationWorkspace: React.FC<GenerationWorkspaceProps> = ({
   const [proceduralStageText, setProceduralStageText] = useState<string | null>(null);
   const [proceduralQaScore, setProceduralQaScore] = useState<number | null>(null);
   const [isProceduralRendering, setIsProceduralRendering] = useState(false);
+  const [planNotice, setPlanNotice] = useState<string | null>(null);
 
   const [generatingMeta, setGeneratingMeta] = useState(false);
   const [embeddingMeta, setEmbeddingMeta] = useState(false);
@@ -392,6 +394,7 @@ export const GenerationWorkspace: React.FC<GenerationWorkspaceProps> = ({
   async function runProceduralCodePipeline() {
     if (!activeProvider || !activeModel) return;
     setIsProceduralRendering(true);
+    setPlanNotice(null);
     setProceduralQaScore(null);
     setProceduralStageText('Planning effect & parameters...');
 
@@ -425,6 +428,7 @@ export const GenerationWorkspace: React.FC<GenerationWorkspaceProps> = ({
 
     onJobsSubmitted([planRes.job], planRes.remainingCredits);
     setSelectedJobId(planRes.job.id);
+    if (planRes.params.planSource === 'prompt-fallback') setPlanNotice(planRes.params.planNote || 'The AI planner was unavailable, so a local plan built from your prompt was used.');
 
     const shapes = analyzedAsset?.shapes ?? [];
     const viewBox = analyzedAsset?.summary.viewBox ?? { x: 0, y: 0, width: 1280, height: 720 };
@@ -477,17 +481,15 @@ export const GenerationWorkspace: React.FC<GenerationWorkspaceProps> = ({
       },
     });
 
-    setProceduralStageText('Encoding MP4...');
-    const finalized = await finalizeProceduralVideo(
-      planRes.jobId,
-      activeParams.effect,
-      webmBlob
-    );
+    const finalized = await finalizeProceduralVideo(planRes.job, webmBlob, {
+      fps,
+      frameCount: getProceduralFrameCount(activeParams.durationSec, fps),
+      onStage: (text) => setProceduralStageText(text),
+    });
+    if (finalized.note) setPlanNotice((prev) => [prev, finalized.note].filter(Boolean).join(' '));
 
     onProceduralVideoCompleted(finalized.video, finalized.job, planRes.remainingCredits);
     setSelectedJobId(finalized.job.id);
-    setProceduralStageText(null);
-    setIsProceduralRendering(false);
   }
 
   async function handleGenerate(e: React.FormEvent) {
@@ -498,7 +500,15 @@ export const GenerationWorkspace: React.FC<GenerationWorkspaceProps> = ({
     setSubmitting(true);
     try {
       if (activeProvider.isCodeEngine) {
-        await runProceduralCodePipeline();
+        try {
+          await runProceduralCodePipeline();
+        } catch (err) {
+          setSubmitError(err instanceof Error ? err.message : 'Video generation failed.');
+        } finally {
+          // Always leave the rendering state, otherwise the preview canvas hides the finished video.
+          setIsProceduralRendering(false);
+          setProceduralStageText(null);
+        }
         return;
       }
 
@@ -906,6 +916,12 @@ export const GenerationWorkspace: React.FC<GenerationWorkspaceProps> = ({
             </div>
           )}
 
+          {planNotice && (
+            <div className="rounded-[8px] border border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] px-3 py-2 text-xs text-[var(--on-surface-variant)]">
+              {planNotice}
+            </div>
+          )}
+
           {!isProceduralRendering && focusedVideo && focusedVideo.streamUrl ? (
             <div className="space-y-3">
               <div className="overflow-hidden rounded-[8px] border border-[var(--outline-variant)] bg-black">
@@ -977,13 +993,18 @@ export const GenerationWorkspace: React.FC<GenerationWorkspaceProps> = ({
                     <span>Edit Tags</span>
                   </button>
 
-                  <a
-                    href={focusedVideo.downloadUrl}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void downloadLocalVideo(focusedVideo.id).catch((err) =>
+                        setMetaError(err instanceof Error ? err.message : 'Download failed.')
+                      )
+                    }
                     className="inline-flex items-center gap-1.5 rounded-[8px] bg-[var(--primary-container)] hover:bg-[var(--brand-emerald-bright)] px-3.5 py-1.5 text-xs font-semibold text-[var(--on-primary-container)]"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    <span>MP4</span>
-                  </a>
+                    <span>{focusedVideo.mimeType.includes('mp4') ? 'MP4' : 'WebM'}</span>
+                  </button>
                 </div>
               </div>
 

@@ -4,7 +4,7 @@ import type { FolderRecord, GenerationJob, VideoRecord } from '../types/studio';
 let sessionToken: string | null = null;
 const DB_NAME = 'mcustock-video-generator';
 const DB_VERSION = 1;
-const objectUrls = new Map<string, string>();
+const objectUrls = new Map<string, { key: string; url: string }>();
 
 type StoredVideo = VideoRecord & { videoBlob: Blob };
 
@@ -38,15 +38,39 @@ async function withStore<T>(store: 'videos' | 'folders', mode: IDBTransactionMod
 
 function revokeUrl(id: string) {
   const old = objectUrls.get(id);
-  if (old) URL.revokeObjectURL(old);
+  if (old) URL.revokeObjectURL(old.url);
   objectUrls.delete(id);
 }
 
+// One object URL per stored video. Re-listing the library must not revoke a URL that a
+// <video> or a download link is still using, so it is only replaced when the file changes.
 function publicVideo(video: StoredVideo): VideoRecord {
-  revokeUrl(video.id);
+  const key = `${video.videoBlob.size}:${video.videoBlob.type}`;
+  const existing = objectUrls.get(video.id);
+  if (existing && existing.key === key) return { ...video, streamUrl: existing.url, downloadUrl: existing.url };
+  if (existing) {
+    const stale = existing.url;
+    window.setTimeout(() => URL.revokeObjectURL(stale), 10_000);
+  }
   const url = URL.createObjectURL(video.videoBlob);
-  objectUrls.set(video.id, url);
+  objectUrls.set(video.id, { key, url });
   return { ...video, streamUrl: url, downloadUrl: url };
+}
+
+/** Saves a stored video to disk using a fresh object URL, so it works even after a page reload. */
+export async function downloadLocalVideo(id: string, fallbackName = 'video'): Promise<void> {
+  const stored = await getLocalVideo(id);
+  if (!stored) throw new Error('This video is no longer in the browser library.');
+  const ext = stored.mimeType.includes('mp4') ? 'mp4' : 'webm';
+  const safe = (stored.title || fallbackName).replace(/[^\p{L}\p{N} ._-]+/gu, '').trim().slice(0, 60) || fallbackName;
+  const url = URL.createObjectURL(stored.videoBlob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${safe}.${ext}`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
 async function listLocalVideos() {
@@ -70,7 +94,19 @@ async function getLocalVideo(id: string) {
 
 async function localRequest<T>(path: string, init: RequestInit): Promise<T | undefined> {
   const method = (init.method || 'GET').toUpperCase();
-  if (path === '/api/jobs' && method === 'GET') return { jobs: [] } as T;
+  if (path === '/api/jobs' && method === 'GET') {
+    // Jobs are not stored on the server in this build; rebuild finished ones from the saved videos so
+    // a refresh (or coming back to this page) never empties the stage.
+    const saved = await withStore<StoredVideo[]>('videos', 'readonly', (store) => store.getAll());
+    const jobs = saved.map((video) => ({
+      id: video.jobId, batchId: null, userId: video.userId, mode: video.mode, providerSlug: video.providerSlug,
+      modelId: video.modelId, prompt: video.prompt, negativePrompt: video.negativePrompt, settings: video.settings,
+      status: 'completed', providerJobId: null, providerStatusRaw: null, providerProgress: 100, attempts: 1, maxAttempts: 1,
+      error: null, creditsCharged: 0, videoId: video.id, createdAt: video.createdAt, updatedAt: video.createdAt,
+      completedAt: video.createdAt,
+    }));
+    return { jobs: jobs.sort((a, b) => b.createdAt.localeCompare(a.createdAt)) } as T;
+  }
   if (path === '/api/videos' && method === 'GET') return await listLocalVideos() as T;
 
   if (path === '/api/folders' && method === 'POST') {
@@ -156,24 +192,47 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
 }
 
 export async function finalizeProceduralVideo(
-  jobId: string,
-  effect: string,
-  videoBlob: Blob
-): Promise<{ video: VideoRecord; job: GenerationJob }> {
-  // Keep rendered media in the browser. Sending a base64 copy through a
-  // serverless JSON request can exceed the platform's request-body limit.
-  const result = await serverRequest<{ video: VideoRecord; job: GenerationJob }>(
-    '/api/procedural/finalize',
-    {
-      method: 'POST',
-      body: JSON.stringify({
-        jobId,
-        effect,
-        videoSizeBytes: videoBlob.size,
-        mimeType: videoBlob.type || 'video/webm',
-      }),
-    }
-  );
-  result.video = await saveLocalVideo(result.video, videoBlob);
-  return result;
+  job: GenerationJob,
+  videoBlob: Blob,
+  options: { fps: number; frameCount: number; onStage?: (text: string) => void } = { fps: 30, frameCount: 0 }
+): Promise<{ video: VideoRecord; job: GenerationJob; note?: string }> {
+  // The rendered file only ever lives in this browser, and the planning job lives in server memory that
+  // can disappear between requests, so the record is built here instead of asking the server again.
+  let finalBlob = videoBlob;
+  let note: string | undefined;
+  try {
+    options.onStage?.('Encoding MP4...');
+    const { convertVideoToMp4 } = await import('@/components/SvgMotionStudio/exportEngine');
+    finalBlob = await convertVideoToMp4(
+      videoBlob,
+      options.fps,
+      (percent) => options.onStage?.(`Encoding MP4 ${percent}%`),
+      options.frameCount || undefined
+    );
+  } catch (error) {
+    note = `MP4 encoding was not possible (${error instanceof Error ? error.message : 'unknown error'}). Saved as WebM instead.`;
+  }
+  const now = new Date().toISOString();
+  const video: VideoRecord = {
+    id: crypto.randomUUID(),
+    userId: job.userId,
+    jobId: job.id,
+    title: job.prompt.slice(0, 70) || 'Generated video',
+    folder: '',
+    providerSlug: job.providerSlug,
+    modelId: job.modelId,
+    mode: job.mode,
+    prompt: job.prompt,
+    negativePrompt: job.negativePrompt,
+    settings: job.settings,
+    mimeType: finalBlob.type || 'video/webm',
+    sizeBytes: finalBlob.size,
+    durationSec: job.settings.durationSec,
+    aspectRatio: job.settings.aspectRatio,
+    resolution: job.settings.resolution,
+    createdAt: now,
+  };
+  const saved = await saveLocalVideo(video, finalBlob);
+  const completed: GenerationJob = { ...job, status: 'completed', videoId: saved.id, updatedAt: now, completedAt: now };
+  return { video: saved, job: completed, note };
 }

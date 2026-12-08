@@ -1,3 +1,4 @@
+import { inferLookFromPrompt } from './promptLook';
 import { GoogleGenAI, Type } from '@google/genai';
 import { generateContentResilient } from './geminiResilient.ts';
 import crypto from 'crypto';
@@ -350,6 +351,8 @@ Variation directive: incorporate variationSeed=${variationSeed} (angleOffset=${v
 - Seamless loop: ${Boolean(params.settings.loop)}
 - Uploaded asset summary: ${params.assetSummary ? JSON.stringify(params.assetSummary) : 'None (generate rich procedural Adobe Stock backdrop)'}
 - Cryptographic Variation Seed: ${variationSeed}
+- Keyword hint from the prompt (follow it unless the prompt clearly says otherwise): archetype "${inferLookFromPrompt(params.prompt).archetype}"
+- The result MUST visibly reflect the prompt's subject, colors and mood. Do not return a generic blue/teal palette.
 
 ${freeFormInstructions}
 
@@ -418,6 +421,7 @@ Return JSON with this exact shape:
         motionCurve: params.settings.loop ? 'linearLoop' : parsed.motionCurve,
         variationSeed,
         variationMutation,
+        planSource: 'ai' as const,
       };
     } catch (err) {
       lastError = err instanceof Error ? err.message : 'Schema validation error';
@@ -426,6 +430,8 @@ Return JSON with this exact shape:
 
   // Deterministic safe baseline if LLM JSON retries exhausted
   return buildSafeFallbackParams({
+    prompt: params.prompt,
+    failureReason: lastError,
     durationSec: params.settings.durationSec,
     effect: params.effect === 'free_form' ? 'volumetric_backdrop' : params.effect,
     assetSummary: params.assetSummary,
@@ -436,6 +442,8 @@ Return JSON with this exact shape:
 }
 
 export function buildSafeFallbackParams(opts: {
+  prompt?: string;
+  failureReason?: string;
   durationSec: number;
   effect?: EffectTemplateId;
   assetSummary: AssetSummary | null;
@@ -448,6 +456,7 @@ export function buildSafeFallbackParams(opts: {
       ? { variationSeed: opts.variationSeed, variationMutation: opts.variationMutation }
       : createCryptographicVariation();
 
+  const look = opts.prompt ? inferLookFromPrompt(opts.prompt) : null;
   const colors = opts.assetSummary?.colors ?? [];
   const primary = /^#[0-9a-fA-F]{6}$/.test(colors[0] || '') ? colors[0] : '#4F6BFF';
   const secondary = /^#[0-9a-fA-F]{6}$/.test(colors[1] || '') ? colors[1] : '#22D3EE';
@@ -462,22 +471,28 @@ export function buildSafeFallbackParams(opts: {
     fillAngleDeg: (135 + variationMutation.angleOffsetDeg + 360) % 360,
     staggerRatio: 0.35,
     drawPhaseRatio: 0.6,
-    glowIntensity: 0.45,
-    particleDensity: 75,
+    glowIntensity: look?.glow ?? 0.45,
+    particleDensity: look?.density ?? 75,
     motionCurve: opts.loop ? 'linearLoop' : 'easeInOutCubic',
-    cameraDrift: 'slow_push',
+    cameraDrift: look?.camera ?? 'slow_push',
     backgroundStyle: {
-      mode: isLightAsset ? 'light_clean' : 'gradient_depth',
-      bgPrimary: isLightAsset ? '#F8FAFC' : '#080B14',
-      bgSecondary: isLightAsset ? '#E2E8F0' : '#111A30',
-      accentColor: primary,
-      secondaryColor: secondary,
-      grainAmount: 0.04,
+      mode: opts.assetSummary ? (isLightAsset ? 'light_clean' : 'gradient_depth') : 'volumetric_mesh',
+      bgPrimary: look && !opts.assetSummary ? look.bgPrimary : isLightAsset ? '#F8FAFC' : '#080B14',
+      bgSecondary: look && !opts.assetSummary ? look.bgSecondary : isLightAsset ? '#E2E8F0' : '#111A30',
+      accentColor: look && !opts.assetSummary ? look.palette[0] : primary,
+      secondaryColor: look && !opts.assetSummary ? look.palette[1] : secondary,
+      grainAmount: look?.grain ?? 0.04,
     },
-    palette: [primary, secondary, '#818CF8', '#38BDF8', '#E2E8F0'],
-    backdropArchetype: 'volumetric_nebula',
+    palette: look && !opts.assetSummary ? look.palette : [primary, secondary, '#818CF8', '#38BDF8', '#E2E8F0'],
+    backdropArchetype: look?.archetype ?? 'volumetric_nebula',
+    planSource: 'prompt-fallback',
+    planNote: opts.failureReason
+      ? `AI planner unavailable (${opts.failureReason.slice(0, 140)}). Built a plan from your prompt locally.`
+      : 'AI planner unavailable. Built a plan from your prompt locally.',
     variationSeed,
-    variationMutation,
+    variationMutation: look
+      ? { ...variationMutation, frequencyScale: look.frequency }
+      : variationMutation,
   };
 }
 

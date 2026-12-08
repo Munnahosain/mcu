@@ -62,20 +62,42 @@ function simplifyRDP(points: Point[], epsilon: number): Point[] {
   return [start, end];
 }
 
+/** Chaikin corner cutting that keeps genuinely sharp corners (rectangles, letters) crisp. */
 function smoothChaikinClosed(points: Point[], passes = 1): Point[] {
   let pts = points;
   for (let p = 0; p < passes; p++) {
-    if (pts.length < 3) break;
-    const next: Point[] = [];
-    for (let i = 0; i < pts.length; i++) {
+    const n = pts.length;
+    if (n < 3) break;
+    const sharp = pts.map((pt, i) => {
+      const prev = pts[(i + n - 1) % n];
+      const next = pts[(i + 1) % n];
+      const a1 = Math.atan2(pt.y - prev.y, pt.x - prev.x);
+      const a2 = Math.atan2(next.y - pt.y, next.x - pt.x);
+      let turn = Math.abs(a2 - a1);
+      if (turn > Math.PI) turn = 2 * Math.PI - turn;
+      return turn > 0.95; // about 55 degrees
+    });
+    const out: Point[] = [];
+    for (let i = 0; i < n; i++) {
       const a = pts[i];
-      const b = pts[(i + 1) % pts.length];
-      next.push({ x: 0.75 * a.x + 0.25 * b.x, y: 0.75 * a.y + 0.25 * b.y });
-      next.push({ x: 0.25 * a.x + 0.75 * b.x, y: 0.25 * a.y + 0.75 * b.y });
+      const b = pts[(i + 1) % n];
+      if (sharp[i]) out.push(a);
+      else out.push({ x: 0.75 * a.x + 0.25 * b.x, y: 0.75 * a.y + 0.25 * b.y });
+      if (!sharp[(i + 1) % n]) out.push({ x: 0.25 * a.x + 0.75 * b.x, y: 0.25 * a.y + 0.75 * b.y });
     }
-    pts = next;
+    pts = out;
   }
   return pts;
+}
+
+function pointInLoop(pt: Point, loop: Point[]): boolean {
+  let inside = false;
+  for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
+    const a = loop[i];
+    const b = loop[j];
+    if (a.y > pt.y !== b.y > pt.y && pt.x < ((b.x - a.x) * (pt.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
 }
 
 /**
@@ -196,7 +218,7 @@ function traceContours(mask: Uint8Array, w: number, h: number): Point[][] {
   return loops;
 }
 
-function downsamplePngIfNeeded(png: PNG, maxDim = 240): {
+function downsamplePngIfNeeded(png: PNG, maxDim = 480): {
   w: number;
   h: number;
   scaleX: number;
@@ -212,16 +234,32 @@ function downsamplePngIfNeeded(png: PNG, maxDim = 240): {
   const w = Math.max(16, Math.round(width * scale));
   const h = Math.max(16, Math.round(height * scale));
   const rgba = new Uint8Array(w * h * 4);
+  // Area average (alpha weighted) instead of nearest-neighbour, so edges stay smooth and thin lines survive.
   for (let y = 0; y < h; y++) {
-    const sy = Math.min(height - 1, Math.floor((y / h) * height));
+    const y0 = Math.floor((y / h) * height);
+    const y1 = Math.max(y0 + 1, Math.min(height, Math.ceil(((y + 1) / h) * height)));
     for (let x = 0; x < w; x++) {
-      const sx = Math.min(width - 1, Math.floor((x / w) * width));
-      const si = (sy * width + sx) * 4;
+      const x0 = Math.floor((x / w) * width);
+      const x1 = Math.max(x0 + 1, Math.min(width, Math.ceil(((x + 1) / w) * width)));
+      let r = 0, g = 0, b = 0, a = 0, n = 0;
+      for (let yy = y0; yy < y1; yy++) {
+        for (let xx = x0; xx < x1; xx++) {
+          const si = (yy * width + xx) * 4;
+          const al = data[si + 3];
+          r += data[si] * al;
+          g += data[si + 1] * al;
+          b += data[si + 2] * al;
+          a += al;
+          n++;
+        }
+      }
       const di = (y * w + x) * 4;
-      rgba[di] = data[si];
-      rgba[di + 1] = data[si + 1];
-      rgba[di + 2] = data[si + 2];
-      rgba[di + 3] = data[si + 3];
+      if (a > 0) {
+        rgba[di] = Math.round(r / a);
+        rgba[di + 1] = Math.round(g / a);
+        rgba[di + 2] = Math.round(b / a);
+      }
+      rgba[di + 3] = Math.round(a / n);
     }
   }
   return {
@@ -241,7 +279,7 @@ export function vectorizePngBufferToShapes(pngBuffer: Buffer): {
   normalizedSvg: string;
 } {
   const png = PNG.sync.read(pngBuffer);
-  const { w, h, scaleX, scaleY, rgba } = downsamplePngIfNeeded(png, 220);
+  const { w, h, scaleX, scaleY, rgba } = downsamplePngIfNeeded(png, 480);
 
   // Detect background color from border pixels when image is opaque
   let transparentCount = 0;
@@ -300,9 +338,9 @@ export function vectorizePngBufferToShapes(pngBuffer: Buffer): {
   const buckets = new Map<string, { sr: number; sg: number; sb: number; count: number }>();
   for (const i of fgIndices) {
     const idx = i * 4;
-    const qr = Math.round(rgba[idx] / 36) * 36;
-    const qg = Math.round(rgba[idx + 1] / 36) * 36;
-    const qb = Math.round(rgba[idx + 2] / 36) * 36;
+    const qr = Math.round(rgba[idx] / 24) * 24;
+    const qg = Math.round(rgba[idx + 1] / 24) * 24;
+    const qb = Math.round(rgba[idx + 2] / 24) * 24;
     const k = `${qr},${qg},${qb}`;
     const b = buckets.get(k);
     if (b) {
@@ -321,7 +359,7 @@ export function vectorizePngBufferToShapes(pngBuffer: Buffer): {
     const r = Math.round(b.sr / b.count);
     const g = Math.round(b.sg / b.count);
     const bl = Math.round(b.sb / b.count);
-    const existing = clusters.find((c) => colorDistSq(c.r, c.g, c.b, r, g, bl) < 2800);
+    const existing = clusters.find((c) => colorDistSq(c.r, c.g, c.b, r, g, bl) < 1800);
     if (existing) {
       const total = existing.count + b.count;
       existing.r = Math.round((existing.r * existing.count + r * b.count) / total);
@@ -329,9 +367,18 @@ export function vectorizePngBufferToShapes(pngBuffer: Buffer): {
       existing.b = Math.round((existing.b * existing.count + bl * b.count) / total);
       existing.hex = rgbToHex(existing.r, existing.g, existing.b);
       existing.count = total;
-    } else if (clusters.length < 6) {
+    } else if (clusters.length < 9) {
       clusters.push({ r, g, b: bl, hex: rgbToHex(r, g, bl), count: b.count });
     }
+  }
+
+  // Anti-aliased edge pixels form tiny in-between "colors". Drop those clusters so their pixels
+  // are assigned to the real neighbouring colors instead of becoming thin ribbons around every shape.
+  const minClusterPixels = Math.max(12, fgIndices.length * 0.012);
+  const solid = clusters.filter((cl) => cl.count >= minClusterPixels);
+  if (solid.length > 0 && solid.length < clusters.length) {
+    clusters.length = 0;
+    clusters.push(...solid);
   }
 
   if (clusters.length === 0) {
@@ -364,7 +411,8 @@ export function vectorizePngBufferToShapes(pngBuffer: Buffer): {
     const loops = traceContours(clusterMasks[c], w, h);
     if (loops.length === 0) continue;
 
-    // Sort largest contours first and cap noisy micro-specks
+    // Keep real shapes, drop single-pixel noise (relative to the image size)
+    const minArea = Math.max(14, w * h * 0.00008);
     const scored = loops
       .map((pts) => {
         let minX = Infinity,
@@ -377,51 +425,71 @@ export function vectorizePngBufferToShapes(pngBuffer: Buffer): {
           if (p.x > maxX) maxX = p.x;
           if (p.y > maxY) maxY = p.y;
         }
-        return { pts, areaApprox: (maxX - minX) * (maxY - minY) };
+        const simplified = simplifyRDP(pts, 0.7);
+        const smoothed = smoothChaikinClosed(simplified, 1);
+        return { pts: smoothed, areaApprox: (maxX - minX) * (maxY - minY) };
       })
-      .filter((item) => item.areaApprox >= 4)
+      .filter((item) => item.areaApprox >= minArea && item.pts.length >= 3)
       .sort((a, b) => b.areaApprox - a.areaApprox)
-      .slice(0, 28);
+      .slice(0, 160);
 
     if (scored.length === 0) continue;
     usedColors.push(clusters[c].hex);
 
-    for (const item of scored) {
-      const simplified = simplifyRDP(item.pts, 1.15);
-      const smoothed = smoothChaikinClosed(simplified, 1);
-      if (smoothed.length < 3) continue;
+    // Nesting depth decides outer shapes (even) and holes (odd); each outer shape owns its holes
+    // so counters in letters and rings are cut out instead of being painted over.
+    const depth = scored.map((item, i) => {
+      let d = 0;
+      for (let j = 0; j < i; j++) if (pointInLoop(item.pts[0], scored[j].pts)) d++;
+      return d;
+    });
+    const owner = scored.map((item, i) => {
+      if (depth[i] % 2 === 0) return i;
+      let best = -1;
+      for (let j = i - 1; j >= 0; j--) {
+        if (depth[j] === depth[i] - 1 && pointInLoop(item.pts[0], scored[j].pts)) {
+          best = j;
+          break;
+        }
+      }
+      return best;
+    });
 
-      const scaledPts = smoothed.map((p) => ({
-        x: Number((p.x * scaleX).toFixed(2)),
-        y: Number((p.y * scaleY).toFixed(2)),
-      }));
-
+    for (let i = 0; i < scored.length; i++) {
+      if (depth[i] % 2 !== 0) continue;
+      const group = [i, ...scored.map((_, k) => k).filter((k) => owner[k] === i && k !== i)];
       let minX = Infinity,
         minY = Infinity,
         maxX = -Infinity,
         maxY = -Infinity;
       let length = 0;
-      for (let i = 0; i < scaledPts.length; i++) {
-        const p = scaledPts[i];
-        const next = scaledPts[(i + 1) % scaledPts.length];
-        if (p.x < minX) minX = p.x;
-        if (p.y < minY) minY = p.y;
-        if (p.x > maxX) maxX = p.x;
-        if (p.y > maxY) maxY = p.y;
-        length += Math.hypot(next.x - p.x, next.y - p.y);
+      const dParts: string[] = [];
+      for (const gi of group) {
+        const scaledPts = scored[gi].pts.map((p) => ({
+          x: Number((p.x * scaleX).toFixed(2)),
+          y: Number((p.y * scaleY).toFixed(2)),
+        }));
+        for (let k = 0; k < scaledPts.length; k++) {
+          const p = scaledPts[k];
+          const next = scaledPts[(k + 1) % scaledPts.length];
+          if (gi === i) {
+            if (p.x < minX) minX = p.x;
+            if (p.y < minY) minY = p.y;
+            if (p.x > maxX) maxX = p.x;
+            if (p.y > maxY) maxY = p.y;
+          }
+          length += Math.hypot(next.x - p.x, next.y - p.y);
+          dParts.push(`${k === 0 ? 'M' : 'L'} ${p.x} ${p.y}`);
+        }
+        dParts.push('Z');
       }
-
-      const dParts = scaledPts.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x} ${p.y}`);
-      dParts.push('Z');
-      const d = dParts.join(' ');
-
       shapes.push({
         id: `vec_${shapes.length + 1}`,
         tag: 'path',
-        d,
+        d: dParts.join(' '),
         fill: clusters[c].hex,
         stroke: clusters[c].hex,
-        strokeWidth: Math.max(1.5, Number((Math.max(png.width, png.height) * 0.004).toFixed(2))),
+        strokeWidth: Math.max(1, Number((Math.max(png.width, png.height) * 0.002).toFixed(2))),
         opacity: 1,
         approxLength: Math.round(length),
         cx: Number(((minX + maxX) / 2).toFixed(2)),
@@ -432,6 +500,7 @@ export function vectorizePngBufferToShapes(pngBuffer: Buffer): {
           width: Number(Math.max(1, maxX - minX).toFixed(2)),
           height: Number(Math.max(1, maxY - minY).toFixed(2)),
         },
+        fillRule: 'evenodd',
       });
     }
   }
@@ -439,7 +508,7 @@ export function vectorizePngBufferToShapes(pngBuffer: Buffer): {
   const svgPaths = shapes
     .map(
       (s) =>
-        `  <path id="${s.id}" d="${s.d}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${s.strokeWidth}" stroke-linejoin="round" />`
+        `  <path id="${s.id}" d="${s.d}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${s.strokeWidth}" stroke-linejoin="round" fill-rule="evenodd" />`
     )
     .join('\n');
 

@@ -24,65 +24,39 @@
     --icon-red: #F0483E;
     --icon-red-2: #FF9A92;
 
-    /* Light Surface Tokens */
-    --primary: #006C45;
-    --on-primary: #FFFFFF;
-    --primary-container: #16C784;
-    --on-primary-container: #004C30;
-    --secondary: #35684D;
-    --on-secondary: #FFFFFF;
-    --secondary-container: #B7EFCC;
-    --on-secondary-container: #3B6E53;
-    --error: #BA1A1A;
-    --error-container: #FFDAD6;
-    --background: #F3FCF3;
-    --on-background: #161D18;
-    --surface: #F3FCF3;
-    --surface-container-lowest: #FFFFFF;
-    --surface-container-low: #EEF6ED;
-    --surface-container: #E8F0E8;
-    --surface-container-high: #E2EAE2;
-    --surface-container-highest: #DCE5DC;
-    --on-surface: #161D18;
-    --on-surface-variant: #3C4A41;
-    --outline: #6C7B70;
-    --outline-variant: #BBCABE;
+    /* Surface tokens are aliases of the host app theme (globals.css), so this
+       studio follows html.light / dark automatically. --primary, --secondary
+       and --background are inherited from the host as-is. */
+    --on-primary: #04130c;
+    --primary-container: var(--primary);
+    --on-primary-container: #04130c;
+    --on-secondary: #04130c;
+    --secondary-container: color-mix(in srgb, var(--primary) 16%, transparent);
+    --on-secondary-container: var(--foreground);
+    --error: #e5484d;
+    --error-container: color-mix(in srgb, #e5484d 16%, transparent);
+    --on-background: var(--foreground);
+    --surface: var(--main-bg);
+    --surface-container-lowest: var(--main-bg);
+    --surface-container-low: var(--sidebar-bg);
+    --surface-container: var(--card-bg);
+    --surface-container-high: var(--input-bg);
+    --surface-container-highest: var(--hover-bg-strong);
+    --on-surface: var(--foreground);
+    --on-surface-variant: var(--text-secondary);
+    --outline: var(--text-muted);
+    --outline-variant: var(--input-border);
+    color-scheme: dark;
   }
 
-  .video-generator-root.dark {
-    /* Dark-First Neutral-Emerald Surface Tokens */
-    --primary: #47E49E;
-    --on-primary: #003822;
-    --primary-container: #16C784;
-    --on-primary-container: #004C30;
-    --secondary: #9CD3B1;
-    --on-secondary: #003822;
-    --secondary-container: #1E5239;
-    --on-secondary-container: #8EC4A4;
-    --error: #FFB4AB;
-    --error-container: #93000A;
-    --background: #0E1510;
-    --on-background: #DCE5DC;
-    --surface: #0E1510;
-    --surface-container-lowest: #09100B;
-    --surface-container-low: #161D18;
-    --surface-container: #1A211C;
-    --surface-container-high: #242C27;
-    --surface-container-highest: #2F3731;
-    --on-surface: #DCE5DC;
-    --on-surface-variant: #BBCABE;
-    --outline: #859489;
-    --outline-variant: #3C4A41;
+  html.light .video-generator-root {
+    color-scheme: light;
   }
 
   .video-generator-root {
     font-family: var(--font-sans);
     background-color: var(--surface);
     color: var(--on-surface);
-  }
-
-  .video-generator-root.dark {
-    color-scheme: dark;
   }
 
   .video-generator-root h1, .video-generator-root h2, .video-generator-root h3, .video-generator-root h4, .video-generator-root .font-display {
