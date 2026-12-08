@@ -1,0 +1,31 @@
+PROPRIETARY SOFTWARE LICENSE
+
+Copyright (c) 2026 Meraj Hossain. All Rights Reserved.
+
+MCUSTOCK and its original source code, design, user interface, documentation, branding, and other materials in this repository (collectively, the "Proprietary Materials") are proprietary to Meraj Hossain, except for components identified as third-party materials and governed by their own licenses.
+
+1. No license granted
+Viewing or accessing this public repository does not grant you any ownership or license rights in the Proprietary Materials. No permission is granted to use, copy, reproduce, modify, adapt, publish, distribute, sublicense, sell, or create derivative works from the Proprietary Materials.
+
+2. Restricted activities
+Without prior written permission from the copyright holder, you may not:
+- Copy, redistribute, republish, or commercially exploit the Proprietary Materials.
+- Modify, adapt, or create derivative works from the Proprietary Materials.
+- Use the Proprietary Materials to build, market, or operate a competing product or service.
+- Remove or alter copyright, ownership, or proprietary notices.
+
+Nothing in this license restricts activities that cannot lawfully be restricted under applicable law.
+
+3. Separate SaaS terms
+Access to any hosted MCUSTOCK service, account, subscription, or paid feature is governed by separate terms and policies presented by the service. This repository license does not grant access to hosted services, APIs, credentials, or paid features.
+
+4. Third-party materials
+Third-party software, models, libraries, fonts, datasets, and other materials remain subject to their respective licenses and terms. Where a third-party license grants rights that conflict with this notice, that third-party license governs that component. See THIRD_PARTY_NOTICES.md and the relevant upstream license for details. This notice does not claim ownership of third-party materials.
+
+5. No warranty
+To the maximum extent permitted by applicable law, the Proprietary Materials are provided "AS IS", without warranties or conditions of any kind. The copyright holder is not liable for claims or damages arising from use of the Proprietary Materials, to the maximum extent permitted by law.
+
+6. Permission requests
+For written permission or licensing inquiries, contact the copyright holder through the official contact channel published on the MCUSTOCK website.
+
+This license is not an open-source license. All rights not expressly granted in writing are reserved.

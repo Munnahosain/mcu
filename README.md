@@ -1,39 +1,31 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# MCUSTOCK
 
-## Getting Started
+**MCUSTOCK** is a creative-asset workflow platform for stock contributors and digital creators. It is developed and maintained by **Meraj Hossain**.
 
-First, run the development server:
+## Copyright and proprietary notice
+
+Copyright (c) 2026 Meraj Hossain. All Rights Reserved.
+
+MCUSTOCK is proprietary commercial software. Unless a component is explicitly identified as third-party material and governed by its own license, the source code, product design, interface, documentation, and original project materials are not licensed for copying, modification, redistribution, or commercial reuse.
+
+Public visibility of this repository does not grant permission to use, copy, modify, distribute, or create derivative works from the proprietary materials. See [LICENSE](./LICENSE) for the full terms.
+
+Third-party dependencies, models, and other external materials remain subject to their respective licenses. See [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
+
+## Development
+
+This is a [Next.js](https://nextjs.org) project.
+
+Install dependencies and start the development server:
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
 
 ## Windows desktop app
 
@@ -41,4 +33,8 @@ The Windows desktop shell opens the MCUSTOCK workspace and can embed generated m
 
 For local development, start the Next.js server with `npm run dev`, then in a second terminal run `npm run desktop`. The desktop shell loads `http://localhost:3000` when it is not packaged, so changes to the current source and the desktop login bridge are used. Packaged builds use the production site unless `MCUSTOCK_APP_URL` is set. `npm run dist` creates a Windows NSIS installer in `release/`.
 
-To publish a version, update the version in both `package.json` and `electron/package.json` to the same value, push the matching tag (`v0.1.2` for the currently prepared build), and let the `Release Windows app` workflow build and publish the installer and update feed to GitHub Releases. The marketing site routes Windows downloads through `/download` and resolves the latest Windows installer from the latest GitHub release. Packaged desktop builds check the release feed and offer to open that website when a newer version is available. The NSIS installer keeps the same app ID and does not offer a different install folder, so installing the downloaded setup upgrades the existing installation.
+To publish a version, update the version in both `package.json` and `electron/package.json` to the same value, push the matching tag (for example, `v0.1.2`), and let the `Release Windows app` workflow build and publish the installer and update feed to GitHub Releases. The marketing site routes Windows downloads through `/download` and resolves the latest Windows installer from the latest GitHub release. Packaged desktop builds check the release feed and offer to open that website when a newer version is available. The NSIS installer keeps the same app ID and does not offer a different install folder, so installing the downloaded setup upgrades the existing installation.
+
+## Third-party notices
+
+See [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) for the currently documented third-party licensing information. Individual dependencies may carry additional license obligations; review their upstream license files before redistribution.

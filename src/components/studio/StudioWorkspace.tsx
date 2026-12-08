@@ -17,6 +17,15 @@ export interface ExportOption {
   onClick: () => void | Promise<void>;
 }
 
+export function StudioLoadingState({ title }: { title: string }) {
+  return (
+    <div role="status" className="flex h-[calc(100dvh-var(--studio-chrome-top))] min-h-[520px] w-full items-center justify-center gap-2 bg-[var(--s-surface-lowest)] text-xs text-[var(--s-on-surface-variant)] max-lg:h-auto">
+      <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--s-outline-variant)] border-t-[var(--primary)]" />
+      <span>Loading {title}...</span>
+    </div>
+  );
+}
+
 function ExportMenu({ options, disabled, busy }: { options: ExportOption[]; disabled?: boolean; busy?: boolean }) {
   const [open, setOpen] = useState(false);
   if (options.length === 1) {
@@ -63,6 +72,7 @@ export default function StudioWorkspace({
   canvasRef,
   canvasClassName = "",
   canvasStyle,
+  previewFrame = false,
   subbar,
   canvasProps,
 }: {
@@ -80,6 +90,7 @@ export default function StudioWorkspace({
   canvasRef?: Ref<HTMLDivElement>;
   canvasClassName?: string;
   canvasStyle?: CSSProperties;
+  previewFrame?: boolean;
   subbar?: ReactNode;
   canvasProps?: HTMLAttributes<HTMLDivElement>;
 }) {
@@ -108,8 +119,21 @@ export default function StudioWorkspace({
         }
       />
       {subbar ? <div className="studio-subbar">{subbar}</div> : null}
-      <div ref={canvasRef} className={`studio-canvas relative flex min-h-[360px] min-w-0 flex-1 overflow-auto overscroll-none ${canvasClassName}`} style={canvasStyle} {...canvasProps}>
-        <div className="m-auto flex w-full justify-center p-6">{canvas}</div>
+      <div
+        ref={previewFrame ? undefined : canvasRef}
+        className={`studio-canvas relative flex min-h-[360px] min-w-0 flex-1 overflow-auto overscroll-none ${canvasClassName}`}
+        style={previewFrame ? undefined : canvasStyle}
+        {...canvasProps}
+      >
+        {previewFrame ? (
+          <div className="studio-preview-viewport">
+            <div ref={canvasRef} className="studio-preview-frame" style={canvasStyle}>
+              {canvas}
+            </div>
+          </div>
+        ) : (
+          <div className="m-auto flex w-full justify-center p-6">{canvas}</div>
+        )}
       </div>
       {active ? <StudioInspector title="Properties" chip={inspectorChip}>{inspector}</StudioInspector> : null}
     </div>

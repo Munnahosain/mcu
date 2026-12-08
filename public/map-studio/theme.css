@@ -1,0 +1,136 @@
+html {
+  --mcu-bg: #0e1510;
+  --mcu-surface-lowest: #09100b;
+  --mcu-surface-low: #161d18;
+  --mcu-surface: #1a211c;
+  --mcu-surface-high: #242c27;
+  --mcu-surface-highest: #2f3731;
+  --mcu-secondary-container: rgb(22 199 132 / 14%);
+  --mcu-on-secondary-container: #47e49e;
+  --mcu-on-surface: #dce5dc;
+  --mcu-on-surface-variant: #bbcabf;
+  --mcu-outline: #859489;
+  --mcu-outline-variant: #3c4a41;
+  --mcu-primary: #16c784;
+  --mcu-primary-hover: #27e39a;
+  --mcu-on-primary: #003822;
+}
+
+html.light {
+  color-scheme: light;
+  --mcu-bg: #f7fbf9;
+  --mcu-surface-lowest: #ffffff;
+  --mcu-surface-low: #eef4f1;
+  --mcu-surface: #ffffff;
+  --mcu-surface-high: #e7efeb;
+  --mcu-surface-highest: #dce7e1;
+  --mcu-secondary-container: #d8f1e4;
+  --mcu-on-secondary-container: #185f43;
+  --mcu-on-surface: #1a2620;
+  --mcu-on-surface-variant: #52635a;
+  --mcu-outline: #74857b;
+  --mcu-outline-variant: #cbd7d1;
+  --mcu-primary: #16a873;
+  --mcu-primary-hover: #0b8f60;
+  --mcu-on-primary: #ffffff;
+}
+
+html body {
+  background-color: var(--mcu-bg) !important;
+  color: var(--mcu-on-surface) !important;
+}
+
+html .bg-\[\#0E1510\] {
+  background-color: var(--mcu-bg) !important;
+}
+
+html .bg-\[\#09100B\] {
+  background-color: var(--mcu-surface-lowest) !important;
+}
+
+html .bg-\[\#161D18\] {
+  background-color: var(--mcu-surface-low) !important;
+}
+
+html .bg-\[\#1A211C\] {
+  background-color: var(--mcu-surface) !important;
+}
+
+html .bg-\[\#1E5239\] {
+  background-color: var(--mcu-secondary-container) !important;
+}
+
+html .bg-\[\#242C27\] {
+  background-color: var(--mcu-surface-high) !important;
+}
+
+html .bg-\[\#2F3731\] {
+  background-color: var(--mcu-surface-highest) !important;
+}
+
+html .text-\[\#DCE5DC\] {
+  color: var(--mcu-on-surface) !important;
+}
+
+html .text-\[\#BBCABE\],
+html .text-\[\#859489\] {
+  color: var(--mcu-on-surface-variant) !important;
+}
+
+html .text-\[\#16C784\],
+html .text-\[\#47E49E\],
+html .text-\[\#185F43\] {
+  color: var(--mcu-on-secondary-container) !important;
+}
+
+html .text-\[\#003822\] {
+  color: var(--mcu-on-primary) !important;
+}
+
+html .bg-\[\#16C784\],
+html .bg-\[\#47E49E\] {
+  background-color: var(--mcu-primary) !important;
+}
+
+html .border-\[\#16C784\],
+html .border-\[\#47E49E\] {
+  border-color: var(--mcu-primary) !important;
+}
+
+html .border-\[\#3C4A41\],
+html .border-white\/10,
+html .border-white\/15 {
+  border-color: var(--mcu-outline-variant) !important;
+}
+
+html .bg-white\/5 {
+  background-color: color-mix(in srgb, var(--mcu-on-surface) 4%, transparent) !important;
+}
+
+html .bg-white\/10 {
+  background-color: color-mix(in srgb, var(--mcu-on-surface) 7%, transparent) !important;
+}
+
+html body::selection {
+  background-color: color-mix(in srgb, var(--mcu-primary) 30%, transparent);
+  color: var(--mcu-on-primary);
+}
+
+html body #root div:has(> main.studio-dot-grid) {
+  container-type: size;
+}
+
+html body #root main.studio-dot-grid {
+  width: min(100%, calc(100cqh * 16 / 9));
+  flex: 0 1 auto;
+  aspect-ratio: 16 / 9;
+  margin-block: auto;
+}
+
+@media (max-width: 640px) {
+  html body #root main.studio-dot-grid {
+    width: 100%;
+    min-height: 240px;
+    aspect-ratio: auto;
+  }
+}

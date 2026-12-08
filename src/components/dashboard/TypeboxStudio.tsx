@@ -1,7 +1,7 @@
 "use client";
 
 import { isAutosaveEnabled } from "@/lib/studio-prefs";
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, useLayoutEffect } from "react";
 import StudioWorkspace from "@/components/studio/StudioWorkspace";
 import {
   Type as TypeIcon,
@@ -349,9 +349,17 @@ export default function TypeboxStudio() {
     }
   }, [state.artboardWidth, state.artboardHeight]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (!settingsHydrated) return;
     handleFitToScreen();
-  }, [handleFitToScreen]);
+  }, [handleFitToScreen, settingsHydrated]);
+
+  useEffect(() => {
+    if (!settingsHydrated || !previewBoxRef.current) return;
+    const observer = new ResizeObserver(handleFitToScreen);
+    observer.observe(previewBoxRef.current);
+    return () => observer.disconnect();
+  }, [handleFitToScreen, settingsHydrated]);
 
   // Mouse drag handlers on canvas to move position (X, Y)
   const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -602,6 +610,7 @@ export default function TypeboxStudio() {
       ]}
       exportDisabled={isExporting}
       isExporting={isExporting}
+      previewFrame
       canvasRef={previewBoxRef}
       canvasStyle={{
         backgroundColor: state.color.transparent ? "#14171d" : undefined,
@@ -1341,7 +1350,7 @@ export default function TypeboxStudio() {
         </div>
       }
       canvas={
-        <div className="flex flex-col items-center gap-3">
+        <div className="flex flex-col items-center gap-3" style={{ visibility: settingsHydrated ? "visible" : "hidden" }}>
             <div
               className={`transition-shadow duration-150 relative overflow-hidden flex items-center justify-center rounded-xl shadow-2xl ${
                 isDragging ? "cursor-grabbing ring-2 ring-primary" : "cursor-grab hover:ring-1 hover:ring-primary/40"

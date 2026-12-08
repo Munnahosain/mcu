@@ -6040,11 +6040,11 @@ html.dark select option:hover {
 html body .toggle {
   position: relative;
   display: grid;
-  background: #eef0f2;
+  background: var(--s-surface-container, var(--input-bg, #eef0f2));
   border-radius: 999px;
   padding: 5px;
   grid-template-columns: repeat(var(--cols, var(--options, 2)), 1fr);
-  border: 1px solid rgba(0, 0, 0, 0.05);
+  border: 1px solid var(--s-outline-variant, rgba(0, 0, 0, 0.05));
   user-select: none;
   isolation: isolate;
   box-shadow: none !important;
@@ -6057,8 +6057,8 @@ html body .toggle.toggle-grid {
 
 html.dark body .toggle,
 :is(.dark *) .toggle {
-  background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(255, 255, 255, 0.1);
+  background: var(--s-surface-container, rgba(255, 255, 255, 0.07));
+  border-color: var(--s-outline-variant, rgba(255, 255, 255, 0.1));
 }
 
 html body .toggle-thumb {
@@ -6068,9 +6068,9 @@ html body .toggle-thumb {
   bottom: auto;
   width: calc((100% - 10px) / var(--cols, var(--options, 2)));
   height: calc((100% - 10px) / var(--rows, 1));
-  background: linear-gradient(180deg, #0fae74, #0c9a66);
+  background: linear-gradient(180deg, var(--primary, #0fae74), var(--primary-hover, #0c9a66));
   border-radius: 999px;
-  box-shadow: 0 4px 10px rgba(15, 174, 116, 0.35);
+  box-shadow: 0 4px 10px color-mix(in srgb, var(--primary, #0fae74) 35%, transparent);
   transition: transform var(--toggle-dur) var(--toggle-ease) !important;
   will-change: transform;
   pointer-events: none;
@@ -6094,7 +6094,7 @@ html body button.toggle-option {
   gap: 7px;
   padding: 10px 0;
   font-weight: 700;
-  color: #6b7280 !important;
+  color: var(--s-on-surface-variant, #6b7280) !important;
   cursor: pointer;
   user-select: none;
   background: transparent !important;
@@ -6120,7 +6120,7 @@ html body button.toggle-option:focus-visible {
 }
 
 html body button.toggle-option:hover:not(.active) {
-  color: #374151 !important;
+  color: var(--s-on-surface, #374151) !important;
   opacity: 0.92;
 }
 
@@ -6131,30 +6131,30 @@ html body button.toggle-option:active {
 
 html body button.toggle-option.active,
 html body button.toggle-option[aria-selected="true"] {
-  color: #ffffff !important;
+  color: var(--s-on-accent, #ffffff) !important;
   background: transparent !important;
   box-shadow: none !important;
 }
 
 html.dark body button.toggle-option,
 :is(.dark *) button.toggle-option {
-  color: rgba(255, 255, 255, 0.58) !important;
+  color: var(--s-on-surface-variant, rgba(255, 255, 255, 0.58)) !important;
 }
 
 html.dark body button.toggle-option:hover:not(.active),
 :is(.dark *) button.toggle-option:hover:not(.active) {
-  color: rgba(255, 255, 255, 0.9) !important;
+  color: var(--s-on-surface, rgba(255, 255, 255, 0.9)) !important;
 }
 
 html.dark body button.toggle-option.active,
 :is(.dark *) button.toggle-option.active,
 html.dark body button.toggle-option[aria-selected="true"],
 :is(.dark *) button.toggle-option[aria-selected="true"] {
-  color: #ffffff !important;
+  color: var(--s-on-accent, #ffffff) !important;
 }
 
 html body button.toggle-option:focus-visible {
-  box-shadow: inset 0 0 0 2px rgba(15, 174, 116, 0.45) !important;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--primary, #0fae74) 45%, transparent) !important;
 }
 
 html body button.toggle-option:disabled {

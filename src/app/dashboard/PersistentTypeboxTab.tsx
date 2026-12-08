@@ -2,11 +2,11 @@
 
 import dynamic from "next/dynamic";
 import FeaturePageGate from "@/components/dashboard/FeaturePageGate";
-import { StudioActiveContext } from "@/components/studio/StudioWorkspace";
+import { StudioActiveContext, StudioLoadingState } from "@/components/studio/StudioWorkspace";
 
 const TypeboxStudio = dynamic(
   () => import("@/components/dashboard/TypeboxStudio"),
-  { ssr: false }
+  { ssr: false, loading: () => <StudioLoadingState title="Typebox Studio" /> }
 );
 
 export default function PersistentTypeboxTab({ active }: { active: boolean }) {

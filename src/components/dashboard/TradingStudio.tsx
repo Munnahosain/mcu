@@ -461,7 +461,7 @@ export default function TradingStudio({ active = true }: { active?: boolean }) {
           >
             {/* SVG Interactive Canvas */}
             <div
-              className="relative overflow-x-auto custom-scrollbar select-none"
+              className="relative flex aspect-video w-full items-center justify-center overflow-auto custom-scrollbar select-none"
               onMouseMove={(e) => {
                 const rect = e.currentTarget.getBoundingClientRect();
                 const mouseX = e.clientX - rect.left;
@@ -640,7 +640,7 @@ function TradingChartCanvas({
     <svg
       viewBox={`0 0 ${chartWidth} ${chartHeight}`}
       style={{ minWidth: zoom > 1 ? `${Math.max(760, zoom * 960)}px` : "100%" }}
-      className="block h-auto min-h-[440px] w-full"
+      className="block h-auto max-h-full min-h-0 w-full"
       role="img"
       aria-label={`${template.name} trading chart`}
     >
