@@ -1,5 +1,6 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import type {
+  AnimatedRoute,
   AnimationEasing,
   AnimationProjectState,
   CameraKeyframe,
@@ -174,6 +175,46 @@ function sampleRouteWaypoints(
     }
   }
   return out;
+}
+
+const ROUTE_SEGMENTS = 42;
+
+/** Screen-space lift for flight-style arcs: 0 at both ends of a leg, highest in the middle. */
+function arcLift(sampleIdx: number, arc: number, legPx: number): number {
+  if (!arc || sampleIdx <= 0) return 0;
+  const k = ((sampleIdx - 1) % ROUTE_SEGMENTS) + 1;
+  return Math.sin((k / ROUTE_SEGMENTS) * Math.PI) * arc * legPx * 0.28;
+}
+
+/** Position of the route's traveller (lon/lat) at a given time, or null before it starts. */
+export function routeHeadLonLat(rt: AnimatedRoute, timeSec: number): [number, number] | null {
+  if (rt.waypoints.length < 2 || timeSec < rt.startTime) return null;
+  const span = Math.max(0.1, rt.endTime - rt.startTime);
+  const progress = applyEasing(rt.easing || 'easeInOutCubic', (timeSec - rt.startTime) / span);
+  const samples = sampleRouteWaypoints(rt.waypoints, ROUTE_SEGMENTS);
+  const f = progress * (samples.length - 1);
+  const i = Math.min(samples.length - 2, Math.floor(f));
+  const a = samples[i];
+  const b = samples[i + 1];
+  return [lerp(a[0], b[0], f - i), lerp(a[1], b[1], f - i)];
+}
+
+/** Moves the camera center onto the active followCamera route (smoothly blended in and out). */
+export function applyRouteFollow(cam: MapViewport, routes: AnimatedRoute[], timeSec: number): MapViewport {
+  for (const rt of routes) {
+    if (!rt.followCamera) continue;
+    const head = routeHeadLonLat(rt, timeSec);
+    if (!head || timeSec > rt.endTime + 0.6) continue;
+    const blendIn = clamp((timeSec - rt.startTime) / 0.8, 0, 1);
+    const blendOut = clamp((rt.endTime + 0.6 - timeSec) / 0.6, 0, 1);
+    const w = Math.min(blendIn, blendOut);
+    return {
+      ...cam,
+      centerLon: lerp(cam.centerLon, head[0], w),
+      centerLat: lerp(cam.centerLat, head[1], w),
+    };
+  }
+  return cam;
 }
 
 function hexToRgba(hex: string, alpha: number): string {
@@ -380,18 +421,32 @@ export function drawAnimationOverlay(
     const progress = applyEasing(rt.easing || 'easeInOutCubic', (timeSec - rt.startTime) / span);
     if (progress <= 0.002) continue;
 
-    const samples = sampleRouteWaypoints(rt.waypoints, 42);
+    const samples = sampleRouteWaypoints(rt.waypoints, ROUTE_SEGMENTS);
     const maxIdx = Math.floor(progress * (samples.length - 1));
     const frac = progress * (samples.length - 1) - maxIdx;
     const pts: [number, number][] = [];
+    const arc = rt.arc ?? 0;
+    // Screen length of the leg a sample belongs to, used to scale the arc height.
+    const legPxAt = (idx: number) => {
+      const leg = Math.floor(Math.max(0, idx - 1) / ROUTE_SEGMENTS);
+      const a = rt.waypoints[Math.min(leg, rt.waypoints.length - 2)];
+      const b = rt.waypoints[Math.min(leg + 1, rt.waypoints.length - 1)];
+      const pa = project(a.lon, a.lat);
+      const pb = project(b.lon, b.lat);
+      return Math.hypot(pb[0] - pa[0], pb[1] - pa[1]);
+    };
+    const place = (lon: number, lat: number, idx: number): [number, number] => {
+      const p = project(lon, lat);
+      return arc ? [p[0], p[1] - arcLift(idx, arc, legPxAt(idx))] : p;
+    };
 
     for (let i = 0; i <= maxIdx; i++) {
-      pts.push(project(samples[i][0], samples[i][1]));
+      pts.push(place(samples[i][0], samples[i][1], i));
     }
     if (maxIdx < samples.length - 1 && frac > 0) {
       const a = samples[maxIdx];
       const b = samples[maxIdx + 1];
-      pts.push(project(lerp(a[0], b[0], frac), lerp(a[1], b[1], frac)));
+      pts.push(place(lerp(a[0], b[0], frac), lerp(a[1], b[1], frac), maxIdx + frac));
     }
     if (pts.length < 2) continue;
 
@@ -591,4 +646,13 @@ export function drawAnimationOverlay(
     ctx.fillRect(offsetX, offsetY, width, height);
     ctx.restore();
   }
+}
+
+/** Camera at time t: keyframes first, then any route follow on top. */
+export function cameraAtTime(animation: AnimationProjectState, timeSec: number, fallback: MapViewport): MapViewport {
+  return applyRouteFollow(evaluateCameraAtTime(animation.keyframes, timeSec, fallback), animation.routes, timeSec);
+}
+
+export function hasCameraMotion(animation: AnimationProjectState): boolean {
+  return animation.keyframes.length > 0 || animation.routes.some((r) => r.followCamera);
 }

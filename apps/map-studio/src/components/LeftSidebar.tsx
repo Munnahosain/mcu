@@ -116,6 +116,8 @@ interface LeftSidebarProps {
   onReplaceDataLayer: (next: DataLayerConfig) => void;
   onClearDataLayer: () => void;
   onAiGenerate: (prompt: string) => Promise<{ message: string; warning?: string }>;
+  dataRegions: WorldCountryFeature[];
+  onRegionSetChange: (id: 'world' | 'bd-adm1' | 'bd-adm2' | 'bd-adm3') => void;
   geoGroups: Record<string, GeoGroupEntry>;
   surfaceTextures: SurfaceTextureMeta[];
   onLoadAnimationDemo: (demoId: 'dhaka-flyover' | 'world-flight' | 'eu-spotlight' | 'clear') => void;
@@ -230,6 +232,8 @@ export function LeftSidebar({
   onReplaceDataLayer,
   onClearDataLayer,
   onAiGenerate,
+  dataRegions,
+  onRegionSetChange,
   geoGroups,
   surfaceTextures,
   onLoadAnimationDemo,
@@ -1525,7 +1529,8 @@ export function LeftSidebar({
           {activeTab === 'data' && (
             <DataPanel
               dataLayer={dataLayer}
-              worldCountries={worldCountries}
+              worldCountries={dataRegions}
+              onRegionSetChange={onRegionSetChange}
               onChange={onChangeDataLayer}
               onReplace={onReplaceDataLayer}
               onClear={onClearDataLayer}

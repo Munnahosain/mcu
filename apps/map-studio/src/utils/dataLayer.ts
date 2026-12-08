@@ -184,6 +184,7 @@ function getIndex(countries: WorldCountryFeature[]): CountryIndex {
     idx.byName.set(norm(c.name), c);
     if (c.nameLong) idx.byName.set(norm(c.nameLong), c);
     if (c.nameBn) idx.byName.set(norm(c.nameBn), c);
+    for (const al of c.aliases ?? []) idx.byName.set(norm(al), c);
   }
   indexCache.set(countries, idx);
   return idx;

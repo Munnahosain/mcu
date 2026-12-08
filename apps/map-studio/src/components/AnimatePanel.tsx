@@ -27,6 +27,7 @@ import type {
   SearchEntry,
   SurfaceTextureMeta,
   TravellerIconType,
+  VideoFormat,
   VideoQuality,
   WorldCountryFeature,
 } from '../types/map';
@@ -828,6 +829,61 @@ export function AnimatePanel({
                   />
                 </div>
               </div>
+
+              <div className="grid grid-cols-2 gap-2 text-[11px] text-[#BBCABE]">
+                <label className="flex items-center gap-1.5">
+                  <span className="text-[10px] text-[#859489]">Arc</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.1}
+                    value={rt.arc ?? 0}
+                    onChange={(e) =>
+                      onChangeAnimation((prev) => ({
+                        ...prev,
+                        routes: prev.routes.map((r) =>
+                          r.id === rt.id ? { ...r, arc: Number(e.target.value) } : r
+                        ),
+                      }))
+                    }
+                    className="min-w-0 flex-1 accent-[#16C784]"
+                  />
+                </label>
+                <select
+                  value={rt.easing || 'easeInOutCubic'}
+                  onChange={(e) =>
+                    onChangeAnimation((prev) => ({
+                      ...prev,
+                      routes: prev.routes.map((r) =>
+                        r.id === rt.id ? { ...r, easing: e.target.value as AnimationEasing } : r
+                      ),
+                    }))
+                  }
+                  className="bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-1 text-[11px] text-[#DCE5DC]"
+                >
+                  <option value="linear">Linear</option>
+                  <option value="easeInOutCubic">Ease in-out</option>
+                  <option value="easeOutCubic">Ease out</option>
+                  <option value="easeOutExpo">Ease out (fast)</option>
+                </select>
+                <label className="col-span-2 flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={!!rt.followCamera}
+                    onChange={(e) =>
+                      onChangeAnimation((prev) => ({
+                        ...prev,
+                        routes: prev.routes.map((r) =>
+                          r.id === rt.id ? { ...r, followCamera: e.target.checked } : r
+                        ),
+                      }))
+                    }
+                    className="accent-[#16C784]"
+                  />
+                  <span>Camera follows the traveller</span>
+                </label>
+              </div>
             </div>
           ))}
         </div>
@@ -1278,6 +1334,23 @@ export function AnimatePanel({
                   <option value="720p">720p HD</option>
                   <option value="1080p">1080p Full HD</option>
                   <option value="4k">4K UHD</option>
+                </select>
+              </label>
+              <label className="space-y-1 col-span-2">
+                <span className="text-[11px] text-[#BBCABE] block">Format</span>
+                <select
+                  value={animation.videoFormat ?? 'video'}
+                  onChange={(e) =>
+                    onChangeAnimation((prev) => ({
+                      ...prev,
+                      videoFormat: e.target.value as VideoFormat,
+                    }))
+                  }
+                  className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-2 py-1 text-xs text-[#DCE5DC]"
+                >
+                  <option value="video">Video (MP4 / WebM)</option>
+                  <option value="webm-alpha">WebM, transparent (overlay only)</option>
+                  <option value="gif">GIF (max 800 px, 15 fps)</option>
                 </select>
               </label>
               <label className="space-y-1">

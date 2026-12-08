@@ -255,6 +255,10 @@ export interface AnimatedRoute {
   startTime: number;
   endTime: number;
   easing: AnimationEasing;
+  /** Lifts the path into a flight-style arc (0 = flat on the map). */
+  arc?: number;
+  /** Camera follows the traveller while this route plays. */
+  followCamera?: boolean;
 }
 
 export type AnimatedPinStyle = 'callout' | 'pulse' | 'teardrop';
@@ -262,6 +266,8 @@ export type AnimatedPinStyle = 'callout' | 'pulse' | 'teardrop';
 export type BaseMapStyle = 'vector' | 'satellite' | 'osm' | 'topo' | 'dark-tiles';
 
 export type VideoQuality = '720p' | '1080p' | '4k';
+
+export type VideoFormat = 'video' | 'webm-alpha' | 'gif';
 
 export interface AnimatedPin {
   id: string;
@@ -300,6 +306,7 @@ export interface AnimationProjectState {
   duration: number;
   fps: 24 | 30 | 60;
   videoQuality: VideoQuality;
+  videoFormat?: VideoFormat;
   baseMapStyle: BaseMapStyle;
   labelLang: 'en' | 'bn';
   particles: boolean;
@@ -319,6 +326,7 @@ export interface WorldCountryFeature {
   name: string;
   nameLong?: string;
   nameBn?: string;
+  aliases?: string[];
   polygons: [number, number][][][];
   centroid: [number, number];
 }
@@ -369,4 +377,6 @@ export interface DataLayerConfig {
   showValues: boolean;
   noDataColor: string;
   borderColor: string;
+  /** Which boundaries the rows are matched against. Defaults to world countries. */
+  regionSet?: 'world' | 'bd-adm1' | 'bd-adm2' | 'bd-adm3';
 }
