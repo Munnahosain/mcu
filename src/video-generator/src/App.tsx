@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Moon, PanelRightClose, PanelRightOpen, Sun } from 'lucide-react';
+import { PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { ApiProvidersView } from './components/ApiProvidersView';
 import { GenerationWorkspace } from './components/GenerationWorkspace';
 import { MetadataView } from './components/MetadataView';
@@ -36,7 +36,7 @@ const TOP_BAR_TABS: Array<{
 export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('generate');
   const [inspectorOpen, setInspectorOpen] = useState(true);
-  const [darkMode, setDarkMode] = useState(true);
+  const [darkMode, setDarkMode] = useState(true); // mirrors the host app theme (html.light)
 
   useEffect(() => {
     const syncTheme = () => setDarkMode(!document.documentElement.classList.contains('light'));
@@ -169,16 +169,6 @@ export default function App() {
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setDarkMode((d) => !d)}
-            className="p-1.5 rounded-[8px] border border-[var(--outline-variant)] bg-[var(--surface-container)] hover:bg-[var(--surface-container-high)] text-[var(--on-surface-variant)] hover:text-[var(--on-surface)] transition-colors duration-120"
-            title={darkMode ? 'Light mode' : 'Dark mode'}
-            aria-label="Toggle color theme"
-          >
-            {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          </button>
-
           {activeTab === 'generate' && (
             <button
               type="button"
