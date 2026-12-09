@@ -271,3 +271,38 @@ export function setKeys(source: string, id: string, keys: Keyframe[] | null) {
 export function countKeyedLayers(source: string) {
   return (source.match(/data-mcu-keys=/g) || []).length;
 }
+
+export const KEY_DEFAULTS = { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1 };
+type KeyName = keyof typeof KEY_DEFAULTS;
+
+/** Values a layer's keyframes give at a moment; mirrors the preview bridge (smoothstep between keys, held at the ends). */
+export function keyValuesAt(keys: Keyframe[], time: number): Record<KeyName, number> {
+  if (!keys.length) return { ...KEY_DEFAULTS };
+  let i = 0;
+  while (i < keys.length && keys[i].t <= time) i++;
+  const a = keys[Math.max(0, i - 1)];
+  const b = keys[Math.min(keys.length - 1, i)];
+  let f = a === b || b.t === a.t ? 0 : (time - a.t) / (b.t - a.t);
+  f = Math.max(0, Math.min(1, f));
+  f = f * f * (3 - 2 * f);
+  const out = { ...KEY_DEFAULTS };
+  (Object.keys(out) as KeyName[]).forEach((name) => {
+    const from = a[name] ?? KEY_DEFAULTS[name];
+    const to = b[name] ?? KEY_DEFAULTS[name];
+    out[name] = from + (to - from) * f;
+  });
+  return out;
+}
+
+/**
+ * Sets one property at the playhead time, creating the keyframe when needed.
+ * The first key on a layer also adds a resting key at 0s so the layer animates from where it started.
+ */
+export function autoKey(keys: Keyframe[], time: number, patch: Partial<Omit<Keyframe, 't'>>): Keyframe[] {
+  const at = Math.round(Math.max(0, time) * 10) / 10;
+  const near = keys.findIndex((key) => Math.abs(key.t - at) < 0.05);
+  if (near >= 0) return keys.map((key, index) => index === near ? { ...key, ...patch } : key);
+  const base = keys.length || at < 0.05 ? keys : [{ t: 0 }];
+  const current = keyValuesAt(base, at);
+  return [...base, { t: at, ...current, ...patch }].sort((x, y) => x.t - y.t);
+}
