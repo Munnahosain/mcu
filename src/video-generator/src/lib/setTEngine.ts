@@ -595,6 +595,99 @@ function shapeLocalProgress(
   return clamp01((t - start) / window);
 }
 
+
+// ---------- AI scene code (code mode) ----------
+type SceneFn = (ctx: CanvasRenderingContext2D, w: number, h: number, t: number, d: number, p: number, rand: () => number, noise: (x: number, y: number, z: number) => number, palette: string[], shapes: VectorShape[]) => void;
+const sceneCache = new Map<string, SceneFn>();
+
+function hash3(x: number, y: number, z: number): number {
+  let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(z | 0, 2147483647);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967295 * 2 - 1;
+}
+function sceneNoise(x: number, y: number, z: number): number {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+  const xf = x - xi, yf = y - yi, zf = z - zi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), k = zf * zf * (3 - 2 * zf);
+  const l = (a: number, b: number, c: number) => a + (b - a) * c;
+  return l(
+    l(l(hash3(xi, yi, zi), hash3(xi + 1, yi, zi), u), l(hash3(xi, yi + 1, zi), hash3(xi + 1, yi + 1, zi), u), v),
+    l(l(hash3(xi, yi, zi + 1), hash3(xi + 1, yi, zi + 1), u), l(hash3(xi, yi + 1, zi + 1), hash3(xi + 1, yi + 1, zi + 1), u), v),
+    k
+  );
+}
+
+/** Compiles AI scene code with browser globals shadowed. Throws on syntax errors. */
+export function compileSceneCode(code: string): SceneFn {
+  let fn = sceneCache.get(code);
+  if (!fn) {
+    const raw = new Function(
+      'ctx', 'w', 'h', 't', 'd', 'p', 'rand', 'noise', 'palette', 'shapes',
+      'window', 'document', 'globalThis', 'self', 'fetch', 'localStorage', 'sessionStorage', 'XMLHttpRequest', 'WebSocket', 'Function',
+      `"use strict";\n${code}`
+    );
+    fn = (ctx, w, h, t, d, p, rand, noise, palette, shapes) =>
+      raw(ctx, w, h, t, d, p, rand, noise, palette, shapes);
+    sceneCache.set(code, fn);
+    if (sceneCache.size > 8) sceneCache.delete(sceneCache.keys().next().value as string);
+  }
+  return fn;
+}
+
+/** Draws one frame of AI scene code; throws if the code errors. */
+export function drawSceneCode(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  t01: number,
+  params: ProceduralParams,
+  shapes: VectorShape[]
+): void {
+  const fn = compileSceneCode(params.sceneCode || '');
+  const d = Math.max(0.1, params.durationSec);
+  const rand = mulberry32(params.variationSeed);
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  fn(ctx, width, height, t01 * d, d, t01, rand, sceneNoise, params.palette, shapes);
+  ctx.restore();
+}
+
+/** Runs the scene at a few moments; returns an error message, or null when it draws something real. */
+export function testSceneCode(
+  params: ProceduralParams,
+  shapes: VectorShape[]
+): string | null {
+  const canvas = document.createElement('canvas');
+  canvas.width = 320;
+  canvas.height = 180;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  const sums: number[] = [];
+  try {
+    for (const t of [0, 0.35, 0.7, 1]) {
+      ctx.clearRect(0, 0, 320, 180);
+      const start = performance.now();
+      drawSceneCode(ctx, 320, 180, t, params, shapes);
+      if (performance.now() - start > 400) return 'A frame took too long to draw; simplify the loops.';
+      const px = ctx.getImageData(0, 0, 320, 180).data;
+      let sum = 0, min = 255, max = 0;
+      for (let i = 0; i < px.length; i += 16) {
+        const v = px[i] + px[i + 1] + px[i + 2];
+        sum += v;
+        if (v < min) min = v;
+        if (v > max) max = v;
+      }
+      if (max - min < 12) return 'The frame is blank or a single flat color.';
+      sums.push(sum);
+    }
+  } catch (err) {
+    return err instanceof Error ? err.message : String(err);
+  }
+  if (Math.max(...sums) - Math.min(...sums) < 1) return 'The animation does not change over time.';
+  return null;
+}
+
 /**
  * Step 4 Unified Contract: setT(t) renders ANY effect deterministically at t ∈ [0, 1].
  */
@@ -622,6 +715,15 @@ export function renderFrameAtT(
   const hasAsset = shapes.length > 0;
 
   ctx.clearRect(0, 0, width, height);
+  if (params.sceneCode) {
+    try {
+      drawSceneCode(ctx, width, height, t, params, shapes);
+    } catch {
+      ctx.fillStyle = params.backgroundStyle.bgPrimary;
+      ctx.fillRect(0, 0, width, height);
+    }
+    return;
+  }
   drawBackgroundLayer(ctx, width, height, t, params, hasAsset);
 
   if (!hasAsset && (params.effect === 'volumetric_backdrop' || params.backdropArchetype === 'bokeh_particles')) {

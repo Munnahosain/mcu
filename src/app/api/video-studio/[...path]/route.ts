@@ -5,7 +5,8 @@ import { resolveUserApiKey } from '@/server/services/vision-service';
 import { GET as getKeys, POST as saveKey, DELETE as deleteKey } from '@/app/api/settings/keys/route';
 import { geminiCodeAdapter, openRouterFreeAdapter } from '@/video-generator/server/providers/code_engines';
 import { analyzeUploadedAsset } from '@/video-generator/server/assetAnalyzer';
-import { selectEffectTemplate, generateEffectParams, verifyKeyframesWithVisionQA } from '@/video-generator/server/proceduralGenerator';
+import { generateSceneCode } from '@/video-generator/server/sceneCodeGenerator';
+import { buildSafeFallbackParams, selectEffectTemplate, generateEffectParams, verifyKeyframesWithVisionQA } from '@/video-generator/server/proceduralGenerator';
 import { runPromptAssistant } from '@/video-generator/server/aiPromptAssistant';
 import { generateAdobeStockMetadata } from '@/video-generator/server/metadataGenerator';
 import type { ProviderSlug, ProviderSummary, VideoRecord } from '@/video-generator/src/types/studio';
@@ -80,10 +81,23 @@ export async function POST(req: Request) {
     if(p[0]==='procedural' && p[1]==='plan') {
       const slug=body.providerSlug as ProviderSlug; const key=await getProviderKey(userId,slug); const baseUrl=slug==='openrouter_free'?'https://openrouter.ai/api/v1':'';
       const common={providerSlug:slug,modelId:String(body.modelId||key.model),apiKey:key.apiKey,baseUrl};
+      if(body.codeMode) {
+        const base=buildSafeFallbackParams({prompt:body.prompt,durationSec:Number(body.settings?.durationSec)||8,assetSummary:body.assetSummary,loop:Boolean(body.settings?.loop)});
+        let params:any={...base,effect:'free_form'};
+        try { const sceneCode=await generateSceneCode({...common,prompt:body.prompt,negativePrompt:body.negativePrompt||'',settings:body.settings,assetSummary:body.assetSummary,palette:base.palette}); params={...params,sceneCode,planSource:'ai-code',planNote:undefined}; }
+        catch(e) { params={...base,planNote:'The AI could not write animation code ('+(e instanceof Error?e.message:'error').slice(0,120)+'), so a local look built from your prompt was used.'}; }
+        const id=crypto.randomUUID(); const now=new Date().toISOString(); const job:Record<string,unknown>={id,batchId:null,userId,mode:'text_to_video',providerSlug:slug,modelId:common.modelId,prompt:body.prompt,negativePrompt:body.negativePrompt||'',settings:body.settings,status:'processing',providerJobId:null,providerStatusRaw:null,providerProgress:null,attempts:1,maxAttempts:1,error:null,creditsCharged:0,videoId:null,createdAt:now,updatedAt:now,completedAt:null}; memory.set(id,{userId,job});
+        return NextResponse.json({jobId:id,effect:params.effect,rationale:'AI-written animation code',params,modelUsed:common.modelId,providerUsed:slug,job,remainingCredits:await getCreditBalance(req)});
+      }
       const selection=await selectEffectTemplate({...common,prompt:body.prompt,assetSummary:body.assetSummary,requestedEffect:body.requestedEffect});
       const params=await generateEffectParams({...common,prompt:body.prompt,negativePrompt:body.negativePrompt||'',settings:body.settings, effect:selection.effect,assetSummary:body.assetSummary});
       const id=crypto.randomUUID(); const now=new Date().toISOString(); const job:Record<string,unknown>={id,batchId:null,userId,mode:'text_to_video',providerSlug:slug,modelId:common.modelId,prompt:body.prompt,negativePrompt:body.negativePrompt||'',settings:body.settings,status:'processing',providerJobId:null,providerStatusRaw:null,providerProgress:null,attempts:1,maxAttempts:1,error:null,creditsCharged:0,videoId:null,createdAt:now,updatedAt:now,completedAt:null}; memory.set(id,{userId,job});
       return NextResponse.json({jobId:id,effect:selection.effect,rationale:selection.rationale,params,modelUsed:common.modelId,providerUsed:slug,job,remainingCredits:await getCreditBalance(req)});
+    }
+    if(p[0]==='procedural' && p[1]==='code') {
+      const slug=body.providerSlug as ProviderSlug; const key=await getProviderKey(userId,slug);
+      const sceneCode=await generateSceneCode({providerSlug:slug,modelId:String(body.modelId||key.model),apiKey:key.apiKey,baseUrl:slug==='openrouter_free'?'https://openrouter.ai/api/v1':'',prompt:String(body.prompt||''),negativePrompt:String(body.negativePrompt||''),settings:body.settings,assetSummary:body.assetSummary||null,palette:body.palette,previousCode:typeof body.previousCode==='string'?body.previousCode:undefined,error:typeof body.error==='string'?body.error:undefined});
+      return NextResponse.json({sceneCode});
     }
     if(p[0]==='procedural' && p[1]==='verify') {
       const slug=body.providerSlug as ProviderSlug; const key=await getProviderKey(userId,slug); const google=await resolveUserApiKey(userId,'Google Gemini');

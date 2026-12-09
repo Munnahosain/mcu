@@ -24,6 +24,7 @@ import {
 import { apiRequest, downloadLocalVideo, finalizeProceduralVideo } from '../lib/api';
 import {
   getProceduralFrameCount,
+  testSceneCode,
   recordProceduralVideoToWebM,
   renderKeyframesForQA,
   resolveOutputDimensions,
@@ -76,7 +77,7 @@ interface GenerationWorkspaceProps {
 }
 
 const EFFECT_TEMPLATE_OPTIONS: Array<{ id: EffectTemplateId | 'auto'; label: string }> = [
-  { id: 'auto', label: 'Auto (LLM)' },
+  { id: 'auto', label: 'AI writes code (Auto)' },
   { id: 'volumetric_backdrop', label: 'Volumetric Backdrop' },
   { id: 'sketch_reveal', label: 'Sketch Reveal' },
   { id: 'draw_on', label: 'Draw-On Vector' },
@@ -411,6 +412,7 @@ export const GenerationWorkspace: React.FC<GenerationWorkspaceProps> = ({
         prompt: prompt.trim(),
         negativePrompt: negativePrompt.trim(),
         requestedEffect,
+        codeMode: requestedEffect === 'auto' || requestedEffect === 'free_form',
         assetSummary: analyzedAsset?.summary ?? null,
         settings: {
           durationSec,
@@ -434,7 +436,43 @@ export const GenerationWorkspace: React.FC<GenerationWorkspaceProps> = ({
     const viewBox = analyzedAsset?.summary.viewBox ?? { x: 0, y: 0, width: 1280, height: 720 };
     let activeParams = planRes.params;
 
-    for (let iter = 1; iter <= 3; iter++) {
+    if (activeParams.sceneCode) {
+      // Code mode: run the AI's code, and ask the AI to fix it when it errors or draws nothing.
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        setProceduralStageText(attempt === 1 ? 'Testing animation code...' : `Fixing animation code (${attempt - 1}/2)...`);
+        await new Promise((r) => setTimeout(r, 0));
+        const problem = testSceneCode(activeParams, shapes);
+        if (!problem) break;
+        if (attempt === 3) {
+          activeParams = { ...activeParams, sceneCode: undefined, planSource: 'prompt-fallback' };
+          setPlanNotice(`The generated code did not run cleanly (${problem.slice(0, 120)}), so a local look built from your prompt was used.`);
+          break;
+        }
+        try {
+          const fix = await apiRequest<{ sceneCode: string }>('/api/procedural/code', {
+            method: 'POST',
+            body: JSON.stringify({
+              providerSlug: planRes.providerUsed,
+              modelId: planRes.modelUsed,
+              prompt: prompt.trim(),
+              negativePrompt: negativePrompt.trim(),
+              settings: { durationSec, aspectRatio: targetRatio, resolution, fps, cameraMovement, motionIntensity, visualStyle, promptStrength, loop },
+              assetSummary: analyzedAsset?.summary ?? null,
+              palette: activeParams.palette,
+              previousCode: activeParams.sceneCode,
+              error: problem,
+            }),
+          });
+          activeParams = { ...activeParams, sceneCode: fix.sceneCode };
+        } catch {
+          activeParams = { ...activeParams, sceneCode: undefined, planSource: 'prompt-fallback' };
+          setPlanNotice('The generated code could not be repaired, so a local look built from your prompt was used.');
+          break;
+        }
+      }
+    }
+
+    for (let iter = 1; iter <= (activeParams.sceneCode ? 0 : 3); iter++) {
       setProceduralStageText(
         planRes.failoverNote
           ? `${planRes.failoverNote} · QA ${iter}/3...`

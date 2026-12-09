@@ -331,7 +331,7 @@ export interface ProceduralParams {
   palette: [string, string, string, string, string];
   backdropArchetype: BackdropArchetype;
   /** 'ai' when the planner answered, 'prompt-fallback' when a local prompt-based plan was used. */
-  planSource?: 'ai' | 'prompt-fallback';
+  planSource?: 'ai' | 'ai-code' | 'prompt-fallback';
   planNote?: string;
   variationSeed: number;
   variationMutation: {
@@ -342,6 +342,8 @@ export interface ProceduralParams {
     frequencyScale: number;
   };
   freeFormCanvasCode?: string;
+  /** AI-written scene program (code mode). Runs per frame; replaces the built-in templates. */
+  sceneCode?: string;
 }
 
 export interface ProceduralPlanResponse {
