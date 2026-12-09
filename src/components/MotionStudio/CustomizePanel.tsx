@@ -1,11 +1,15 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { readColors, readKeys, readScene, replaceColor, setKeys, type Keyframe, setBackground, setLayerStyle, setSpeed, setText, type LayerStyle, type SceneBackground } from './sceneCustomize';
+import { autoKey, keyValuesAt, readColors, readKeys, readScene, replaceColor, setKeys, type Keyframe, setBackground, setLayerStyle, setSpeed, setText, type LayerStyle, type SceneBackground } from './sceneCustomize';
 
 const TABS = ['Colors', 'Text', 'Layers', 'Motion', 'Speed', 'Background'] as const;
-const KEY_FIELDS: Array<{ key: Exclude<keyof Keyframe, 't'>; name: string; step: number; fallback: number }> = [
-  { key: 'x', name: 'X', step: 1, fallback: 0 }, { key: 'y', name: 'Y', step: 1, fallback: 0 }, { key: 'scale', name: 'Size', step: 0.05, fallback: 1 }, { key: 'rotate', name: 'Turn', step: 5, fallback: 0 }, { key: 'opacity', name: 'Fade', step: 0.05, fallback: 1 },
+const MOTION_SLIDERS: Array<{ key: 'x' | 'y' | 'scale' | 'rotate' | 'opacity'; name: string; min: number; max: number; step: number; unit: string }> = [
+  { key: 'x', name: 'Move X', min: -100, max: 100, step: 1, unit: '' },
+  { key: 'y', name: 'Move Y', min: -100, max: 100, step: 1, unit: '' },
+  { key: 'scale', name: 'Size', min: 0.1, max: 4, step: 0.05, unit: '×' },
+  { key: 'rotate', name: 'Turn', min: -360, max: 360, step: 5, unit: '°' },
+  { key: 'opacity', name: 'Fade', min: 0, max: 1, step: 0.05, unit: '' },
 ];
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
@@ -17,6 +21,7 @@ type Props = {
   onChange: (html: string) => void;
   onSpeed: (html: string, duration: number) => void;
   onFocusLayer: (id: string | null) => void;
+  onSeek: (time: number) => void;
 };
 
 /** Reports a value once the user pauses, so dragging a picker does not reload the preview on every step. */
@@ -39,7 +44,7 @@ function LiveInput({ value, onCommit, ...props }: { value: string | number; onCo
 const label = 'flex items-center gap-2 text-[10px] text-[var(--text-secondary)]';
 const link = 'text-[10px] text-primary disabled:opacity-50';
 
-export function CustomizePanel({ html, duration, currentTime, disabled, onChange, onSpeed, onFocusLayer }: Props) {
+export function CustomizePanel({ html, duration, currentTime, disabled, onChange, onSpeed, onFocusLayer, onSeek }: Props) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<(typeof TABS)[number]>('Colors');
   const [layerId, setLayerId] = useState('');
@@ -51,15 +56,8 @@ export function CustomizePanel({ html, duration, currentTime, disabled, onChange
 
   const keys = useMemo(() => open && layerId && tab === 'Motion' ? readKeys(html, layerId) : [], [html, open, layerId, tab]);
   const saveKeys = (next: Keyframe[] | null) => onChange(setKeys(html, layerId, next));
-  const addKey = () => {
-    const time = Math.round(Math.max(0, Math.min(duration, currentTime)) * 10) / 10;
-    // The first keyframe pair starts at rest at 0s; if the playhead is at 0s the second one goes to the middle.
-    const base = keys.length ? keys : [{ t: 0 }];
-    const at = !keys.length && time < 0.05 ? Math.round(duration * 5) / 10 : time;
-    if (base.some((key) => Math.abs(key.t - at) < 0.05)) return;
-    saveKeys([...base, { t: at }]);
-  };
-  const editKey = (index: number, patch: Partial<Keyframe>) => saveKeys(keys.map((key, at) => at === index ? { ...key, ...patch } : key));
+  const motion = keyValuesAt(keys, currentTime);
+  const setMotion = (key: 'x' | 'y' | 'scale' | 'rotate' | 'opacity', value: number) => saveKeys(autoKey(keys, currentTime, { [key]: value }));
   const style = (id: string, patch: LayerStyle | null) => onChange(setLayerStyle(html, id, patch));
   const slider = (name: string, key: 'x' | 'y' | 'scale' | 'opacity' | 'appear', min: number, max: number, step: number, fallback: number, unit: string) => layer && (
     <label className={label}><span className="w-14 shrink-0">{name}</span>
@@ -106,16 +104,14 @@ export function CustomizePanel({ html, duration, currentTime, disabled, onChange
         {tab === 'Motion' && <div className="space-y-2">
           <select aria-label="Layer to animate" className="motion-input" value={layerId} onChange={(event) => setLayerId(event.target.value)}><option value="">Choose a layer…</option>{scene.layers.map((item, index) => <option key={item.id} value={item.id}>{index + 1}. {item.label}</option>)}</select>
           {layerId && <>
-            <p className="text-[10px] text-[var(--text-secondary)]">Keyframes add movement on top of what the scene already does. Move the timeline to a time, press Add keyframe, then set the values for that moment.</p>
-            {keys.length === 0 && <p className="text-[10px] text-[var(--text-secondary)]">No keyframes on this layer yet.</p>}
-            <ul className="space-y-2">{keys.map((key, index) => <li key={`${index}-${key.t}`} className="space-y-1 rounded-md border border-[var(--card-border)] p-1.5">
-              <div className="flex items-center gap-2"><span className="text-[10px] text-[var(--text-secondary)]">Time (s)</span>
-                <LiveInput aria-label={`Keyframe ${index + 1} time`} type="number" min={0} max={duration} step={0.1} className="motion-input w-16" value={key.t} onCommit={(value) => editKey(index, { t: Number(value) || 0 })} />
-                <button type="button" className={`${link} ml-auto`} onClick={() => saveKeys(keys.length > 1 ? keys.filter((_, at) => at !== index) : null)}>Delete</button></div>
-              <div className="grid grid-cols-5 gap-1">{KEY_FIELDS.map((field) => <label key={field.key} className="text-[9px] text-[var(--text-secondary)]">{field.name}
-                <LiveInput aria-label={`Keyframe ${index + 1} ${field.name}`} type="number" step={field.step} className="motion-input w-full" value={key[field.key] ?? field.fallback} onCommit={(value) => editKey(index, { [field.key]: Number(value) })} /></label>)}</div>
-            </li>)}</ul>
-            <div className="flex gap-3"><button type="button" className={link} onClick={addKey}>Add keyframe at {Math.round(currentTime * 10) / 10}s</button>{keys.length > 0 && <button type="button" className={link} onClick={() => saveKeys(null)}>Remove all</button>}</div>
+            <p className="text-[10px] text-[var(--text-secondary)]">Move the timeline to a time, then drag a slider. A keyframe is added there automatically.</p>
+            {MOTION_SLIDERS.map((field) => <label key={field.key} className={label}><span className="w-14 shrink-0">{field.name}</span>
+              <LiveInput key={`${layerId}-${field.key}`} type="range" min={field.min} max={field.max} step={field.step} value={Math.round(motion[field.key] * 100) / 100} onCommit={(value) => setMotion(field.key, Number(value))} className="min-w-0 flex-1" />
+              <span className="w-10 text-right">{Math.round(motion[field.key] * 100) / 100}{field.unit}</span></label>)}
+            {keys.length > 0 && <div className="flex flex-wrap items-center gap-1.5">{keys.map((key, index) => <span key={`${index}-${key.t}`} className={`inline-flex items-center overflow-hidden rounded-full border text-[10px] ${Math.abs(key.t - currentTime) < 0.05 ? 'border-primary text-primary' : 'border-[var(--card-border)] text-[var(--text-secondary)]'}`}>
+              <button type="button" className="px-2 py-0.5" onClick={() => onSeek(key.t)} title="Go to this keyframe">{key.t.toFixed(1)}s</button>
+              <button type="button" aria-label={`Delete keyframe at ${key.t.toFixed(1)}s`} className="border-l border-[var(--card-border)] px-1.5 py-0.5" onClick={() => saveKeys(keys.length > 1 ? keys.filter((_, at) => at !== index) : null)}>×</button></span>)}
+              <button type="button" className={link} onClick={() => saveKeys(null)}>Clear all</button></div>}
           </>}
         </div>}
 

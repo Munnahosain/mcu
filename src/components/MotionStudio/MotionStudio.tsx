@@ -11,8 +11,9 @@ import { idbGetCollection, idbSyncCollection } from '@/lib/safeStorage';
 import { SHA256 } from '@noble/hashes/sha2';
 import { uploadFileToS3 } from '@/lib/storage/s3-client';
 import { stageSize } from './stage';
+import { KeyTrack } from './KeyTrack';
 import { CustomizePanel } from './CustomizePanel';
-import { annotateScene, readSpeed } from './sceneCustomize';
+import { annotateScene, readKeys, readScene, readSpeed, setKeys } from './sceneCustomize';
 import { analyseFrames } from './sceneQuality';
 import { BUILT_IN_TEMPLATES } from './builtInTemplates';
 import { GenerationProgress, readGenerationEstimate, recordGenerationTime } from './GenerationProgress';
@@ -293,6 +294,7 @@ function csvCell(value: string) {
 
 export default function MotionStudio() {
   const [mode, setMode] = useState<'prompt' | 'templates'>('prompt');
+  const [moreOpen, setMoreOpen] = useState(false);
   const [sceneKind, setSceneKind] = useState<'scene' | 'abstract'>('scene');
   const [provider, setProvider] = useState<MotionProvider>('Groq');
   const [model, setModel] = useState(AI_DEFAULT_MODELS.Groq);
@@ -354,7 +356,7 @@ export default function MotionStudio() {
   const [codeTab, setCodeTab] = useState<'HTML' | 'CSS' | 'JavaScript'>('HTML');
   const [renderCancelled, setRenderCancelled] = useState(false);
   const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
-  const [timelineHeight, setTimelineHeight] = useState(136);
+  const [timelineHeight, setTimelineHeight] = useState(168);
   const [codeHistory, setCodeHistory] = useState<string[]>([]);
   const [editCurrent, setEditCurrent] = useState(false);
   const [generation, setGeneration] = useState({ estimate: 45, title: '' });
@@ -382,8 +384,10 @@ export default function MotionStudio() {
   const stage = stageSize(outputSize.width, outputSize.height);
   const previewDocument = useMemo(() => html ? addPreviewBridge(inlineAssets(annotateScene(html), assets)) : '', [html, assets]);
   const focusedLayer = useRef<string | null>(null);
+  const [keyLayerId, setKeyLayerId] = useState<string | null>(null);
   const focusLayer = useCallback((id: string | null) => {
     focusedLayer.current = id;
+    setKeyLayerId(id);
     previewRef.current?.contentWindow?.postMessage({ type: 'mcu-motion-focus', id }, '*');
   }, []);
 
@@ -1152,26 +1156,30 @@ export default function MotionStudio() {
           <input aria-label="Project name" className="motion-project-title" value={projectName} onChange={(event) => setProjectName(event.target.value)} maxLength={60} />
         </div>
         <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-1">
-          <button type="button" onClick={() => uploadRef.current?.click()} title="Add image assets" className="motion-studio-icon-button"><Upload className="h-4 w-4" /><span className="hidden md:inline">Assets</span></button>
-          <button type="button" aria-pressed={mode === 'prompt'} onClick={() => setMode('prompt')} className="motion-studio-icon-button"><Sparkles className="h-4 w-4" /><span className="hidden md:inline">AI Prompt</span></button>
-          <button type="button" aria-pressed={mode === 'templates'} onClick={() => setMode('templates')} className="motion-studio-icon-button"><Clapperboard className="h-4 w-4" /><span className="hidden md:inline">Templates</span></button>
-          <button type="button" onClick={() => htmlTemplateRef.current?.click()} className="motion-studio-icon-button"><FolderOpen className="h-4 w-4" /><span className="hidden lg:inline">Import HTML</span></button>
-          <button type="button" onClick={saveAnimationTemplate} disabled={!html} className="motion-studio-icon-button disabled:opacity-40"><Save className="h-4 w-4" /><span className="hidden lg:inline">Save template</span></button>
-          <button type="button" onClick={chooseRandomTemplate} className="motion-studio-icon-button"><WandSparkles className="h-4 w-4" /><span className="hidden lg:inline">Random</span></button>
-          <button type="button" aria-pressed={showLayers} onClick={() => { setShowLayers((value) => !value); previewRef.current?.contentWindow?.postMessage({ type: 'mcu-motion-inspect' }, '*'); }} title="Show or hide scene layers" className="motion-studio-icon-button"><Layers3 className="h-4 w-4" /><span className="hidden xl:inline">Layers</span></button>
-          <button type="button" aria-pressed={showCodeEditor} onClick={() => setShowCodeEditor((value) => !value)} title="Edit HTML, CSS, and JavaScript" className="motion-studio-icon-button"><Code2 className="h-4 w-4" /><span className="hidden xl:inline">Source</span></button>
-          <button type="button" onClick={() => document.getElementById('motion-render-queue')?.scrollIntoView({ block: 'nearest' })} title="Jump to render queue" className="motion-studio-icon-button"><History className="h-4 w-4" /><span className="hidden xl:inline">Queue</span></button>
+          <button type="button" aria-pressed={showLayers} onClick={() => { setShowLayers((value) => !value); previewRef.current?.contentWindow?.postMessage({ type: 'mcu-motion-inspect' }, '*'); }} title="Show or hide scene layers" className="motion-studio-icon-button"><Layers3 className="h-4 w-4" /><span className="hidden md:inline">Layers</span></button>
         </div>
         <div className="ml-auto flex items-center gap-1.5">
-          <button type="button" onClick={startNewProject} title="New project" className="motion-studio-icon-button"><span>New</span></button>
-          <button type="button" onClick={() => { setCurrentProjectId(null); setProjectName(`${projectName.trim() || 'Untitled motion'} copy`); setStatus('Duplicate ready · save to add it to your project library'); }} title="Duplicate current project" disabled={!html} className="motion-studio-icon-button disabled:opacity-40"><span>Duplicate</span></button>
-          <button type="button" onClick={() => restoreHistory(-1)} disabled={historyCursor <= 0} title="Undo source change" className="motion-studio-icon-button disabled:opacity-40"><span>Undo</span></button>
-          <button type="button" onClick={() => restoreHistory(1)} disabled={historyCursor >= codeHistory.length - 1} title="Redo source change" className="motion-studio-icon-button disabled:opacity-40"><span>Redo</span></button>
-          <button type="button" onClick={() => setInspectorCollapsed((value) => !value)} title={inspectorCollapsed ? 'Show inspector' : 'Hide inspector'} className="motion-studio-icon-button"><Settings2 className="h-4 w-4" /></button>
-          <button type="button" onClick={() => loadRef.current?.click()} title="Open project" className="motion-studio-icon-button"><FolderOpen className="h-4 w-4" /><span className="hidden lg:inline">Open</span></button>
-          <button type="button" onClick={saveProject} title="Save project" className="motion-studio-icon-button"><Save className="h-4 w-4" /><span className="hidden lg:inline">Save</span></button>
-          <button type="button" onClick={() => void exportProject()} title="Download project JSON" className="motion-studio-icon-button"><Download className="h-4 w-4" /><span className="hidden xl:inline">JSON</span></button>
-          <button type="button" onClick={exportHtml} disabled={!html} className="motion-studio-icon-button disabled:cursor-not-allowed disabled:opacity-45"><Download className="h-4 w-4" /><span className="hidden lg:inline">HTML</span></button>
+          <button type="button" onClick={() => restoreHistory(-1)} disabled={historyCursor <= 0} title="Undo" className="motion-studio-icon-button disabled:opacity-40"><span>Undo</span></button>
+          <button type="button" onClick={() => restoreHistory(1)} disabled={historyCursor >= codeHistory.length - 1} title="Redo" className="motion-studio-icon-button disabled:opacity-40"><span>Redo</span></button>
+          <button type="button" onClick={() => setInspectorCollapsed((value) => !value)} title={inspectorCollapsed ? 'Show settings panel' : 'Hide settings panel'} className="motion-studio-icon-button"><Settings2 className="h-4 w-4" /></button>
+          <button type="button" onClick={saveProject} title="Save project (Ctrl+S)" className="motion-studio-icon-button"><Save className="h-4 w-4" /><span className="hidden lg:inline">Save</span></button>
+          <div className="relative" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setMoreOpen(false); }}>
+            <button type="button" aria-expanded={moreOpen} aria-haspopup="menu" onClick={() => setMoreOpen((value) => !value)} className="motion-studio-icon-button"><span>More</span></button>
+            {moreOpen && <div role="menu" className="absolute right-0 top-full z-50 mt-1 w-48 rounded-lg border border-[var(--card-border)] bg-[var(--card-bg)] p-1 shadow-xl">
+              {([
+                ['New project', () => startNewProject(), false],
+                ['Open project file', () => loadRef.current?.click(), false],
+                ['Duplicate', () => { setCurrentProjectId(null); setProjectName(`${projectName.trim() || 'Untitled motion'} copy`); setStatus('Duplicate ready · save to add it to your project library'); }, !html],
+                ['Save as template', () => saveAnimationTemplate(), !html],
+                ['Random template', () => chooseRandomTemplate(), false],
+                ['Import HTML', () => htmlTemplateRef.current?.click(), false],
+                ['Download project (JSON)', () => void exportProject(), false],
+                ['Download HTML', () => exportHtml(), !html],
+                [showCodeEditor ? 'Hide source code' : 'Edit source code', () => setShowCodeEditor((value) => !value), false],
+                ['Render queue', () => document.getElementById('motion-render-queue')?.scrollIntoView({ block: 'nearest' }), false],
+              ] as Array<[string, () => void, boolean]>).map(([name, action, off]) => <button key={name} type="button" role="menuitem" disabled={off} onMouseDown={(event) => event.preventDefault()} onClick={() => { setMoreOpen(false); action(); }} className="block w-full rounded-md px-2.5 py-1.5 text-left text-[11px] hover:bg-[var(--input-bg)] disabled:opacity-40">{name}</button>)}
+            </div>}
+          </div>
           {busy === 'render' && <button type="button" onClick={() => { renderCancelledRef.current = true; setRenderCancelled(true); setStatus('Cancelling render…'); }} className="motion-studio-icon-button">{renderCancelled ? 'Stopping…' : 'Cancel'}</button>}
           <button type="button" onClick={() => void renderVideo()} disabled={!html || busy !== null || queueRunning} className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3.5 text-xs font-semibold text-[var(--brand-ink,#071b17)] shadow-sm transition hover:brightness-105 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45">
             {busy === 'render' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{busy === 'render' ? `${progress}%` : 'Render video'}
@@ -1200,13 +1208,16 @@ export default function MotionStudio() {
             {!html ? <p className="mt-2 text-[9px] text-[var(--text-secondary)]">Generate a scene first to inspect its layers.</p> : sceneLayers.length === 0 ? <p className="mt-2 text-[9px] text-[var(--text-secondary)]">No editable text or image layers were detected in this scene.</p> : <div className="mt-2 max-h-44 space-y-1 overflow-y-auto">{sceneLayers.map((layer) => <div key={layer.id} className="flex min-w-0 items-center gap-1.5 rounded-md border border-[var(--card-border)] bg-[var(--card-bg)] px-2 py-1.5"><span className="w-8 shrink-0 text-[8px] uppercase text-[var(--text-secondary)]">{layer.kind}</span><span className="min-w-0 flex-1 truncate text-[9px]" title={layer.label}>{layer.label}</span><button type="button" aria-label={`${layer.visible ? 'Hide' : 'Show'} ${layer.label}`} title={layer.visible ? 'Hide layer' : 'Show layer'} onClick={() => applySceneLayerAction(layer, 'toggle')} className="grid h-6 w-6 shrink-0 place-items-center rounded hover:bg-primary/10">{layer.visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5 text-primary" />}</button><button type="button" aria-label={`Remove ${layer.label}`} title="Remove layer" onClick={() => applySceneLayerAction(layer, 'remove')} className="grid h-6 w-6 shrink-0 place-items-center rounded text-red-500 hover:bg-red-500/10"><Trash2 className="h-3.5 w-3.5" /></button></div>)}</div>}
           </section>}
 
+          <div role="tablist" aria-label="Start from" className="mt-3 grid grid-cols-2 gap-1 rounded-lg border border-[var(--card-border)] p-0.5">
+            {([['prompt', 'Prompt'], ['templates', 'Templates']] as const).map(([id, name]) => <button key={id} type="button" role="tab" aria-selected={mode === id} onClick={() => setMode(id)} className={`rounded-md py-1.5 text-[11px] font-medium ${mode === id ? 'bg-primary text-[var(--brand-ink,#071b17)]' : 'text-[var(--text-secondary)]'}`}>{name}</button>)}
+          </div>
           {mode === 'prompt' ? <>
             <label className="motion-label mt-3" htmlFor="motion-kind">Type</label>
             <select id="motion-kind" className="motion-input" value={sceneKind} onChange={(event) => setSceneKind(event.target.value as 'scene' | 'abstract')}>
               <option value="scene">Designed scene (text, logo, images)</option>
               <option value="abstract">Abstract background (loop)</option>
             </select>
-            <label className="motion-label mt-3" htmlFor="motion-prompt">Prompt</label>
+            <label className="motion-label mt-3" htmlFor="motion-prompt">Describe it</label>
             <textarea id="motion-prompt" className="motion-input min-h-28 resize-y leading-relaxed" maxLength={4000} value={prompt} onChange={(event) => { setPrompt(event.target.value); setSelectedTemplate(''); }} placeholder="Type a keyword or title, e.g. “Eid sale”, or describe the motion…" />
             <div className="mt-1 text-right text-[9px] text-[var(--text-secondary)]">{prompt.length}/4000</div>
             {html && <label className="flex items-center gap-2 text-[10px] text-[var(--text-secondary)]"><input type="checkbox" checked={editCurrent} onChange={(event) => setEditCurrent(event.target.checked)} />Edit the current scene (off: design a new one)</label>}
@@ -1219,7 +1230,7 @@ export default function MotionStudio() {
             <button type="button" onClick={createVariation} disabled={busy !== null} className="mt-2 motion-studio-icon-button">Create variation</button>
           </>}
 
-          {html && <CustomizePanel html={html} duration={duration} currentTime={currentTime} disabled={busy !== null} onChange={commitScene} onSpeed={applySpeed} onFocusLayer={focusLayer} />}
+          {html && <CustomizePanel html={html} duration={duration} currentTime={currentTime} disabled={busy !== null} onChange={commitScene} onSpeed={applySpeed} onFocusLayer={focusLayer} onSeek={(time) => { setPlaying(false); setCurrentTime(Math.max(0, Math.min(duration, time))); }} />}
 
           <button type="button" onClick={() => uploadRef.current?.click()} className="mt-4 flex w-full items-center justify-between rounded-lg border border-dashed border-[var(--card-border)] bg-[var(--input-bg)] px-3 py-2.5 text-left transition hover:border-primary/50">
             <span className="flex items-center gap-2"><Upload className="h-4 w-4 text-primary" /><span><span className="block text-[11px] font-medium">Add image assets</span><span className="text-[9px] text-[var(--text-secondary)]">Logos, artwork · up to 10 files</span></span></span><span className="text-[10px] text-[var(--text-secondary)]">{assets.length}</span>
@@ -1357,6 +1368,12 @@ export default function MotionStudio() {
         <div className="motion-timeline-ruler" aria-hidden="true">{[0, 25, 50, 75, 100].map((tick) => <span key={tick} style={{ left: `${tick}%` }}>{(duration * tick / 100).toFixed(tick === 0 || tick === 100 ? 0 : 1)}s</span>)}</div>
         <input aria-label="Timeline playhead" disabled={!html} type="range" min={0} max={duration} step={1 / fps} value={Math.min(currentTime, duration)} onChange={(event) => { setPlaying(false); setCurrentTime(Number(event.target.value)); }} className="motion-scrubber motion-timeline-scrubber" />
         <div className="motion-timeline-track"><span className="motion-timeline-track-name">Scene</span><div className="motion-timeline-clip" title="Generated animation source">{html ? projectName : 'No scene'}</div></div>
+        {html && keyLayerId && (() => {
+          const layerKeys = readKeys(html, keyLayerId);
+          if (!layerKeys.length) return null;
+          const layerName = readScene(html).layers.find((item) => item.id === keyLayerId)?.label ?? 'Layer';
+          return <KeyTrack keys={layerKeys} duration={duration} currentTime={currentTime} label={layerName} onSeek={(time) => { setPlaying(false); setCurrentTime(time); }} onMove={(index, time) => commitScene(setKeys(html, keyLayerId, layerKeys.map((key, at) => at === index ? { ...key, t: time } : key)))} />;
+        })()}
         {backgroundVideo && <div className="motion-timeline-track"><span className="motion-timeline-track-name">Video</span><div className="motion-timeline-clip motion-timeline-media">{backgroundVideo.name}</div></div>}
         {music && <div className="motion-timeline-track"><span className="motion-timeline-track-name">Audio</span><div className="motion-timeline-clip motion-timeline-audio">{music.name}</div></div>}
       </section>
