@@ -105,9 +105,9 @@ export function renderCompositeArtboard(
   const mapCanvas = ctx.map.getCanvas();
   if (!transparent) c2d.drawImage(mapCanvas, mapX, mapY, mapW, mapH);
 
-  const rect = mapCanvas.getBoundingClientRect();
-  const sx = mapW / (rect.width || dims.width);
-  const sy = mapH / (rect.height || dims.height);
+  // Layout size (unaffected by the artboard's CSS display scale) matches map.project().
+  const sx = mapW / (mapCanvas.clientWidth || dims.width);
+  const sy = mapH / (mapCanvas.clientHeight || dims.height);
 
   // Static Vector Annotations
   if (ctx.layerStyles.annotations.visible) {

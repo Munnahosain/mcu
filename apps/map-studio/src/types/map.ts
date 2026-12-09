@@ -259,6 +259,8 @@ export interface AnimatedRoute {
   arc?: number;
   /** Camera follows the traveller while this route plays. */
   followCamera?: boolean;
+  /** Road-following geometry through all waypoints; when set it replaces the straight/arc path. */
+  roadPath?: [number, number][];
 }
 
 export type AnimatedPinStyle = 'callout' | 'pulse' | 'teardrop';
