@@ -121,7 +121,8 @@ function stripMarkdownFences(raw: string): string {
   return trimmed;
 }
 
-async function callCodeLlmJson(params: {
+export async function callCodeLlmJson(params: {
+  timeoutMs?: number;
   providerSlug: ProviderSlug;
   modelId: string;
   apiKey: string | null;
@@ -133,7 +134,7 @@ async function callCodeLlmJson(params: {
     // Gemini rejects manually configured deadlines below 10 seconds. Use one
     // bounded call so normal prompts are planned instead of always falling
     // back to the same generic local animation.
-    const ai = getGeminiClient(params.apiKey, 15_000);
+    const ai = getGeminiClient(params.apiKey, params.timeoutMs ?? 15_000);
     const res = await ai.models.generateContent({
       model: params.modelId,
       contents: params.userPrompt,
@@ -176,7 +177,7 @@ async function callCodeLlmJson(params: {
     method: 'POST',
     headers,
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(params.timeoutMs ?? 15_000),
   });
   if (!res.ok) {
     const errTxt = await res.text();
