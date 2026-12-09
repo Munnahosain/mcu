@@ -60,11 +60,9 @@ const THEME_TOKENS = [
 ] as const;
 
 export default function EmbeddedStudio({ title, url, icon, installHint, header, syncTheme = true }: Props) {
-  const studioRef = useRef<HTMLElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [status, setStatus] = useState<Status>({ kind: "checking" });
   const [attempt, setAttempt] = useState(0);
-  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const retry = useCallback(() => {
     setStatus({ kind: "checking" });
@@ -126,11 +124,6 @@ export default function EmbeddedStudio({ title, url, icon, installHint, header, 
       : document.documentElement.classList.contains("light")
         ? "light"
         : "dark";
-    try {
-      localStorage.setItem("photocraft-theme", mode);
-      localStorage.setItem("vectorcraft-theme", mode);
-    } catch {}
-
     const hostRoot = document.documentElement;
     const hostStyles = window.getComputedStyle(hostRoot);
     const frameDocument = frame.document;
@@ -152,60 +145,18 @@ export default function EmbeddedStudio({ title, url, icon, installHint, header, 
       frameDocument.body.style.background = "var(--mcu-bg)";
       frameDocument.body.style.color = "var(--mcu-on-surface)";
     }
-    frame.postMessage({ type: "mint-canvas:theme", mode }, editorUrl.origin);
-    frame.postMessage({ type: "vectorcraft:theme", mode }, editorUrl.origin);
     frame.postMessage({ type: "mcustock:theme", mode }, editorUrl.origin);
   }, [url, syncTheme]);
 
-  const toggleFullscreen = useCallback(async () => {
-    const studio = studioRef.current;
-    if (!studio) return;
-
-    try {
-      if (document.fullscreenElement === studio) {
-        await document.exitFullscreen();
-      } else {
-        await studio.requestFullscreen();
-      }
-    } catch (error) {
-      console.error(`Could not change ${title} fullscreen mode:`, error);
-    }
-  }, [title]);
-
   useEffect(() => {
     const sync = () => syncEditorTheme();
-    const onMessage = (event: MessageEvent) => {
-      const frame = iframeRef.current?.contentWindow;
-      if (event.origin !== window.location.origin || event.source !== frame) return;
-      if (event.data?.type === "mint-canvas:ready" || event.data?.type === "vectorcraft:ready") syncEditorTheme();
-      if (event.data?.type === "mint-canvas:toggle-fullscreen" || event.data?.type === "vectorcraft:toggle-fullscreen") toggleFullscreen();
-    };
     window.addEventListener("mcustock-theme-changed", sync);
     window.addEventListener("storage", sync);
-    window.addEventListener("message", onMessage);
     return () => {
       window.removeEventListener("mcustock-theme-changed", sync);
       window.removeEventListener("storage", sync);
-      window.removeEventListener("message", onMessage);
     };
-  }, [syncEditorTheme, toggleFullscreen]);
-
-  useEffect(() => {
-    const syncFullscreen = () => {
-      const isFs = document.fullscreenElement === studioRef.current;
-      setIsFullscreen(isFs);
-      iframeRef.current?.contentWindow?.postMessage(
-        { type: "mint-canvas:fullscreen-state", isFullscreen: isFs },
-        "*"
-      );
-      iframeRef.current?.contentWindow?.postMessage(
-        { type: "vectorcraft:fullscreen-state", isFullscreen: isFs },
-        "*"
-      );
-    };
-    document.addEventListener("fullscreenchange", syncFullscreen);
-    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
-  }, []);
+  }, [syncEditorTheme]);
 
   if (status.kind === "missing" || status.kind === "broken") {
     const missing = status.kind === "missing";
@@ -231,10 +182,7 @@ export default function EmbeddedStudio({ title, url, icon, installHint, header, 
 
   return (
     <section
-      ref={studioRef}
-      className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${
-        isFullscreen ? "fixed inset-0 z-[100] h-[100dvh] w-screen bg-[var(--main-bg)]" : ""
-      }`}
+      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
     >
       {header}
       {status.kind === "checking" ? (

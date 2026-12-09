@@ -75,6 +75,7 @@ export default function StudioWorkspace({
   previewFrame = false,
   subbar,
   canvasProps,
+  canvasFlush = false,
 }: {
   active?: boolean;
   badge?: ReactNode;
@@ -93,6 +94,7 @@ export default function StudioWorkspace({
   previewFrame?: boolean;
   subbar?: ReactNode;
   canvasProps?: HTMLAttributes<HTMLDivElement>;
+  canvasFlush?: boolean;
 }) {
   const contextActive = useContext(StudioActiveContext);
   const active = activeProp ?? contextActive;
@@ -121,7 +123,7 @@ export default function StudioWorkspace({
       {subbar ? <div className="studio-subbar">{subbar}</div> : null}
       <div
         ref={previewFrame ? undefined : canvasRef}
-        className={`studio-canvas relative flex min-h-[360px] min-w-0 flex-1 overflow-auto overscroll-none ${canvasClassName}`}
+        className={`studio-canvas relative flex min-h-[360px] min-w-0 flex-1 overflow-auto overscroll-none ${canvasFlush ? "flex-col" : ""} ${canvasClassName}`}
         style={previewFrame ? undefined : canvasStyle}
         {...canvasProps}
       >
@@ -132,7 +134,7 @@ export default function StudioWorkspace({
             </div>
           </div>
         ) : (
-          <div className="m-auto flex w-full justify-center p-6">{canvas}</div>
+          <div className={canvasFlush ? "flex min-h-0 w-full flex-1 flex-col" : "m-auto flex w-full justify-center p-6"}>{canvas}</div>
         )}
       </div>
       {active ? <StudioInspector title="Properties" chip={inspectorChip}>{inspector}</StudioInspector> : null}

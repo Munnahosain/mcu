@@ -7032,16 +7032,6 @@ main.dashboard-fullscreen-studio-main {
 }
 
 @media (max-width: 1023px) {
-  main.dashboard-vector-editor-main {
-    padding-bottom: calc(3.875rem + max(0.75rem, env(safe-area-inset-bottom))) !important;
-  }
-}
-
-.dashboard-mobile-home-logo {
-  display: none;
-}
-
-@media (max-width: 1023px) {
   .dashboard-mobile-home-logo {
     display: flex;
     border: none;

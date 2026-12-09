@@ -68,8 +68,6 @@ const navLinks = [
   { name: "3D Icon Studio", href: "/dashboard/3d-icon-studio", icon: "box", color: "orange" },
   { name: DATA_STUDIO_NAME, href: "/dashboard/map-studio", icon: "map-pin", color: "green" },
   { name: "Motion Studio", href: "/dashboard/svg-motion", icon: "film", color: "pink" },
-  { name: "Mata Pattern Studio", href: "/dashboard/vector-editor", icon: "pen-tool", color: "yellow" },
-  { name: "Photo Studio", href: "/dashboard/photo-studio", icon: "image", color: "blue" },
   { name: "BG Remover", href: "/dashboard/bg-remover", icon: "eraser", color: "red" },
   { name: "Bento", href: "/dashboard/bento", icon: "layout-dashboard", color: "purple" },
   { name: "Grid", href: "/dashboard/grid-generator", icon: "grid3-x3", color: "pink" },
@@ -102,6 +100,7 @@ const INSPECTOR_ROUTES = new Set([
   "/dashboard/palette",
   "/dashboard/trading",
   "/dashboard/typebox",
+  "/dashboard/3d-icon-studio",
 ]);
 const FLUSH_ROUTES = new Set(["/dashboard/grid-generator", "/dashboard/trading", "/dashboard/typebox", "/dashboard/bento", "/dashboard", "/dashboard/generator", "/dashboard/settings", "/dashboard/bg-remover", "/dashboard/3d-icon-studio", "/dashboard/palette", "/dashboard/ascii"]);
 
@@ -341,8 +340,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const planSparkleCount = planTier === 'free' ? 1 : planTier === 'creator' ? 2 : planTier === 'pro' ? 3 : 4;
 
   const isSvgMotion = pathname?.startsWith('/dashboard/svg-motion');
-  const isVectorEditor = pathname === '/dashboard/vector-editor';
-  const isPhotoStudio = pathname === '/dashboard/photo-studio';
   const isMapStudio = pathname === '/dashboard/map-studio';
 
   const currentFeatureGate = getDashboardFeatureGate(pathname);
@@ -357,7 +354,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
 
   const isFlush = FLUSH_ROUTES.has(pathname || "");
-  const isCanvasRoute = isSvgMotion || isVectorEditor || isPhotoStudio || isMapStudio;
+  const isCanvasRoute = isSvgMotion || isMapStudio;
   const routeTitle = getRouteTitle(pathname);
   const showInspector = (hasInspector || INSPECTOR_ROUTES.has(pathname || "")) && !isCanvasRoute && inspectorOpen;
 
@@ -403,7 +400,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </div>
           </div>
 
-          <div ref={setCenterEl} className="hidden items-center gap-1.5 empty:hidden md:flex" />
+          <div ref={setCenterEl} className="studio-topbar-center hidden min-w-0 items-center gap-1.5 empty:hidden md:flex" />
 
           <div className="flex shrink-0 items-center gap-2">
             <button type="button" onClick={openCommand} className="studio-hbtn" aria-label="Search tools and settings" title="Search tools (Ctrl+K)">

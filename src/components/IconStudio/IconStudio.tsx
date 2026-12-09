@@ -13,7 +13,6 @@ import {
 import {
   Check,
   FileArchive,
-  Image as ImageIcon,
   Loader2,
   Palette,
   Play,
@@ -31,6 +30,7 @@ import * as THREE from "three";
 import { useRouter } from "next/navigation";
 import { SVGLoader } from "three/examples/jsm/loaders/SVGLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { OBJExporter } from "three/examples/jsm/exporters/OBJExporter.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
@@ -43,6 +43,7 @@ import SegmentedToggle from "@/components/ui/SegmentedToggle";
 import StudioWorkspace from "@/components/studio/StudioWorkspace";
 
 export type MaterialKind = "glass" | "plastic" | "glossy" | "frosted" | "metallic" | "iridescent";
+export type TextureKind = "none" | "grain" | "brushed" | "carbon" | "linen" | "image";
 export type Resolution = "1K" | "2K" | "4K" | "8K";
 export type VideoResolution = "4K" | "1080p" | "1:1" | "9:16" | "720p";
 export type VideoFPS = 24 | 30 | 60;
@@ -52,6 +53,7 @@ export type ColorMode = "svg" | "custom";
 export type LightingPreset = "studio" | "softbox" | "rim" | "warm" | "cyber";
 export type AnimationKind = "none" | "turntable" | "floating" | "wobble" | "pulse" | "swing" | "orbit" | "tilt" | "bob";
 export type ExportQuality = "smooth" | "balanced";
+export type ShapeKind = "square" | "circle" | "rounded-square" | "ring";
 
 export type IconAsset = {
   id: string;
@@ -59,12 +61,17 @@ export type IconAsset = {
   text: string;
   preview: string;
   preparedFor3D?: boolean;
+  role?: "template" | "foreground";
+  objectControls?: Partial<StudioControls>;
 };
 
 export type StudioControls = {
   color: string;
   colorMode: ColorMode;
   material: MaterialKind;
+  texture: TextureKind;
+  textureDataUrl: string;
+  textureScale: number;
   depth: number;
   bevel: number;
   bevelSmoothing: number;
@@ -74,6 +81,11 @@ export type StudioControls = {
   customSize: number;
   resolution: Resolution;
   lighting: LightingPreset;
+  keyLightPower: number;
+  fillLightPower: number;
+  rimLightPower: number;
+  keyLightAzimuth: number;
+  keyLightElevation: number;
   // Position & Transform
   posX: number;
   posY: number;
@@ -105,16 +117,33 @@ type BatchStatus = {
   failed: number;
 };
 
+export type ViewportTool = "select" | "translate" | "rotate" | "scale" | "light";
+export type CameraView = "perspective" | "front" | "top" | "side" | "iso";
+
+export type CameraState = {
+  view: CameraView;
+  position: [number, number, number];
+  target: [number, number, number];
+  fov: number;
+  zoom: number;
+};
+
 type PreviewHandle = {
-  exportBlob: (asset: IconAsset, format: "png" | "webp", resolution: Resolution) => Promise<Blob>;
-  export3DModel: (asset: IconAsset, format: "obj" | "gltf") => Promise<Blob | string>;
+  exportBlob: (asset: IconAsset, format: "png" | "webp", resolution: Resolution, sceneAssets?: IconAsset[]) => Promise<Blob>;
+  export3DModel: (asset: IconAsset, format: "obj" | "gltf", sceneAssets?: IconAsset[]) => Promise<Blob | string>;
   record360Video: (
     asset: IconAsset,
     durationSeconds: number,
-    onProgress: (pct: number) => void
+    onProgress: (pct: number) => void,
+    sceneAssets?: IconAsset[]
   ) => Promise<{ blob: Blob; format: string; width: number; height: number; fps: number }>;
   resetView: () => void;
   centerObject: () => void;
+  frameObject: () => void;
+  setCameraView: (view: CameraView) => void;
+  setViewportTool: (tool: ViewportTool) => void;
+  setGuidesVisible: (visible: boolean) => void;
+  getCameraState: () => CameraState;
   setManualPose: (rotX: number, rotY: number, rotZ?: number) => void;
 };
 
@@ -149,6 +178,19 @@ const sampleSvgChat = `<svg viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/
   <path fill="#ffffff" d="M76 62 c4 0 7 3 7 7 0 3-2 5-5 6 v3 h-4 v-4 c0-3 2-4 4-5 1-1 2-2 2-3 0-2-1-3-4-3 -2 0-3 1-4 3 l-3-2 c2-3 4-4 7-4 Z M74 82 h4 v4 h-4 Z"/>
 </svg>`;
 
+function createShapeSvg(kind: ShapeKind, color: string): string {
+  if (kind === "circle") {
+    return `<svg viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg"><circle cx="64" cy="64" r="48" fill="${color}"/></svg>`;
+  }
+  if (kind === "rounded-square") {
+    return `<svg viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg"><rect x="16" y="16" width="96" height="96" rx="22" fill="${color}"/></svg>`;
+  }
+  if (kind === "ring") {
+    return `<svg viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg"><path fill="${color}" fill-rule="evenodd" d="M64 8a56 56 0 1 1 0 112A56 56 0 0 1 64 8Zm0 24a32 32 0 1 0 0 64 32 32 0 0 0 0-64Z"/></svg>`;
+  }
+  return `<svg viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg"><rect x="16" y="16" width="96" height="96" fill="${color}"/></svg>`;
+}
+
 const presetColors = [
   ["Emerald", "#16c784"],
   ["Mint", "#27e39a"],
@@ -181,6 +223,33 @@ const materialLabels: Record<MaterialKind, string> = {
   frosted: "Frosted Glass",
   metallic: "Polished Metal",
   iridescent: "Iridescent Sheen",
+};
+
+const materialDescriptions: Record<MaterialKind, string> = {
+  glass: "Transparent, tinted edges",
+  plastic: "Soft sheen, molded finish",
+  glossy: "Sharp lacquer reflections",
+  frosted: "Diffuse translucent surface",
+  metallic: "Reflective metal response",
+  iridescent: "Color-shifting highlights",
+};
+
+const materialSwatches: Record<MaterialKind, string> = {
+  glass: "linear-gradient(135deg, #dffaff 0%, #62b9d1 42%, #174e67 100%)",
+  plastic: "linear-gradient(145deg, #f8b3db 0%, #d73e96 54%, #7a174d 100%)",
+  glossy: "linear-gradient(145deg, #fff5b8 0%, #ecaa28 48%, #8e3f0b 100%)",
+  frosted: "linear-gradient(145deg, #f4fdff 0%, #a9c5d2 55%, #627c91 100%)",
+  metallic: "linear-gradient(145deg, #f8fafc 0%, #7e8b99 35%, #f5f7fa 52%, #354250 100%)",
+  iridescent: "linear-gradient(135deg, #38d6cf 0%, #ae72f5 45%, #ffd16b 100%)",
+};
+
+const textureLabels: Record<TextureKind, string> = {
+  none: "Smooth",
+  grain: "Fine grain",
+  brushed: "Brushed",
+  carbon: "Carbon",
+  linen: "Linen",
+  image: "Image",
 };
 
 const resolutionSize: Record<Resolution, number> = {
@@ -230,6 +299,9 @@ const defaultControls: StudioControls = {
   color: "#16c784",
   colorMode: "svg",
   material: "glossy",
+  texture: "none",
+  textureDataUrl: "",
+  textureScale: 2,
   depth: 8,
   bevel: 5.5,
   bevelSmoothing: 12,
@@ -239,6 +311,11 @@ const defaultControls: StudioControls = {
   customSize: 1024,
   resolution: "2K",
   lighting: "studio",
+  keyLightPower: 100,
+  fillLightPower: 100,
+  rimLightPower: 100,
+  keyLightAzimuth: 0,
+  keyLightElevation: 0,
   posX: 0,
   posY: 0,
   posZ: 0,
@@ -440,10 +517,115 @@ function addRim(mat: THREE.MeshPhysicalMaterial, color: THREE.Color, power = 2.2
   mat.customProgramCacheKey = () => "glassRim";
 }
 
-function makeMaterial(controls: StudioControls, pathHexColor?: string) {
+function getSvgTextureDimensions(svgText: string) {
+  const viewBox = svgText.match(/\bviewBox\s*=\s*["']([^"']+)["']/i)?.[1];
+  if (viewBox) {
+    const values = viewBox.trim().split(/[\s,]+/).map(Number);
+    if (values.length === 4 && values[2] > 0 && values[3] > 0) {
+      return { width: values[2], height: values[3] };
+    }
+  }
+  return { width: 128, height: 128 };
+}
+
+async function createMaterialTexture(
+  controls: StudioControls,
+  dimensions: { width: number; height: number } = { width: 128, height: 128 }
+): Promise<THREE.Texture | null> {
+  if (controls.texture === "none") return null;
+  if (controls.texture === "image") {
+    if (!controls.textureDataUrl) return null;
+    const texture = await new THREE.TextureLoader().loadAsync(controls.textureDataUrl);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(controls.textureScale / dimensions.width, controls.textureScale / dimensions.height);
+    return texture;
+  }
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Unable to create a texture canvas.");
+
+  context.fillStyle = controls.texture === "carbon" ? "#34383c" : "#b9bdc1";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+
+  if (controls.texture === "grain") {
+    const image = context.createImageData(canvas.width, canvas.height);
+    let seed = 42;
+    for (let index = 0; index < image.data.length; index += 4) {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      const shade = 150 + (seed % 90);
+      image.data[index] = shade;
+      image.data[index + 1] = shade;
+      image.data[index + 2] = shade;
+      image.data[index + 3] = 255;
+    }
+    context.putImageData(image, 0, 0);
+  } else if (controls.texture === "brushed") {
+    for (let y = 0; y < canvas.height; y += 2) {
+      const shade = y % 8 === 0 ? 245 : y % 4 === 0 ? 185 : 215;
+      context.fillStyle = `rgba(${shade}, ${shade}, ${shade}, 0.34)`;
+      context.fillRect(0, y, canvas.width, 1);
+    }
+  } else if (controls.texture === "carbon") {
+    for (let y = 0; y < canvas.height; y += 24) {
+      for (let x = 0; x < canvas.width; x += 32) {
+        const offset = (y / 24) % 2 ? 16 : 0;
+        const left = x + offset;
+        context.fillStyle = "#555b60";
+        context.fillRect(left, y, 15, 11);
+        context.fillStyle = "#1c2024";
+        context.fillRect(left + 15, y + 11, 15, 11);
+        context.fillStyle = "#747a7f";
+        context.fillRect(left + 15, y, 15, 2);
+      }
+    }
+  } else if (controls.texture === "linen") {
+    context.fillStyle = "#d9d4c8";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.strokeStyle = "rgba(54, 51, 45, 0.26)";
+    context.lineWidth = 2;
+    for (let offset = 0; offset < canvas.width; offset += 8) {
+      context.beginPath();
+      context.moveTo(offset, 0);
+      context.lineTo(offset, canvas.height);
+      context.stroke();
+      context.beginPath();
+      context.moveTo(0, offset);
+      context.lineTo(canvas.width, offset);
+      context.stroke();
+    }
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(controls.textureScale / dimensions.width, controls.textureScale / dimensions.height);
+  return texture;
+}
+
+function disposeMaterial(material: THREE.Material, disposedTextures = new Set<THREE.Texture>()) {
+  for (const value of Object.values(material)) {
+    if (value && typeof value === "object" && (value as THREE.Texture).isTexture) {
+      const texture = value as THREE.Texture;
+      if (!disposedTextures.has(texture)) {
+        disposedTextures.add(texture);
+        texture.dispose();
+      }
+    }
+  }
+  material.dispose();
+}
+
+function makeMaterial(controls: StudioControls, pathHexColor?: string, textureMap: THREE.Texture | null = null) {
   const hex = controls.colorMode === "svg" && pathHexColor ? pathHexColor : controls.color;
   const baseColor = new THREE.Color(hex).multiplyScalar(controls.brightness / 100);
   const roughness = controls.roughness / 100;
+  const map = textureMap;
 
   if (controls.material === "glass") {
     const body = baseColor.clone().lerp(new THREE.Color(0xffffff), 0.55);
@@ -460,6 +642,7 @@ function makeMaterial(controls: StudioControls, pathHexColor?: string) {
       specularIntensity: 1,
       envMapIntensity: 1.4,
       metalness: 0,
+      map,
       side: THREE.DoubleSide,
     });
     addRim(mat, baseColor.clone().lerp(new THREE.Color(0x27e39a), 0.4), 2.2, 1.6);
@@ -470,16 +653,17 @@ function makeMaterial(controls: StudioControls, pathHexColor?: string) {
   if (controls.material === "plastic") {
     return new THREE.MeshPhysicalMaterial({
       color: baseColor,
-      roughness: Math.max(0.1, roughness * 0.45),
+      roughness: Math.max(0.16, roughness * 0.72),
       metalness: 0.0,
-      clearcoat: 0.85,
-      clearcoatRoughness: 0.1,
-      specularIntensity: 0.8,
-      reflectivity: 0.65,
+      clearcoat: 0.82,
+      clearcoatRoughness: 0.12,
+      specularIntensity: 0.72,
+      reflectivity: 0.5,
       sheen: 0.18,
       sheenColor: new THREE.Color(0xffffff),
-      sheenRoughness: 0.2,
-      envMapIntensity: 0.9,
+      sheenRoughness: 0.32,
+      envMapIntensity: 1.15,
+      map,
       side: THREE.DoubleSide,
     });
   }
@@ -498,6 +682,7 @@ function makeMaterial(controls: StudioControls, pathHexColor?: string) {
       sheenColor: new THREE.Color(0xffffff),
       sheenRoughness: 0.12,
       envMapIntensity: 1.0,
+      map,
       side: THREE.DoubleSide,
     });
   }
@@ -515,6 +700,7 @@ function makeMaterial(controls: StudioControls, pathHexColor?: string) {
       clearcoatRoughness: 0.35,
       attenuationColor: baseColor,
       attenuationDistance: 2.2,
+      map,
       side: THREE.DoubleSide,
     });
   }
@@ -524,6 +710,7 @@ function makeMaterial(controls: StudioControls, pathHexColor?: string) {
       color: baseColor,
       roughness: Math.max(0.04, roughness * 0.18),
       metalness: 0.97,
+      map,
       side: THREE.DoubleSide,
     });
   }
@@ -535,6 +722,7 @@ function makeMaterial(controls: StudioControls, pathHexColor?: string) {
       metalness: 0.15,
       clearcoat: 1.0,
       clearcoatRoughness: 0.04,
+      map,
       side: THREE.DoubleSide,
     });
     Object.assign(mat, {
@@ -545,16 +733,17 @@ function makeMaterial(controls: StudioControls, pathHexColor?: string) {
     return mat;
   }
 
-  return new THREE.MeshStandardMaterial({ color: baseColor, roughness, metalness: 0.1, side: THREE.DoubleSide });
+  return new THREE.MeshStandardMaterial({ color: baseColor, roughness, metalness: 0.1, map, side: THREE.DoubleSide });
 }
 
 function disposeObject(object: THREE.Object3D) {
+  const disposedTextures = new Set<THREE.Texture>();
   object.traverse((child) => {
     const mesh = child as THREE.Mesh;
     if (mesh.geometry) mesh.geometry.dispose();
     const material = mesh.material;
-    if (Array.isArray(material)) material.forEach((item) => item.dispose());
-    else material?.dispose?.();
+    if (Array.isArray(material)) material.forEach((item) => disposeMaterial(item, disposedTextures));
+    else if (material) disposeMaterial(material, disposedTextures);
   });
 }
 
@@ -566,6 +755,7 @@ async function createIconGroup(asset: IconAsset, controls: StudioControls, isExp
   const loader = new SVGLoader();
   const data = loader.parse(asset.text);
   const group = new THREE.Group();
+  const textureMap = await createMaterialTexture(controls, getSvgTextureDimensions(asset.text));
   let shapeCount = 0;
 
   // Keep interactive geometry lighter; high-detail geometry is reserved for exports.
@@ -578,7 +768,7 @@ async function createIconGroup(asset: IconAsset, controls: StudioControls, isExp
 
   data.paths.forEach((path, pathIndex) => {
     const pathColor = parseColorFromPath(path, gradientMap, controls.color);
-    const faceMaterial = makeMaterial(controls, pathColor);
+    const faceMaterial = makeMaterial(controls, pathColor, textureMap);
     const material = asset.preparedFor3D && controls.material !== "glass"
       ? [
           faceMaterial,
@@ -588,6 +778,7 @@ async function createIconGroup(asset: IconAsset, controls: StudioControls, isExp
             metalness: 0.16,
             clearcoat: 0.9,
             clearcoatRoughness: 0.08,
+            map: textureMap,
             side: THREE.DoubleSide,
           }),
         ]
@@ -664,6 +855,7 @@ async function createIconGroup(asset: IconAsset, controls: StudioControls, isExp
               metalness: 0.04,
               clearcoat: 1,
               clearcoatRoughness: 0.04,
+              map: textureMap,
               side: THREE.DoubleSide,
             }),
             new THREE.MeshPhysicalMaterial({
@@ -672,6 +864,7 @@ async function createIconGroup(asset: IconAsset, controls: StudioControls, isExp
               metalness: 0.12,
               clearcoat: 0.9,
               clearcoatRoughness: 0.08,
+              map: textureMap,
               side: THREE.DoubleSide,
             }),
           ]);
@@ -687,6 +880,7 @@ async function createIconGroup(asset: IconAsset, controls: StudioControls, isExp
   });
 
   if (!shapeCount) {
+    textureMap?.dispose();
     throw new Error("No supported SVG shapes found in file.");
   }
 
@@ -715,54 +909,248 @@ async function createIconGroup(asset: IconAsset, controls: StudioControls, isExp
   return group;
 }
 
-function applyLightingPreset(preset: LightingPreset, lightsGroup: THREE.Group) {
+async function createSceneGroup(
+  sceneAssets: IconAsset[],
+  controls: StudioControls,
+  isExport = false
+) {
+  const parent = new THREE.Group();
+  const neutralControls: StudioControls = {
+    ...controls,
+    color: defaultControls.color,
+    colorMode: defaultControls.colorMode,
+    material: defaultControls.material,
+    texture: defaultControls.texture,
+    textureDataUrl: defaultControls.textureDataUrl,
+    textureScale: defaultControls.textureScale,
+    depth: defaultControls.depth,
+    bevel: defaultControls.bevel,
+    bevelSmoothing: defaultControls.bevelSmoothing,
+    roughness: defaultControls.roughness,
+    brightness: defaultControls.brightness,
+    posX: 0,
+    posY: 0,
+    posZ: 0,
+    rotX: 0,
+    rotY: 0,
+    rotZ: 0,
+    scale: 100,
+  };
+
+  for (let index = 0; index < sceneAssets.length; index += 1) {
+    const sceneAsset = sceneAssets[index];
+    const resolvedControls: StudioControls = {
+      ...neutralControls,
+      ...sceneAsset.objectControls,
+    };
+    const child = await createIconGroup(sceneAsset, resolvedControls, isExport);
+    if (sceneAsset.objectControls?.posX === undefined) child.position.x = 0;
+    if (sceneAsset.objectControls?.posY === undefined) child.position.y = 0;
+    if (sceneAsset.objectControls?.posZ === undefined) {
+      child.position.z = sceneAsset.role === "template" ? -1.2 : 0.6;
+    }
+    child.userData.assetId = sceneAsset.id;
+    child.userData.assetRole = sceneAsset.role ?? "foreground";
+    child.userData.animationBase = {
+      position: child.position.clone(),
+      rotation: child.rotation.clone(),
+      scale: child.scale.clone(),
+    };
+    parent.add(child);
+  }
+  const foregroundTargets = parent.children.filter((child) => child.userData.assetRole !== "template");
+  parent.userData = {
+    baseScale: 1,
+    animationTargets: foregroundTargets.length ? foregroundTargets : [...parent.children],
+  };
+  return parent;
+}
+
+function getAnimationTargets(group: THREE.Group): THREE.Object3D[] {
+  return group.userData.animationTargets as THREE.Object3D[] | undefined ?? group.children;
+}
+
+function applyAnimationPose(
+  target: THREE.Object3D,
+  animation: AnimationKind,
+  elapsed: number,
+  speed: number,
+  turntableAngle?: number
+) {
+  const base = target.userData.animationBase as
+    | { position: THREE.Vector3; rotation: THREE.Euler; scale: THREE.Vector3 }
+    | undefined;
+  if (!base) return;
+
+  const phase = elapsed * speed;
+  target.position.copy(base.position);
+  target.rotation.copy(base.rotation);
+  target.scale.copy(base.scale);
+
+  if (animation === "turntable") {
+    target.rotation.y = base.rotation.y + (turntableAngle ?? phase * 1.5);
+  } else if (animation === "floating") {
+    target.position.y += Math.sin(phase * 2.2) * 0.22;
+    target.rotation.y += Math.sin(phase * 1.2) * 0.08;
+  } else if (animation === "wobble") {
+    target.rotation.x += Math.sin(phase * 2.8) * 0.12;
+    target.rotation.y += Math.cos(phase * 2.4) * 0.18;
+  } else if (animation === "pulse") {
+    const beatTime = (phase * 3.2) % (Math.PI * 2);
+    const beat1 = Math.pow(Math.max(0, Math.sin(beatTime)), 8) * 0.14;
+    const beat2 = Math.pow(Math.max(0, Math.sin(beatTime + 0.5)), 12) * 0.08;
+    target.scale.multiplyScalar(1 + beat1 + beat2);
+  } else if (animation === "swing") {
+    target.rotation.y += Math.sin(phase * 2) * 0.55;
+  } else if (animation === "orbit") {
+    target.rotation.x += Math.sin(phase * 1.4) * 0.12;
+    target.rotation.y += phase * 0.9;
+    target.position.x += Math.cos(phase * 1.4) * 0.16;
+    target.position.y += Math.sin(phase * 1.4) * 0.12;
+  } else if (animation === "tilt") {
+    target.rotation.x += Math.sin(phase * 1.8) * 0.2;
+    target.rotation.z += Math.cos(phase * 1.8) * 0.12;
+  } else if (animation === "bob") {
+    target.position.y += Math.sin(phase * 2.6) * 0.28;
+    target.rotation.y += Math.sin(phase * 2.6) * 0.06;
+  }
+}
+
+function applyLightingPreset(
+  preset: LightingPreset,
+  lightsGroup: THREE.Group,
+  controls: Pick<
+    StudioControls,
+    | "keyLightPower"
+    | "fillLightPower"
+    | "rimLightPower"
+    | "keyLightAzimuth"
+    | "keyLightElevation"
+    | "fastPreview"
+  >
+) {
   lightsGroup.clear();
+  const createLight = (
+    role: "key" | "fill" | "rim",
+    color: THREE.ColorRepresentation,
+    intensity: number,
+    position: THREE.Vector3Tuple
+  ) => {
+    const light = new THREE.DirectionalLight(color, intensity);
+    light.position.set(...position);
+    light.userData.studioRole = role;
+    light.userData.baseDirection = light.position.clone().normalize();
+    if (role === "key") {
+      light.castShadow = true;
+      const shadowResolution = controls.fastPreview ? 512 : 1024;
+      light.shadow.mapSize.set(shadowResolution, shadowResolution);
+      light.shadow.camera.left = -5;
+      light.shadow.camera.right = 5;
+      light.shadow.camera.top = 5;
+      light.shadow.camera.bottom = -5;
+      light.shadow.camera.near = 0.1;
+      light.shadow.camera.far = 30;
+      light.shadow.bias = -0.0004;
+      light.shadow.normalBias = 0.025;
+      light.shadow.radius = 4;
+    }
+    return light;
+  };
 
   if (preset === "studio") {
-    const key = new THREE.DirectionalLight(0xffffff, 3.8);
-    key.position.set(5, 6, 7);
-    const fill = new THREE.DirectionalLight(0xe0f2fe, 2.2);
-    fill.position.set(-5, 3, 5);
-    const rim = new THREE.DirectionalLight(0xffffff, 4.2);
-    rim.position.set(0, 7, -5);
-    const bounce = new THREE.DirectionalLight(0xf1f5f9, 1.4);
-    bounce.position.set(0, -6, 2);
-    lightsGroup.add(key, fill, rim, bounce);
+    lightsGroup.add(
+      createLight("key", 0xffffff, 3.8, [5, 6, 7]),
+      createLight("fill", 0xe0f2fe, 2.2, [-5, 3, 5]),
+      createLight("rim", 0xffffff, 4.2, [0, 7, -5]),
+      createLight("fill", 0xf1f5f9, 1.4, [0, -6, 2])
+    );
   } else if (preset === "softbox") {
-    const key = new THREE.DirectionalLight(0xffffff, 4.5);
-    key.position.set(0, 8, 8);
-    const left = new THREE.DirectionalLight(0xf8fafc, 2.8);
-    left.position.set(-6, 0, 4);
-    const right = new THREE.DirectionalLight(0xf8fafc, 2.8);
-    right.position.set(6, 0, 4);
-    const rim = new THREE.DirectionalLight(0xffffff, 3.0);
-    rim.position.set(0, 5, -6);
-    lightsGroup.add(key, left, right, rim);
+    lightsGroup.add(
+      createLight("key", 0xffffff, 4.5, [0, 8, 8]),
+      createLight("fill", 0xf8fafc, 2.8, [-6, 0, 4]),
+      createLight("fill", 0xf8fafc, 2.8, [6, 0, 4]),
+      createLight("rim", 0xffffff, 3.0, [0, 5, -6])
+    );
   } else if (preset === "rim") {
-    const key = new THREE.DirectionalLight(0xffffff, 1.8);
-    key.position.set(2, 4, 6);
-    const rim1 = new THREE.DirectionalLight(0x27e39a, 6.0);
-    rim1.position.set(-6, 6, -4);
-    const rim2 = new THREE.DirectionalLight(0x38bdf8, 5.0);
-    rim2.position.set(6, -4, -4);
-    lightsGroup.add(key, rim1, rim2);
+    lightsGroup.add(
+      createLight("key", 0xffffff, 1.8, [2, 4, 6]),
+      createLight("rim", 0x27e39a, 6.0, [-6, 6, -4]),
+      createLight("rim", 0x38bdf8, 5.0, [6, -4, -4])
+    );
   } else if (preset === "warm") {
-    const sun = new THREE.DirectionalLight(0xffedd5, 4.6);
-    sun.position.set(6, 7, 5);
-    const fill = new THREE.DirectionalLight(0xfef3c7, 2.0);
-    fill.position.set(-5, 2, 4);
-    const rim = new THREE.DirectionalLight(0xffedd5, 3.8);
-    rim.position.set(-2, 6, -5);
-    lightsGroup.add(sun, fill, rim);
+    lightsGroup.add(
+      createLight("key", 0xffedd5, 4.6, [6, 7, 5]),
+      createLight("fill", 0xfef3c7, 2.0, [-5, 2, 4]),
+      createLight("rim", 0xffedd5, 3.8, [-2, 6, -5])
+    );
   } else if (preset === "cyber") {
-    const key = new THREE.DirectionalLight(0x16c784, 4.2);
-    key.position.set(5, 5, 5);
-    const cyan = new THREE.DirectionalLight(0x06b6d4, 4.8);
-    cyan.position.set(-6, 3, -3);
-    const purple = new THREE.DirectionalLight(0xa855f7, 4.0);
-    purple.position.set(0, -6, 4);
-    lightsGroup.add(key, cyan, purple);
+    lightsGroup.add(
+      createLight("key", 0x16c784, 4.2, [5, 5, 5]),
+      createLight("fill", 0x06b6d4, 4.8, [-6, 3, -3]),
+      createLight("rim", 0xa855f7, 4.0, [0, -6, 4])
+    );
   }
+
+  for (const child of lightsGroup.children) {
+    const light = child as THREE.DirectionalLight;
+    const role = light.userData.studioRole as "key" | "fill" | "rim" | undefined;
+    if (role === "key") {
+      light.intensity *= controls.keyLightPower / 100;
+      const baseDirection = light.userData.baseDirection as THREE.Vector3;
+      const baseAzimuth = Math.atan2(baseDirection.x, baseDirection.z);
+      const baseElevation = Math.asin(THREE.MathUtils.clamp(baseDirection.y, -1, 1));
+      const azimuth = baseAzimuth + THREE.MathUtils.degToRad(controls.keyLightAzimuth);
+      const elevation = THREE.MathUtils.clamp(
+        baseElevation + THREE.MathUtils.degToRad(controls.keyLightElevation),
+        -Math.PI * 0.46,
+        Math.PI * 0.46
+      );
+      const radius = light.position.length();
+      light.position.set(
+        radius * Math.cos(elevation) * Math.sin(azimuth),
+        radius * Math.sin(elevation),
+        radius * Math.cos(elevation) * Math.cos(azimuth)
+      );
+    } else if (role === "fill") {
+      light.intensity *= controls.fillLightPower / 100;
+    } else if (role === "rim") {
+      light.intensity *= controls.rimLightPower / 100;
+    }
+  }
+}
+
+function getLightAngleOffsets(position: THREE.Vector3, baseDirection: THREE.Vector3) {
+  const direction = position.clone().normalize();
+  const base = baseDirection.clone().normalize();
+  const rawAzimuth = Math.atan2(direction.x, direction.z) - Math.atan2(base.x, base.z);
+  const azimuth = ((rawAzimuth + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+  const elevation =
+    Math.asin(THREE.MathUtils.clamp(direction.y, -1, 1)) -
+    Math.asin(THREE.MathUtils.clamp(base.y, -1, 1));
+  return {
+    keyLightAzimuth: THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(azimuth), -180, 180),
+    keyLightElevation: THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(elevation), -60, 60),
+  };
+}
+
+const LIGHT_GIZMO_RADIUS = 2;
+
+function syncLightGizmoPosition(lightsGroup: THREE.Group, lightGizmo: THREE.Group) {
+  const keyLight = lightsGroup.children.find((child) => child.userData.studioRole === "key");
+  if (!(keyLight instanceof THREE.DirectionalLight)) return;
+  const direction = keyLight.position.clone().normalize();
+  if (direction.lengthSq() > 0) lightGizmo.position.copy(direction.multiplyScalar(LIGHT_GIZMO_RADIUS));
+}
+
+function createDirectionalShadowReceiver(opacity = 0.45) {
+  const receiver = new THREE.Mesh(
+    new THREE.PlaneGeometry(10, 10),
+    new THREE.ShadowMaterial({ color: 0x000000, opacity, depthWrite: false })
+  );
+  receiver.rotation.x = -Math.PI / 2;
+  receiver.position.y = -2.18;
+  receiver.receiveShadow = true;
+  return receiver;
 }
 
 let exportCanvasInstance: HTMLCanvasElement | null = null;
@@ -795,12 +1183,16 @@ function getSharedExportRenderer(size: number, alpha: boolean) {
     exportRendererInstance.outputColorSpace = THREE.SRGBColorSpace;
     exportRendererInstance.toneMapping = THREE.ACESFilmicToneMapping;
     exportRendererInstance.toneMappingExposure = 1.15;
+    exportRendererInstance.shadowMap.enabled = true;
+    exportRendererInstance.shadowMap.type = THREE.PCFShadowMap;
 
     exportPmremInstance = new THREE.PMREMGenerator(exportRendererInstance);
     exportPmremInstance.compileEquirectangularShader();
     exportEnvTextureInstance = exportPmremInstance.fromScene(new RoomEnvironment(), 0.04).texture;
   }
 
+  exportRendererInstance.shadowMap.enabled = true;
+  exportRendererInstance.shadowMap.needsUpdate = true;
   exportRendererInstance.setSize(size, size, false);
   return {
     canvas: exportCanvasInstance,
@@ -811,51 +1203,137 @@ function getSharedExportRenderer(size: number, alpha: boolean) {
 
 const IconPreview = forwardRef<
   PreviewHandle,
-  { asset?: IconAsset; controls: StudioControls; onError: (error: string) => void }
->(function IconPreview({ asset, controls, onError }, ref) {
+  {
+    asset?: IconAsset;
+    assets?: IconAsset[];
+    controls: StudioControls;
+    anchorsVisible: boolean;
+    onError: (error: string) => void;
+    onTransformChange: (values: Partial<StudioControls>) => void;
+    onTransformCommit: (values: Partial<StudioControls>) => void;
+    onLightChange: (values: Partial<StudioControls>) => void;
+    onCameraChange: (camera: CameraState) => void;
+  }
+>(function IconPreview(
+  { asset, assets = [], controls, anchorsVisible, onError, onTransformChange, onTransformCommit, onLightChange, onCameraChange },
+  ref
+) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
+  const transformRef = useRef<TransformControls | null>(null);
+  const gridRef = useRef<THREE.GridHelper | null>(null);
+  const axesRef = useRef<THREE.AxesHelper | null>(null);
   const iconRef = useRef<THREE.Group | null>(null);
+  const selectedObjectRef = useRef<THREE.Object3D | null>(null);
+  const anchorHelpersRef = useRef<THREE.Group | null>(null);
+  const lightGizmoRef = useRef<THREE.Group | null>(null);
+  const lightOrbitRef = useRef<THREE.Group | null>(null);
+  const viewportToolRef = useRef<ViewportTool>("select");
+  const cameraViewRef = useRef<CameraView>("perspective");
   const lightsGroupRef = useRef<THREE.Group | null>(null);
   const shadowMeshRef = useRef<THREE.Mesh | null>(null);
-  const framedAssetIdRef = useRef<string | null>(null);
+  const groundShadowRef = useRef<THREE.Mesh | null>(null);
+  const framedSceneSignatureRef = useRef<string | null>(null);
   const frameRef = useRef<number | null>(null);
-  const clockRef = useRef<THREE.Clock>(new THREE.Clock());
+  const animationStartedAtRef = useRef<number | null>(null);
+  const previousAnimationRef = useRef<AnimationKind>("none");
   const controlsRefCurrent = useRef<StudioControls>(controls);
+  const anchorsVisibleRef = useRef(anchorsVisible);
+  const onTransformCommitRef = useRef(onTransformCommit);
+  const onTransformChangeRef = useRef(onTransformChange);
+  const onLightChangeRef = useRef(onLightChange);
+  const onCameraChangeRef = useRef(onCameraChange);
 
   useEffect(() => {
     controlsRefCurrent.current = controls;
   }, [controls]);
 
+  useEffect(() => {
+    anchorsVisibleRef.current = anchorsVisible;
+    if (anchorHelpersRef.current) anchorHelpersRef.current.visible = anchorsVisible;
+  }, [anchorsVisible]);
+
+  useEffect(() => {
+    onTransformCommitRef.current = onTransformCommit;
+  }, [onTransformCommit]);
+
+  useEffect(() => {
+    onTransformChangeRef.current = onTransformChange;
+    onLightChangeRef.current = onLightChange;
+    onCameraChangeRef.current = onCameraChange;
+  }, [onCameraChange, onLightChange, onTransformChange]);
+
   const clearIcon = useCallback(() => {
-    if (!sceneRef.current || !iconRef.current) return;
-    sceneRef.current.remove(iconRef.current);
-    disposeObject(iconRef.current);
-    iconRef.current = null;
+    if (sceneRef.current && iconRef.current) {
+      sceneRef.current.remove(iconRef.current);
+      disposeObject(iconRef.current);
+      iconRef.current = null;
+    }
+    if (sceneRef.current && anchorHelpersRef.current) {
+      sceneRef.current.remove(anchorHelpersRef.current);
+      disposeObject(anchorHelpersRef.current);
+      anchorHelpersRef.current = null;
+    }
   }, []);
 
   const loadIcon = useCallback(
     async (nextAsset: IconAsset, nextControls: StudioControls) => {
       if (!sceneRef.current) return;
       clearIcon();
-      const group = await createIconGroup(nextAsset, nextControls, false);
+      const sceneAssets = assets.length ? assets : [nextAsset];
+      const group = await createSceneGroup(sceneAssets, nextControls, false);
       sceneRef.current.add(group);
       iconRef.current = group;
-      if (framedAssetIdRef.current !== nextAsset.id && cameraRef.current && controlsRef.current) {
+      const anchors = new THREE.Group();
+      anchors.visible = anchorsVisibleRef.current;
+      group.children.forEach((target, index) => {
+        const marker = new THREE.Group();
+        const hue = ((index * 67 + 168) % 360) / 360;
+        const color = new THREE.Color().setHSL(hue, 0.9, 0.62);
+        const dot = new THREE.Mesh(
+          new THREE.SphereGeometry(0.055, 12, 8),
+          new THREE.MeshBasicMaterial({ color, depthTest: false })
+        );
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(0.14, 0.009, 4, 24),
+          new THREE.MeshBasicMaterial({ color, depthTest: false })
+        );
+        const axes = new THREE.AxesHelper(0.24);
+        marker.add(dot, ring, axes);
+        marker.userData.anchorTarget = target;
+        marker.renderOrder = 20;
+        anchors.add(marker);
+      });
+      sceneRef.current.add(anchors);
+      anchorHelpersRef.current = anchors;
+      if (rendererRef.current && controlsRefCurrent.current.showShadow) {
+        rendererRef.current.shadowMap.needsUpdate = true;
+      }
+      selectedObjectRef.current =
+        group.children.find((child) => child.userData.assetId === nextAsset.id) ?? group;
+      if (transformRef.current && viewportToolRef.current !== "select") {
+        const target =
+          viewportToolRef.current === "light" ? lightGizmoRef.current : selectedObjectRef.current;
+        if (target) transformRef.current.attach(target);
+      }
+      const sceneSignature = sceneAssets.map((sceneAsset) => sceneAsset.id).sort().join("|");
+      if (framedSceneSignatureRef.current !== sceneSignature && cameraRef.current && controlsRef.current) {
         const bounds = new THREE.Box3().setFromObject(group);
         const sphere = bounds.getBoundingSphere(new THREE.Sphere());
         const fitDistance = sphere.radius / Math.tan(THREE.MathUtils.degToRad(cameraRef.current.fov * 0.5)) * 1.35;
-        cameraRef.current.position.set(0, 0, Math.max(7.2, fitDistance));
-        controlsRef.current.target.set(0, 0, 0);
+        const direction = cameraRef.current.position.clone().sub(controlsRef.current.target).normalize();
+        if (direction.lengthSq() < 1e-8) direction.set(0, 0, 1);
+        cameraRef.current.position.copy(sphere.center).add(direction.multiplyScalar(Math.max(7.2, fitDistance)));
+        controlsRef.current.target.copy(sphere.center);
         controlsRef.current.update();
-        framedAssetIdRef.current = nextAsset.id;
+        framedSceneSignatureRef.current = sceneSignature;
       }
       onError("");
     },
-    [clearIcon, onError]
+    [assets, clearIcon, onError]
   );
 
   useEffect(() => {
@@ -887,6 +1365,10 @@ const IconPreview = forwardRef<
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
+    renderer.shadowMap.enabled = initialControls.showShadow;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.autoUpdate = initialControls.animation !== "none";
+    renderer.shadowMap.needsUpdate = initialControls.showShadow;
     mount.appendChild(renderer.domElement);
 
     // Studio IBL Environment
@@ -899,10 +1381,65 @@ const IconPreview = forwardRef<
     const lightsGroup = new THREE.Group();
     scene.add(lightsGroup);
     lightsGroupRef.current = lightsGroup;
-    applyLightingPreset(initialControls.lighting, lightsGroup);
+    applyLightingPreset(initialControls.lighting, lightsGroup, initialControls);
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.85));
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x091a16, 1.1));
+    const lightOrbit = new THREE.Group();
+    lightOrbit.name = "Key light orbit guide";
+    lightOrbit.visible = false;
+    for (const rotation of [
+      new THREE.Euler(Math.PI / 2, 0, 0),
+      new THREE.Euler(0, 0, 0),
+      new THREE.Euler(0, Math.PI / 2, 0),
+    ]) {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(LIGHT_GIZMO_RADIUS, 0.008, 6, 96),
+        new THREE.MeshBasicMaterial({ color: 0xf6c759, transparent: true, opacity: 0.24, depthTest: false })
+      );
+      ring.rotation.copy(rotation);
+      ring.renderOrder = 20;
+      lightOrbit.add(ring);
+    }
+    const lightGizmo = new THREE.Group();
+    lightGizmo.name = "Key light position";
+    lightGizmo.visible = false;
+    const lightBulb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.13, 16, 12),
+      new THREE.MeshBasicMaterial({
+        color: 0xffbd3f,
+        depthTest: false,
+        depthWrite: false,
+        transparent: true,
+      })
+    );
+    const lightHalo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.23, 0.015, 6, 32),
+      new THREE.MeshBasicMaterial({
+        color: 0xffd166,
+        depthTest: false,
+        depthWrite: false,
+        transparent: true,
+      })
+    );
+    const lightAxes = new THREE.AxesHelper(0.38);
+    const axisMaterials = Array.isArray(lightAxes.material) ? lightAxes.material : [lightAxes.material];
+    axisMaterials.forEach((material) => {
+      material.depthTest = false;
+      material.depthWrite = false;
+      material.transparent = true;
+      material.opacity = 0.9;
+    });
+    lightBulb.renderOrder = 51;
+    lightHalo.renderOrder = 50;
+    lightAxes.renderOrder = 52;
+    lightGizmo.add(lightBulb, lightHalo, lightAxes);
+    lightGizmo.renderOrder = 21;
+    scene.add(lightOrbit, lightGizmo);
+    lightOrbitRef.current = lightOrbit;
+    lightGizmoRef.current = lightGizmo;
+    syncLightGizmoPosition(lightsGroup, lightGizmo);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.45));
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x091a16, 0.65));
 
     // Ground Contact Shadow (offset with polygonOffset to prevent Z-fighting)
     const shadowGeo = new THREE.PlaneGeometry(6, 6);
@@ -934,6 +1471,19 @@ const IconPreview = forwardRef<
     scene.add(shadowMesh);
     shadowMeshRef.current = shadowMesh;
 
+    const groundShadowGeometry = new THREE.PlaneGeometry(10, 10);
+    const groundShadowMaterial = new THREE.ShadowMaterial({
+      color: 0x000000,
+      opacity: initialControls.showShadow ? 0.45 : 0,
+      depthWrite: false,
+    });
+    const groundShadow = new THREE.Mesh(groundShadowGeometry, groundShadowMaterial);
+    groundShadow.rotation.x = -Math.PI / 2;
+    groundShadow.position.y = -2.18;
+    groundShadow.receiveShadow = true;
+    scene.add(groundShadow);
+    groundShadowRef.current = groundShadow;
+
     const orbit = new OrbitControls(camera, renderer.domElement);
     orbit.enableDamping = true;
     orbit.dampingFactor = 0.08;
@@ -943,6 +1493,81 @@ const IconPreview = forwardRef<
     orbit.mouseButtons.RIGHT = THREE.MOUSE.PAN;
     orbit.minDistance = 3;
     orbit.maxDistance = 15;
+
+    const grid = new THREE.GridHelper(8, 16, 0x64748b, 0x334155);
+    grid.position.y = -2.25;
+    grid.material.transparent = true;
+    grid.material.opacity = 0.32;
+    grid.visible = true;
+    scene.add(grid);
+    gridRef.current = grid;
+
+    const axes = new THREE.AxesHelper(2.2);
+    axes.position.set(-2.9, -2.05, 0);
+    axes.visible = true;
+    scene.add(axes);
+    axesRef.current = axes;
+
+    const transform = new TransformControls(camera, renderer.domElement);
+    transform.setSize(0.72);
+    const transformHelper = transform.getHelper();
+    transformHelper.visible = false;
+    scene.add(transformHelper);
+    transformRef.current = transform;
+
+    const publishCamera = () => {
+      if (!cameraRef.current || !controlsRef.current) return;
+      const position = cameraRef.current.position;
+      const target = controlsRef.current.target;
+      onCameraChangeRef.current({
+        view: cameraViewRef.current,
+        position: [position.x, position.y, position.z],
+        target: [target.x, target.y, target.z],
+        fov: cameraRef.current.fov,
+        zoom: cameraRef.current.zoom,
+      });
+    };
+
+    orbit.addEventListener("change", publishCamera);
+
+    const readTransform = (): Partial<StudioControls> | null => {
+      if (!selectedObjectRef.current) return null;
+      const baseScale = (selectedObjectRef.current.userData?.baseScale as number) || 1;
+      return {
+        posX: selectedObjectRef.current.position.x * 30,
+        posY: -selectedObjectRef.current.position.y * 30,
+        posZ: selectedObjectRef.current.position.z * 30,
+        rotX: THREE.MathUtils.radToDeg(selectedObjectRef.current.rotation.x),
+        rotY: THREE.MathUtils.radToDeg(selectedObjectRef.current.rotation.y),
+        rotZ: THREE.MathUtils.radToDeg(selectedObjectRef.current.rotation.z),
+        scale: THREE.MathUtils.clamp((selectedObjectRef.current.scale.x / baseScale) * 100, 30, 250),
+      };
+    };
+    const publishTransform = () => {
+      if (rendererRef.current && controlsRefCurrent.current.showShadow) {
+        rendererRef.current.shadowMap.needsUpdate = true;
+      }
+      if (viewportToolRef.current === "light") {
+        const keyLight = lightsGroupRef.current?.children.find((child) => child.userData.studioRole === "key");
+        const baseDirection = keyLight?.userData.baseDirection;
+        const gizmoPosition = lightGizmoRef.current?.position;
+        if (baseDirection instanceof THREE.Vector3 && gizmoPosition) {
+          onLightChangeRef.current(getLightAngleOffsets(gizmoPosition, baseDirection));
+        }
+        return;
+      }
+      const values = readTransform();
+      if (values) onTransformChangeRef.current(values);
+    };
+    const onTransformDragging = (event: { value: unknown }) => {
+      orbit.enabled = event.value !== true;
+      if (event.value !== true && viewportToolRef.current !== "light") {
+        const values = readTransform();
+        if (values) onTransformCommitRef.current(values);
+      }
+    };
+    transform.addEventListener("dragging-changed", onTransformDragging);
+    transform.addEventListener("objectChange", publishTransform);
 
     sceneRef.current = scene;
     cameraRef.current = camera;
@@ -954,8 +1579,10 @@ const IconPreview = forwardRef<
 
     const resize = () => {
       const rect = mount.getBoundingClientRect();
-      renderer.setSize(Math.max(320, rect.width), Math.max(320, rect.height), false);
-      camera.aspect = Math.max(1, rect.width) / Math.max(1, rect.height);
+      const width = Math.max(1, rect.width);
+      const height = Math.max(1, rect.height);
+      renderer.setSize(width, height);
+      camera.aspect = width / height;
       camera.updateProjectionMatrix();
     };
 
@@ -965,67 +1592,25 @@ const IconPreview = forwardRef<
 
     // Butter-smooth 60fps render loop
     const animate = () => {
-      const elapsed = clockRef.current.getElapsedTime();
       const c = controlsRefCurrent.current;
+      if (c.animation !== previousAnimationRef.current) {
+        previousAnimationRef.current = c.animation;
+        animationStartedAtRef.current = performance.now();
+        if (rendererRef.current && c.showShadow) rendererRef.current.shadowMap.needsUpdate = true;
+      }
+      const animationStartedAt = animationStartedAtRef.current ?? performance.now();
+      const elapsed = (performance.now() - animationStartedAt) / 1000;
       const speed = c.animSpeed || 1;
 
       if (iconRef.current) {
-        const baseRotX = THREE.MathUtils.degToRad(c.rotX);
-        const baseRotY = THREE.MathUtils.degToRad(c.rotY);
-        const baseRotZ = THREE.MathUtils.degToRad(c.rotZ);
-
-        const basePosX = c.posX / 30;
-        const basePosY = -c.posY / 30;
-        const basePosZ = c.posZ / 30;
-
-        const baseScale = (iconRef.current.userData?.baseScale as number) || 1;
-        const currentScale = (c.scale / 100) * baseScale;
-
-        if (c.animation === "turntable") {
-          iconRef.current.rotation.y = baseRotY + elapsed * 1.5 * speed;
-          iconRef.current.rotation.x = baseRotX;
-          iconRef.current.rotation.z = baseRotZ;
-          iconRef.current.position.set(basePosX, basePosY, basePosZ);
-          iconRef.current.scale.set(currentScale, currentScale, currentScale);
-        } else if (c.animation === "floating") {
-          iconRef.current.position.set(basePosX, basePosY + Math.sin(elapsed * 2.2 * speed) * 0.22, basePosZ);
-          iconRef.current.rotation.set(baseRotX, baseRotY + Math.sin(elapsed * 1.2 * speed) * 0.08, baseRotZ);
-          iconRef.current.scale.set(currentScale, currentScale, currentScale);
-        } else if (c.animation === "wobble") {
-          iconRef.current.rotation.x = baseRotX + Math.sin(elapsed * 2.8 * speed) * 0.12;
-          iconRef.current.rotation.y = baseRotY + Math.cos(elapsed * 2.4 * speed) * 0.18;
-          iconRef.current.position.set(basePosX, basePosY, basePosZ);
-          iconRef.current.scale.set(currentScale, currentScale, currentScale);
-        } else if (c.animation === "pulse") {
-          // Dynamic heartbeat rhythm (double pulse beat)
-          const beatTime = (elapsed * 3.2 * speed) % (Math.PI * 2);
-          const beat1 = Math.pow(Math.max(0, Math.sin(beatTime)), 8) * 0.14;
-          const beat2 = Math.pow(Math.max(0, Math.sin(beatTime + 0.5)), 12) * 0.08;
-          const pulse = 1 + beat1 + beat2;
-          iconRef.current.scale.set(currentScale * pulse, currentScale * pulse, currentScale * pulse);
-          iconRef.current.position.set(basePosX, basePosY, basePosZ);
-          iconRef.current.rotation.set(baseRotX, baseRotY, baseRotZ);
-        } else if (c.animation === "swing") {
-          iconRef.current.rotation.y = baseRotY + Math.sin(elapsed * 2 * speed) * 0.55;
-          iconRef.current.position.set(basePosX, basePosY, basePosZ);
-          iconRef.current.scale.set(currentScale, currentScale, currentScale);
-        } else if (c.animation === "orbit") {
-          iconRef.current.rotation.set(baseRotX + Math.sin(elapsed * 1.4 * speed) * 0.12, baseRotY + elapsed * 0.9 * speed, baseRotZ);
-          iconRef.current.position.set(basePosX + Math.cos(elapsed * 1.4 * speed) * 0.16, basePosY + Math.sin(elapsed * 1.4 * speed) * 0.12, basePosZ);
-          iconRef.current.scale.set(currentScale, currentScale, currentScale);
-        } else if (c.animation === "tilt") {
-          iconRef.current.rotation.set(baseRotX + Math.sin(elapsed * 1.8 * speed) * 0.2, baseRotY, baseRotZ + Math.cos(elapsed * 1.8 * speed) * 0.12);
-          iconRef.current.position.set(basePosX, basePosY, basePosZ);
-          iconRef.current.scale.set(currentScale, currentScale, currentScale);
-        } else if (c.animation === "bob") {
-          iconRef.current.position.set(basePosX, basePosY + Math.sin(elapsed * 2.6 * speed) * 0.28, basePosZ);
-          iconRef.current.rotation.set(baseRotX, baseRotY + Math.sin(elapsed * 2.6 * speed) * 0.06, baseRotZ);
-          iconRef.current.scale.set(currentScale, currentScale, currentScale);
-        } else {
-          // Static pose
-          iconRef.current.rotation.set(baseRotX, baseRotY, baseRotZ);
-          iconRef.current.position.set(basePosX, basePosY, basePosZ);
-          iconRef.current.scale.set(currentScale, currentScale, currentScale);
+        getAnimationTargets(iconRef.current).forEach((target) => {
+          applyAnimationPose(target, c.animation, elapsed, speed);
+        });
+        if (anchorHelpersRef.current) {
+          anchorHelpersRef.current.children.forEach((marker) => {
+            const target = marker.userData.anchorTarget as THREE.Object3D | undefined;
+            if (target) target.getWorldPosition(marker.position);
+          });
         }
       }
 
@@ -1039,7 +1624,27 @@ const IconPreview = forwardRef<
       if (frameRef.current) cancelAnimationFrame(frameRef.current);
       observer.disconnect();
       clearIcon();
+      orbit.removeEventListener("change", publishCamera);
+      transform.removeEventListener("dragging-changed", onTransformDragging);
+      transform.removeEventListener("objectChange", publishTransform);
+      transform.detach();
+      scene.remove(transform.getHelper());
+      transform.dispose();
       orbit.dispose();
+      scene.remove(lightOrbit, lightGizmo);
+      disposeObject(lightOrbit);
+      disposeObject(lightGizmo);
+      lightOrbitRef.current = null;
+      lightGizmoRef.current = null;
+      lightsGroupRef.current = null;
+      scene.remove(grid);
+      grid.geometry.dispose();
+      if (Array.isArray(grid.material)) grid.material.forEach((material) => material.dispose());
+      else grid.material.dispose();
+      scene.remove(axes);
+      axes.geometry.dispose();
+      if (Array.isArray(axes.material)) axes.material.forEach((material) => material.dispose());
+      else axes.material.dispose();
       envTexture.dispose();
       pmremGenerator.dispose();
       shadowGeo.dispose();
@@ -1048,49 +1653,115 @@ const IconPreview = forwardRef<
       renderer.domElement.removeEventListener("contextmenu", handleContextMenu);
       renderer.dispose();
       renderer.domElement.remove();
+      groundShadowGeometry.dispose();
+      groundShadowMaterial.dispose();
     };
   }, [clearIcon, onError]);
 
   // Lighting updates
   useEffect(() => {
     if (lightsGroupRef.current) {
-      applyLightingPreset(controls.lighting, lightsGroupRef.current);
+      applyLightingPreset(controls.lighting, lightsGroupRef.current, {
+        keyLightPower: controls.keyLightPower,
+        fillLightPower: controls.fillLightPower,
+        rimLightPower: controls.rimLightPower,
+        keyLightAzimuth: controls.keyLightAzimuth,
+        keyLightElevation: controls.keyLightElevation,
+        fastPreview: controls.fastPreview,
+      });
+      if (lightGizmoRef.current) syncLightGizmoPosition(lightsGroupRef.current, lightGizmoRef.current);
+      if (rendererRef.current && controls.showShadow) {
+        rendererRef.current.shadowMap.needsUpdate = true;
+      }
     }
-  }, [controls.lighting]);
+  }, [
+    controls.lighting,
+    controls.keyLightPower,
+    controls.fillLightPower,
+    controls.rimLightPower,
+    controls.keyLightAzimuth,
+    controls.keyLightElevation,
+    controls.fastPreview,
+  ]);
+
+  useEffect(() => {
+    if (rendererRef.current) {
+      const pixelRatioCap = controls.animation === "none"
+        ? controls.fastPreview ? 1.5 : 2
+        : controls.fastPreview ? 1.25 : 1.5;
+      rendererRef.current.setPixelRatio(Math.min(window.devicePixelRatio, pixelRatioCap));
+      rendererRef.current.shadowMap.enabled = controls.showShadow;
+      rendererRef.current.shadowMap.autoUpdate = controls.animation !== "none";
+      if (controls.showShadow) rendererRef.current.shadowMap.needsUpdate = true;
+    }
+  }, [controls.animation, controls.fastPreview, controls.showShadow]);
 
   // Shadow visibility
   useEffect(() => {
     if (shadowMeshRef.current) {
       (shadowMeshRef.current.material as THREE.MeshBasicMaterial).opacity = controls.showShadow ? 0.6 : 0;
     }
+    if (groundShadowRef.current) {
+      (groundShadowRef.current.material as THREE.ShadowMaterial).opacity = controls.showShadow ? 0.45 : 0;
+    }
+    if (rendererRef.current) {
+      rendererRef.current.shadowMap.enabled = controls.showShadow;
+      rendererRef.current.shadowMap.needsUpdate = controls.showShadow;
+    }
   }, [controls.showShadow]);
 
   // Instant 0ms Position & Rotation Transform Updates
   useEffect(() => {
-    if (!iconRef.current) return;
-    iconRef.current.rotation.x = THREE.MathUtils.degToRad(controls.rotX);
-    iconRef.current.rotation.y = THREE.MathUtils.degToRad(controls.rotY);
-    iconRef.current.rotation.z = THREE.MathUtils.degToRad(controls.rotZ);
-    iconRef.current.position.set(controls.posX / 30, -controls.posY / 30, controls.posZ / 30);
+    if (!selectedObjectRef.current) return;
+    selectedObjectRef.current.rotation.x = THREE.MathUtils.degToRad(controls.rotX);
+    selectedObjectRef.current.rotation.y = THREE.MathUtils.degToRad(controls.rotY);
+    selectedObjectRef.current.rotation.z = THREE.MathUtils.degToRad(controls.rotZ);
+    selectedObjectRef.current.position.set(controls.posX / 30, -controls.posY / 30, controls.posZ / 30);
+    if (rendererRef.current && controls.showShadow) rendererRef.current.shadowMap.needsUpdate = true;
   }, [controls.rotX, controls.rotY, controls.rotZ, controls.posX, controls.posY, controls.posZ]);
 
   // Instant 0ms Material updates
   useEffect(() => {
-    if (!iconRef.current) return;
-    iconRef.current.traverse((child) => {
-      const mesh = child as THREE.Mesh;
-      if (mesh.isMesh) {
-        const current = controlsRefCurrent.current;
+    const target = selectedObjectRef.current || iconRef.current;
+    if (!target) return;
+    let active = true;
+    const current = controlsRefCurrent.current;
+    const textureDimensions = asset?.text ? getSvgTextureDimensions(asset.text) : undefined;
+    void createMaterialTexture(current, textureDimensions).then((textureMap) => {
+      if (!active) {
+        textureMap?.dispose();
+        return;
+      }
+      const disposedTextures = new Set<THREE.Texture>();
+      target.traverse((child) => {
+        const mesh = child as THREE.Mesh;
+        if (!mesh.isMesh) return;
         const pathColor = mesh.userData?.pathColor || current.color;
-        const newMat = makeMaterial(current, pathColor);
+        const newMat = makeMaterial(current, pathColor, textureMap);
         if (mesh.material) {
-          if (Array.isArray(mesh.material)) mesh.material.forEach((m) => m.dispose());
-          else mesh.material.dispose();
+          if (Array.isArray(mesh.material)) mesh.material.forEach((material) => disposeMaterial(material, disposedTextures));
+          else disposeMaterial(mesh.material, disposedTextures);
         }
         mesh.material = newMat;
-      }
+      });
+    }).catch((textureError: unknown) => {
+      if (active) onError(textureError instanceof Error ? textureError.message : "Unable to load material texture.");
     });
-  }, [controls.material, controls.color, controls.colorMode, controls.roughness, controls.brightness]);
+    return () => {
+      active = false;
+    };
+  }, [
+    controls.material,
+    controls.color,
+    controls.colorMode,
+    controls.roughness,
+    controls.brightness,
+    controls.texture,
+    controls.textureDataUrl,
+    controls.textureScale,
+    asset?.text,
+    onError,
+  ]);
 
   // Background color / alpha updates
   useEffect(() => {
@@ -1128,6 +1799,7 @@ const IconPreview = forwardRef<
     };
   }, [
     asset?.id,
+    assets.map((item) => `${item.id}:${JSON.stringify(item.objectControls || {})}`).join("|"),
     controls.depth,
     controls.bevel,
     controls.fastPreview,
@@ -1143,15 +1815,90 @@ const IconPreview = forwardRef<
     () => ({
       resetView: () => {
         if (!cameraRef.current || !controlsRef.current) return;
+        cameraViewRef.current = "perspective";
         cameraRef.current.position.set(0, 0, 7.2);
+        cameraRef.current.zoom = 1;
+        cameraRef.current.updateProjectionMatrix();
         controlsRef.current.target.set(0, 0, 0);
         controlsRef.current.update();
       },
       centerObject: () => {
-        if (!iconRef.current || !controlsRef.current) return;
-        iconRef.current.position.set(0, 0, 0);
+        const target = selectedObjectRef.current || iconRef.current;
+        if (!target || !controlsRef.current) return;
+        target.position.set(0, 0, 0);
         controlsRef.current.target.set(0, 0, 0);
         controlsRef.current.update();
+      },
+      frameObject: () => {
+        const target = iconRef.current || selectedObjectRef.current;
+        if (!target || !cameraRef.current || !controlsRef.current) return;
+        const bounds = new THREE.Box3().setFromObject(target);
+        const sphere = bounds.getBoundingSphere(new THREE.Sphere());
+        const fitDistance = sphere.radius / Math.tan(THREE.MathUtils.degToRad(cameraRef.current.fov * 0.5)) * 1.35;
+        const direction = cameraRef.current.position.clone().sub(controlsRef.current.target).normalize();
+        cameraRef.current.position.copy(sphere.center).add(direction.multiplyScalar(Math.max(3, fitDistance)));
+        controlsRef.current.target.copy(sphere.center);
+        cameraRef.current.zoom = 1;
+        cameraRef.current.updateProjectionMatrix();
+        controlsRef.current.update();
+      },
+      setCameraView: (view) => {
+        if (!cameraRef.current || !controlsRef.current) return;
+        cameraViewRef.current = view;
+        const target = controlsRef.current.target.clone();
+        const distance = 7.2;
+        const positions: Record<CameraView, THREE.Vector3> = {
+          perspective: new THREE.Vector3(0, 0, distance),
+          front: new THREE.Vector3(0, 0, distance),
+          top: new THREE.Vector3(0, distance, 0.001),
+          side: new THREE.Vector3(distance, 0, 0.001),
+          iso: new THREE.Vector3(distance * 0.65, distance * 0.55, distance * 0.65),
+        };
+        cameraRef.current.position.copy(target).add(positions[view]);
+        cameraRef.current.zoom = 1;
+        cameraRef.current.lookAt(target);
+        cameraRef.current.updateProjectionMatrix();
+        controlsRef.current.target.copy(target);
+        controlsRef.current.update();
+      },
+      setViewportTool: (tool) => {
+        viewportToolRef.current = tool;
+        if (lightOrbitRef.current) lightOrbitRef.current.visible = tool === "light";
+        if (lightGizmoRef.current) lightGizmoRef.current.visible = tool === "light";
+        if (!transformRef.current) return;
+        if (tool === "select") {
+          transformRef.current.detach();
+          transformRef.current.getHelper().visible = false;
+          if (controlsRef.current) controlsRef.current.enabled = true;
+          return;
+        }
+        const target = tool === "light" ? lightGizmoRef.current : selectedObjectRef.current;
+        if (!target) {
+          transformRef.current.detach();
+          transformRef.current.getHelper().visible = false;
+          return;
+        }
+        transformRef.current.attach(target);
+        transformRef.current.setMode(tool === "translate" || tool === "light" ? "translate" : tool);
+        transformRef.current.getHelper().visible = true;
+      },
+      setGuidesVisible: (visible) => {
+        if (gridRef.current) gridRef.current.visible = visible;
+        if (axesRef.current) axesRef.current.visible = visible;
+      },
+      getCameraState: () => {
+        if (!cameraRef.current || !controlsRef.current) {
+          return { view: "perspective", position: [0, 0, 7.2], target: [0, 0, 0], fov: 36, zoom: 1 };
+        }
+        const position = cameraRef.current.position;
+        const target = controlsRef.current.target;
+        return {
+          view: cameraViewRef.current,
+          position: [position.x, position.y, position.z],
+          target: [target.x, target.y, target.z],
+          fov: cameraRef.current.fov,
+          zoom: cameraRef.current.zoom,
+        };
       },
       setManualPose: (rotX, rotY, rotZ = 0) => {
         if (!iconRef.current) return;
@@ -1161,17 +1908,31 @@ const IconPreview = forwardRef<
           THREE.MathUtils.degToRad(rotZ)
         );
       },
-      exportBlob: async (targetAsset, format, resolution) => {
+      exportBlob: async (targetAsset, format, resolution, sceneAssets) => {
         const size = resolutionSize[resolution];
         const { canvas: offCanvas, renderer: offRenderer, envTexture } = getSharedExportRenderer(size, controls.alpha);
 
         const bgHex = new THREE.Color(controls.bgColor).getHex();
         offRenderer.setClearColor(controls.alpha ? 0x000000 : bgHex, controls.alpha ? 0 : 1);
+        offRenderer.shadowMap.enabled = controls.showShadow && controls.exportShadow;
+        offRenderer.shadowMap.autoUpdate = true;
 
         const offScene = new THREE.Scene();
         const offCamera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
-        offCamera.position.set(0, 0, 7.2);
-        offCamera.lookAt(0, 0, 0);
+        const previewCamera = cameraRef.current;
+        offCamera.fov = previewCamera?.fov || 36;
+        offCamera.zoom = previewCamera?.zoom || 1;
+        offCamera.position.set(
+          previewCamera?.position.x ?? 0,
+          previewCamera?.position.y ?? 0,
+          previewCamera?.position.z ?? 7.2
+        );
+        offCamera.lookAt(
+          controlsRef.current?.target.x ?? 0,
+          controlsRef.current?.target.y ?? 0,
+          controlsRef.current?.target.z ?? 0
+        );
+        offCamera.updateProjectionMatrix();
 
         if (envTexture) {
           offScene.environment = envTexture;
@@ -1179,10 +1940,11 @@ const IconPreview = forwardRef<
 
         const offLights = new THREE.Group();
         offScene.add(offLights);
-        applyLightingPreset(controls.lighting, offLights);
-        offScene.add(new THREE.AmbientLight(0xffffff, 0.85));
-        offScene.add(new THREE.HemisphereLight(0xffffff, 0x091a16, 1.1));
+        applyLightingPreset(controls.lighting, offLights, { ...controls, fastPreview: false });
+        offScene.add(new THREE.AmbientLight(0xffffff, 0.45));
+        offScene.add(new THREE.HemisphereLight(0xffffff, 0x091a16, 0.65));
 
+        let shadowReceiver: THREE.Mesh | null = null;
         if (controls.exportShadow) {
           const shadowGeo = new THREE.PlaneGeometry(6, 6);
           const shadowCanvas = document.createElement("canvas");
@@ -1207,9 +1969,17 @@ const IconPreview = forwardRef<
           shadowMesh.rotation.x = -Math.PI / 2;
           shadowMesh.position.y = -2.2;
           offScene.add(shadowMesh);
+          if (controls.showShadow) {
+            shadowReceiver = createDirectionalShadowReceiver();
+            offScene.add(shadowReceiver);
+          }
         }
 
-        const exportGroup = await createIconGroup(targetAsset, controls, true);
+        const exportGroup = await createSceneGroup(
+          sceneAssets?.length ? sceneAssets : [targetAsset],
+          controls,
+          true
+        );
         offScene.add(exportGroup);
 
         offRenderer.render(offScene, offCamera);
@@ -1228,12 +1998,17 @@ const IconPreview = forwardRef<
         // Clean up only geometry and mesh objects; keep persistent WebGL context alive for the next batch icon!
         offScene.remove(exportGroup);
         disposeObject(exportGroup);
+        if (shadowReceiver) disposeObject(shadowReceiver);
         offScene.clear();
 
         return blob;
       },
-      export3DModel: async (targetAsset, format) => {
-        const exportGroup = await createIconGroup(targetAsset, controls, true);
+      export3DModel: async (targetAsset, format, sceneAssets) => {
+        const exportGroup = await createSceneGroup(
+          sceneAssets?.length ? sceneAssets : [targetAsset],
+          controls,
+          true
+        );
         try {
           if (format === "obj") {
             const exporter = new OBJExporter();
@@ -1264,7 +2039,7 @@ const IconPreview = forwardRef<
           throw err;
         }
       },
-      record360Video: async (targetAsset, durationSeconds, onProgress) => {
+      record360Video: async (targetAsset, durationSeconds, onProgress, sceneAssets) => {
         const qualityProfile = VIDEO_RESOLUTION_PROFILES[controls.videoResolution] || VIDEO_RESOLUTION_PROFILES["1080p"];
         const recordWidth = qualityProfile.width;
         const recordHeight = qualityProfile.height;
@@ -1287,6 +2062,9 @@ const IconPreview = forwardRef<
         offRenderer.outputColorSpace = THREE.SRGBColorSpace;
         offRenderer.toneMapping = THREE.ACESFilmicToneMapping;
         offRenderer.toneMappingExposure = 1.15;
+        offRenderer.shadowMap.enabled = controls.showShadow && controls.exportShadow;
+        offRenderer.shadowMap.type = THREE.PCFShadowMap;
+        offRenderer.shadowMap.autoUpdate = true;
 
         const bgHex = new THREE.Color(controls.alpha ? "#101116" : controls.bgColor).getHex();
         offRenderer.setClearColor(bgHex, 1);
@@ -1296,8 +2074,21 @@ const IconPreview = forwardRef<
         // Dynamically adjust camera distance for portrait (9:16) or square (1:1) so icon is never cropped
         const cameraDistance = aspect < 1 ? 7.2 / aspect : 7.2;
         const offCamera = new THREE.PerspectiveCamera(36, aspect, 0.1, 100);
-        offCamera.position.set(0, 0, cameraDistance);
-        offCamera.lookAt(0, 0, 0);
+        const previewCamera = cameraRef.current;
+        offCamera.fov = previewCamera?.fov || 36;
+        offCamera.zoom = previewCamera?.zoom || 1;
+        if (previewCamera) {
+          offCamera.position.set(previewCamera.position.x, previewCamera.position.y, previewCamera.position.z);
+          offCamera.lookAt(
+            controlsRef.current?.target.x ?? 0,
+            controlsRef.current?.target.y ?? 0,
+            controlsRef.current?.target.z ?? 0
+          );
+        } else {
+          offCamera.position.set(0, 0, cameraDistance);
+          offCamera.lookAt(0, 0, 0);
+        }
+        offCamera.updateProjectionMatrix();
 
         const pmremGenerator = new THREE.PMREMGenerator(offRenderer);
         pmremGenerator.compileEquirectangularShader();
@@ -1306,11 +2097,12 @@ const IconPreview = forwardRef<
 
         const offLights = new THREE.Group();
         offScene.add(offLights);
-        applyLightingPreset(controls.lighting, offLights);
-        offScene.add(new THREE.AmbientLight(0xffffff, 0.85));
-        offScene.add(new THREE.HemisphereLight(0xffffff, 0x091a16, 1.1));
+        applyLightingPreset(controls.lighting, offLights, { ...controls, fastPreview: false });
+        offScene.add(new THREE.AmbientLight(0xffffff, 0.45));
+        offScene.add(new THREE.HemisphereLight(0xffffff, 0x091a16, 0.65));
 
-        if (controls.showShadow) {
+        let shadowReceiver: THREE.Mesh | null = null;
+        if (controls.showShadow && controls.exportShadow) {
           const shadowGeo = new THREE.PlaneGeometry(6, 6);
           const shadowCanvas = document.createElement("canvas");
           shadowCanvas.width = 512;
@@ -1335,9 +2127,15 @@ const IconPreview = forwardRef<
           shadowMesh.rotation.x = -Math.PI / 2;
           shadowMesh.position.y = -2.2;
           offScene.add(shadowMesh);
+          shadowReceiver = createDirectionalShadowReceiver();
+          offScene.add(shadowReceiver);
         }
 
-        const exportGroup = await createIconGroup(targetAsset, controls, true);
+        const exportGroup = await createSceneGroup(
+          sceneAssets?.length ? sceneAssets : [targetAsset],
+          controls,
+          true
+        );
         offScene.add(exportGroup);
 
         // Pre-render ready frame
@@ -1387,77 +2185,38 @@ const IconPreview = forwardRef<
 
           const duration = Math.max(5, Math.min(60, durationSeconds || 10));
           const totalFrames = Math.round(duration * fps);
-          const baseRotX = THREE.MathUtils.degToRad(controls.rotX);
-          const baseRotY = THREE.MathUtils.degToRad(controls.rotY);
-          const baseRotZ = THREE.MathUtils.degToRad(controls.rotZ);
-          const basePosX = controls.posX / 30;
-          const basePosY = -controls.posY / 30;
-          const basePosZ = controls.posZ / 30;
-          const baseScale = (exportGroup.userData?.baseScale as number) || 1;
-          const currentScale = (controls.scale / 100) * baseScale;
           const speed = controls.animSpeed || 1;
+          const videoAnimation = controls.animation === "none" ? "turntable" : controls.animation;
 
           recorder.start(100);
 
           const frameDurationMs = 1000 / fps;
+          const recordingStart = performance.now();
 
-          for (let i = 0; i <= totalFrames; i++) {
+          for (let i = 0; i < totalFrames; i++) {
+            const frameDeadline = recordingStart + i * frameDurationMs;
+            const frameDelay = frameDeadline - performance.now();
+            if (frameDelay > 0) {
+              await new Promise<void>((resolve) => window.setTimeout(resolve, frameDelay));
+            }
             const frameProgress = i / totalFrames;
             const animTime = frameProgress * duration;
 
-            if (controls.animation === "floating") {
-              exportGroup.position.set(basePosX, basePosY + Math.sin(animTime * 2.2 * speed) * 0.22, basePosZ);
-              exportGroup.rotation.set(baseRotX, baseRotY + Math.sin(animTime * 1.2 * speed) * 0.08, baseRotZ);
-              exportGroup.scale.set(currentScale, currentScale, currentScale);
-            } else if (controls.animation === "wobble") {
-              exportGroup.rotation.x = baseRotX + Math.sin(animTime * 2.8 * speed) * 0.12;
-              exportGroup.rotation.y = baseRotY + Math.cos(animTime * 2.4 * speed) * 0.18;
-              exportGroup.position.set(basePosX, basePosY, basePosZ);
-              exportGroup.scale.set(currentScale, currentScale, currentScale);
-            } else if (controls.animation === "pulse") {
-              const beatTime = (animTime * 3.2 * speed) % (Math.PI * 2);
-              const beat1 = Math.pow(Math.max(0, Math.sin(beatTime)), 8) * 0.14;
-              const beat2 = Math.pow(Math.max(0, Math.sin(beatTime + 0.5)), 12) * 0.08;
-              const pulse = 1 + beat1 + beat2;
-              exportGroup.scale.set(currentScale * pulse, currentScale * pulse, currentScale * pulse);
-              exportGroup.position.set(basePosX, basePosY, basePosZ);
-              exportGroup.rotation.set(baseRotX, baseRotY, baseRotZ);
-            } else if (controls.animation === "swing") {
-              exportGroup.rotation.y = baseRotY + Math.sin(animTime * 2 * speed) * 0.55;
-              exportGroup.position.set(basePosX, basePosY, basePosZ);
-              exportGroup.scale.set(currentScale, currentScale, currentScale);
-            } else if (controls.animation === "orbit") {
-              exportGroup.rotation.set(baseRotX + Math.sin(animTime * 1.4 * speed) * 0.12, baseRotY + animTime * 0.9 * speed, baseRotZ);
-              exportGroup.position.set(basePosX + Math.cos(animTime * 1.4 * speed) * 0.16, basePosY + Math.sin(animTime * 1.4 * speed) * 0.12, basePosZ);
-              exportGroup.scale.set(currentScale, currentScale, currentScale);
-            } else if (controls.animation === "tilt") {
-              exportGroup.rotation.set(baseRotX + Math.sin(animTime * 1.8 * speed) * 0.2, baseRotY, baseRotZ + Math.cos(animTime * 1.8 * speed) * 0.12);
-              exportGroup.position.set(basePosX, basePosY, basePosZ);
-              exportGroup.scale.set(currentScale, currentScale, currentScale);
-            } else if (controls.animation === "bob") {
-              exportGroup.position.set(basePosX, basePosY + Math.sin(animTime * 2.6 * speed) * 0.28, basePosZ);
-              exportGroup.rotation.set(baseRotX, baseRotY + Math.sin(animTime * 2.6 * speed) * 0.06, baseRotZ);
-              exportGroup.scale.set(currentScale, currentScale, currentScale);
-            } else {
-              // Default 360 Turntable rotation for full seamless loop!
-              exportGroup.rotation.y = baseRotY + frameProgress * Math.PI * 2;
-              exportGroup.rotation.x = baseRotX;
-              exportGroup.rotation.z = baseRotZ;
-              exportGroup.position.set(basePosX, basePosY, basePosZ);
-              exportGroup.scale.set(currentScale, currentScale, currentScale);
-            }
+            getAnimationTargets(exportGroup).forEach((target) => {
+              applyAnimationPose(
+                target,
+                videoAnimation,
+                animTime,
+                speed,
+                videoAnimation === "turntable" ? frameProgress * Math.PI * 2 : undefined
+              );
+            });
 
             offRenderer.render(offScene, offCamera);
             videoTrack?.requestFrame();
             onProgress(Math.round(frameProgress * 100));
-
-            // Smooth deterministic frame pacing to prevent encoder frame drops and lag
-            await new Promise<void>((resolve) => {
-              window.requestAnimationFrame(() => {
-                window.setTimeout(resolve, Math.max(10, Math.round(frameDurationMs * 0.6)));
-              });
-            });
           }
+          onProgress(100);
 
           if (recorder.state === "recording") {
             recorder.requestData();
@@ -1494,6 +2253,7 @@ const IconPreview = forwardRef<
           try {
             offScene.remove(exportGroup);
             disposeObject(exportGroup);
+            if (shadowReceiver) disposeObject(shadowReceiver);
           } catch {}
           try {
             envTexture.dispose();
@@ -1568,6 +2328,17 @@ export default function IconStudio() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [controls, setControls] = useState<StudioControls>(defaultControls);
   const [controlsHydrated, setControlsHydrated] = useState(false);
+  const [viewportTool, setViewportTool] = useState<ViewportTool>("select");
+  const [guidesVisible, setGuidesVisible] = useState(true);
+  const [anchorsVisible, setAnchorsVisible] = useState(true);
+  const [cameraState, setCameraState] = useState<CameraState>({
+    view: "perspective",
+    position: [0, 0, 7.2],
+    target: [0, 0, 0],
+    fov: 36,
+    zoom: 1,
+  });
+  const [advancedTransform, setAdvancedTransform] = useState(false);
   const [hexDraft, setHexDraft] = useState(defaultControls.color);
   const [bgHexDraft, setBgHexDraft] = useState(defaultControls.bgColor);
   const [error, setError] = useState("");
@@ -1583,9 +2354,41 @@ export default function IconStudio() {
   const ffmpegRef = useRef<FFmpeg | null>(null);
   const ffmpegLoadRef = useRef<Promise<FFmpeg> | null>(null);
   const previewRef = useRef<PreviewHandle | null>(null);
+  const viewportFileInputRef = useRef<HTMLInputElement | null>(null);
+  const textureUploadRef = useRef<HTMLInputElement | null>(null);
   const restoredAssetsRef = useRef(false);
   const initializationStartedRef = useRef(false);
   const selectedAsset = assets.find((asset) => asset.id === selectedId);
+  const activeSceneAssets = selectedIds.length
+    ? assets.filter((asset) => selectedIds.includes(asset.id))
+    : selectedAsset
+      ? [selectedAsset]
+      : [];
+
+  useEffect(() => {
+    if (!selectedAsset) return;
+    setControls((current) => ({
+      ...current,
+      color: selectedAsset.objectControls?.color ?? defaultControls.color,
+      colorMode: selectedAsset.objectControls?.colorMode ?? defaultControls.colorMode,
+      material: selectedAsset.objectControls?.material ?? defaultControls.material,
+      texture: selectedAsset.objectControls?.texture ?? defaultControls.texture,
+      textureDataUrl: selectedAsset.objectControls?.textureDataUrl ?? defaultControls.textureDataUrl,
+      textureScale: selectedAsset.objectControls?.textureScale ?? defaultControls.textureScale,
+      depth: selectedAsset.objectControls?.depth ?? defaultControls.depth,
+      bevel: selectedAsset.objectControls?.bevel ?? defaultControls.bevel,
+      bevelSmoothing: selectedAsset.objectControls?.bevelSmoothing ?? defaultControls.bevelSmoothing,
+      roughness: selectedAsset.objectControls?.roughness ?? defaultControls.roughness,
+      brightness: selectedAsset.objectControls?.brightness ?? defaultControls.brightness,
+      posX: selectedAsset.objectControls?.posX ?? defaultControls.posX,
+      posY: selectedAsset.objectControls?.posY ?? defaultControls.posY,
+      posZ: selectedAsset.objectControls?.posZ ?? defaultControls.posZ,
+      rotX: selectedAsset.objectControls?.rotX ?? defaultControls.rotX,
+      rotY: selectedAsset.objectControls?.rotY ?? defaultControls.rotY,
+      rotZ: selectedAsset.objectControls?.rotZ ?? defaultControls.rotZ,
+      scale: selectedAsset.objectControls?.scale ?? defaultControls.scale,
+    }));
+  }, [selectedAsset?.id]);
 
   const convertVideoToMp4 = async (blob: Blob, format: string, fps = 30) => {
     if (format === "mp4") return { blob, format };
@@ -1658,7 +2461,7 @@ export default function IconStudio() {
   useEffect(() => {
     if (!controlsHydrated) return;
     try {
-      localStorage.setItem(STUDIO_CONTROLS_KEY, JSON.stringify(controls));
+      localStorage.setItem(STUDIO_CONTROLS_KEY, JSON.stringify({ ...controls, textureDataUrl: "" }));
     } catch {
     }
   }, [controls, controlsHydrated]);
@@ -1666,16 +2469,6 @@ export default function IconStudio() {
   useEffect(() => {
     if (initializationStartedRef.current) return;
     initializationStartedRef.current = true;
-
-    const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
-    if (navigation?.type === "reload") {
-      removeSessionValue(STUDIO_ASSETS_KEY);
-      removeSessionValue("mcustock_studio_import");
-      void idbRemove(STUDIO_ASSETS_KEY);
-      void idbRemove("mcustock_studio_import");
-      restoredAssetsRef.current = true;
-      return;
-    }
 
     const initAssets = async () => {
       // 1. Restore existing assets from memory / IndexedDB
@@ -1786,8 +2579,8 @@ export default function IconStudio() {
       }
       if (!parsed.length) return;
       setAssets((current) => [...current, ...parsed].slice(0, MAX_FILES));
-      setSelectedId((current) => current || parsed[0].id);
-      setSelectedIds((current) => (current.length ? current : [parsed[0].id]));
+      setSelectedId(parsed[0].id);
+      setSelectedIds((current) => Array.from(new Set([...current, ...parsed.map((asset) => asset.id)])));
       setError("");
     },
     [assets.length]
@@ -1819,35 +2612,33 @@ export default function IconStudio() {
     setError("");
   };
 
+  const addShape = (kind: ShapeKind) => {
+    const labels: Record<ShapeKind, string> = {
+      square: "Square",
+      circle: "Circle",
+      "rounded-square": "Rounded Square",
+      ring: "Ring",
+    };
+    const svg = createShapeSvg(kind, controls.color);
+    const shape: IconAsset = {
+      id: `shape-${kind}-${Date.now()}`,
+      name: `${labels[kind]}.svg`,
+      text: svg,
+      preview: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
+      role: "template",
+    };
+    setAssets((current) => [shape, ...current].slice(0, MAX_FILES));
+    setSelectedId(shape.id);
+    setSelectedIds((current) => Array.from(new Set([...current, shape.id])));
+    setError("");
+  };
+
   const handleAssetSelect = (id: string, event?: React.MouseEvent) => {
-    const isMultiSelect = event ? event.metaKey || event.ctrlKey : false;
-    const isRangeSelect = event ? event.shiftKey && !!selectedId : false;
-
-    if (isMultiSelect) {
-      setSelectedIds((current) => {
-        const next = current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
-        setSelectedId(next[next.length - 1] ?? "");
-        return next;
-      });
-      return;
+    if (event) {
+      event.stopPropagation();
     }
-
-    if (isRangeSelect) {
-      const currentIndex = assets.findIndex((asset) => asset.id === id);
-      const anchorIndex = assets.findIndex((asset) => asset.id === selectedId);
-      if (currentIndex >= 0 && anchorIndex >= 0) {
-        const start = Math.min(anchorIndex, currentIndex);
-        const end = Math.max(anchorIndex, currentIndex);
-        const rangeIds = assets.slice(start, end + 1).map((asset) => asset.id);
-        const next = Array.from(new Set([...rangeIds, ...selectedIds]));
-        setSelectedIds(next);
-        setSelectedId(id);
-        return;
-      }
-    }
-
-    setSelectedIds([id]);
     setSelectedId(id);
+    setSelectedIds((current) => current.includes(id) ? current : [...current, id]);
   };
 
   const removeAsset = (id: string, event?: React.MouseEvent) => {
@@ -1925,16 +2716,62 @@ export default function IconStudio() {
 
   const updateControl = <K extends keyof StudioControls>(key: K, value: StudioControls[K]) => {
     setControls((current) => ({ ...current, [key]: value }));
+    if (!selectedAsset) return;
+    const objectKeys = new Set<keyof StudioControls>([
+      "color", "colorMode", "material", "texture", "textureDataUrl", "textureScale",
+      "depth", "bevel", "bevelSmoothing",
+      "roughness", "brightness", "posX", "posY", "posZ", "rotX", "rotY", "rotZ", "scale",
+    ]);
+    if (!objectKeys.has(key)) return;
+    setAssets((current) => current.map((asset) =>
+      asset.id === selectedAsset.id
+        ? { ...asset, objectControls: { ...asset.objectControls, [key]: value } }
+        : asset
+    ));
   };
 
   const updateColor = (color: string) => {
     setHexDraft(color);
     setControls((prev) => ({ ...prev, color, colorMode: "custom" }));
+    if (selectedAsset) {
+      setAssets((current) => current.map((asset) =>
+        asset.id === selectedAsset.id
+          ? { ...asset, objectControls: { ...asset.objectControls, color, colorMode: "custom" } }
+          : asset
+      ));
+    }
   };
 
   const updateBgColor = (bgColor: string) => {
     setBgHexDraft(bgColor);
     setControls((prev) => ({ ...prev, bgColor, alpha: false }));
+  };
+
+  const handleTextureUpload = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setError("Choose a PNG, JPEG, or WebP image texture.");
+      return;
+    }
+    if (file.size > 1024 * 1024) {
+      setError("Texture images must be 1 MB or smaller.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onerror = () => setError(`Unable to read ${file.name}.`);
+    reader.onload = () => {
+      if (typeof reader.result !== "string") {
+        setError(`Unable to read ${file.name} as an image texture.`);
+        return;
+      }
+      updateControl("textureDataUrl", reader.result);
+      updateControl("texture", "image");
+      setError("");
+    };
+    reader.readAsDataURL(file);
   };
 
   // Undo / redo over control changes (debounced so a slider drag is one step)
@@ -1972,6 +2809,36 @@ export default function IconStudio() {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+      if (!event.ctrlKey && !event.metaKey) {
+        if (event.key.toLowerCase() === "g") {
+          event.preventDefault();
+          previewRef.current?.setViewportTool("translate");
+          setViewportTool("translate");
+          return;
+        }
+        if (event.key.toLowerCase() === "r") {
+          event.preventDefault();
+          previewRef.current?.setViewportTool("rotate");
+          setViewportTool("rotate");
+          return;
+        }
+        if (event.key.toLowerCase() === "s") {
+          event.preventDefault();
+          previewRef.current?.setViewportTool("scale");
+          setViewportTool("scale");
+          return;
+        }
+        if (event.key.toLowerCase() === "f") {
+          event.preventDefault();
+          previewRef.current?.frameObject();
+          return;
+        }
+        if (event.key === "Escape") {
+          previewRef.current?.setViewportTool("select");
+          setViewportTool("select");
+          return;
+        }
+      }
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") return;
       event.preventDefault();
       stepHistoryRef.current(event.shiftKey ? 1 : -1);
@@ -1980,9 +2847,18 @@ export default function IconStudio() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const setViewPreset = (rotX: number, rotY: number, rotZ: number) => {
-    setControls((c) => ({ ...c, rotX, rotY, rotZ }));
-    previewRef.current?.resetView();
+  const setViewPreset = (view: CameraView) => {
+    previewRef.current?.setCameraView(view);
+  };
+
+  const setActiveViewportTool = (tool: ViewportTool) => {
+    setViewportTool(tool);
+    previewRef.current?.setViewportTool(tool);
+  };
+
+  const setViewportGuides = (visible: boolean) => {
+    setGuidesVisible(visible);
+    previewRef.current?.setGuidesVisible(visible);
   };
 
   const resetView = () => {
@@ -2011,15 +2887,15 @@ export default function IconStudio() {
       await consumeFeatureCredit("three_d_generation");
       const baseName = selectedAsset.name.replace(/\.svg$/i, "");
       if (format === "png" || format === "webp") {
-        const blob = await previewRef.current.exportBlob(selectedAsset, format, controls.resolution);
+        const blob = await previewRef.current.exportBlob(selectedAsset, format, controls.resolution, activeSceneAssets);
         downloadBlob(blob, `${baseName}-3d-${controls.resolution}.${format}`);
       } else if (format === "svg") {
         downloadText(selectedAsset.text, `${baseName}.svg`, "image/svg+xml;charset=utf-8");
       } else if (format === "obj") {
-        const objData = await previewRef.current.export3DModel(selectedAsset, "obj");
+        const objData = await previewRef.current.export3DModel(selectedAsset, "obj", activeSceneAssets);
         downloadText(typeof objData === "string" ? objData : "", `${baseName}-3d.obj`);
       } else if (format === "gltf") {
-        const gltfData = await previewRef.current.export3DModel(selectedAsset, "gltf");
+        const gltfData = await previewRef.current.export3DModel(selectedAsset, "gltf", activeSceneAssets);
         if (gltfData instanceof Blob) {
           downloadBlob(gltfData, `${baseName}-3d.glb`);
         } else {
@@ -2031,7 +2907,8 @@ export default function IconStudio() {
         const vidResult = await previewRef.current.record360Video(
           selectedAsset,
           controls.videoDuration,
-          setVideoProgress
+          setVideoProgress,
+          activeSceneAssets
         );
         let videoOutput = { blob: vidResult.blob, format: vidResult.format };
         if (vidResult.format !== "mp4") {
@@ -2053,8 +2930,13 @@ export default function IconStudio() {
 
   const exportSelectedVideos = async () => {
     if (!previewRef.current || videoRecording || batch.running) return;
-    const selectedAssets = assets.filter((asset) => selectedIds.includes(asset.id));
-    const targets = selectedAssets.length ? selectedAssets : assets.length ? assets : selectedAsset ? [selectedAsset] : [];
+    const templateAssets = assets.filter((asset) => asset.role === "template");
+    const selectedAssets = assets.filter((asset) =>
+      selectedIds.includes(asset.id) && asset.role !== "template"
+    );
+    const targets = selectedAssets.length
+      ? selectedAssets
+      : assets.filter((asset) => asset.role !== "template");
     if (!targets.length) return;
 
     cancelBatch.current = false;
@@ -2082,7 +2964,8 @@ export default function IconStudio() {
           const vidResult = await previewRef.current.record360Video(
             asset,
             controls.videoDuration,
-            (progress) => setVideoProgress(progress)
+            (progress) => setVideoProgress(progress),
+            [...templateAssets, asset]
           );
 
           let videoOutput = { blob: vidResult.blob, format: vidResult.format };
@@ -2150,7 +3033,7 @@ export default function IconStudio() {
   const copyImageToClipboard = async () => {
     if (!selectedAsset || !previewRef.current) return;
     try {
-      const blob = await previewRef.current.exportBlob(selectedAsset, "png", "1K");
+      const blob = await previewRef.current.exportBlob(selectedAsset, "png", "1K", activeSceneAssets);
       const ok = await copyBlobToClipboard(blob);
       if (ok) {
         setCopySuccess(true);
@@ -2165,8 +3048,13 @@ export default function IconStudio() {
 
   const exportBatch = async () => {
     if (!assets.length || !previewRef.current) return;
-    const selectedAssets = assets.filter((asset) => selectedIds.includes(asset.id));
-    const targets = selectedAssets.length ? selectedAssets : assets;
+    const templateAssets = assets.filter((asset) => asset.role === "template");
+    const selectedAssets = assets.filter((asset) =>
+      selectedIds.includes(asset.id) && asset.role !== "template"
+    );
+    const targets = selectedAssets.length
+      ? selectedAssets
+      : assets.filter((asset) => asset.role !== "template");
     if (!targets.length) return;
 
     cancelBatch.current = false;
@@ -2184,7 +3072,12 @@ export default function IconStudio() {
         setBatch({ running: true, current: statusLabel, completed, failed });
         await yieldToBrowser();
         try {
-          const blob = await previewRef.current.exportBlob(asset, "png", controls.resolution);
+          const blob = await previewRef.current.exportBlob(
+            asset,
+            "png",
+            controls.resolution,
+            [...templateAssets, asset]
+          );
           zip.file(`${asset.name.replace(/\.svg$/i, "")}-3d-${controls.resolution}.png`, blob);
           completed += 1;
         } catch (itemErr) {
@@ -2222,32 +3115,10 @@ export default function IconStudio() {
   return (
     <StudioWorkspace
       canvasClassName={!selectedAsset ? "studio-empty-canvas" : ""}
+      canvasFlush
       badge={<span className="studio-chip">{selectedAsset?.name || "No SVG"}</span>}
       centerActions={
-        <>
-          <button type="button" className="studio-hbtn" onClick={() => stepHistory(-1)} disabled={!historyState.canUndo} title="Undo (Ctrl+Z)">Undo</button>
-          <button type="button" className="studio-hbtn" onClick={() => stepHistory(1)} disabled={!historyState.canRedo} title="Redo (Ctrl+Shift+Z)">Redo</button>
-          <button type="button" className="studio-hbtn" onClick={centerAndAlignObject} disabled={!selectedAsset}>Center</button>
-          <button type="button" className="studio-hbtn" onClick={resetView} disabled={!selectedAsset}>Reset View</button>
-          <button type="button" className="studio-hbtn" onClick={() => setViewPreset(-24, 34, 0)} disabled={!selectedAsset} title="Isometric view">Iso</button>
-          <button type="button" className="studio-hbtn" onClick={() => setViewPreset(0, 0, 0)} disabled={!selectedAsset} title="Front view">Front</button>
-          <button type="button" className="studio-hbtn" onClick={() => setViewPreset(-90, 0, 0)} disabled={!selectedAsset} title="Top view">Top</button>
-          <button type="button" className="studio-hbtn" onClick={() => router.push("/dashboard/splitter")} title="Open Vector Sheet Splitter">
-            Icon Splitter
-          </button>
-          <button
-            type="button"
-            className="studio-hbtn"
-            data-active={controls.fastPreview}
-            onClick={() => updateControl("fastPreview", !controls.fastPreview)}
-            title="Fast Preview: 60 FPS viewport. Exports still render ultra high-quality."
-          >
-            Fast Preview
-          </button>
-          <button type="button" className="studio-hbtn" onClick={() => void copyImageToClipboard()} disabled={!selectedAsset}>
-            {copySuccess ? "Copied!" : "Copy PNG"}
-          </button>
-        </>
+        null
       }
       exportOptions={[
         { label: `Download PNG (${controls.resolution})`, onClick: () => exportCurrent("png") },
@@ -2263,7 +3134,14 @@ export default function IconStudio() {
         <>
           <span className="text-[12px] font-semibold text-[var(--s-on-surface-variant)]">Viewport</span>
           <span className="studio-chip studio-mono">{controls.resolution}</span>
-          <span className="studio-mono text-[12px] text-[var(--primary)]">{controls.fastPreview ? "60 FPS" : "HQ"}</span>
+          <span className="studio-mono text-[12px] text-[var(--primary)]">{controls.fastPreview ? "WebGL · Fast" : "WebGL · HQ"}</span>
+          {selectedAsset ? (
+            <span className="studio-mono hidden text-[11px] text-[var(--s-on-surface-variant)] xl:inline">
+              Camera X {cameraState.position[0].toFixed(1)} / Y {cameraState.position[1].toFixed(1)} / Z {cameraState.position[2].toFixed(1)}
+              <span className="mx-1 text-[var(--s-outline)]">|</span>
+              FOV {cameraState.fov.toFixed(0)}° / Zoom {Math.round(cameraState.zoom * 100)}%
+            </span>
+          ) : null}
         </>
       }
       hudRight={
@@ -2277,80 +3155,194 @@ export default function IconStudio() {
       inspector={
         <div className="studio-legacy">
 
-          {/* UPLOAD SVG & SAMPLES */}
+          {/* VIEWPORT & SCENE CONTROLS */}
+          <section className="space-y-3 rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 shadow-lg">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-extrabold text-foreground">Viewport & Scene</h2>
+              <span className="text-[10px] font-bold text-primary">{activeSceneAssets.length} in scene</span>
+            </div>
+
+            <div className="grid grid-cols-4 gap-1.5">
+              <button type="button" onClick={() => stepHistory(-1)} disabled={!historyState.canUndo} className="rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-1 py-2 text-[10px] font-bold text-[var(--text-secondary)] hover:text-foreground disabled:opacity-40">Undo</button>
+              <button type="button" onClick={() => stepHistory(1)} disabled={!historyState.canRedo} className="rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-1 py-2 text-[10px] font-bold text-[var(--text-secondary)] hover:text-foreground disabled:opacity-40">Redo</button>
+              <button type="button" onClick={() => previewRef.current?.frameObject()} disabled={!selectedAsset} className="rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-1 py-2 text-[10px] font-bold text-[var(--text-secondary)] hover:text-foreground disabled:opacity-40">Frame</button>
+              <button type="button" onClick={centerAndAlignObject} disabled={!selectedAsset} className="rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-1 py-2 text-[10px] font-bold text-[var(--text-secondary)] hover:text-foreground disabled:opacity-40">Center</button>
+            </div>
+
+            <div>
+              <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--text-secondary)]">Viewport Tool</span>
+              <div className="grid grid-cols-5 gap-1.5">
+                {([
+                  ["select", "Select"],
+                  ["translate", "Move"],
+                  ["rotate", "Rotate"],
+                  ["scale", "Scale"],
+                  ["light", "Light"],
+                ] as const).map(([tool, label]) => (
+                  <button
+                    key={tool}
+                    type="button"
+                    data-active={viewportTool === tool}
+                    onClick={() => setActiveViewportTool(tool)}
+                    disabled={!selectedAsset}
+                    className="studio-hbtn w-full justify-center px-1 text-[10px]"
+                    title={tool === "light" ? "Drag the key light around the object" : undefined}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {viewportTool === "light" ? (
+                <p className="mt-1.5 text-[10px] text-[var(--text-secondary)]">
+                  Drag the amber handle to move the key light.
+                </p>
+              ) : null}
+            </div>
+
+            <div>
+              <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--text-secondary)]">Camera View</span>
+              <div className="grid grid-cols-4 gap-1.5">
+                {([
+                  ["iso", "Iso"],
+                  ["front", "Front"],
+                  ["top", "Top"],
+                  ["side", "Side"],
+                ] as const).map(([view, label]) => (
+                  <button
+                    key={view}
+                    type="button"
+                    data-active={cameraState.view === view}
+                    onClick={() => setViewPreset(view)}
+                    disabled={!selectedAsset}
+                    className="rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-1 py-2 text-[10px] font-bold text-[var(--text-secondary)] hover:text-foreground disabled:opacity-40"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                data-active={guidesVisible}
+                onClick={() => setViewportGuides(!guidesVisible)}
+                disabled={!selectedAsset}
+                className="studio-hbtn justify-center text-[10px]"
+              >
+                Grid & Axes
+              </button>
+              <button
+                type="button"
+                data-active={anchorsVisible}
+                onClick={() => setAnchorsVisible((visible) => !visible)}
+                disabled={!selectedAsset}
+                className="studio-hbtn justify-center text-[10px]"
+                aria-pressed={anchorsVisible}
+              >
+                Anchor Pivots
+              </button>
+              <button
+                type="button"
+                data-active={controls.fastPreview}
+                onClick={() => updateControl("fastPreview", !controls.fastPreview)}
+                className="studio-hbtn justify-center text-[10px]"
+              >
+                Fast Preview
+              </button>
+              <button
+                type="button"
+                onClick={() => void copyImageToClipboard()}
+                disabled={!selectedAsset}
+                className="studio-hbtn justify-center text-[10px]"
+              >
+                {copySuccess ? "Copied!" : "Copy PNG"}
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push("/dashboard/splitter")}
+                className="studio-hbtn justify-center text-[10px]"
+              >
+                Icon Splitter
+              </button>
+            </div>
+          </section>
+
+          {/* SHAPE LIBRARY */}
+          <section className="space-y-3 rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 shadow-lg">
+            <h2 className="text-sm font-extrabold text-foreground">Add 3D Shape</h2>
+            <div className="grid grid-cols-4 gap-1.5">
+              {([
+                ["square", "Square"],
+                ["circle", "Circle"],
+                ["rounded-square", "Round"],
+                ["ring", "Ring"],
+              ] as const).map(([shape, label]) => (
+                <button
+                  key={shape}
+                  type="button"
+                  onClick={() => addShape(shape)}
+                  className="rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-1 py-2 text-[10px] font-bold text-[var(--text-secondary)] hover:border-primary/50 hover:text-primary"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {/* LOADED ASSETS */}
           <section className="rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 space-y-2.5 shadow-lg">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-sm font-extrabold text-foreground">Upload SVG</h2>
+                <h2 className="whitespace-nowrap text-sm font-extrabold text-foreground">Loaded Assets</h2>
                 <p className="text-xs text-[var(--text-secondary)]">
                   {assets.length}/{MAX_FILES} loaded
                 </p>
               </div>
-              {assets.length > 0 && (
+              <div className="flex shrink-0 items-center gap-1.5">
+                <input
+                  ref={viewportFileInputRef}
+                  type="file"
+                  accept=".svg,image/svg+xml"
+                  multiple
+                  className="sr-only"
+                  onChange={(event) => {
+                    const files = event.target.files ? Array.from(event.target.files) : [];
+                    event.target.value = "";
+                    if (files.length) void addAssets(files);
+                  }}
+                  aria-label="Add SVG assets"
+                />
+                <button
+                  type="button"
+                  onClick={() => viewportFileInputRef.current?.click()}
+                  disabled={assets.length >= MAX_FILES || batch.running}
+                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-primary/30 bg-primary/10 px-2.5 py-1.5 text-[11px] font-bold text-primary hover:bg-primary/20 transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-40"
+                  title="Add SVGs to the current scene"
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  Add SVGs
+                </button>
+                {assets.length > 0 && (
                 <button
                   type="button"
                   onClick={clearAssets}
                   disabled={batch.running}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/25 bg-red-500/10 px-2.5 py-1.5 text-[11px] font-bold text-red-600 hover:bg-red-500/20 hover:border-red-500/40 dark:border-red-400/30 dark:bg-red-500/15 dark:text-red-300 dark:hover:bg-red-500/25 transition-all duration-150 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-red-500/25 bg-red-500/10 px-2.5 py-1.5 text-[11px] font-bold text-red-600 hover:bg-red-500/20 hover:border-red-500/40 dark:border-red-400/30 dark:bg-red-500/15 dark:text-red-300 dark:hover:bg-red-500/25 transition-all duration-150 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
                   title="Remove all loaded SVGs"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   Clear All
                 </button>
-              )}
+                )}
+              </div>
             </div>
-
-            <div className="flex flex-wrap gap-1.5 pt-0.5">
-              <button
-                onClick={() => loadSamplePreset("cursor")}
-                className="rounded-xl bg-primary/10 hover:bg-primary/20 px-2.5 py-1 text-xs font-bold text-primary transition-all duration-150"
-              >
-                ✦ Cursor
-              </button>
-              <button
-                onClick={() => loadSamplePreset("coins")}
-                className="rounded-xl bg-primary/10 hover:bg-primary/20 px-2.5 py-1 text-xs font-bold text-primary transition-all duration-150"
-              >
-                ✦ Coin
-              </button>
-              <button
-                onClick={() => loadSamplePreset("check")}
-                className="rounded-xl bg-primary/10 hover:bg-primary/20 px-2.5 py-1 text-xs font-bold text-primary transition-all duration-150"
-              >
-                ✦ Checkmark
-              </button>
-              <button
-                onClick={() => loadSamplePreset("chat")}
-                className="rounded-xl bg-primary/10 hover:bg-primary/20 px-2.5 py-1 text-xs font-bold text-primary transition-all duration-150"
-              >
-                ✦ Chat
-              </button>
-            </div>
-
-            <label
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={onDrop}
-              className="flex min-h-28 cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-primary/25 bg-[var(--input-bg)] p-4 text-center hover:border-primary/60 transition-all duration-200"
-            >
-              <Upload className="mb-2 h-5 w-5 text-primary" />
-              <span className="text-xs font-bold text-foreground">Choose SVG or drag files here</span>
-              <span className="mt-1 text-[10px] text-[var(--text-muted)]">Preserves multi-color & gradient shapes</span>
-              <input
-                type="file"
-                accept=".svg,image/svg+xml"
-                multiple
-                className="sr-only"
-                onChange={(event: ChangeEvent<HTMLInputElement>) => event.target.files && void addAssets(event.target.files)}
-              />
-            </label>
 
             {assets.length > 0 && (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between px-1 text-xs">
-                  <span className="text-[11px] font-bold text-[var(--text-secondary)]">
-                    {selectedIds.length > 0
-                      ? `${selectedIds.length} of ${assets.length} selected for export`
-                      : `${assets.length} icons available`}
+                  <span className="min-w-0 truncate text-[11px] font-bold text-[var(--text-secondary)]" title={selectedAsset?.name}>
+                    Editing: {selectedAsset?.name || "none"}
                   </span>
                   <div className="flex items-center gap-2">
                     <button
@@ -2372,13 +3364,16 @@ export default function IconStudio() {
                 <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1 custom-scrollbar">
                   {assets.map((asset) => {
                     const isSelected = selectedIds.includes(asset.id);
+                    const isActive = selectedId === asset.id;
 
                     return (
                       <div
                         key={asset.id}
                         onClick={(event) => handleAssetSelect(asset.id, event)}
                         className={`flex w-full items-center gap-2.5 rounded-xl border p-2 text-left transition-all duration-150 cursor-pointer select-none ${
-                          isSelected
+                          isActive
+                            ? "border-amber-400 bg-amber-400/10 ring-1 ring-amber-400/40 shadow-sm"
+                            : isSelected
                             ? "border-primary bg-primary/15 shadow-sm"
                             : "border-[var(--card-border)] bg-[var(--input-bg)] hover:border-primary/30"
                         }`}
@@ -2388,11 +3383,14 @@ export default function IconStudio() {
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            setSelectedIds((prev) =>
-                              prev.includes(asset.id)
-                                ? prev.filter((id) => id !== asset.id)
-                                : [...prev, asset.id]
-                            );
+                            if (isSelected) {
+                              const next = selectedIds.filter((id) => id !== asset.id);
+                              setSelectedIds(next);
+                              if (selectedId === asset.id) setSelectedId(next[0] ?? "");
+                            } else {
+                              setSelectedId(asset.id);
+                              setSelectedIds((current) => current.includes(asset.id) ? current : [...current, asset.id]);
+                            }
                           }}
                           className={`h-4 w-4 rounded border flex items-center justify-center transition-colors shrink-0 ${
                             isSelected
@@ -2409,6 +3407,30 @@ export default function IconStudio() {
                           <img src={asset.preview} alt="" className="max-h-full max-w-full object-contain" />
                         </span>
                         <span className="min-w-0 flex-1 truncate text-xs font-bold text-foreground">{asset.name}</span>
+                        {isActive && (
+                          <span className="shrink-0 rounded-md bg-amber-400/15 px-1.5 py-1 text-[9px] font-bold text-amber-700 dark:text-amber-300">
+                            Editing
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setAssets((current) => current.map((item) =>
+                              item.id === asset.id
+                                ? { ...item, role: item.role === "template" ? "foreground" : "template" }
+                                : item
+                            ));
+                          }}
+                          className={`shrink-0 rounded-md border px-1.5 py-1 text-[9px] font-bold ${
+                            asset.role === "template"
+                              ? "border-primary bg-primary/15 text-primary"
+                              : "border-[var(--card-border)] text-[var(--text-secondary)]"
+                          }`}
+                          title="Use this object as a fixed template in batch exports"
+                        >
+                          {asset.role === "template" ? "Base" : "Template"}
+                        </button>
                         <button
                           type="button"
                           onClick={(event) => removeAsset(asset.id, event)}
@@ -2590,15 +3612,66 @@ export default function IconStudio() {
               <h2 className="text-sm font-extrabold flex items-center gap-2 text-foreground">
                 <Move className="h-4 w-4 text-primary" /> Position & Transform
               </h2>
-              <button
-                onClick={centerAndAlignObject}
-                className="flex items-center gap-1 text-[11px] font-bold text-primary hover:underline"
-                title="Reset X, Y, Z to center"
-              >
-                <Crosshair className="h-3.5 w-3.5" /> Center & Align
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAdvancedTransform((value) => !value)}
+                  className="text-[11px] font-bold text-[var(--text-secondary)] hover:text-primary"
+                >
+                  {advancedTransform ? "Basic" : "Advanced"}
+                </button>
+                <button
+                  onClick={centerAndAlignObject}
+                  className="flex items-center gap-1 text-[11px] font-bold text-primary hover:underline"
+                  title="Reset X, Y, Z to center"
+                >
+                  <Crosshair className="h-3.5 w-3.5" /> Center
+                </button>
+              </div>
             </div>
 
+            {!advancedTransform ? (
+              <div className="space-y-3">
+                <div className="grid grid-cols-5 gap-1.5">
+                  {[50, 75, 100, 150, 200].map((size) => (
+                    <button
+                      key={size}
+                      type="button"
+                      onClick={() => updateControl("scale", size)}
+                      className={`rounded-xl border py-1.5 text-[11px] font-bold transition-colors ${
+                        controls.scale === size
+                          ? "border-primary bg-primary/15 text-primary"
+                          : "border-[var(--card-border)] bg-[var(--input-bg)] text-[var(--text-secondary)] hover:text-foreground"
+                      }`}
+                    >
+                      {size}%
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {([
+                    ["X", "posX", -150, 150],
+                    ["Y", "posY", -150, 150],
+                    ["Z", "posZ", -150, 150],
+                  ] as const).map(([axis, key, min, max]) => (
+                    <label key={axis} className="rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] px-2 py-1.5">
+                      <span className="block text-[9px] font-bold text-[var(--text-secondary)]">{axis}</span>
+                      <input
+                        type="number"
+                        min={min}
+                        max={max}
+                        value={controls[key]}
+                        onChange={(event) => updateControl(key, THREE.MathUtils.clamp(Number(event.target.value) || 0, min, max))}
+                        className="mt-0.5 w-full bg-transparent text-xs font-bold text-foreground outline-none"
+                      />
+                    </label>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {advancedTransform ? (
+            <>
             {/* Quick Pose Presets */}
             <div className="grid grid-cols-4 gap-1.5">
               <button
@@ -2658,6 +3731,8 @@ export default function IconStudio() {
             <Slider label="Rotation Yaw (Y)" min={-180} max={180} suffix="°" value={controls.rotY} onChange={(v) => updateControl("rotY", v)} />
             <Slider label="Rotation Roll (Z)" min={-180} max={180} suffix="°" value={controls.rotZ} onChange={(v) => updateControl("rotZ", v)} />
             <Slider label="Size Scale" min={30} max={250} suffix="%" value={controls.scale} onChange={(v) => updateControl("scale", v)} />
+            </>
+            ) : null}
           </section>
 
           {/* 3D MATERIAL SELECTION */}
@@ -2668,18 +3743,78 @@ export default function IconStudio() {
               </h2>
               <span className="text-[10px] font-bold text-primary uppercase">{materialLabels[controls.material]}</span>
             </div>
-            <SegmentedToggle<MaterialKind>
-              options={(Object.keys(materialLabels) as MaterialKind[]).map((kind) => ({
-                id: kind,
-                label: materialLabels[kind],
-              }))}
-              value={controls.material}
-              onChange={(val) => updateControl("material", val)}
-              columns={2}
-              size="sm"
-              className="w-full"
-              ariaLabel="3D material"
-            />
+            <div className="grid grid-cols-2 gap-2">
+              {(Object.keys(materialLabels) as MaterialKind[]).map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  onClick={() => updateControl("material", kind)}
+                  aria-pressed={controls.material === kind}
+                  title={materialDescriptions[kind]}
+                  className={`flex min-w-0 items-center gap-2 rounded-xl border p-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                    controls.material === kind
+                      ? "border-primary bg-primary/10"
+                      : "border-[var(--card-border)] bg-[var(--input-bg)] hover:border-primary/40"
+                  }`}
+                >
+                  <span
+                    className="h-8 w-8 shrink-0 rounded-lg border border-black/10 shadow-sm"
+                    style={{ background: materialSwatches[kind] }}
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0">
+                    <span className="block truncate text-[11px] font-bold text-foreground">{materialLabels[kind]}</span>
+                    <span className="block truncate text-[9px] text-[var(--text-secondary)]">{materialDescriptions[kind]}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+            <p className="text-[10px] text-[var(--text-muted)]">WebGL PBR shading · hardware acceleration when available</p>
+          </section>
+
+          <section className="space-y-3 rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 shadow-lg">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-extrabold text-foreground">Surface Texture</h2>
+              <span className="text-[10px] font-bold text-primary">{textureLabels[controls.texture]}</span>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {(["none", "grain", "brushed", "carbon", "linen"] as TextureKind[]).map((texture) => (
+                <button
+                  key={texture}
+                  type="button"
+                  onClick={() => updateControl("texture", texture)}
+                  aria-pressed={controls.texture === texture}
+                  className={`rounded-lg border px-2 py-2 text-[10px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                    controls.texture === texture
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-[var(--card-border)] bg-[var(--input-bg)] text-[var(--text-secondary)] hover:border-primary/40"
+                  }`}
+                >
+                  {textureLabels[texture]}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => textureUploadRef.current?.click()}
+                aria-pressed={controls.texture === "image"}
+                className={`rounded-lg border px-2 py-2 text-[10px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                  controls.texture === "image"
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-[var(--card-border)] bg-[var(--input-bg)] text-[var(--text-secondary)] hover:border-primary/40"
+                }`}
+              >
+                {controls.texture === "image" ? "Replace image" : "Image upload"}
+              </button>
+              <input
+                ref={textureUploadRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="sr-only"
+                onChange={handleTextureUpload}
+                aria-label="Upload surface texture image"
+              />
+            </div>
+            <Slider label="Texture Scale" min={1} max={8} step={0.25} value={controls.textureScale} onChange={(value) => updateControl("textureScale", value)} />
           </section>
 
           {/* COLOR MANAGEMENT */}
@@ -2701,17 +3836,7 @@ export default function IconStudio() {
               />
             </div>
 
-            {controls.colorMode === "svg" ? (
-              <div className="bg-[var(--input-bg)] p-3 rounded-2xl border border-[var(--card-border)] text-xs text-[var(--text-secondary)] space-y-1">
-                <p className="font-bold text-foreground flex items-center gap-1.5">
-                  <Check className="h-3.5 w-3.5 text-primary" /> Native Multi-Color & Gradients Active
-                </p>
-                <p className="text-[11px] leading-relaxed">
-                  Every layer renders with its original SVG fill color & gradient stops using selected{" "}
-                  <strong className="text-primary">{materialLabels[controls.material]}</strong> material.
-                </p>
-              </div>
-            ) : (
+            {controls.colorMode !== "svg" ? (
               <div className="space-y-3">
                 <div className="grid grid-cols-4 gap-1.5">
                   {presetColors.map(([label, color]) => (
@@ -2751,7 +3876,7 @@ export default function IconStudio() {
                   />
                 </div>
               </div>
-            )}
+            ) : null}
           </section>
 
           {/* EXTRUSION & BEVEL */}
@@ -2759,7 +3884,7 @@ export default function IconStudio() {
             <h2 className="text-sm font-extrabold text-foreground">Extrusion & Bevel Smoothing</h2>
             <Slider label="Depth (Thickness)" min={1} max={60} value={controls.depth} onChange={(value) => updateControl("depth", value)} />
             <Slider label="Bevel Sharpness" min={0} max={20} step={0.1} value={controls.bevel} onChange={(value) => updateControl("bevel", value)} />
-            <p className="text-[10px] text-[var(--text-muted)]">Preview keeps bevel detail in Fast Preview; final exports use maximum geometry quality.</p>
+            <p className="text-[10px] text-[var(--text-muted)]">Live shadows: 512 px in Fast Preview, 1024 px in HQ.</p>
             <Slider label="Surface Roughness" min={0} max={100} suffix="%" value={controls.roughness} onChange={(value) => updateControl("roughness", value)} />
             <Slider label="Brightness" min={50} max={180} suffix="%" value={controls.brightness} onChange={(value) => updateControl("brightness", value)} />
           </section>
@@ -2786,6 +3911,13 @@ export default function IconStudio() {
               className="w-full"
               ariaLabel="Studio lighting"
             />
+            <div className="space-y-2 border-t border-[var(--card-border)] pt-3">
+              <Slider label="Key Light Power" min={0} max={200} suffix="%" value={controls.keyLightPower} onChange={(value) => updateControl("keyLightPower", value)} />
+              <Slider label="Fill Light Power" min={0} max={200} suffix="%" value={controls.fillLightPower} onChange={(value) => updateControl("fillLightPower", value)} />
+              <Slider label="Rim Light Power" min={0} max={200} suffix="%" value={controls.rimLightPower} onChange={(value) => updateControl("rimLightPower", value)} />
+              <Slider label="Key Azimuth" min={-180} max={180} suffix="°" value={controls.keyLightAzimuth} onChange={(value) => updateControl("keyLightAzimuth", value)} />
+              <Slider label="Key Elevation" min={-60} max={60} suffix="°" value={controls.keyLightElevation} onChange={(value) => updateControl("keyLightElevation", value)} />
+            </div>
             <label className="flex items-center gap-2 text-xs font-bold text-[var(--text-secondary)] pt-1 cursor-pointer">
               <input
                 type="checkbox"
@@ -2793,7 +3925,7 @@ export default function IconStudio() {
                 onChange={(e) => updateControl("showShadow", e.target.checked)}
                 className="accent-primary cursor-pointer h-4 w-4 rounded"
               />
-              <span>Soft Ambient Ground Shadow</span>
+              <span>Live Directional & Ground Shadows</span>
             </label>
             <label className="flex items-center gap-2 text-xs font-bold text-[var(--text-secondary)] pt-1 cursor-pointer border-t border-[var(--card-border)] pt-3">
               <input
@@ -2821,12 +3953,12 @@ export default function IconStudio() {
         </div>
       }
       canvas={
-        <div className="flex h-[calc(100dvh-170px)] min-h-[420px] w-full min-w-0 flex-col max-lg:h-[62vh]">
+        <div className="flex h-full min-h-0 w-full min-w-0 flex-col">
           {/* 3D WebGL Viewport Container */}
           <div
-            className={`relative flex-1 w-full overflow-hidden flex items-center justify-center transition-colors duration-200 ${selectedAsset ? "rounded-2xl border border-white/10" : "studio-empty-preview"}`}
-            onDragOver={!selectedAsset ? (event) => event.preventDefault() : undefined}
-            onDrop={!selectedAsset ? onDrop : undefined}
+            className="studio-empty-preview relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden transition-colors duration-200"
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={onDrop}
             style={{
               backgroundColor: selectedAsset ? (controls.alpha ? "#111317" : controls.bgColor) : "#241d17",
               backgroundImage: selectedAsset && controls.alpha
@@ -2837,12 +3969,53 @@ export default function IconStudio() {
             }}
           >
             {selectedAsset ? (
-              <IconPreview ref={previewRef} asset={selectedAsset} controls={controls} onError={setError} />
+              <IconPreview
+                ref={previewRef}
+                asset={selectedAsset}
+                assets={activeSceneAssets}
+                controls={controls}
+                anchorsVisible={anchorsVisible}
+                onError={setError}
+                onTransformChange={(values) => setControls((current) => ({ ...current, ...values }))}
+                onLightChange={(values) => setControls((current) => ({ ...current, ...values }))}
+                onTransformCommit={(values) => {
+                  if (!selectedAsset) return;
+                  setAssets((current) => current.map((item) =>
+                    item.id === selectedAsset.id
+                      ? { ...item, objectControls: { ...item.objectControls, ...values } }
+                      : item
+                  ));
+                }}
+                onCameraChange={setCameraState}
+              />
             ) : (
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6">
-                <ImageIcon className="mb-3 h-12 w-12 text-white/65" />
-                <h3 className="text-base font-semibold text-[var(--s-on-surface)]">Upload or drop an SVG</h3>
-                <p className="mt-1 text-xs text-[var(--s-on-surface-variant)]">SVG</p>
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center">
+                <button
+                  type="button"
+                  onClick={() => viewportFileInputRef.current?.click()}
+                  className="flex min-h-36 w-full max-w-md cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-primary/35 bg-[var(--input-bg)] px-6 py-5 text-center transition-colors hover:border-primary/70"
+                >
+                  <Upload className="mb-3 h-8 w-8 text-primary" />
+                  <span className="text-sm font-extrabold text-[var(--s-on-surface)]">Upload or drop SVG</span>
+                  <span className="mt-1 text-xs text-[var(--s-on-surface-variant)]">Click to browse multiple SVG files</span>
+                </button>
+                <div className="flex flex-wrap items-center justify-center gap-1.5">
+                  {([
+                    ["cursor", "Cursor"],
+                    ["coins", "Coin"],
+                    ["check", "Checkmark"],
+                    ["chat", "Chat"],
+                  ] as const).map(([type, label]) => (
+                    <button
+                      key={type}
+                      type="button"
+                      onClick={() => loadSamplePreset(type)}
+                      className="rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-2.5 py-1.5 text-[10px] font-bold text-[var(--text-secondary)] hover:border-primary/50 hover:text-primary"
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
           </div>
