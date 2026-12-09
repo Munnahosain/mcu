@@ -225,7 +225,6 @@ export function AnimatePanel({
     let roadPath: [number, number][] | undefined;
     let note = '';
     if (pinMode === 'road') {
-      setPinStatus('Finding roads...');
       const path = await fetchRoadPath(waypoints, pinProfile);
       if (path) roadPath = path;
       else note = 'No road found (offline or no road link), so a straight route was used.';
@@ -249,7 +248,7 @@ export function AnimatePanel({
     };
     onChangeAnimation((prev) => ({ ...prev, routes: [...prev.routes, newRoute] }));
     onJumpToTime(newRoute.endTime);
-    setPinStatus(note || 'Route added. Scrub or play the timeline to see it draw.');
+    setPinStatus(note);
     setPinBusy(false);
   };
 
@@ -663,9 +662,7 @@ export function AnimatePanel({
               <span className="font-mono text-[11px] text-[#859489]">{activePins.length}/{pins.length}</span>
             </div>
             {pins.length < 2 ? (
-              <p className="text-[11px] text-[#859489]">
-                Add at least two pins from the Design tab. They show up here in the order you placed them.
-              </p>
+              <p className="text-[11px] text-[#859489]">Add two or more pins to start.</p>
             ) : (
               <>
                 <div className="rounded-[8px] bg-[#0E1510] border border-[#3C4A41] divide-y divide-[#3C4A41]">
@@ -721,14 +718,13 @@ export function AnimatePanel({
                     <option value="foot">Walking</option>
                   </select>
                 </div>
-                <p className="text-[10px] text-[#859489]">Line style, color and icon come from the settings below.</p>
                 <button
                   type="button"
                   onClick={createRouteFromPins}
                   disabled={activePins.length < 2 || pinBusy}
                   className="w-full py-1.5 px-2 rounded-[8px] bg-[#16C784] text-[#003822] hover:bg-[#27E39A] disabled:opacity-40 text-[11px] font-semibold cursor-pointer"
                 >
-                  {pinBusy ? 'Working...' : 'Create route from pins'}
+                  {pinBusy ? 'Finding roads...' : 'Create route from pins'}
                 </button>
                 {pinStatus && <p className="text-[10px] text-[#BBCABE]">{pinStatus}</p>}
               </>
