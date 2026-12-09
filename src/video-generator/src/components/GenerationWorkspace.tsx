@@ -472,6 +472,50 @@ export const GenerationWorkspace: React.FC<GenerationWorkspaceProps> = ({
       }
     }
 
+    if (activeParams.sceneCode) {
+      // Look at the result like a reviewer: render frames, let the vision model judge them against the prompt,
+      // and let the AI revise its code once if the frames do not match.
+      try {
+        setProceduralStageText('Reviewing frames against your prompt...');
+        const frames = renderKeyframesForQA(activeParams, shapes, viewBox);
+        const qa = await apiRequest<ProceduralVerifyResponse>('/api/procedural/verify', {
+          method: 'POST',
+          body: JSON.stringify({
+            providerSlug: planRes.providerUsed,
+            modelId: planRes.modelUsed,
+            prompt: prompt.trim(),
+            keyframePngDataUris: frames,
+            referencePngDataUri: analyzedAsset?.referencePngDataUri,
+            currentParams: activeParams,
+            hasAsset: shapes.length > 0,
+            iteration: 1,
+          }),
+        });
+        setProceduralQaScore(qa.score);
+        if (!qa.passed && qa.issues.length > 0) {
+          setProceduralStageText('Improving animation code from review...');
+          const fix = await apiRequest<{ sceneCode: string }>('/api/procedural/code', {
+            method: 'POST',
+            body: JSON.stringify({
+              providerSlug: planRes.providerUsed,
+              modelId: planRes.modelUsed,
+              prompt: prompt.trim(),
+              negativePrompt: negativePrompt.trim(),
+              settings: { durationSec, aspectRatio: targetRatio, resolution, fps, cameraMovement, motionIntensity, visualStyle, promptStrength, loop },
+              assetSummary: analyzedAsset?.summary ?? null,
+              palette: activeParams.palette,
+              previousCode: activeParams.sceneCode,
+              error: `Visual review of the rendered frames found problems: ${qa.issues.slice(0, 5).join('; ')}. Keep what works and fix these.`,
+            }),
+          });
+          const revised = { ...activeParams, sceneCode: fix.sceneCode };
+          if (!testSceneCode(revised, shapes)) activeParams = revised;
+        }
+      } catch {
+        /* the review is optional; keep the tested code */
+      }
+    }
+
     for (let iter = 1; iter <= (activeParams.sceneCode ? 0 : 3); iter++) {
       setProceduralStageText(
         planRes.failoverNote
