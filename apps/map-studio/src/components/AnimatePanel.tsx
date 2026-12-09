@@ -23,6 +23,7 @@ import type {
   CountryHighlight,
   GeoGroupEntry,
   LineStyle,
+  MapAnnotation,
   MapMode,
   SearchEntry,
   SurfaceTextureMeta,
@@ -31,6 +32,7 @@ import type {
   VideoQuality,
   WorldCountryFeature,
 } from '../types/map';
+import { fetchRoadPath, type RoadProfile } from '../utils/roadRouting';
 import { searchLocalIndex, searchLocationsOnline } from '../utils/searchService';
 
 type AnimateSubTab = 'quick' | 'camera' | 'route' | 'pins' | 'fx';
@@ -51,6 +53,7 @@ interface AnimatePanelProps {
   onAddRouteDraftPoint: (pt: { name: string; lon: number; lat: number }) => void;
   onRemoveRouteDraftPoint: (idx: number) => void;
   onClearRouteDraft: () => void;
+  annotations: MapAnnotation[];
   searchIndex: SearchEntry[];
   worldCountries: WorldCountryFeature[];
   geoGroups: Record<string, GeoGroupEntry>;
@@ -78,6 +81,7 @@ export function AnimatePanel({
   onAddRouteDraftPoint,
   onRemoveRouteDraftPoint,
   onClearRouteDraft,
+  annotations,
   searchIndex,
   worldCountries,
   geoGroups,
@@ -172,6 +176,80 @@ export function AnimatePanel({
       ...prev,
       baseMapStyle,
     }));
+  };
+
+  // ---- Route from pins ----
+  const pins = useMemo(
+    () => annotations.filter((a): a is Extract<MapAnnotation, { kind: 'pin' }> => a.kind === 'pin'),
+    [annotations]
+  );
+  const [pinOrder, setPinOrder] = useState<string[]>([]);
+  const [pinOff, setPinOff] = useState<Record<string, boolean>>({});
+  const [pinMode, setPinMode] = useState<'road' | 'flat' | 'arc'>('road');
+  const [pinProfile, setPinProfile] = useState<RoadProfile>('car');
+  const [pinStatus, setPinStatus] = useState('');
+  const [pinBusy, setPinBusy] = useState(false);
+
+  useEffect(() => {
+    setPinOrder((prev) => {
+      const ids = pins.map((p) => p.id);
+      const kept = prev.filter((id) => ids.includes(id));
+      return [...kept, ...ids.filter((id) => !kept.includes(id))];
+    });
+  }, [pins]);
+
+  const orderedPins = pinOrder
+    .map((id) => pins.find((p) => p.id === id))
+    .filter((p): p is NonNullable<typeof p> => !!p);
+  const activePins = orderedPins.filter((p) => !pinOff[p.id]);
+
+  const movePin = (id: string, dir: -1 | 1) => {
+    setPinOrder((prev) => {
+      const i = prev.indexOf(id);
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= prev.length) return prev;
+      const next = [...prev];
+      [next[i], next[j]] = [next[j], next[i]];
+      return next;
+    });
+  };
+
+  const createRouteFromPins = async () => {
+    if (activePins.length < 2 || pinBusy) return;
+    const waypoints = activePins.map((p, i) => ({
+      name: p.label || `Pin ${i + 1}`,
+      lon: p.lon,
+      lat: p.lat,
+    }));
+    setPinBusy(true);
+    let roadPath: [number, number][] | undefined;
+    let note = '';
+    if (pinMode === 'road') {
+      const path = await fetchRoadPath(waypoints, pinProfile);
+      if (path) roadPath = path;
+      else note = 'No road found (offline or no road link), so a straight route was used.';
+    }
+    const start = Number(currentTime.toFixed(1));
+    const end = Math.min(animation.duration, Number((start + Math.max(4, waypoints.length * 2)).toFixed(1)));
+    const newRoute: AnimatedRoute = {
+      id: `rt-${Date.now()}`,
+      name: waypoints.map((w) => w.name).join(' → '),
+      waypoints,
+      color: routeColor,
+      width: 3.5,
+      dashStyle: routeLine,
+      icon: pinMode === 'road' && pinProfile === 'car' && routeIcon === 'plane' ? 'arrow' : routeIcon,
+      glow: true,
+      startTime: start,
+      endTime: Math.max(start + 0.5, end),
+      easing: 'easeInOutCubic',
+      arc: pinMode === 'arc' ? 0.6 : 0,
+      roadPath,
+    };
+    onChangeAnimation((prev) => ({ ...prev, routes: [...prev.routes, newRoute] }));
+    onJumpToTime(newRoute.endTime);
+    setPinStatus(note);
+    setPinBusy(false);
   };
 
   const createRoute = () => {
@@ -578,6 +656,81 @@ export function AnimatePanel({
       {/* SUB-TAB 3: ROUTE */}
       {subTab === 'route' && (
         <div className="space-y-3">
+          <div className="p-2.5 rounded-[10px] bg-[#1A211C] border border-[#3C4A41] space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="font-display text-[13px] font-semibold text-[#DCE5DC]">Route from pins</span>
+              <span className="font-mono text-[11px] text-[#859489]">{activePins.length}/{pins.length}</span>
+            </div>
+            {pins.length < 2 ? (
+              <p className="text-[11px] text-[#859489]">Add two or more pins to start.</p>
+            ) : (
+              <>
+                <div className="rounded-[8px] bg-[#0E1510] border border-[#3C4A41] divide-y divide-[#3C4A41]">
+                  {orderedPins.map((p, i) => (
+                    <div key={p.id} className="flex items-center gap-2 px-2 py-1.5 text-xs text-[#DCE5DC]">
+                      <input
+                        type="checkbox"
+                        checked={!pinOff[p.id]}
+                        onChange={(e) => setPinOff((prev) => ({ ...prev, [p.id]: !e.target.checked }))}
+                        className="accent-[#16C784]"
+                      />
+                      <span className="font-mono text-[10px] text-[#859489] w-4">{i + 1}</span>
+                      <span className="truncate flex-1">{p.label || 'Pin'}</span>
+                      <button
+                        type="button"
+                        disabled={i === 0}
+                        onClick={() => movePin(p.id, -1)}
+                        className="px-1.5 text-[#BBCABE] hover:text-[#DCE5DC] disabled:opacity-30 cursor-pointer"
+                        aria-label="Move up"
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        disabled={i === orderedPins.length - 1}
+                        onClick={() => movePin(p.id, 1)}
+                        className="px-1.5 text-[#BBCABE] hover:text-[#DCE5DC] disabled:opacity-30 cursor-pointer"
+                        aria-label="Move down"
+                      >
+                        ↓
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <select
+                    value={pinMode}
+                    onChange={(e) => setPinMode(e.target.value as 'road' | 'flat' | 'arc')}
+                    className="bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-1 text-[11px] text-[#DCE5DC]"
+                  >
+                    <option value="road">Follow roads</option>
+                    <option value="flat">Straight line</option>
+                    <option value="arc">Flight arc</option>
+                  </select>
+                  <select
+                    value={pinProfile}
+                    disabled={pinMode !== 'road'}
+                    onChange={(e) => setPinProfile(e.target.value as RoadProfile)}
+                    className="bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-1 text-[11px] text-[#DCE5DC] disabled:opacity-40"
+                  >
+                    <option value="car">Car</option>
+                    <option value="bike">Bicycle</option>
+                    <option value="foot">Walking</option>
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  onClick={createRouteFromPins}
+                  disabled={activePins.length < 2 || pinBusy}
+                  className="w-full py-1.5 px-2 rounded-[8px] bg-[#16C784] text-[#003822] hover:bg-[#27E39A] disabled:opacity-40 text-[11px] font-semibold cursor-pointer"
+                >
+                  {pinBusy ? 'Finding roads...' : 'Create route from pins'}
+                </button>
+                {pinStatus && <p className="text-[10px] text-[#BBCABE]">{pinStatus}</p>}
+              </>
+            )}
+          </div>
+
           <div className="p-2.5 rounded-[10px] bg-[#1A211C] border border-[#3C4A41] space-y-2">
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-1.5 font-display text-[13px] font-semibold text-[#DCE5DC]">

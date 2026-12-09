@@ -179,6 +179,32 @@ function sampleRouteWaypoints(
 
 const ROUTE_SEGMENTS = 42;
 
+/** The polyline a route travels along: road geometry when present, else great-circle legs. */
+function routeSamples(rt: AnimatedRoute): [number, number][] {
+  if (rt.roadPath && rt.roadPath.length >= 2) return rt.roadPath;
+  return sampleRouteWaypoints(rt.waypoints, ROUTE_SEGMENTS);
+}
+
+/** Fraction (0..1) along the road path where each waypoint sits (nearest path vertex). */
+function waypointFractions(rt: AnimatedRoute, samples: [number, number][]): number[] {
+  let last = 0;
+  return rt.waypoints.map((w, i) => {
+    if (i === 0) return 0;
+    if (i === rt.waypoints.length - 1) return 1;
+    let best = last;
+    let bestD = Infinity;
+    for (let k = last; k < samples.length; k++) {
+      const d = (samples[k][0] - w.lon) ** 2 + (samples[k][1] - w.lat) ** 2;
+      if (d < bestD) {
+        bestD = d;
+        best = k;
+      }
+    }
+    last = best;
+    return best / (samples.length - 1);
+  });
+}
+
 /** Screen-space lift for flight-style arcs: 0 at both ends of a leg, highest in the middle. */
 function arcLift(sampleIdx: number, arc: number, legPx: number): number {
   if (!arc || sampleIdx <= 0) return 0;
@@ -191,7 +217,7 @@ export function routeHeadLonLat(rt: AnimatedRoute, timeSec: number): [number, nu
   if (rt.waypoints.length < 2 || timeSec < rt.startTime) return null;
   const span = Math.max(0.1, rt.endTime - rt.startTime);
   const progress = applyEasing(rt.easing || 'easeInOutCubic', (timeSec - rt.startTime) / span);
-  const samples = sampleRouteWaypoints(rt.waypoints, ROUTE_SEGMENTS);
+  const samples = routeSamples(rt);
   const f = progress * (samples.length - 1);
   const i = Math.min(samples.length - 2, Math.floor(f));
   const a = samples[i];
@@ -421,11 +447,13 @@ export function drawAnimationOverlay(
     const progress = applyEasing(rt.easing || 'easeInOutCubic', (timeSec - rt.startTime) / span);
     if (progress <= 0.002) continue;
 
-    const samples = sampleRouteWaypoints(rt.waypoints, ROUTE_SEGMENTS);
+    const samples = routeSamples(rt);
+    const isRoad = !!(rt.roadPath && rt.roadPath.length >= 2);
+    const wpFracs = isRoad ? waypointFractions(rt, samples) : null;
     const maxIdx = Math.floor(progress * (samples.length - 1));
     const frac = progress * (samples.length - 1) - maxIdx;
     const pts: [number, number][] = [];
-    const arc = rt.arc ?? 0;
+    const arc = isRoad ? 0 : rt.arc ?? 0;
     // Screen length of the leg a sample belongs to, used to scale the arc height.
     const legPxAt = (idx: number) => {
       const leg = Math.floor(Math.max(0, idx - 1) / ROUTE_SEGMENTS);
@@ -492,7 +520,7 @@ export function drawAnimationOverlay(
 
     // Waypoint markers
     for (let wi = 0; wi < rt.waypoints.length; wi++) {
-      const wpT = wi / (rt.waypoints.length - 1);
+      const wpT = wpFracs ? wpFracs[wi] : wi / (rt.waypoints.length - 1);
       if (progress + 0.01 < wpT) continue;
       const [wx, wy] = project(rt.waypoints[wi].lon, rt.waypoints[wi].lat);
       ctx.save();

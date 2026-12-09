@@ -279,9 +279,10 @@ export function buildLayeredSvgString(ctx: ExportContext): string {
   const simplifyTolerance =
     design.svgSimplify === 'off' ? 0 : design.svgSimplify === 'balanced' ? 0.55 : 1.15;
 
-  const canvasRect = map.getCanvas().getBoundingClientRect();
-  const srcW = canvasRect.width || mapW;
-  const srcH = canvasRect.height || mapH;
+  // Layout size, NOT getBoundingClientRect(): the artboard is CSS-scaled for
+  // display, and map.project() returns unscaled container coordinates.
+  const srcW = map.getCanvas().clientWidth || mapW;
+  const srcH = map.getCanvas().clientHeight || mapH;
   const scaleX = mapW / srcW;
   const scaleY = mapH / srcH;
   const s = design.strokeScale;
@@ -814,9 +815,9 @@ export function renderRasterCanvas(
   const mapCanvas = ctx.map.getCanvas();
   c2d.drawImage(mapCanvas, mapX, mapY, mapW, mapH);
 
-  const rect = mapCanvas.getBoundingClientRect();
-  const sx = mapW / (rect.width || dims.width);
-  const sy = mapH / (rect.height || dims.height);
+  // Layout size (unaffected by the artboard's CSS display scale) matches map.project().
+  const sx = mapW / (mapCanvas.clientWidth || dims.width);
+  const sy = mapH / (mapCanvas.clientHeight || dims.height);
 
   if (ctx.dataLayer && (ctx.dataRegions ?? ctx.worldCountries) && (ctx.dataRegions ?? ctx.worldCountries)!.length > 0) {
     drawDataLayer(

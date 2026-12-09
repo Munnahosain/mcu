@@ -1555,6 +1555,7 @@ export function LeftSidebar({
               onAddRouteDraftPoint={onAddRouteDraftPoint}
               onRemoveRouteDraftPoint={onRemoveRouteDraftPoint}
               onClearRouteDraft={onClearRouteDraft}
+              annotations={annotations}
               searchIndex={searchIndex}
               worldCountries={worldCountries}
               geoGroups={geoGroups}
