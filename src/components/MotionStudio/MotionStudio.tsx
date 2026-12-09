@@ -293,6 +293,7 @@ function csvCell(value: string) {
 
 export default function MotionStudio() {
   const [mode, setMode] = useState<'prompt' | 'templates'>('prompt');
+  const [sceneKind, setSceneKind] = useState<'scene' | 'abstract'>('scene');
   const [provider, setProvider] = useState<MotionProvider>('Groq');
   const [model, setModel] = useState(AI_DEFAULT_MODELS.Groq);
   const [prompt, setPrompt] = useState('');
@@ -590,7 +591,7 @@ export default function MotionStudio() {
       });
       const response = await fetch('/api/motion-studio/generate', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ prompt: requestedPrompt.trim(), operation, duration, fps, seed: generationSeed, variationKey: crypto.randomUUID(), recent: readRecentDirections(), resolution, aspectRatio, canvas: outputSize, provider, model, assets: assetPayload, references: referenceFrames.map((image) => image.data), palette, current, brand }),
+        body: JSON.stringify({ prompt: requestedPrompt.trim(), kind: sceneKind, operation, duration, fps, seed: generationSeed, variationKey: crypto.randomUUID(), recent: readRecentDirections(), resolution, aspectRatio, canvas: outputSize, provider, model, assets: assetPayload, references: referenceFrames.map((image) => image.data), palette, current, brand }),
       });
       const result = await response.json() as { success?: boolean; html?: string; manifest?: MotionProjectManifest; explanation?: string; error?: string; model?: string; direction?: { style?: string; palette?: string } };
       if (!response.ok) {
@@ -1200,6 +1201,11 @@ export default function MotionStudio() {
           </section>}
 
           {mode === 'prompt' ? <>
+            <label className="motion-label mt-3" htmlFor="motion-kind">Type</label>
+            <select id="motion-kind" className="motion-input" value={sceneKind} onChange={(event) => setSceneKind(event.target.value as 'scene' | 'abstract')}>
+              <option value="scene">Designed scene (text, logo, images)</option>
+              <option value="abstract">Abstract background (loop)</option>
+            </select>
             <label className="motion-label mt-3" htmlFor="motion-prompt">Prompt</label>
             <textarea id="motion-prompt" className="motion-input min-h-28 resize-y leading-relaxed" maxLength={4000} value={prompt} onChange={(event) => { setPrompt(event.target.value); setSelectedTemplate(''); }} placeholder="Type a keyword or title, e.g. “Eid sale”, or describe the motion…" />
             <div className="mt-1 text-right text-[9px] text-[var(--text-secondary)]">{prompt.length}/4000</div>
