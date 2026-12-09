@@ -574,6 +574,22 @@ export const GenerationWorkspace: React.FC<GenerationWorkspaceProps> = ({
     setSelectedJobId(finalized.job.id);
   }
 
+  function handleClearForm() {
+    if (submitting || isProceduralRendering) return;
+    setPrompt('');
+    setNegativePrompt('');
+    setSeed('');
+    setAnalyzedAsset(null);
+    setFirstFrame(null);
+    setEndFrame(null);
+    setReferenceImages([]);
+    setSubmitError(null);
+    setPlanNotice(null);
+    setProceduralStageText(null);
+    setProceduralQaScore(null);
+    setSelectedJobId(null);
+  }
+
   async function handleGenerate(e: React.FormEvent) {
     e.preventDefault();
     if (!activeProvider || !activeModel) return;
@@ -1446,11 +1462,19 @@ export const GenerationWorkspace: React.FC<GenerationWorkspaceProps> = ({
             </div>
           )}
 
-          <div className="pt-1">
+          <div className="pt-1 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleClearForm}
+              disabled={submitting || isProceduralRendering}
+              className="shrink-0 rounded-[8px] border border-[var(--outline-variant)] bg-[var(--surface-container)] hover:bg-[var(--surface-container-high)] disabled:opacity-50 px-4 py-2.5 text-xs font-medium text-[var(--on-surface)] transition-colors duration-120"
+            >
+              Clear
+            </button>
             <button
               type="submit"
               disabled={submitting || !prompt.trim()}
-              className="w-full flex items-center justify-center gap-2 rounded-[8px] bg-[var(--primary-container)] hover:bg-[var(--brand-emerald-bright)] disabled:opacity-50 px-4 py-2.5 text-xs font-semibold text-[var(--on-primary-container)] transition-colors duration-120 whitespace-nowrap"
+              className="min-w-0 flex-1 flex items-center justify-center gap-2 rounded-[8px] bg-[var(--primary-container)] hover:bg-[var(--brand-emerald-bright)] disabled:opacity-50 px-4 py-2.5 text-xs font-semibold text-[var(--on-primary-container)] transition-colors duration-120 whitespace-nowrap"
             >
               <Play className="w-4 h-4 fill-current" />
               <span>
