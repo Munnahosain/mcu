@@ -240,7 +240,6 @@ export default function EmbeddedStudio({ title, url, icon, installHint, header, 
       {status.kind === "checking" ? (
         <div className="flex min-h-0 flex-1 items-center justify-center gap-2 text-sm text-[var(--text-secondary)]">
           <Loader2 className="h-4 w-4 animate-spin" />
-          Checking files&hellip;
         </div>
       ) : (
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
