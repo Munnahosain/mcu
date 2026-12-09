@@ -21,8 +21,6 @@ const STUDIOS: StudioInfo[] = [
   { name: "Metadata Generator", category: "Metadata", badge: "CSV · Embed in file" },
   { name: "3D Icon Studio", category: "3D & Vector", badge: "PNG · WebP · GLB · OBJ · MP4" },
   { name: "Motion Studio", category: "3D & Vector" },
-  { name: "Mata Pattern Studio", category: "Image" },
-  { name: "Photo Studio", category: "Image" },
   { name: "Background Remover", category: "Image", badge: "PNG · WebP · JPG · Offline" },
   { name: "Bento Grid", category: "Layout", badge: "PNG · JPG · SVG" },
   { name: "AI Smart Grid", category: "Layout", badge: "CSS · SVG" },

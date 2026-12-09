@@ -204,6 +204,20 @@ html:has(.studio-app) body {
   background: var(--s-surface-low);
   border-bottom: 1px solid var(--s-outline-variant);
 }
+.studio-topbar-center {
+  max-width: min(48vw, 760px);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  white-space: nowrap;
+  flex: 1 1 auto;
+  justify-content: center;
+}
+.studio-topbar-center::-webkit-scrollbar { display: none; }
+.studio-topbar-center > * { flex: 0 0 auto; }
+@media (max-width: 1180px) {
+  .studio-topbar-center { max-width: 38vw; justify-content: flex-start; }
+}
 .studio-brand-word,
 .studio-crumb {
   font-family: var(--font-display);
@@ -236,6 +250,26 @@ html:has(.studio-app) body {
 .studio-hbtn[data-active="true"] { border-color: color-mix(in srgb, var(--primary) 68%, transparent); background: color-mix(in srgb, var(--primary) 16%, var(--s-surface-container)); color: var(--primary); font-weight: 700; }
 .studio-shortcut-hint { border: 0; background: transparent; padding: 0; color: var(--s-on-surface-variant); font: inherit; font-size: 11px; }
 .studio-hbtn.studio-hbtn-strong { color: var(--s-on-surface); }
+html.light:has(.studio-app) .studio-hbtn,
+html.light:has(.studio-app) .toggle-option,
+html.light:has(.studio-app) .studio-legacy button,
+html.light:has(.studio-app) .studio-legacy label,
+html.light:has(.studio-app) .studio-legacy span {
+  color: var(--s-on-surface) !important;
+}
+html.dark:has(.studio-app) .studio-hbtn,
+html.dark:has(.studio-app) .toggle-option,
+html.dark:has(.studio-app) .studio-legacy button,
+html.dark:has(.studio-app) .studio-legacy label,
+html.dark:has(.studio-app) .studio-legacy span {
+  color: var(--s-on-surface) !important;
+}
+html.light:has(.studio-app) .toggle-option.active,
+html.dark:has(.studio-app) .toggle-option.active,
+html.light:has(.studio-app) .toggle-option[aria-selected="true"],
+html.dark:has(.studio-app) .toggle-option[aria-selected="true"] {
+  color: var(--s-on-accent) !important;
+}
 .studio-kbd {
   font-family: var(--font-mono-studio);
   font-size: 12px;

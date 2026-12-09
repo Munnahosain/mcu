@@ -26,10 +26,8 @@ type DashboardData = {
 
 const studios = [
   { label: "Metadata Studio", detail: "Stock metadata", href: "/dashboard/generator", icon: "sparkles", palette: "purple" },
-  { label: "Photo Studio", detail: "Product editor", href: "/dashboard/photo-studio", icon: "image", palette: "blue" },
   { label: "Prompt Extractor", detail: "Image to prompt", href: "/dashboard/prompts", icon: "wand-sparkles", palette: "yellow" },
   { label: "BG Remover", detail: "Clean cutouts", href: "/dashboard/bg-remover", icon: "eraser", palette: "red" },
-  { label: "Mata Pattern", detail: "Seamless textiles", href: "/dashboard/vector-editor", icon: "grid3-x3", palette: "teal" },
   { label: "3D Icon Studio", detail: "3D SVG icons", href: "/dashboard/3d-icon-studio", icon: "box", palette: "orange" },
   { label: "SVG Motion", detail: "Animate vectors", href: "/dashboard/svg-motion", icon: "film", palette: "pink" },
   { label: "Bento & Grid", detail: "Compose layouts", href: "/dashboard/bento", icon: "layers3", palette: "blue" },

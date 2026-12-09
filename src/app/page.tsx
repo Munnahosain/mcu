@@ -23,9 +23,7 @@ const tools = [
 ] as const;
 
 const supportingTools = [
-  ["image", "Photo Studio", "Prepare and edit product images"],
   ["sparkles", "Prompt Extractor", "Turn image references into useful prompts"],
-  ["grid3-x3", "Mata Pattern Studio", "Build seamless textile patterns"],
   ["type", "Typebox", "Kinetic type, 3D distortions, and glass lettering"],
   ["calendar-days", "Events", "Seasonal event ideas and content planning"],
   ["binary", "ASCII vision", "Turn images into configurable ASCII compositions"],
@@ -79,7 +77,7 @@ export default function HomePage() {
                 <div className="flex flex-col p-4 sm:p-6">
                   <div className="flex items-center justify-between border-b border-foreground/10 pb-3"><span className="text-sm font-bold">Creative workspace</span><span className="text-xs text-foreground/45">Studios · Recent work</span></div>
                   <div className="mt-4 grid flex-1 grid-cols-2 gap-2 sm:grid-cols-3">
-                    {["Metadata", "Photo", "Prompts", "Background", "3D icons", "Bento & Grid"].map((name, i) => <div key={name} className="flex min-h-16 items-center gap-2 border border-foreground/10 bg-foreground/[0.025] px-3 py-2"><span className={`h-2.5 w-2.5 rounded-sm ${["bg-primary", "bg-blue-400", "bg-amber-400", "bg-rose-400", "bg-orange-400", "bg-cyan-400"][i]}`} /><span className="text-xs font-semibold">{name}</span></div>)}
+                    {["Metadata", "Exports", "Prompts", "Background", "3D icons", "Bento & Grid"].map((name, i) => <div key={name} className="flex min-h-16 items-center gap-2 border border-foreground/10 bg-foreground/[0.025] px-3 py-2"><span className={`h-2.5 w-2.5 rounded-sm ${["bg-primary", "bg-blue-400", "bg-amber-400", "bg-rose-400", "bg-orange-400", "bg-cyan-400"][i]}`} /><span className="text-xs font-semibold">{name}</span></div>)}
                   </div>
                   <div className="mt-4 flex items-center gap-2 border-t border-foreground/10 pt-3 text-[11px] text-foreground/50"><span className="h-2 w-2 rounded-full bg-primary" /> Select a studio to start creating</div>
                 </div>
