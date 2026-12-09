@@ -2,6 +2,7 @@ import DesktopTitleBar from "@/components/DesktopTitleBar";
 import DesktopUpdateCenter from "@/components/DesktopUpdateCenter";
 import type { Metadata } from "next";
 import "./globals.css";
+import "@/video-generator/theme.css";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { GlobalControlBehavior } from "@/components/ui/GlobalControlBehavior";
 

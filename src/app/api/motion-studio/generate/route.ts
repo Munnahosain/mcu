@@ -11,6 +11,13 @@ import { injectMotionKit, stripMotionKit } from '@/components/MotionStudio/motio
 
 export const maxDuration = 120;
 
+const ABSTRACT_RULES = `
+ABSTRACT BACKGROUND MODE: create a seamless, stock-style abstract motion background, not a designed layout.
+- One full-bleed <canvas> that fills the stage, drawn with the 2D context inside window.seek(t). No text, logos, UI, watermarks or captions, and no images unless listed as assets.
+- It must loop seamlessly: drive all motion with Math.sin/cos of (t / duration * 2π * k) with integer k, or phase-wrapped noise, so the last frame matches the first.
+- Build depth in layers: a rich gradient base, large soft shapes or flowing waves/ribbons/aurora/smoke/particles/bokeh/grid, a glow or light-bloom pass, fine grain, and a gentle vignette.
+- Fully deterministic: seeded random only (window.MCU provides helpers), a pure function of t, bounded for loops (no while loops), cheap enough to draw each frame.
+- The subject, mood and colours in the request decide the look. Never fall back to a generic purple gradient.`;
 const MAX_IMAGES = 5; // the lowest per-request image limit among the supported providers
 
 const SYSTEM = `You are MCUSTOCK AI Motion Studio, a motion-graphics developer creating original, stock-conscious animation. Return one complete self-contained HTML document with inline CSS and JavaScript. The request may be a detailed description, a short title, or only a keyword. When it is short, art-direct it yourself: a concept that fits the topic, a clear visual hierarchy, layered background, midground and foreground, and several elements moving with eased, staggered timing. Show the user\'s words as on-screen text only when they read like a title or message, spelled exactly as given and in their language; never add placeholder text. Lay the scene out for the stage size given in the request: set html and body to fill it with no margin and hidden overflow, and keep text inside a 6% safe margin. The studio scales the stage up for export, so build with HTML, CSS and inline SVG to stay sharp; if a canvas is unavoidable, size its backing store by (window.__motionScale || 1) inside seek. Define window.seek(t) so it sets the complete visual state deterministically for any time from zero to the requested duration. Use the supplied random seed and a seeded pseudo-random generator for procedural variation; never call Math.random directly. Treat each variation key as a new art direction: vary composition, visual metaphor, shape language, palette relationships, timing, and movement paths, not merely random particle positions. Avoid copying a recent scene when a different key is supplied. Do not use timers, requestAnimationFrame, CSS transitions, or Date for animation. Use system fonts. Images may only use the supplied assets/ filenames. For transparent output, leave html and body backgrounds transparent. Avoid brand names, logos, copyrighted characters, misleading claims, and rapid flashing unless explicitly requested. 
@@ -129,6 +136,7 @@ export async function POST(req: Request) {
     const designDirection = pickDirection(prompt, seed, { styles: cleanList(recent.styles), palettes: cleanList(recent.palettes) });
     const resolution = typeof body.resolution === 'string' ? body.resolution.slice(0, 16) : '1080p';
     const operation = body.operation === 'explain' ? 'explain' : 'generate';
+    const abstractKind = (body as { kind?: string }).kind === 'abstract';
     const canvasWidth = Number(body.canvas?.width ?? 1920);
     const canvasHeight = Number(body.canvas?.height ?? 1080);
     const aspectRatio = typeof body.aspectRatio === 'string' ? body.aspectRatio.slice(0, 32) : '16:9';
@@ -169,12 +177,14 @@ export async function POST(req: Request) {
       ? `Explain this animation source in concise, practical terms for its editor. Describe composition, timing, color/motion systems, and limitations. Do not output replacement HTML.\nPrompt: ${prompt || 'Explain this source.'}\nCanvas: ${canvasWidth}×${canvasHeight} (${aspectRatio}). Duration: ${duration}s at ${fps} FPS. Seed: ${seed}.\nCurrent HTML:\n${stripMotionKit(body.current || '')}`
       : body.current
         ? `${settings}\nCurrent HTML:\n${stripMotionKit(body.current)}\n\nChange request (apply exactly this, keep everything else, and return the whole document): ${prompt || 'Refine the current scene using the attached images.'}`
-        : `${settings}${direction}\n\nRequest: ${prompt || 'Create an original animation inspired by the attached reference images.'}`;
+        : abstractKind
+          ? `${settings}${palette.length ? ` Use this palette: ${palette.join(', ')}.` : ''}\n\nRequest: ${prompt || 'An abstract motion background.'}`
+          : `${settings}${direction}\n\nRequest: ${prompt || 'Create an original animation inspired by the attached reference images.'}`;
     receipt = (await consumeCredits(userId, 1, 'Motion Studio generation', 'svg_motion', { usesOwnApiKey: true })).receipt;
     creditReserved = true;
     const result = await runWithKeyPool(
       { userId, preferredProvider: provider, preferredModel: model, deadlineAt: Date.now() + 110_000, callTimeoutMs: 90_000 },
-      ({ provider: keyProvider, apiKey: key, model: keyModel }, timeoutMs) => providerRequest(keyProvider, keyModel || model, key, user, timeoutMs, images, operation === 'explain' ? 'Explain source code clearly. Return concise plain text or Markdown only; do not generate replacement code.' : SYSTEM),
+      ({ provider: keyProvider, apiKey: key, model: keyModel }, timeoutMs) => providerRequest(keyProvider, keyModel || model, key, user, timeoutMs, images, operation === 'explain' ? 'Explain source code clearly. Return concise plain text or Markdown only; do not generate replacement code.' : SYSTEM + (abstractKind && !body.current ? ABSTRACT_RULES : '')),
     );
     if (operation === 'explain') return NextResponse.json({ success: true, explanation: result.text, provider: result.provider, model: result.model });
     const html = injectMotionKit(normalizeMotionHtml(result.text));
@@ -188,7 +198,7 @@ export async function POST(req: Request) {
       canvas: { width: canvasWidth, height: canvasHeight },
       assets: requiredAssets,
       dependencies,
-      loop: { enabled: /\b(loop|seamless|repeat)\b/i.test(prompt), durationSeconds: duration },
+      loop: { enabled: abstractKind || /\b(loop|seamless|repeat)\b/i.test(prompt), durationSeconds: duration },
       motionParameters: { seed },
       rendering: { frameSeek: 'window.seek(seconds)', preview: 'sandboxed iframe', outputResolution: resolution, deterministic: /window\.seek\s*=|function\s+seek\s*\(/i.test(html) },
       aspectRatio,
