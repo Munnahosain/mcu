@@ -29,6 +29,12 @@ import type {
 } from './types/map';
 import { cameraAtTime, hasCameraMotion, hitTestWorldCountry } from './utils/animationEngine';
 import {
+  buildCameraPreset,
+  CAMERA_PRESETS,
+  presetBlockedReason,
+  type CameraPresetKind,
+} from './utils/cameraPresets';
+import {
   loadGeoGroups,
   loadSurfaceTextures,
   loadTextureImage,
@@ -605,38 +611,24 @@ export default function App() {
     showNotice('Follow camera view saved');
   };
 
-  const handleAutoMotionPreset = (kind: 'zoom-in' | 'orbit' | 'flyover-tilt') => {
-    const map = mapInstanceRef.current;
-    const c = map ? map.getCenter() : { lng: viewport.centerLon, lat: viewport.centerLat };
-    const zoom = map ? map.getZoom() : viewport.zoom;
-    const pitch = map ? map.getPitch() : viewport.pitch;
-    const bearing = map ? map.getBearing() : viewport.bearing;
-    const dur = Math.max(4, animation.duration);
-    const nowId = Date.now();
-
-    let nextKfs = animation.keyframes;
-    if (kind === 'zoom-in') {
-      nextKfs = [
-        { id: `kf-${nowId}-1`, time: 0, centerLon: c.lng, centerLat: c.lat, zoom: Math.max(0.8, zoom - 2.2), pitch: Math.max(0, pitch - 15), bearing, easing: 'easeInOutCubic' },
-        { id: `kf-${nowId}-2`, time: dur, centerLon: c.lng, centerLat: c.lat, zoom: Math.min(18.5, zoom + 1.2), pitch, bearing, easing: 'easeOutCubic' },
-      ];
-    } else if (kind === 'orbit') {
-      nextKfs = [
-        { id: `kf-${nowId}-1`, time: 0, centerLon: c.lng, centerLat: c.lat, zoom, pitch: Math.max(42, pitch), bearing: 0, easing: 'linear' },
-        { id: `kf-${nowId}-2`, time: dur * 0.33, centerLon: c.lng, centerLat: c.lat, zoom, pitch: Math.max(42, pitch), bearing: 120, easing: 'linear' },
-        { id: `kf-${nowId}-3`, time: dur * 0.66, centerLon: c.lng, centerLat: c.lat, zoom, pitch: Math.max(42, pitch), bearing: 240, easing: 'linear' },
-        { id: `kf-${nowId}-4`, time: dur, centerLon: c.lng, centerLat: c.lat, zoom, pitch: Math.max(42, pitch), bearing: 360, easing: 'linear' },
-      ];
-    } else {
-      nextKfs = [
-        { id: `kf-${nowId}-1`, time: 0, centerLon: c.lng, centerLat: c.lat, zoom, pitch: 0, bearing: 0, easing: 'easeInOutCubic' },
-        { id: `kf-${nowId}-2`, time: dur, centerLon: c.lng, centerLat: c.lat, zoom: Math.min(18.5, zoom + 1.4), pitch: 54, bearing: -26, easing: 'easeInOutCubic' },
-      ];
+  const handleCameraPreset = (kind: CameraPresetKind, target: string) => {
+    const reason = presetBlockedReason(kind, { routes: animation.routes, pins: animation.animatedPins });
+    if (reason) {
+      showNotice(reason);
+      return;
     }
-    setAnimation((prev) => ({ ...prev, keyframes: nextKfs }));
+    const { keyframes, followClips } = buildCameraPreset(kind, {
+      duration: animation.duration,
+      cam: readMapCamera(),
+      routes: animation.routes,
+      pins: animation.animatedPins,
+      target,
+    });
+    setAnimation((prev) => ({ ...prev, keyframes, followClips }));
     setTimelineOpen(true);
     setCurrentTime(0);
     setIsPlaying(true);
+    showNotice(`${CAMERA_PRESETS.find((p) => p.kind === kind)?.label ?? 'Camera'} preset applied`);
   };
 
   const handleAnimationMapClick = (lon: number, lat: number) => {
@@ -1212,7 +1204,7 @@ export default function App() {
           onTiltTransition={handleTiltTransition}
           autoKey={autoKey}
           onToggleAutoKey={setAutoKey}
-          onAutoMotionPreset={handleAutoMotionPreset}
+          onApplyCameraPreset={handleCameraPreset}
           animationPickMode={animationPickMode}
           onChangeAnimationPickMode={setAnimationPickMode}
           routeDraft={routeDraft}
