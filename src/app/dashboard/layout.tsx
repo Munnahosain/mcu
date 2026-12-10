@@ -215,15 +215,22 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       setIsOfflineDesktop(offlineDesktop);
       const storedUser = getAuthUser();
       if (offlineDesktop) {
-        const localUser: AuthUser = storedUser || {
-          id: "local-desktop-user",
-          email: "local@mcustock.local",
-          name: "MCU",
-          role: "local",
-          signedInAt: Date.now(),
-          plan: { name: "Local", slug: "free" },
-        };
-        if (!storedUser) setAuthUser(localUser);
+        const localUser: AuthUser = storedUser?.role === "local"
+          ? {
+              ...storedUser,
+              name: "MCU",
+              email: "local@mcustock.local",
+              plan: storedUser.plan || { name: "Local", slug: "free" },
+            }
+          : storedUser || {
+              id: "local-desktop-user",
+              email: "local@mcustock.local",
+              name: "MCU",
+              role: "local",
+              signedInAt: Date.now(),
+              plan: { name: "Local", slug: "free" },
+            };
+        if (!storedUser || storedUser.role === "local") setAuthUser(localUser);
         setUser(localUser);
         setActivePlan(localUser.plan || { name: "Local", slug: "free" });
         setIsHydrated(true);
@@ -616,7 +623,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   feature={currentFeatureGate.feature}
                   keys={currentFeatureGate.keys}
                   offlineMode={isOfflineDesktop}
-                  offlineAccess={currentFeatureGate.path === "/dashboard/3d-icon-studio"}
                 >
                   {children}
                 </FeaturePageGate>

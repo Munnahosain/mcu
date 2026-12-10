@@ -17,7 +17,6 @@ export default function FeaturePageGate({
   feature,
   keys,
   offlineMode = false,
-  offlineAccess = false,
   children,
 }: {
   active?: boolean;
@@ -25,7 +24,6 @@ export default function FeaturePageGate({
   feature: string;
   keys: string[];
   offlineMode?: boolean;
-  offlineAccess?: boolean;
   children: React.ReactNode;
 }) {
   const gateKey = keys.join(",");
