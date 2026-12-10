@@ -5,6 +5,12 @@ export const dynamic = 'force-dynamic';
 
 const RELEASE_API = 'https://api.github.com/repos/Munnahosain/mcu/releases/latest';
 const ALLOWED_ASSET = /^(?:latest\.yml|MCUSTOCK-AI-Setup-[\d.]+\.exe(?:\.blockmap)?)$/i;
+const FALLBACK_TAG = 'v0.1.16';
+const FALLBACK_ASSET_TAGS: Record<string, string> = {
+  'latest.yml': 'latest.yml',
+  'MCUSTOCK-AI-Setup-0.1.16.exe': 'MCUSTOCK-AI-Setup-0.1.16.exe',
+  'MCUSTOCK-AI-Setup-0.1.16.exe.blockmap': 'MCUSTOCK-AI-Setup-0.1.16.exe.blockmap',
+};
 
 export async function GET(_request: Request, { params }: { params: Promise<{ asset: string }> }) {
   try {
@@ -20,7 +26,14 @@ export async function GET(_request: Request, { params }: { params: Promise<{ ass
     if (process.env.GITHUB_TOKEN) apiHeaders.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
 
     const releaseResponse = await fetch(RELEASE_API, { headers: apiHeaders, cache: 'no-store' });
-    if (!releaseResponse.ok) return NextResponse.json({ error: 'The latest desktop release is unavailable.' }, { status: 502 });
+    if (!releaseResponse.ok) {
+      const fallbackName = FALLBACK_ASSET_TAGS[asset];
+      if (!fallbackName) return NextResponse.json({ error: 'The latest desktop release is unavailable.' }, { status: 502 });
+      return NextResponse.redirect(
+        `https://github.com/Munnahosain/mcu/releases/download/${FALLBACK_TAG}/${encodeURIComponent(asset)}`,
+        302
+      );
+    }
     const release = await releaseResponse.json() as { assets?: Array<{ name?: string; url?: string }> };
     const releaseAsset = release.assets?.find((item) => item.name === asset);
     if (!releaseAsset?.url) return NextResponse.json({ error: 'The latest release does not include this updater file.' }, { status: 404 });
@@ -46,6 +59,13 @@ export async function GET(_request: Request, { params }: { params: Promise<{ ass
     if (length) headers.set('Content-Length', length);
     return new Response(assetResponse.body, { status: assetResponse.status, headers });
   } catch {
+    const asset = decodeURIComponent(new URL(_request.url).pathname.split('/').pop() || '');
+    if (Object.prototype.hasOwnProperty.call(FALLBACK_ASSET_TAGS, asset)) {
+      return NextResponse.redirect(
+        `https://github.com/Munnahosain/mcu/releases/download/${FALLBACK_TAG}/${encodeURIComponent(asset)}`,
+        302
+      );
+    }
     return NextResponse.json({ error: 'Could not retrieve the desktop update.' }, { status: 502 });
   }
 }

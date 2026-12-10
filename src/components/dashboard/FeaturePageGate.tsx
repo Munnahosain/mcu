@@ -16,12 +16,16 @@ export default function FeaturePageGate({
   activation = 0,
   feature,
   keys,
+  offlineMode = false,
+  offlineAccess = false,
   children,
 }: {
   active?: boolean;
   activation?: number;
   feature: string;
   keys: string[];
+  offlineMode?: boolean;
+  offlineAccess?: boolean;
   children: React.ReactNode;
 }) {
   const gateKey = keys.join(",");
@@ -46,6 +50,7 @@ export default function FeaturePageGate({
 
   useEffect(() => {
     if (!active) return;
+    if (offlineMode) return;
     let cancelled = false;
 
     void (async () => {
@@ -84,7 +89,7 @@ export default function FeaturePageGate({
     return () => {
       cancelled = true;
     };
-  }, [active, activation, feature, gateKey, retryCount]);
+  }, [active, activation, feature, gateKey, offlineMode, retryCount]);
 
   useEffect(() => {
     if (!active) return;
@@ -94,6 +99,15 @@ export default function FeaturePageGate({
   }, [active, activation, currentAccess, retryCount]);
 
   if (!active) return children;
+  if (offlineMode) {
+    if (offlineAccess) return children;
+    return (
+      <FeatureDisabledNotice
+        feature={feature}
+        message={`${feature} needs an internet connection in this offline workspace.`}
+      />
+    );
+  }
   if (currentAccess?.status === "disabled" || timedOut) {
     return (
       <FeatureDisabledNotice
