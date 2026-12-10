@@ -6,6 +6,7 @@ import type {
 } from 'react';
 import { ChevronDown, ChevronUp, Pause, Play, RotateCcw } from 'lucide-react';
 import type { AnimationProjectState } from '../types/map';
+import { evaluateCameraAtTime } from '../utils/animationEngine';
 
 type AnimationUpdater = (prev: AnimationProjectState) => AnimationProjectState;
 
@@ -32,6 +33,8 @@ interface TimelineDockProps {
   onBeginBatch: () => void;
   onEndBatch: () => void;
   onResyncCamera: () => void;
+  autoKey: boolean;
+  onToggleAutoKey: (on: boolean) => void;
 }
 
 type BarKind = 'route' | 'country' | 'pin' | 'follow';
@@ -130,6 +133,8 @@ export function TimelineDock({
   onBeginBatch,
   onEndBatch,
   onResyncCamera,
+  autoKey,
+  onToggleAutoKey,
 }: TimelineDockProps) {
   const dur = Math.max(1, animation.duration);
 
@@ -547,6 +552,22 @@ export function TimelineDock({
     return out;
   }, [dur, pxPerSec]);
 
+  // Tilt (pitch) over time, sampled from the same camera evaluation the preview and export use.
+  const TILT_H = ROW_H + 6;
+  const tiltPath = useMemo(() => {
+    if (keyframes.length < 2) return null;
+    const flat = { centerLon: 0, centerLat: 0, zoom: 0, pitch: 0, bearing: 0 };
+    const n = Math.min(240, Math.max(24, Math.round(contentW / 5)));
+    const pts: string[] = [];
+    for (let i = 0; i <= n; i++) {
+      const t = (dur * i) / n;
+      const cam = evaluateCameraAtTime(keyframes, t, flat);
+      const y = TILT_H - 3 - (clamp(cam.pitch, 0, 85) / 85) * (TILT_H - 6);
+      pts.push(`${(t * pxPerSec).toFixed(1)},${y.toFixed(1)}`);
+    }
+    return pts.join(' ');
+  }, [keyframes, dur, contentW, pxPerSec, TILT_H]);
+
   const playheadLeft = LABEL_W + clamp(currentTime, 0, dur) * pxPerSec;
 
   const renderBarTrack = (kind: BarKind, label: string) => {
@@ -719,6 +740,18 @@ export function TimelineDock({
               />
               <span>Snap</span>
             </label>
+            <label
+              className="inline-flex items-center gap-1.5 text-[11px] text-[#BBCABE] cursor-pointer"
+              title="While on, moving the map by hand saves a camera keyframe at the playhead"
+            >
+              <input
+                type="checkbox"
+                checked={autoKey}
+                onChange={(e) => onToggleAutoKey(e.target.checked)}
+                className="accent-[#16C784] cursor-pointer"
+              />
+              <span>Auto-key</span>
+            </label>
             <div className="ml-auto flex items-center gap-1.5">
               <span className="text-[10px] text-[#859489] hidden md:inline">Ctrl + Scroll to zoom</span>
               <button type="button" className={toolBtn} onClick={() => zoomBy(1 / 1.6)} disabled={zoom <= MIN_ZOOM} title="Zoom out">
@@ -814,6 +847,28 @@ export function TimelineDock({
                   })}
                 </div>
               </div>
+
+              {tiltPath && (
+                <div className="flex">
+                  <div
+                    className="sticky left-0 z-40 shrink-0 bg-[#0E1510] flex items-center justify-end pr-2 text-[10px] text-[#859489]"
+                    style={{ width: LABEL_W }}
+                  >
+                    Tilt
+                  </div>
+                  <div
+                    className="relative bg-[#161D18] border-b border-[#2A352D]"
+                    style={{ width: contentW, height: TILT_H }}
+                    onPointerDown={startScrub}
+                    title="Camera tilt over time (0° flat to 85°)"
+                  >
+                    <svg width={contentW} height={TILT_H} className="absolute inset-0 pointer-events-none">
+                      <line x1={0} x2={contentW} y1={TILT_H - 3} y2={TILT_H - 3} stroke="#2A352D" strokeWidth={1} />
+                      <polyline points={tiltPath} fill="none" stroke="#8CC4FF" strokeWidth={1.5} strokeLinejoin="round" />
+                    </svg>
+                  </div>
+                </div>
+              )}
 
               {renderBarTrack('follow', 'Follow')}
               {renderBarTrack('country', 'Countries')}

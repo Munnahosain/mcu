@@ -21,6 +21,7 @@ import type {
   AnimationProjectState,
   BaseMapStyle,
   CameraFollowClip,
+  CameraKeyframe,
   CountryHighlight,
   GeoGroupEntry,
   LineStyle,
@@ -48,6 +49,9 @@ interface AnimatePanelProps {
   onAddKeyframeAtPlayhead: () => void;
   onUpdateKeyframeAtId: (id: string) => void;
   onCaptureFollowView: (id: string) => void;
+  onTiltTransition: (dir: 'flat-to-tilt' | 'tilt-to-flat') => void;
+  autoKey: boolean;
+  onToggleAutoKey: (on: boolean) => void;
   onAutoMotionPreset: (kind: 'zoom-in' | 'orbit' | 'flyover-tilt') => void;
   pickMode: AnimationPickMode;
   onChangePickMode: (mode: AnimationPickMode) => void;
@@ -77,6 +81,9 @@ export function AnimatePanel({
   onAddKeyframeAtPlayhead,
   onUpdateKeyframeAtId,
   onCaptureFollowView,
+  onTiltTransition,
+  autoKey,
+  onToggleAutoKey,
   onAutoMotionPreset,
   pickMode,
   onChangePickMode,
@@ -159,6 +166,13 @@ export function AnimatePanel({
     onChangeAnimation((prev) => ({
       ...prev,
       followClips: (prev.followClips ?? []).map((c) => (c.id === id ? { ...c, ...patch } : c)),
+    }));
+  };
+
+  const updateKeyframe = (id: string, patch: Partial<CameraKeyframe>) => {
+    onChangeAnimation((prev) => ({
+      ...prev,
+      keyframes: prev.keyframes.map((k) => (k.id === id ? { ...k, ...patch } : k)),
     }));
   };
 
@@ -608,6 +622,39 @@ export function AnimatePanel({
               <span className="font-mono">Save view @ {currentTime.toFixed(1)}s</span>
             </button>
 
+            <label
+              className="flex items-center gap-1.5 text-[11px] text-[#BBCABE] cursor-pointer"
+              title="While on, moving the map by hand saves a keyframe at the playhead"
+            >
+              <input
+                type="checkbox"
+                checked={autoKey}
+                onChange={(e) => onToggleAutoKey(e.target.checked)}
+                className="accent-[#16C784] cursor-pointer"
+              />
+              <span>Auto-key: save a keyframe when I move the map</span>
+            </label>
+
+            <div className="pt-1 space-y-1">
+              <div className="text-[11px] text-[#859489]">2D / 3D transition at playhead</div>
+              <div className="grid grid-cols-2 gap-1">
+                <button
+                  type="button"
+                  onClick={() => onTiltTransition('flat-to-tilt')}
+                  className="py-1.5 px-1 rounded-[6px] bg-[#0E1510] hover:bg-[#242C27] border border-[#3C4A41] text-[10px] font-medium text-[#DCE5DC] cursor-pointer"
+                >
+                  Flat → Tilt
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onTiltTransition('tilt-to-flat')}
+                  className="py-1.5 px-1 rounded-[6px] bg-[#0E1510] hover:bg-[#242C27] border border-[#3C4A41] text-[10px] font-medium text-[#DCE5DC] cursor-pointer"
+                >
+                  Tilt → Flat
+                </button>
+              </div>
+            </div>
+
             <div className="pt-1 space-y-1">
               <div className="text-[11px] text-[#859489]">1-Click Camera Motion</div>
               <div className="grid grid-cols-3 gap-1">
@@ -884,6 +931,58 @@ export function AnimatePanel({
                       <option value="linear">Linear</option>
                     </select>
                   </div>
+                  <div className="grid grid-cols-3 gap-1.5 text-[10px] text-[#859489]">
+                    <label className="space-y-0.5">
+                      <span>Zoom</span>
+                      <input
+                        type="number"
+                        step={0.1}
+                        min={0}
+                        max={20}
+                        value={Number(kf.zoom.toFixed(2))}
+                        onChange={(e) => updateKeyframe(kf.id, { zoom: Math.max(0, Math.min(20, Number(e.target.value) || 0)) })}
+                        className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-0.5 text-[11px] font-mono text-[#DCE5DC]"
+                      />
+                    </label>
+                    <label className="space-y-0.5">
+                      <span>Tilt</span>
+                      <input
+                        type="number"
+                        step={1}
+                        min={0}
+                        max={85}
+                        value={Math.round(kf.pitch)}
+                        onChange={(e) => updateKeyframe(kf.id, { pitch: Math.max(0, Math.min(85, Number(e.target.value) || 0)) })}
+                        className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-0.5 text-[11px] font-mono text-[#DCE5DC]"
+                      />
+                    </label>
+                    <label className="space-y-0.5">
+                      <span>Rotation</span>
+                      <input
+                        type="number"
+                        step={1}
+                        value={Math.round(kf.bearing)}
+                        onChange={(e) => updateKeyframe(kf.id, { bearing: Number(e.target.value) || 0 })}
+                        className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-0.5 text-[11px] font-mono text-[#DCE5DC]"
+                      />
+                    </label>
+                  </div>
+                  <label className="flex items-center justify-between gap-2 text-[10px] text-[#859489]">
+                    <span>Tilt / rotate ease</span>
+                    <select
+                      value={kf.viewEasing ?? ''}
+                      onChange={(e) =>
+                        updateKeyframe(kf.id, { viewEasing: (e.target.value || undefined) as AnimationEasing | undefined })
+                      }
+                      className="bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-0.5 text-[11px] text-[#DCE5DC]"
+                    >
+                      <option value="">Same as move</option>
+                      <option value="easeInOutCubic">Ease In-Out</option>
+                      <option value="easeOutCubic">Ease Out</option>
+                      <option value="easeOutExpo">Expo Out</option>
+                      <option value="linear">Linear</option>
+                    </select>
+                  </label>
                 </div>
               ))}
           </div>

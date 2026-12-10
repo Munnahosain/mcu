@@ -104,6 +104,9 @@ interface LeftSidebarProps {
   onAddKeyframeAtPlayhead: () => void;
   onUpdateKeyframeAtId: (id: string) => void;
   onCaptureFollowView: (id: string) => void;
+  onTiltTransition: (dir: 'flat-to-tilt' | 'tilt-to-flat') => void;
+  autoKey: boolean;
+  onToggleAutoKey: (on: boolean) => void;
   onAutoMotionPreset: (kind: 'zoom-in' | 'orbit' | 'flyover-tilt') => void;
   animationPickMode: AnimationPickMode;
   onChangeAnimationPickMode: (mode: AnimationPickMode) => void;
@@ -221,6 +224,9 @@ export function LeftSidebar({
   onAddKeyframeAtPlayhead,
   onUpdateKeyframeAtId,
   onCaptureFollowView,
+  onTiltTransition,
+  autoKey,
+  onToggleAutoKey,
   onAutoMotionPreset,
   animationPickMode,
   onChangeAnimationPickMode,
@@ -1551,6 +1557,9 @@ export function LeftSidebar({
               onAddKeyframeAtPlayhead={onAddKeyframeAtPlayhead}
               onUpdateKeyframeAtId={onUpdateKeyframeAtId}
               onCaptureFollowView={onCaptureFollowView}
+              onTiltTransition={onTiltTransition}
+              autoKey={autoKey}
+              onToggleAutoKey={onToggleAutoKey}
               onAutoMotionPreset={onAutoMotionPreset}
               pickMode={animationPickMode}
               onChangePickMode={onChangeAnimationPickMode}

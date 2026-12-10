@@ -113,13 +113,15 @@ export function evaluateCameraAtTime(
     const k1 = sorted[i + 1];
     if (timeSec >= k0.time && timeSec <= k1.time) {
       const span = Math.max(0.0001, k1.time - k0.time);
-      const u = applyEasing(k1.easing || 'easeInOutCubic', (timeSec - k0.time) / span);
+      const raw = (timeSec - k0.time) / span;
+      const u = applyEasing(k1.easing || 'easeInOutCubic', raw);
+      const uView = k1.viewEasing ? applyEasing(k1.viewEasing, raw) : u;
       return {
         centerLon: lerpAngle(k0.centerLon, k1.centerLon, u),
         centerLat: lerp(k0.centerLat, k1.centerLat, u),
         zoom: lerp(k0.zoom, k1.zoom, u),
-        pitch: lerp(k0.pitch, k1.pitch, u),
-        bearing: lerpAngle(k0.bearing, k1.bearing, u),
+        pitch: lerp(k0.pitch, k1.pitch, uView),
+        bearing: lerpAngle(k0.bearing, k1.bearing, uView),
       };
     }
   }

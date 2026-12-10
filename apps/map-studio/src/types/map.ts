@@ -239,6 +239,8 @@ export interface CameraKeyframe {
   pitch: number;
   bearing: number;
   easing: AnimationEasing;
+  /** Easing for tilt (pitch) and rotation (bearing) into this keyframe; defaults to `easing`. */
+  viewEasing?: AnimationEasing;
 }
 
 /**
