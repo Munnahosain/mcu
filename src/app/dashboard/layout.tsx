@@ -185,6 +185,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, []);
   const [user, setUser] = useState<AuthUser | null>(() => getAuthUser());
   const [isOfflineDesktop, setIsOfflineDesktop] = useState(false);
+  const [networkNotice, setNetworkNotice] = useState("");
   const [canAccessAdmin, setCanAccessAdmin] = useState(() => {
     const u = getAuthUser();
     return u?.role === 'super_admin' || u?.role === 'admin' || u?.role === 'support';
@@ -217,7 +218,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         const localUser: AuthUser = storedUser || {
           id: "local-desktop-user",
           email: "local@mcustock.local",
-          name: "Local Workspace",
+          name: "MCU",
           role: "local",
           signedInAt: Date.now(),
           plan: { name: "Local", slug: "free" },
@@ -292,6 +293,39 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (!isOfflineDesktop) return;
+    const originalFetch = window.fetch.bind(window);
+    const guardedFetch: typeof window.fetch = async (input, init) => {
+      const rawUrl = typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.toString()
+          : input.url;
+      const isApiRequest = rawUrl.startsWith("/api/") || rawUrl.startsWith("http://127.0.0.1") === false && /^https?:\/\//.test(rawUrl);
+      if (isApiRequest && !navigator.onLine) {
+        setNetworkNotice("Internet required: this feature uses an online API.");
+        throw new Error("Internet required: this feature uses an online API.");
+      }
+      try {
+        return await originalFetch(input, init);
+      } catch (error) {
+        if (/^\/api\//.test(rawUrl) || /^https?:\/\//.test(rawUrl)) {
+          setNetworkNotice("Internet required: this feature uses an online API.");
+        }
+        throw error;
+      }
+    };
+    window.fetch = guardedFetch;
+    return () => { window.fetch = originalFetch; };
+  }, [isOfflineDesktop]);
+
+  useEffect(() => {
+    if (!networkNotice) return;
+    const timer = window.setTimeout(() => setNetworkNotice(""), 5000);
+    return () => window.clearTimeout(timer);
+  }, [networkNotice]);
 
   useEffect(() => {
     if (!isHydrated) return;
@@ -431,6 +465,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <span className="hidden sm:inline">Search</span>
               <kbd className="studio-shortcut-hint hidden sm:inline">{commandShortcutLabel}</kbd>
             </button>
+            {isOfflineDesktop ? (
+              <span
+                className="studio-chip hidden whitespace-nowrap border-amber-500/30 bg-amber-500/10 text-[10px] text-amber-700 dark:text-amber-300 sm:inline-flex"
+                title="Cloud AI, login, sync, and payment features need internet"
+              >
+                Offline · Cloud features need internet
+              </span>
+            ) : null}
             <Link
               href="/dashboard/splitter"
               className="studio-btn-primary min-h-9 whitespace-nowrap"
@@ -470,14 +512,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                         <p className="text-xs text-[var(--s-on-surface-variant)]">
                           Local profile · projects stay on this device
                         </p>
-                        <a
-                          href="https://mcumetadata.vercel.app/dashboard"
-                          target="_blank"
-                          rel="noreferrer"
-                          className="studio-menu-item mt-1"
-                        >
-                          Open online workspace
-                        </a>
+                        <p className="mt-1 text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                          Cloud features require internet
+                        </p>
                       </div>
                     ) : (
                       <>
@@ -650,6 +687,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 </div>
               </motion.section>
             </div>
+          ) : null}
+        </AnimatePresence>
+        <AnimatePresence>
+          {networkNotice ? (
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 12 }}
+              role="status"
+              aria-live="polite"
+              className="fixed bottom-16 right-4 z-[220] max-w-[340px] rounded-xl border border-amber-500/30 bg-[var(--s-surface-high)] px-4 py-3 text-xs font-semibold text-amber-700 shadow-[0_16px_48px_rgba(0,0,0,.22)] dark:text-amber-300 lg:bottom-5"
+            >
+              {networkNotice}
+            </motion.div>
           ) : null}
         </AnimatePresence>
       </div>

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Download, ExternalLink, LoaderCircle } from "@/components/ui/icon-compat";
 
 const RELEASES_PAGE = "https://github.com/Munnahosain/mcu/releases/latest";
-const CURRENT_RELEASE_TAG = "v0.1.16";
+const CURRENT_RELEASE_TAG = "v0.1.17";
 
 type Release = {
   tag_name: string;

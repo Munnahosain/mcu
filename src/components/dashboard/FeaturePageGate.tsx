@@ -100,13 +100,9 @@ export default function FeaturePageGate({
 
   if (!active) return children;
   if (offlineMode) {
-    if (offlineAccess) return children;
-    return (
-      <FeatureDisabledNotice
-        feature={feature}
-        message={`${feature} needs an internet connection in this offline workspace.`}
-      />
-    );
+    // Local-only features must remain usable. Cloud API features will report
+    // connectivity at the operation level instead of being locked at route level.
+    return children;
   }
   if (currentAccess?.status === "disabled" || timedOut) {
     return (

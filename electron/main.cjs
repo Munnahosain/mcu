@@ -8,7 +8,7 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 
 const REMOTE_APP_URL = "https://mcumetadata.vercel.app";
-const UPDATE_FEED_URL = process.env.MCUSTOCK_UPDATE_URL || REMOTE_APP_URL;
+const UPDATE_FEED_URL = process.env.MCUSTOCK_UPDATE_URL || "https://github.com/Munnahosain/mcu";
 const LOCAL_APP_PORT = Number(process.env.MCUSTOCK_LOCAL_PORT || 3210);
 const isLocalDesktopRuntime = app.isPackaged && !process.env.MCUSTOCK_APP_URL;
 let APP_URL = process.env.MCUSTOCK_APP_URL || (app.isPackaged
@@ -658,9 +658,11 @@ app.whenReady().then(async () => {
     deferredUpdateVersion = (await fs.readFile(deferredVersionPath, "utf8").catch(() => "")).trim();
     autoUpdater.autoDownload = false;
     autoUpdater.setFeedURL({
-      provider: "generic",
-      url: new URL("/api/releases/desktop/", UPDATE_FEED_URL).toString(),
-      useMultipleRangeRequest: false,
+      provider: "github",
+      owner: "Munnahosain",
+      repo: "mcu",
+      vPrefixedTagName: true,
+      releaseType: "release",
     });
     // Download only after the user accepts. If they choose "Later" after the
     // download completes, install the staged update the next time they quit.

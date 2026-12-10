@@ -5,11 +5,11 @@ export const dynamic = 'force-dynamic';
 
 const RELEASE_API = 'https://api.github.com/repos/Munnahosain/mcu/releases/latest';
 const ALLOWED_ASSET = /^(?:latest\.yml|MCUSTOCK-AI-Setup-[\d.]+\.exe(?:\.blockmap)?)$/i;
-const FALLBACK_TAG = 'v0.1.16';
+const FALLBACK_TAG = 'v0.1.17';
 const FALLBACK_ASSET_TAGS: Record<string, string> = {
   'latest.yml': 'latest.yml',
-  'MCUSTOCK-AI-Setup-0.1.16.exe': 'MCUSTOCK-AI-Setup-0.1.16.exe',
-  'MCUSTOCK-AI-Setup-0.1.16.exe.blockmap': 'MCUSTOCK-AI-Setup-0.1.16.exe.blockmap',
+  'MCUSTOCK-AI-Setup-0.1.17.exe': 'MCUSTOCK-AI-Setup-0.1.17.exe',
+  'MCUSTOCK-AI-Setup-0.1.17.exe.blockmap': 'MCUSTOCK-AI-Setup-0.1.17.exe.blockmap',
 };
 
 export async function GET(_request: Request, { params }: { params: Promise<{ asset: string }> }) {

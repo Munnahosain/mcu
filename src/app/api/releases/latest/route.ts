@@ -4,8 +4,8 @@ export const dynamic = "force-dynamic";
 
 const RELEASE_URL = "https://api.github.com/repos/Munnahosain/mcu/releases/latest";
 const RELEASE_ASSET_BASE = "https://github.com/Munnahosain/mcu/releases/download/";
-const FALLBACK_TAG = "v0.1.16";
-const FALLBACK_INSTALLER = "MCUSTOCK-AI-Setup-0.1.16.exe";
+const FALLBACK_TAG = "v0.1.17";
+const FALLBACK_INSTALLER = "MCUSTOCK-AI-Setup-0.1.17.exe";
 
 type GitHubRelease = {
   tag_name?: string;
