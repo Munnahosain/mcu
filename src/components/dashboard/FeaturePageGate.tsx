@@ -16,14 +16,12 @@ export default function FeaturePageGate({
   activation = 0,
   feature,
   keys,
-  offlineMode = false,
   children,
 }: {
   active?: boolean;
   activation?: number;
   feature: string;
   keys: string[];
-  offlineMode?: boolean;
   children: React.ReactNode;
 }) {
   const gateKey = keys.join(",");
@@ -48,7 +46,6 @@ export default function FeaturePageGate({
 
   useEffect(() => {
     if (!active) return;
-    if (offlineMode) return;
     let cancelled = false;
 
     void (async () => {
@@ -87,7 +84,7 @@ export default function FeaturePageGate({
     return () => {
       cancelled = true;
     };
-  }, [active, activation, feature, gateKey, offlineMode, retryCount]);
+  }, [active, activation, feature, gateKey, retryCount]);
 
   useEffect(() => {
     if (!active) return;
@@ -97,11 +94,6 @@ export default function FeaturePageGate({
   }, [active, activation, currentAccess, retryCount]);
 
   if (!active) return children;
-  if (offlineMode) {
-    // Local-only features must remain usable. Cloud API features will report
-    // connectivity at the operation level instead of being locked at route level.
-    return children;
-  }
   if (currentAccess?.status === "disabled" || timedOut) {
     return (
       <FeatureDisabledNotice

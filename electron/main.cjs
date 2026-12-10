@@ -1,16 +1,16 @@
-const { app, BrowserWindow, dialog, ipcMain, shell, session } = require("electron");
+const { app, BrowserWindow, ipcMain, shell, session } = require("electron");
 const { exiftool } = require("exiftool-vendored");
 const { autoUpdater } = require("electron-updater");
-const { spawn } = require("node:child_process");
 const fs = require("node:fs/promises");
-const http = require("node:http");
 const path = require("node:path");
 const crypto = require("node:crypto");
 
+// Prefer Chromium GPU acceleration and WebGL while keeping Electron's normal
+// software rendering fallback when GPU acceleration is unavailable.
+app.commandLine.appendSwitch("enable-gpu-rasterization");
+app.commandLine.appendSwitch("ignore-gpu-blocklist");
+
 const REMOTE_APP_URL = "https://mcumetadata.vercel.app";
-const UPDATE_FEED_URL = process.env.MCUSTOCK_UPDATE_URL || "https://github.com/Munnahosain/mcu";
-const LOCAL_APP_PORT = Number(process.env.MCUSTOCK_LOCAL_PORT || 3210);
-const isLocalDesktopRuntime = app.isPackaged && !process.env.MCUSTOCK_APP_URL;
 let APP_URL = process.env.MCUSTOCK_APP_URL || (app.isPackaged
   ? new URL("/dashboard", REMOTE_APP_URL).toString()
   : "http://localhost:3000/dashboard");
@@ -25,7 +25,6 @@ const LINKABLE_EXTENSIONS = new Set([...WRITABLE_EXTENSIONS, ".svg", ".webm", ".
 const MAX_LINKED_FILES = 5000;
 const ALLOWED_ORIGINS = new Set([new URL(APP_URL).origin, "http://localhost:3000", "http://127.0.0.1:3000"]);
 let mainWindow = null;
-let localAppServer = null;
 let externalLoginState = "";
 let updateDownloadInProgress = false;
 let updateCheckTimer = null;
@@ -72,64 +71,6 @@ function getAppWebOrigin() {
   return new URL(APP_URL).origin;
 }
 
-function probeLocalServer(url) {
-  return new Promise((resolve) => {
-    const request = http.get(url, (response) => {
-      response.resume();
-      resolve(response.statusCode < 500);
-    });
-    request.setTimeout(1500, () => request.destroy());
-    request.on("error", () => resolve(false));
-  });
-}
-
-async function startLocalAppServer() {
-  if (!Number.isInteger(LOCAL_APP_PORT) || LOCAL_APP_PORT < 1024 || LOCAL_APP_PORT > 65535) {
-    throw new Error("MCUSTOCK_LOCAL_PORT must be an integer between 1024 and 65535.");
-  }
-
-  const serverPath = path.join(process.resourcesPath, "next", "server.js");
-  await fs.access(serverPath);
-  const serverDirectory = path.dirname(serverPath);
-  const runtimeModules = path.join(serverDirectory, "runtime_modules");
-  await fs.access(path.join(runtimeModules, "next", "package.json"));
-  const serverUrl = `http://127.0.0.1:${LOCAL_APP_PORT}/dashboard`;
-  APP_URL = serverUrl;
-  ALLOWED_ORIGINS.add(new URL(serverUrl).origin);
-
-  localAppServer = spawn(process.execPath, [serverPath], {
-    cwd: serverDirectory,
-    env: {
-      ...process.env,
-      ELECTRON_RUN_AS_NODE: "1",
-      HOSTNAME: "127.0.0.1",
-      NODE_ENV: "production",
-      NEXT_TELEMETRY_DISABLED: "1",
-      NODE_PATH: runtimeModules,
-      PORT: String(LOCAL_APP_PORT),
-    },
-    stdio: ["ignore", "ignore", "pipe"],
-    windowsHide: true,
-  });
-
-  let startupError = null;
-  localAppServer.on("error", (error) => { startupError = error; });
-  localAppServer.stderr.on("data", (chunk) => {
-    console.error("[MCUSTOCK local app]", chunk.toString().trimEnd());
-  });
-
-  for (let attempt = 0; attempt < 60; attempt++) {
-    if (startupError) throw startupError;
-    if (localAppServer.exitCode !== null || localAppServer.signalCode !== null) {
-      throw new Error(`The local app server stopped before it was ready (exit code ${localAppServer.exitCode ?? "unknown"}).`);
-    }
-    if (await probeLocalServer(serverUrl)) return;
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
-
-  localAppServer.kill();
-  throw new Error(`The local app server did not start at ${serverUrl}. The port may already be in use.`);
-}
 
 function escapeXml(value) {
   return String(value ?? "").replace(/[<>&'\"]/g, (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '\"': "&quot;" })[char]);
@@ -519,7 +460,6 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      additionalArguments: [`--mcustock-offline-mode=${isLocalDesktopRuntime ? "1" : "0"}`],
     },
   });
   mainWindow = window;
@@ -619,18 +559,6 @@ app.on("open-url", (event, value) => {
 app.whenReady().then(async () => {
   if (!gotSingleInstanceLock) return;
 
-  if (isLocalDesktopRuntime) {
-    try {
-      await startLocalAppServer();
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "The bundled local app could not be started.";
-      console.error("[MCUSTOCK local app] Startup failed:", error);
-      dialog.showErrorBox("MCUSTOCK could not start", `${message}\n\nReinstall the desktop app or free the local app port and try again.`);
-      app.quit();
-      return;
-    }
-  }
-
   const allowedAppPermissions = new Set(["local-fonts", "fullscreen", "clipboard-sanitized-write"]);
   const canGrantAppPermission = (permission, origin) =>
     allowedAppPermissions.has(permission) && origin === getAppWebOrigin();
@@ -723,6 +651,5 @@ app.on("window-all-closed", () => {
 
 app.on("before-quit", () => {
   if (updateCheckTimer) clearInterval(updateCheckTimer);
-  if (localAppServer && localAppServer.exitCode === null) localAppServer.kill();
   void exiftool.end();
 });

@@ -184,8 +184,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   const [user, setUser] = useState<AuthUser | null>(() => getAuthUser());
-  const [isOfflineDesktop, setIsOfflineDesktop] = useState(false);
-  const [networkNotice, setNetworkNotice] = useState("");
   const [canAccessAdmin, setCanAccessAdmin] = useState(() => {
     const u = getAuthUser();
     return u?.role === 'super_admin' || u?.role === 'admin' || u?.role === 'support';
@@ -211,32 +209,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     let cancelled = false;
 
     const restoreSession = async () => {
-      const offlineDesktop = Boolean(window.mcustockDesktop?.isOfflineMode);
-      setIsOfflineDesktop(offlineDesktop);
       const storedUser = getAuthUser();
-      if (offlineDesktop) {
-        const localUser: AuthUser = storedUser?.role === "local"
-          ? {
-              ...storedUser,
-              name: "MCU",
-              email: "local@mcustock.local",
-              plan: storedUser.plan || { name: "Local", slug: "free" },
-            }
-          : storedUser || {
-              id: "local-desktop-user",
-              email: "local@mcustock.local",
-              name: "MCU",
-              role: "local",
-              signedInAt: Date.now(),
-              plan: { name: "Local", slug: "free" },
-            };
-        if (!storedUser || storedUser.role === "local") setAuthUser(localUser);
-        setUser(localUser);
-        setActivePlan(localUser.plan || { name: "Local", slug: "free" });
-        setIsHydrated(true);
-        return;
-      }
-
       if (storedUser) {
         setUser(storedUser);
         if (storedUser.plan) setActivePlan(storedUser.plan);
@@ -302,39 +275,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, []);
 
   useEffect(() => {
-    if (!isOfflineDesktop) return;
-    const originalFetch = window.fetch.bind(window);
-    const guardedFetch: typeof window.fetch = async (input, init) => {
-      const rawUrl = typeof input === "string"
-        ? input
-        : input instanceof URL
-          ? input.toString()
-          : input.url;
-      const isApiRequest = rawUrl.startsWith("/api/") || rawUrl.startsWith("http://127.0.0.1") === false && /^https?:\/\//.test(rawUrl);
-      if (isApiRequest && !navigator.onLine) {
-        setNetworkNotice("Internet required: this feature uses an online API.");
-        throw new Error("Internet required: this feature uses an online API.");
-      }
-      try {
-        return await originalFetch(input, init);
-      } catch (error) {
-        if (/^\/api\//.test(rawUrl) || /^https?:\/\//.test(rawUrl)) {
-          setNetworkNotice("Internet required: this feature uses an online API.");
-        }
-        throw error;
-      }
-    };
-    window.fetch = guardedFetch;
-    return () => { window.fetch = originalFetch; };
-  }, [isOfflineDesktop]);
-
-  useEffect(() => {
-    if (!networkNotice) return;
-    const timer = window.setTimeout(() => setNetworkNotice(""), 5000);
-    return () => window.clearTimeout(timer);
-  }, [networkNotice]);
-
-  useEffect(() => {
     if (!isHydrated) return;
     if (!user) {
       router.replace("/login");
@@ -375,7 +315,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, [pathname]);
 
   const handleSignOut = async () => {
-    if (isOfflineDesktop) return;
     disableGoogleAutoSelect();
     clearAuthUser();
     setUser(null);
@@ -472,14 +411,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <span className="hidden sm:inline">Search</span>
               <kbd className="studio-shortcut-hint hidden sm:inline">{commandShortcutLabel}</kbd>
             </button>
-            {isOfflineDesktop ? (
-              <span
-                className="studio-chip hidden whitespace-nowrap border-amber-500/30 bg-amber-500/10 text-[10px] text-amber-700 dark:text-amber-300 sm:inline-flex"
-                title="Cloud AI, login, sync, and payment features need internet"
-              >
-                Offline · Cloud features need internet
-              </span>
-            ) : null}
             <Link
               href="/dashboard/splitter"
               className="studio-btn-primary min-h-9 whitespace-nowrap"
@@ -514,27 +445,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       </div>
                       <span className="studio-chip studio-plan-badge" data-plan-tier={planTier}>{planLabel}</span>
                     </div>
-                    {isOfflineDesktop ? (
-                      <div className="border-t border-[var(--s-outline-variant)] pt-3">
-                        <p className="text-xs text-[var(--s-on-surface-variant)]">
-                          Local profile · projects stay on this device
-                        </p>
-                        <p className="mt-1 text-[10px] font-medium text-amber-700 dark:text-amber-300">
-                          Cloud features require internet
-                        </p>
-                      </div>
-                    ) : (
-                      <>
-                        <nav className="space-y-0.5" aria-label="Account">
-                          <Link href="/dashboard/billing" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><CreditCard className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Billing, Usage &amp; Plans</Link>
-                          <Link href="/dashboard/support" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><LifeBuoy className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Support</Link>
-                          {canAccessAdmin ? <Link href="/meraj4781" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><ShieldCheck className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Admin Panel</Link> : null}
-                        </nav>
-                        <div className="mt-2 border-t border-[var(--s-outline-variant)] pt-2">
-                          <button type="button" onClick={handleSignOut} className="studio-menu-item text-red-500"><LogOut className="h-4 w-4" /> Sign Out</button>
-                        </div>
-                      </>
-                    )}
+                    <nav className="space-y-0.5" aria-label="Account">
+                      <Link href="/dashboard/billing" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><CreditCard className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Billing, Usage &amp; Plans</Link>
+                      <Link href="/dashboard/support" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><LifeBuoy className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Support</Link>
+                      {canAccessAdmin ? <Link href="/meraj4781" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><ShieldCheck className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Admin Panel</Link> : null}
+                    </nav>
+                    <div className="mt-2 border-t border-[var(--s-outline-variant)] pt-2">
+                      <button type="button" onClick={handleSignOut} className="studio-menu-item text-red-500"><LogOut className="h-4 w-4" /> Sign Out</button>
+                    </div>
                   </motion.div>
                 ) : null}
               </AnimatePresence>
@@ -622,7 +540,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 <FeaturePageGate
                   feature={currentFeatureGate.feature}
                   keys={currentFeatureGate.keys}
-                  offlineMode={isOfflineDesktop}
                 >
                   {children}
                 </FeaturePageGate>
@@ -693,20 +610,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 </div>
               </motion.section>
             </div>
-          ) : null}
-        </AnimatePresence>
-        <AnimatePresence>
-          {networkNotice ? (
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 12 }}
-              role="status"
-              aria-live="polite"
-              className="fixed bottom-16 right-4 z-[220] max-w-[340px] rounded-xl border border-amber-500/30 bg-[var(--s-surface-high)] px-4 py-3 text-xs font-semibold text-amber-700 shadow-[0_16px_48px_rgba(0,0,0,.22)] dark:text-amber-300 lg:bottom-5"
-            >
-              {networkNotice}
-            </motion.div>
           ) : null}
         </AnimatePresence>
       </div>

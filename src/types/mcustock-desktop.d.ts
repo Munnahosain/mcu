@@ -15,7 +15,6 @@ declare global {
   interface Window {
     mcustockDesktop?: {
       isDesktop: boolean;
-      isOfflineMode?: boolean;
       customTitleBar?: boolean;
       getUpdateState?: () => Promise<DesktopUpdateState>;
       checkForUpdates?: () => Promise<DesktopUpdateState>;
