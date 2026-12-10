@@ -105,7 +105,55 @@ export default function App() {
   const [, setHistoryVersion] = useState(0);
 
   // Motion & Surface Texture State
-  const [animation, setAnimation] = useState<AnimationProjectState>(savedInit.animation);
+  const [animation, setAnimationRaw] = useState<AnimationProjectState>(savedInit.animation);
+  const animationRef = useRef<AnimationProjectState>(animation);
+  animationRef.current = animation;
+  const animHistoryRef = useRef<{ past: AnimationProjectState[]; future: AnimationProjectState[] }>({
+    past: [],
+    future: [],
+  });
+  const animBatchRef = useRef<{ snapshot: AnimationProjectState; pushed: boolean } | null>(null);
+  const animLastPushRef = useRef(0);
+  const [, setAnimHistoryVersion] = useState(0);
+
+  // All animation edits go through here so they can be undone. Drags run as one batch (one undo step);
+  // rapid-fire edits (sliders, typing) are coalesced.
+  const setAnimation = useCallback(
+    (updater: AnimationProjectState | ((prev: AnimationProjectState) => AnimationProjectState)) => {
+      const prev = animationRef.current;
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      if (next === prev) return;
+      const hist = animHistoryRef.current;
+      const batch = animBatchRef.current;
+      if (batch) {
+        if (!batch.pushed) {
+          hist.past.push(batch.snapshot);
+          batch.pushed = true;
+          hist.future = [];
+        }
+      } else {
+        const now = performance.now();
+        if (now - animLastPushRef.current > 400) {
+          hist.past.push(prev);
+          hist.future = [];
+        }
+        animLastPushRef.current = now;
+      }
+      if (hist.past.length > 100) hist.past.shift();
+      animationRef.current = next;
+      setAnimationRaw(next);
+      setAnimHistoryVersion((v) => v + 1);
+    },
+    []
+  );
+
+  const beginAnimBatch = useCallback(() => {
+    animBatchRef.current = { snapshot: animationRef.current, pushed: false };
+  }, []);
+  const endAnimBatch = useCallback(() => {
+    animBatchRef.current = null;
+    animLastPushRef.current = 0;
+  }, []);
   const [dataLayer, setDataLayer] = useState<DataLayerConfig>(savedInit.dataLayer);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const [exportOptions, setExportOptions] = useState<AdvancedExportOptions>({
@@ -190,6 +238,38 @@ export default function App() {
     },
     [animation, viewport]
   );
+
+  // Latest-value refs so timeline callbacks created mid-drag never read a stale animation/time.
+  const syncCameraRef = useRef(syncCameraToTime);
+  syncCameraRef.current = syncCameraToTime;
+  const currentTimeRef = useRef(currentTime);
+  currentTimeRef.current = currentTime;
+
+  const handleResyncCamera = useCallback(() => {
+    requestAnimationFrame(() => syncCameraRef.current(currentTimeRef.current));
+  }, []);
+
+  const handleAnimationUndo = useCallback(() => {
+    const hist = animHistoryRef.current;
+    const prev = hist.past.pop();
+    if (!prev) return;
+    hist.future.push(animationRef.current);
+    animationRef.current = prev;
+    setAnimationRaw(prev);
+    setAnimHistoryVersion((v) => v + 1);
+    handleResyncCamera();
+  }, [handleResyncCamera]);
+
+  const handleAnimationRedo = useCallback(() => {
+    const hist = animHistoryRef.current;
+    const next = hist.future.pop();
+    if (!next) return;
+    hist.past.push(animationRef.current);
+    animationRef.current = next;
+    setAnimationRaw(next);
+    setAnimHistoryVersion((v) => v + 1);
+    handleResyncCamera();
+  }, [handleResyncCamera]);
 
   // Playback Loop
   useEffect(() => {
@@ -1003,6 +1083,15 @@ export default function App() {
             onChangeDuration={(duration) => setAnimation((prev) => ({ ...prev, duration }))}
             onChangeFps={(fps) => setAnimation((prev) => ({ ...prev, fps }))}
             onJumpToTime={handleJumpToTime}
+            onChangeAnimation={setAnimation}
+            onAddKeyframe={handleAddKeyframeAtPlayhead}
+            onUndo={handleAnimationUndo}
+            onRedo={handleAnimationRedo}
+            canUndo={animHistoryRef.current.past.length > 0}
+            canRedo={animHistoryRef.current.future.length > 0}
+            onBeginBatch={beginAnimBatch}
+            onEndBatch={endAnimBatch}
+            onResyncCamera={handleResyncCamera}
           />
         </div>
 
