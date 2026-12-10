@@ -105,7 +105,55 @@ export default function App() {
   const [, setHistoryVersion] = useState(0);
 
   // Motion & Surface Texture State
-  const [animation, setAnimation] = useState<AnimationProjectState>(savedInit.animation);
+  const [animation, setAnimationRaw] = useState<AnimationProjectState>(savedInit.animation);
+  const animationRef = useRef<AnimationProjectState>(animation);
+  animationRef.current = animation;
+  const animHistoryRef = useRef<{ past: AnimationProjectState[]; future: AnimationProjectState[] }>({
+    past: [],
+    future: [],
+  });
+  const animBatchRef = useRef<{ snapshot: AnimationProjectState; pushed: boolean } | null>(null);
+  const animLastPushRef = useRef(0);
+  const [, setAnimHistoryVersion] = useState(0);
+
+  // All animation edits go through here so they can be undone. Drags run as one batch (one undo step);
+  // rapid-fire edits (sliders, typing) are coalesced.
+  const setAnimation = useCallback(
+    (updater: AnimationProjectState | ((prev: AnimationProjectState) => AnimationProjectState)) => {
+      const prev = animationRef.current;
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      if (next === prev) return;
+      const hist = animHistoryRef.current;
+      const batch = animBatchRef.current;
+      if (batch) {
+        if (!batch.pushed) {
+          hist.past.push(batch.snapshot);
+          batch.pushed = true;
+          hist.future = [];
+        }
+      } else {
+        const now = performance.now();
+        if (now - animLastPushRef.current > 400) {
+          hist.past.push(prev);
+          hist.future = [];
+        }
+        animLastPushRef.current = now;
+      }
+      if (hist.past.length > 100) hist.past.shift();
+      animationRef.current = next;
+      setAnimationRaw(next);
+      setAnimHistoryVersion((v) => v + 1);
+    },
+    []
+  );
+
+  const beginAnimBatch = useCallback(() => {
+    animBatchRef.current = { snapshot: animationRef.current, pushed: false };
+  }, []);
+  const endAnimBatch = useCallback(() => {
+    animBatchRef.current = null;
+    animLastPushRef.current = 0;
+  }, []);
   const [dataLayer, setDataLayer] = useState<DataLayerConfig>(savedInit.dataLayer);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const [exportOptions, setExportOptions] = useState<AdvancedExportOptions>({
@@ -117,6 +165,7 @@ export default function App() {
   const [currentTime, setCurrentTime] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [loop, setLoop] = useState(true);
+  const [autoKey, setAutoKey] = useState(false);
   const [animationPickMode, setAnimationPickMode] = useState<AnimationPickMode>(null);
   const [routeDraft, setRouteDraft] = useState<{ name: string; lon: number; lat: number }[]>([]);
 
@@ -190,6 +239,90 @@ export default function App() {
     },
     [animation, viewport]
   );
+
+  // Latest-value refs so timeline callbacks created mid-drag never read a stale animation/time.
+  const syncCameraRef = useRef(syncCameraToTime);
+  syncCameraRef.current = syncCameraToTime;
+  const currentTimeRef = useRef(currentTime);
+  currentTimeRef.current = currentTime;
+
+  const handleResyncCamera = useCallback(() => {
+    requestAnimationFrame(() => syncCameraRef.current(currentTimeRef.current));
+  }, []);
+
+  const handleAnimationUndo = useCallback(() => {
+    const hist = animHistoryRef.current;
+    const prev = hist.past.pop();
+    if (!prev) return;
+    hist.future.push(animationRef.current);
+    animationRef.current = prev;
+    setAnimationRaw(prev);
+    setAnimHistoryVersion((v) => v + 1);
+    handleResyncCamera();
+  }, [handleResyncCamera]);
+
+  const handleAnimationRedo = useCallback(() => {
+    const hist = animHistoryRef.current;
+    const next = hist.future.pop();
+    if (!next) return;
+    hist.past.push(animationRef.current);
+    animationRef.current = next;
+    setAnimationRaw(next);
+    setAnimHistoryVersion((v) => v + 1);
+    handleResyncCamera();
+  }, [handleResyncCamera]);
+
+  const viewportRef = useRef(viewport);
+  viewportRef.current = viewport;
+  const isPlayingRef = useRef(isPlaying);
+  isPlayingRef.current = isPlaying;
+
+  const readMapCamera = useCallback((): MapViewport => {
+    const map = mapInstanceRef.current;
+    if (!map) return viewportRef.current;
+    const c = map.getCenter();
+    return {
+      centerLon: c.lng,
+      centerLat: c.lat,
+      zoom: map.getZoom(),
+      pitch: map.getPitch(),
+      bearing: map.getBearing(),
+    };
+  }, []);
+
+  /** Creates or overwrites the camera keyframe at `time` (within 0.05s). Returns the rounded time. */
+  const upsertKeyframeAt = useCallback(
+    (time: number, cam: MapViewport): number => {
+      const t = Number(time.toFixed(2));
+      setAnimation((prev) => {
+        const existing = prev.keyframes.find((k) => Math.abs(k.time - t) < 0.05);
+        const keyframes = existing
+          ? prev.keyframes.map((k) => (k.id === existing.id ? { ...k, ...cam } : k))
+          : [
+              ...prev.keyframes,
+              { id: `kf-${Date.now()}`, time: t, ...cam, easing: 'easeInOutCubic' as const },
+            ];
+        return { ...prev, keyframes };
+      });
+      return t;
+    },
+    [setAnimation]
+  );
+
+  // Auto-key: when on, finishing a pan / zoom / tilt / rotate by hand saves a keyframe at the playhead.
+  useEffect(() => {
+    if (!autoKey) return;
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    const onMoveEnd = (e: { originalEvent?: unknown }) => {
+      if (!e.originalEvent || isPlayingRef.current) return;
+      upsertKeyframeAt(currentTimeRef.current, readMapCamera());
+    };
+    map.on('moveend', onMoveEnd);
+    return () => {
+      map.off('moveend', onMoveEnd);
+    };
+  }, [autoKey, upsertKeyframeAt, readMapCamera]);
 
   // Playback Loop
   useEffect(() => {
@@ -396,38 +529,44 @@ export default function App() {
   };
 
   const handleAddKeyframeAtPlayhead = () => {
-    const map = mapInstanceRef.current;
-    const c = map ? map.getCenter() : { lng: viewport.centerLon, lat: viewport.centerLat };
-    const zoom = map ? map.getZoom() : viewport.zoom;
-    const pitch = map ? map.getPitch() : viewport.pitch;
-    const bearing = map ? map.getBearing() : viewport.bearing;
-    const t = Number(currentTime.toFixed(2));
-
-    setAnimation((prev) => {
-      const existing = prev.keyframes.find((k) => Math.abs(k.time - t) < 0.05);
-      const nextKfs = existing
-        ? prev.keyframes.map((k) =>
-            k.id === existing.id
-              ? { ...k, centerLon: c.lng, centerLat: c.lat, zoom, pitch, bearing }
-              : k
-          )
-        : [
-            ...prev.keyframes,
-            {
-              id: `kf-${Date.now()}`,
-              time: t,
-              centerLon: c.lng,
-              centerLat: c.lat,
-              zoom,
-              pitch,
-              bearing,
-              easing: 'easeInOutCubic' as const,
-            },
-          ];
-      return { ...prev, keyframes: nextKfs };
-    });
+    const t = upsertKeyframeAt(currentTime, readMapCamera());
     setTimelineOpen(true);
     showNotice(`Camera stop saved @ ${t.toFixed(1)}s`);
+  };
+
+  // One-click 2D <-> 3D camera move: two keyframes at the playhead that tilt/rotate the current view.
+  const handleTiltTransition = (dir: 'flat-to-tilt' | 'tilt-to-flat') => {
+    const cam = readMapCamera();
+    const dur = animation.duration;
+    const span = Math.min(2.5, dur);
+    let t0 = Number(currentTime.toFixed(2));
+    if (t0 + span > dur) t0 = Math.max(0, Number((dur - span).toFixed(2)));
+    const t1 = Number((t0 + span).toFixed(2));
+    const TILT = 55;
+    const TURN = -24;
+    const tilted = cam.pitch > 5;
+    const from: MapViewport =
+      dir === 'flat-to-tilt'
+        ? { ...cam, pitch: 0 }
+        : tilted
+          ? cam
+          : { ...cam, pitch: TILT, bearing: cam.bearing + TURN };
+    const to: MapViewport =
+      dir === 'flat-to-tilt' ? { ...cam, pitch: TILT, bearing: cam.bearing + TURN } : { ...cam, pitch: 0, bearing: 0 };
+    const stamp = Date.now();
+    setAnimation((prev) => ({
+      ...prev,
+      keyframes: [
+        ...prev.keyframes.filter((k) => k.time < t0 - 0.05 || k.time > t1 + 0.05),
+        { id: `kf-${stamp}-a`, time: t0, ...from, easing: 'easeInOutCubic', viewEasing: 'easeInOutCubic' },
+        { id: `kf-${stamp}-b`, time: t1, ...to, easing: 'easeInOutCubic', viewEasing: 'easeInOutCubic' },
+      ],
+    }));
+    setTimelineOpen(true);
+    setIsPlaying(false);
+    setCurrentTime(t0);
+    handleResyncCamera();
+    showNotice(dir === 'flat-to-tilt' ? `2D to 3D tilt ${t0.toFixed(1)}s to ${t1.toFixed(1)}s` : `3D to 2D ${t0.toFixed(1)}s to ${t1.toFixed(1)}s`);
   };
 
   const handleJumpToTime = (t: number) => {
@@ -449,6 +588,21 @@ export default function App() {
       ),
     }));
     showNotice('Camera stop updated');
+  };
+
+  const handleCaptureFollowView = (id: string) => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    const zoom = Number(map.getZoom().toFixed(2));
+    const pitch = Math.round(map.getPitch());
+    const bearing = Math.round(map.getBearing());
+    setAnimation((prev) => ({
+      ...prev,
+      followClips: (prev.followClips ?? []).map((c) =>
+        c.id === id ? { ...c, zoom, pitch, bearing: c.autoBearing ? c.bearing : bearing } : c
+      ),
+    }));
+    showNotice('Follow camera view saved');
   };
 
   const handleAutoMotionPreset = (kind: 'zoom-in' | 'orbit' | 'flyover-tilt') => {
@@ -1003,6 +1157,17 @@ export default function App() {
             onChangeDuration={(duration) => setAnimation((prev) => ({ ...prev, duration }))}
             onChangeFps={(fps) => setAnimation((prev) => ({ ...prev, fps }))}
             onJumpToTime={handleJumpToTime}
+            onChangeAnimation={setAnimation}
+            onAddKeyframe={handleAddKeyframeAtPlayhead}
+            onUndo={handleAnimationUndo}
+            onRedo={handleAnimationRedo}
+            canUndo={animHistoryRef.current.past.length > 0}
+            canRedo={animHistoryRef.current.future.length > 0}
+            onBeginBatch={beginAnimBatch}
+            onEndBatch={endAnimBatch}
+            onResyncCamera={handleResyncCamera}
+            autoKey={autoKey}
+            onToggleAutoKey={setAutoKey}
           />
         </div>
 
@@ -1043,6 +1208,10 @@ export default function App() {
           onJumpToTime={handleJumpToTime}
           onAddKeyframeAtPlayhead={handleAddKeyframeAtPlayhead}
           onUpdateKeyframeAtId={handleUpdateKeyframeAtId}
+          onCaptureFollowView={handleCaptureFollowView}
+          onTiltTransition={handleTiltTransition}
+          autoKey={autoKey}
+          onToggleAutoKey={setAutoKey}
           onAutoMotionPreset={handleAutoMotionPreset}
           animationPickMode={animationPickMode}
           onChangeAnimationPickMode={setAnimationPickMode}

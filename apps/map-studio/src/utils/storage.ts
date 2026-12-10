@@ -34,6 +34,7 @@ export const DEFAULT_ANIMATION_STATE: AnimationProjectState = {
   particles: true,
   vignette: 0.25,
   keyframes: [],
+  followClips: [],
   routes: [],
   animatedPins: [],
   countryHighlights: [],
@@ -175,6 +176,7 @@ export function loadStudioSettings(): PersistedStudioState {
             particles: parsed.animation.particles ?? true,
             vignette: parsed.animation.vignette ?? 0.25,
             keyframes: Array.isArray(parsed.animation.keyframes) ? parsed.animation.keyframes : [],
+            followClips: Array.isArray(parsed.animation.followClips) ? parsed.animation.followClips : [],
             routes: Array.isArray(parsed.animation.routes) ? parsed.animation.routes : [],
             animatedPins: Array.isArray(parsed.animation.animatedPins)
               ? parsed.animation.animatedPins
