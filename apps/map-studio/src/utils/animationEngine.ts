@@ -729,28 +729,32 @@ interface FollowTarget {
   heading: number | null;
 }
 
-/** Where a pin tour's camera is at time t: holds on a pin, then glides to the next just before it appears. */
+/**
+ * Where a pin tour's camera is at time t: holds on a pin, then glides to the next just before it appears.
+ * The heading holds the direction the camera arrived from and turns toward the next leg during the glide,
+ * so the rotation never jumps when the tour moves on to the next pin.
+ */
 function pinTourAt(pins: AnimatedPin[], timeSec: number): FollowTarget | null {
   if (pins.length === 0) return null;
   const sorted = [...pins].sort((a, b) => a.startTime - b.startTime);
   const pos = (p: AnimatedPin): [number, number] => [p.lon, p.lat];
+  const leg = (i: number): number | null =>
+    i >= 0 && i < sorted.length - 1 ? headingDeg(pos(sorted[i]), pos(sorted[i + 1])) : null;
   let i = -1;
   for (let k = 0; k < sorted.length; k++) if (sorted[k].startTime <= timeSec) i = k;
-  if (i === -1) return { pos: pos(sorted[0]), heading: null };
+  if (i === -1) return { pos: pos(sorted[0]), heading: leg(0) };
   const cur = sorted[i];
-  if (i === sorted.length - 1) {
-    const prev = sorted[i - 1];
-    return { pos: pos(cur), heading: prev ? headingDeg(pos(prev), pos(cur)) : null };
-  }
+  const arrival = leg(i - 1) ?? leg(i);
+  if (i === sorted.length - 1) return { pos: pos(cur), heading: arrival };
   const next = sorted[i + 1];
   const travel = Math.max(0.2, Math.min(1.4, (next.startTime - cur.startTime) * 0.6));
   const travelStart = next.startTime - travel;
-  const heading = headingDeg(pos(cur), pos(next));
-  if (timeSec <= travelStart) return { pos: pos(cur), heading };
+  const outgoing = leg(i);
+  if (timeSec <= travelStart) return { pos: pos(cur), heading: arrival };
   const u = smoothstep((timeSec - travelStart) / travel);
   return {
     pos: [lerpAngle(cur.lon, next.lon, u), lerp(cur.lat, next.lat, u)],
-    heading,
+    heading: arrival != null && outgoing != null ? lerpAngle(arrival, outgoing, u) : outgoing ?? arrival,
   };
 }
 

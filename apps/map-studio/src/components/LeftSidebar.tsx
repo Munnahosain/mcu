@@ -59,6 +59,7 @@ import type {
 } from '../types/map';
 import { AnimatePanel } from './AnimatePanel';
 import { DataPanel } from './DataPanel';
+import type { CameraPresetKind } from '../utils/cameraPresets';
 import { getAnnotationDisplayName } from '../utils/annotationGeometry';
 import {
   geocodeLocationOnline,
@@ -107,7 +108,7 @@ interface LeftSidebarProps {
   onTiltTransition: (dir: 'flat-to-tilt' | 'tilt-to-flat') => void;
   autoKey: boolean;
   onToggleAutoKey: (on: boolean) => void;
-  onAutoMotionPreset: (kind: 'zoom-in' | 'orbit' | 'flyover-tilt') => void;
+  onApplyCameraPreset: (kind: CameraPresetKind, target: string) => void;
   animationPickMode: AnimationPickMode;
   onChangeAnimationPickMode: (mode: AnimationPickMode) => void;
   routeDraft: { name: string; lon: number; lat: number }[];
@@ -227,7 +228,7 @@ export function LeftSidebar({
   onTiltTransition,
   autoKey,
   onToggleAutoKey,
-  onAutoMotionPreset,
+  onApplyCameraPreset,
   animationPickMode,
   onChangeAnimationPickMode,
   routeDraft,
@@ -1560,7 +1561,7 @@ export function LeftSidebar({
               onTiltTransition={onTiltTransition}
               autoKey={autoKey}
               onToggleAutoKey={onToggleAutoKey}
-              onAutoMotionPreset={onAutoMotionPreset}
+              onApplyCameraPreset={onApplyCameraPreset}
               pickMode={animationPickMode}
               onChangePickMode={onChangeAnimationPickMode}
               routeDraft={routeDraft}

@@ -34,6 +34,7 @@ import type {
   VideoQuality,
   WorldCountryFeature,
 } from '../types/map';
+import { CAMERA_PRESETS, presetBlockedReason, type CameraPresetKind } from '../utils/cameraPresets';
 import { fetchRoadPath, type RoadProfile } from '../utils/roadRouting';
 import { searchLocalIndex, searchLocationsOnline } from '../utils/searchService';
 
@@ -52,7 +53,7 @@ interface AnimatePanelProps {
   onTiltTransition: (dir: 'flat-to-tilt' | 'tilt-to-flat') => void;
   autoKey: boolean;
   onToggleAutoKey: (on: boolean) => void;
-  onAutoMotionPreset: (kind: 'zoom-in' | 'orbit' | 'flyover-tilt') => void;
+  onApplyCameraPreset: (kind: CameraPresetKind, target: string) => void;
   pickMode: AnimationPickMode;
   onChangePickMode: (mode: AnimationPickMode) => void;
   routeDraft: { name: string; lon: number; lat: number }[];
@@ -84,7 +85,7 @@ export function AnimatePanel({
   onTiltTransition,
   autoKey,
   onToggleAutoKey,
-  onAutoMotionPreset,
+  onApplyCameraPreset,
   pickMode,
   onChangePickMode,
   routeDraft,
@@ -115,6 +116,15 @@ export function AnimatePanel({
   const [pinRemoteHits, setPinRemoteHits] = useState<SearchEntry[]>([]);
   const [pinStyle, setPinStyle] = useState<AnimatedPinStyle>('callout');
   const [pinColor, setPinColor] = useState('#FF7A1A');
+
+  const [presetTarget, setPresetTarget] = useState('view');
+  const presetOptions = useMemo(() => {
+    const opts: { value: string; label: string }[] = [{ value: 'view', label: 'Current map view' }];
+    for (const r of animation.routes) opts.push({ value: `route:${r.id}`, label: `Route · ${r.name}` });
+    for (const p of animation.animatedPins) opts.push({ value: `pin:${p.id}`, label: `Pin · ${p.label || 'Untitled'}` });
+    return opts;
+  }, [animation.routes, animation.animatedPins]);
+  const presetTargetValue = presetOptions.some((o) => o.value === presetTarget) ? presetTarget : 'view';
 
   const [followPick, setFollowPick] = useState('');
   const followOptions = useMemo(() => {
@@ -655,30 +665,38 @@ export function AnimatePanel({
               </div>
             </div>
 
-            <div className="pt-1 space-y-1">
-              <div className="text-[11px] text-[#859489]">1-Click Camera Motion</div>
-              <div className="grid grid-cols-3 gap-1">
-                <button
-                  type="button"
-                  onClick={() => onAutoMotionPreset('zoom-in')}
-                  className="py-1.5 px-1 rounded-[6px] bg-[#0E1510] hover:bg-[#242C27] border border-[#3C4A41] text-[10px] font-medium text-[#DCE5DC] cursor-pointer"
-                >
-                  Zoom In
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onAutoMotionPreset('orbit')}
-                  className="py-1.5 px-1 rounded-[6px] bg-[#0E1510] hover:bg-[#242C27] border border-[#3C4A41] text-[10px] font-medium text-[#DCE5DC] cursor-pointer"
-                >
-                  360° Orbit
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onAutoMotionPreset('flyover-tilt')}
-                  className="py-1.5 px-1 rounded-[6px] bg-[#0E1510] hover:bg-[#242C27] border border-[#3C4A41] text-[10px] font-medium text-[#DCE5DC] cursor-pointer"
-                >
-                  2.5D Tilt
-                </button>
+            <div className="pt-1 space-y-1.5">
+              <div className="text-[11px] text-[#859489]">Camera presets (replace camera keyframes and follow clips)</div>
+              <select
+                value={presetTargetValue}
+                onChange={(e) => setPresetTarget(e.target.value)}
+                className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-1 text-[11px] text-[#DCE5DC]"
+              >
+                {presetOptions.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    Target: {o.label}
+                  </option>
+                ))}
+              </select>
+              <div className="grid grid-cols-2 gap-1">
+                {CAMERA_PRESETS.map((preset) => {
+                  const blocked = presetBlockedReason(preset.kind, {
+                    routes: animation.routes,
+                    pins: animation.animatedPins,
+                  });
+                  return (
+                    <button
+                      key={preset.kind}
+                      type="button"
+                      disabled={!!blocked}
+                      title={blocked ?? preset.hint}
+                      onClick={() => onApplyCameraPreset(preset.kind, presetTargetValue)}
+                      className="py-1.5 px-1 rounded-[6px] bg-[#0E1510] hover:bg-[#242C27] border border-[#3C4A41] text-[10px] font-medium text-[#DCE5DC] cursor-pointer disabled:opacity-40 disabled:cursor-default disabled:hover:bg-[#0E1510]"
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>

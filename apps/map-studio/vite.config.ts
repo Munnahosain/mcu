@@ -9,6 +9,9 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   base: '/map-studio/',
   publicDir: false,
+  // Tailwind runs through @tailwindcss/vite. An inline (empty) PostCSS config stops Vite from
+  // picking up the Next app's postcss.config.mjs in the repo root, which breaks dev and build.
+  css: { postcss: {} },
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
