@@ -1,4 +1,5 @@
 const { contextBridge, ipcRenderer, webUtils } = require("electron");
+const isOfflineMode = process.argv.includes("--mcustock-offline-mode=1");
 
 // A path is only read from a File the user actually picked or dropped.
 async function linkFile(file) {
@@ -9,6 +10,7 @@ async function linkFile(file) {
 
 contextBridge.exposeInMainWorld("mcustockDesktop", {
   isDesktop: true,
+  isOfflineMode,
   openDownloadPage: () => ipcRenderer.invoke("mcustock:open-download-page"),
   getUpdateState: () => ipcRenderer.invoke("mcustock:update:get-state"),
   checkForUpdates: () => ipcRenderer.invoke("mcustock:update:check"),

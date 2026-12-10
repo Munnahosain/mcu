@@ -14,6 +14,7 @@ import {
   Settings as SettingsIcon,
   MoreHorizontal,
   X,
+  Scissors,
 } from "@/components/ui/icon-compat";
 import { motion, AnimatePresence } from "framer-motion";
 import { AuthUser, clearAuthUser, disableGoogleAutoSelect, ensureAccessToken, getAuthUser, refreshAuthSession, setAuthUser } from "@/lib/auth";
@@ -183,6 +184,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   const [user, setUser] = useState<AuthUser | null>(() => getAuthUser());
+  const [isOfflineDesktop, setIsOfflineDesktop] = useState(false);
   const [canAccessAdmin, setCanAccessAdmin] = useState(() => {
     const u = getAuthUser();
     return u?.role === 'super_admin' || u?.role === 'admin' || u?.role === 'support';
@@ -208,7 +210,25 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     let cancelled = false;
 
     const restoreSession = async () => {
+      const offlineDesktop = Boolean(window.mcustockDesktop?.isOfflineMode);
+      setIsOfflineDesktop(offlineDesktop);
       const storedUser = getAuthUser();
+      if (offlineDesktop) {
+        const localUser: AuthUser = storedUser || {
+          id: "local-desktop-user",
+          email: "local@mcustock.local",
+          name: "Local Workspace",
+          role: "local",
+          signedInAt: Date.now(),
+          plan: { name: "Local", slug: "free" },
+        };
+        if (!storedUser) setAuthUser(localUser);
+        setUser(localUser);
+        setActivePlan(localUser.plan || { name: "Local", slug: "free" });
+        setIsHydrated(true);
+        return;
+      }
+
       if (storedUser) {
         setUser(storedUser);
         if (storedUser.plan) setActivePlan(storedUser.plan);
@@ -314,6 +334,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, [pathname]);
 
   const handleSignOut = async () => {
+    if (isOfflineDesktop) return;
     disableGoogleAutoSelect();
     clearAuthUser();
     setUser(null);
@@ -410,6 +431,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <span className="hidden sm:inline">Search</span>
               <kbd className="studio-shortcut-hint hidden sm:inline">{commandShortcutLabel}</kbd>
             </button>
+            <Link
+              href="/dashboard/splitter"
+              className="studio-btn-primary min-h-9 whitespace-nowrap"
+              aria-label="Open Icon Splitter"
+              aria-current={pathname === "/dashboard/splitter" ? "page" : undefined}
+              title="Icon Splitter"
+            >
+              <Scissors className="h-4 w-4" />
+              <span className="hidden sm:inline">Icon Splitter</span>
+            </Link>
             <ThemeToggle iconOnly className="studio-icon-btn" />
             <div ref={setActionsEl} className="hidden items-center gap-2 empty:hidden sm:flex" />
             <div className="relative" ref={profileRef}>
@@ -434,14 +465,32 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       </div>
                       <span className="studio-chip studio-plan-badge" data-plan-tier={planTier}>{planLabel}</span>
                     </div>
-                    <nav className="space-y-0.5" aria-label="Account">
-                      <Link href="/dashboard/billing" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><CreditCard className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Billing, Usage &amp; Plans</Link>
-                      <Link href="/dashboard/support" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><LifeBuoy className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Support</Link>
-                      {canAccessAdmin ? <Link href="/meraj4781" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><ShieldCheck className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Admin Panel</Link> : null}
-                    </nav>
-                    <div className="mt-2 border-t border-[var(--s-outline-variant)] pt-2">
-                      <button type="button" onClick={handleSignOut} className="studio-menu-item text-red-500"><LogOut className="h-4 w-4" /> Sign Out</button>
-                    </div>
+                    {isOfflineDesktop ? (
+                      <div className="border-t border-[var(--s-outline-variant)] pt-3">
+                        <p className="text-xs text-[var(--s-on-surface-variant)]">
+                          Local profile · projects stay on this device
+                        </p>
+                        <a
+                          href="https://mcumetadata.vercel.app/dashboard"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="studio-menu-item mt-1"
+                        >
+                          Open online workspace
+                        </a>
+                      </div>
+                    ) : (
+                      <>
+                        <nav className="space-y-0.5" aria-label="Account">
+                          <Link href="/dashboard/billing" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><CreditCard className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Billing, Usage &amp; Plans</Link>
+                          <Link href="/dashboard/support" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><LifeBuoy className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Support</Link>
+                          {canAccessAdmin ? <Link href="/meraj4781" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><ShieldCheck className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Admin Panel</Link> : null}
+                        </nav>
+                        <div className="mt-2 border-t border-[var(--s-outline-variant)] pt-2">
+                          <button type="button" onClick={handleSignOut} className="studio-menu-item text-red-500"><LogOut className="h-4 w-4" /> Sign Out</button>
+                        </div>
+                      </>
+                    )}
                   </motion.div>
                 ) : null}
               </AnimatePresence>
@@ -526,7 +575,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <div className={isCanvasRoute ? "flex w-full min-h-0 min-w-0 flex-1 flex-col" : isFlush ? "w-full" : "mx-auto w-full max-w-[1920px]"}>
             <div className={isCanvasRoute ? "flex w-full min-h-0 min-w-0 flex-1 flex-col" : "w-full"}>
               {currentFeatureGate ? (
-                <FeaturePageGate feature={currentFeatureGate.feature} keys={currentFeatureGate.keys}>
+                <FeaturePageGate
+                  feature={currentFeatureGate.feature}
+                  keys={currentFeatureGate.keys}
+                  offlineMode={isOfflineDesktop}
+                  offlineAccess={currentFeatureGate.path === "/dashboard/3d-icon-studio"}
+                >
                   {children}
                 </FeaturePageGate>
               ) : (

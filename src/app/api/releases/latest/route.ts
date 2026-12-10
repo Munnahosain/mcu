@@ -4,6 +4,8 @@ export const dynamic = "force-dynamic";
 
 const RELEASE_URL = "https://api.github.com/repos/Munnahosain/mcu/releases/latest";
 const RELEASE_ASSET_BASE = "https://github.com/Munnahosain/mcu/releases/download/";
+const FALLBACK_TAG = "v0.1.16";
+const FALLBACK_INSTALLER = "MCUSTOCK-AI-Setup-0.1.16.exe";
 
 type GitHubRelease = {
   tag_name?: string;
@@ -26,7 +28,17 @@ export async function GET() {
       signal: AbortSignal.timeout(8000),
     });
     if (!response.ok) {
-      return NextResponse.json({ error: "Latest release is not available." }, { status: 502 });
+      return NextResponse.json({
+        tag_name: FALLBACK_TAG,
+        name: FALLBACK_TAG,
+        html_url: `https://github.com/Munnahosain/mcu/releases/tag/${FALLBACK_TAG}`,
+        published_at: null,
+        assets: [{
+          name: FALLBACK_INSTALLER,
+          size: 0,
+          browser_download_url: `/api/releases/desktop/${encodeURIComponent(FALLBACK_INSTALLER)}`,
+        }],
+      }, { headers: { "Cache-Control": "no-store, max-age=0, must-revalidate" } });
     }
 
     const release = (await response.json()) as GitHubRelease;
@@ -40,7 +52,7 @@ export async function GET() {
       .map((asset) => ({
         name: asset.name!,
         size: asset.size || 0,
-        browser_download_url: `${RELEASE_ASSET_BASE}${encodeURIComponent(release.tag_name!)}/${encodeURIComponent(asset.name!)}`,
+        browser_download_url: `/api/releases/desktop/${encodeURIComponent(asset.name!)}`,
       }));
 
     return NextResponse.json({
@@ -51,6 +63,16 @@ export async function GET() {
       assets,
     }, { headers: { "Cache-Control": "no-store, max-age=0, must-revalidate" } });
   } catch {
-    return NextResponse.json({ error: "Could not check the latest release." }, { status: 502 });
+    return NextResponse.json({
+      tag_name: FALLBACK_TAG,
+      name: FALLBACK_TAG,
+      html_url: `https://github.com/Munnahosain/mcu/releases/tag/${FALLBACK_TAG}`,
+      published_at: null,
+      assets: [{
+        name: FALLBACK_INSTALLER,
+        size: 0,
+        browser_download_url: `/api/releases/desktop/${encodeURIComponent(FALLBACK_INSTALLER)}`,
+      }],
+    }, { headers: { "Cache-Control": "no-store, max-age=0, must-revalidate" } });
   }
 }

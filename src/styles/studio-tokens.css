@@ -943,6 +943,15 @@ html.light .studio-popover { box-shadow: 0 12px 32px rgba(22, 29, 25, 0.12); }
 }
 .studio-legacy h2 svg { display: none; }
 .studio-legacy h2 + p { display: none; }
+.studio-inspector .studio-legacy,
+.studio-inspector-inline .studio-legacy {
+  display: flex;
+  flex-direction: column;
+}
+.studio-inspector .studio-loaded-assets-section,
+.studio-inspector-inline .studio-loaded-assets-section {
+  order: -100;
+}
 .studio-legacy textarea,
 .studio-legacy input[type="text"],
 .studio-legacy input[type="number"],

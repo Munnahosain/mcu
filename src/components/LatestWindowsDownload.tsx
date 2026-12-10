@@ -4,8 +4,7 @@ import { useEffect, useState } from "react";
 import { Download, ExternalLink, LoaderCircle } from "@/components/ui/icon-compat";
 
 const RELEASES_PAGE = "https://github.com/Munnahosain/mcu/releases/latest";
-const RELEASE_DOWNLOAD_BASE = "https://github.com/Munnahosain/mcu/releases/download/";
-const CURRENT_RELEASE_TAG = "v0.1.9";
+const CURRENT_RELEASE_TAG = "v0.1.16";
 
 type Release = {
   tag_name: string;
@@ -69,7 +68,7 @@ export default function LatestWindowsDownload() {
   const fallbackTag = release?.tag_name || CURRENT_RELEASE_TAG;
   const fallbackName = `MCUSTOCK-AI-Setup-${fallbackTag.replace(/^v/i, "")}.exe`;
   const downloadUrl = installer?.browser_download_url
-    || `${RELEASE_DOWNLOAD_BASE}${encodeURIComponent(fallbackTag)}/${encodeURIComponent(fallbackName)}`;
+    || `/api/releases/desktop/${encodeURIComponent(fallbackName)}`;
 
   const installerName = installer?.name || fallbackName;
   const copyInstallerUrl = () => {

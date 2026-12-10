@@ -25,6 +25,20 @@ import {
   Move,
   Gauge,
   Crosshair,
+  Undo2,
+  Redo2,
+  MousePointer2,
+  RotateCw,
+  Scaling,
+  AlignHorizontalJustifyStart,
+  AlignHorizontalJustifyCenter,
+  AlignHorizontalJustifyEnd,
+  AlignVerticalJustifyStart,
+  AlignVerticalJustifyCenter,
+  AlignVerticalJustifyEnd,
+  AlignHorizontalDistributeCenter,
+  AlignVerticalDistributeCenter,
+  type IconGlyph,
 } from "@/components/ui/icon-compat";
 import * as THREE from "three";
 import { useRouter } from "next/navigation";
@@ -51,9 +65,31 @@ export type ArtboardMode = "fit" | "custom";
 export type ExportFormat = "png" | "webp" | "svg" | "obj" | "gltf" | "mp4";
 export type ColorMode = "svg" | "custom";
 export type LightingPreset = "studio" | "softbox" | "rim" | "warm" | "cyber";
+export type CameraFrameRatio = "1:1" | "4:3" | "16:9" | "9:16";
 export type AnimationKind = "none" | "turntable" | "floating" | "wobble" | "pulse" | "swing" | "orbit" | "tilt" | "bob";
 export type ExportQuality = "smooth" | "balanced";
 export type ShapeKind = "square" | "circle" | "rounded-square" | "ring";
+
+type CustomStudioLight = {
+  id: string;
+  color: string;
+  power: number;
+  azimuth: number;
+  elevation: number;
+  position?: [number, number, number] | null;
+  softness: number;
+  enabled: boolean;
+};
+
+type LayerAlignment =
+  | "left"
+  | "centerX"
+  | "right"
+  | "top"
+  | "centerY"
+  | "bottom"
+  | "distributeX"
+  | "distributeY";
 
 export type IconAsset = {
   id: string;
@@ -80,12 +116,20 @@ export type StudioControls = {
   artboardMode: ArtboardMode;
   customSize: number;
   resolution: Resolution;
+  frameRatio: CameraFrameRatio;
   lighting: LightingPreset;
+  lightingEnabled: boolean;
   keyLightPower: number;
   fillLightPower: number;
   rimLightPower: number;
+  keyLightEnabled: boolean;
+  fillLightEnabled: boolean;
+  rimLightEnabled: boolean;
+  keyLightSoftness: number;
   keyLightAzimuth: number;
   keyLightElevation: number;
+  keyLightPosition: [number, number, number] | null;
+  customLights: CustomStudioLight[];
   // Position & Transform
   posX: number;
   posY: number;
@@ -110,11 +154,18 @@ export type StudioControls = {
   videoFps: VideoFPS;
 };
 
+const layerStyleKeys: (keyof StudioControls)[] = [
+  "color", "colorMode", "material", "texture", "textureDataUrl", "textureScale",
+  "depth", "bevel", "bevelSmoothing", "roughness", "brightness",
+  "posX", "posY", "posZ", "rotX", "rotY", "rotZ", "scale",
+];
+
 type BatchStatus = {
   running: boolean;
   current: string;
   completed: number;
   failed: number;
+  total?: number;
 };
 
 export type ViewportTool = "select" | "translate" | "rotate" | "scale" | "light";
@@ -141,7 +192,7 @@ type PreviewHandle = {
   centerObject: () => void;
   frameObject: () => void;
   setCameraView: (view: CameraView) => void;
-  setViewportTool: (tool: ViewportTool) => void;
+  setViewportTool: (tool: ViewportTool, customLightId?: string) => void;
   setGuidesVisible: (visible: boolean) => void;
   getCameraState: () => CameraState;
   setManualPose: (rotX: number, rotY: number, rotZ?: number) => void;
@@ -259,6 +310,13 @@ const resolutionSize: Record<Resolution, number> = {
   "8K": 8192,
 };
 
+const cameraFrameAspect: Record<CameraFrameRatio, number> = {
+  "1:1": 1,
+  "4:3": 4 / 3,
+  "16:9": 16 / 9,
+  "9:16": 9 / 16,
+};
+
 export const VIDEO_RESOLUTION_PROFILES: Record<
   VideoResolution,
   { label: string; width: number; height: number; defaultBitrate: number }
@@ -310,12 +368,20 @@ const defaultControls: StudioControls = {
   artboardMode: "fit",
   customSize: 1024,
   resolution: "2K",
+  frameRatio: "1:1",
   lighting: "studio",
+  lightingEnabled: true,
   keyLightPower: 100,
   fillLightPower: 100,
   rimLightPower: 100,
+  keyLightEnabled: true,
+  fillLightEnabled: true,
+  rimLightEnabled: true,
+  keyLightSoftness: 4,
   keyLightAzimuth: 0,
   keyLightElevation: 0,
+  keyLightPosition: null,
+  customLights: [],
   posX: 0,
   posY: 0,
   posZ: 0,
@@ -335,6 +401,72 @@ const defaultControls: StudioControls = {
   videoResolution: "1080p",
   videoFps: 30,
 };
+
+function CameraFrameOverlay({ ratio }: { ratio: CameraFrameRatio }) {
+  const overlayRef = useRef<HTMLDivElement | null>(null);
+  const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
+
+  useEffect(() => {
+    const overlay = overlayRef.current;
+    if (!overlay) return;
+    const resizeObserver = new ResizeObserver(() => {
+      const bounds = overlay.getBoundingClientRect();
+      setViewportSize({ width: bounds.width, height: bounds.height });
+    });
+    resizeObserver.observe(overlay);
+    return () => resizeObserver.disconnect();
+  }, []);
+
+  const aspect = cameraFrameAspect[ratio];
+  if (!viewportSize.width || !viewportSize.height) {
+    return <div ref={overlayRef} className="pointer-events-none absolute inset-0 z-10" aria-hidden="true" />;
+  }
+  const viewportAspect = viewportSize.width / viewportSize.height;
+  const frameWidth = aspect > viewportAspect ? viewportSize.width : viewportSize.height * aspect;
+  const frameHeight = frameWidth / aspect;
+  const frameX = (viewportSize.width - frameWidth) / 2;
+  const frameY = (viewportSize.height - frameHeight) / 2;
+
+  return (
+    <div ref={overlayRef} className="pointer-events-none absolute inset-0 z-10" aria-hidden="true">
+      <svg className="h-full w-full" viewBox={`0 0 ${viewportSize.width} ${viewportSize.height}`} preserveAspectRatio="none">
+        <defs>
+          <mask id="camera-frame-cutout">
+            <rect width={viewportSize.width} height={viewportSize.height} fill="white" />
+            <rect x={frameX} y={frameY} width={frameWidth} height={frameHeight} fill="black" />
+          </mask>
+        </defs>
+        <rect
+          width={viewportSize.width}
+          height={viewportSize.height}
+          fill="black"
+          fillOpacity="0.22"
+          mask="url(#camera-frame-cutout)"
+        />
+        <rect
+          x={frameX}
+          y={frameY}
+          width={frameWidth}
+          height={frameHeight}
+          fill="none"
+          stroke="white"
+          strokeOpacity="0.52"
+          strokeDasharray="5 5"
+        />
+        <text
+          x={frameX + 8}
+          y={frameY + 18}
+          fill="white"
+          fillOpacity="0.72"
+          fontSize="11"
+          fontFamily="sans-serif"
+        >
+          CAMERA FRAME · {ratio}
+        </text>
+      </svg>
+    </div>
+  );
+}
 
 function sanitizeHex(value: string) {
   const hex = value.trim();
@@ -373,6 +505,7 @@ function extractSvgGradientAndColorMap(svgText: string): Map<string, string> {
             } catch {}
           }
         }
+
       }
     });
 
@@ -812,7 +945,7 @@ async function createIconGroup(asset: IconAsset, controls: StudioControls, isExp
       const mesh = new THREE.Mesh(rawGeo, material);
       mesh.position.z = zElevation;
       mesh.castShadow = true;
-      mesh.receiveShadow = true;
+      mesh.receiveShadow = false;
       mesh.userData = { pathColor };
       group.add(mesh);
       shapeCount += 1;
@@ -869,7 +1002,7 @@ async function createIconGroup(asset: IconAsset, controls: StudioControls, isExp
             }),
           ]);
           insetMesh.castShadow = true;
-          insetMesh.receiveShadow = true;
+          insetMesh.receiveShadow = false;
           insetMesh.userData = { pathColor, isPreparedInset: true };
           group.add(insetMesh);
         } else {
@@ -958,6 +1091,23 @@ async function createSceneGroup(
     };
     parent.add(child);
   }
+  if (parent.children.length) {
+    const templateAssets = parent.children.filter((child) => child.userData.assetRole === "template");
+    const receivers = new Set(
+      templateAssets.length
+        ? templateAssets
+        : [parent.children.reduce((backmost, child) => child.position.z < backmost.position.z ? child : backmost)]
+    );
+    parent.children.forEach((assetGroup) => {
+      const receivesShadows = receivers.has(assetGroup);
+      assetGroup.traverse((child) => {
+        const mesh = child as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        mesh.castShadow = !receivesShadows;
+        mesh.receiveShadow = receivesShadows;
+      });
+    });
+  }
   const foregroundTargets = parent.children.filter((child) => child.userData.assetRole !== "template");
   parent.userData = {
     baseScale: 1,
@@ -1024,12 +1174,38 @@ function applyLightingPreset(
     | "keyLightPower"
     | "fillLightPower"
     | "rimLightPower"
+    | "keyLightEnabled"
+    | "fillLightEnabled"
+    | "rimLightEnabled"
+    | "keyLightSoftness"
     | "keyLightAzimuth"
     | "keyLightElevation"
+    | "keyLightPosition"
+    | "lightingEnabled"
+    | "customLights"
     | "fastPreview"
-  >
+  >,
+  isExport = false
 ) {
   lightsGroup.clear();
+  if (!controls.lightingEnabled) return;
+
+  const configureShadow = (light: THREE.DirectionalLight, softness: number) => {
+    const shadowResolution = isExport ? 2048 : controls.fastPreview ? 1024 : 2048;
+    light.shadow.mapSize.set(shadowResolution, shadowResolution);
+    light.shadow.camera.left = -4;
+    light.shadow.camera.right = 4;
+    light.shadow.camera.top = 4;
+    light.shadow.camera.bottom = -4;
+    light.shadow.camera.near = 0.1;
+    light.shadow.camera.far = 20;
+    light.shadow.camera.updateProjectionMatrix();
+    light.shadow.bias = -0.0002;
+    light.shadow.normalBias = 0.012;
+    light.shadow.radius = softness * 2;
+    light.shadow.intensity = 0.85;
+  };
+
   const createLight = (
     role: "key" | "fill" | "rim",
     color: THREE.ColorRepresentation,
@@ -1042,17 +1218,7 @@ function applyLightingPreset(
     light.userData.baseDirection = light.position.clone().normalize();
     if (role === "key") {
       light.castShadow = true;
-      const shadowResolution = controls.fastPreview ? 512 : 1024;
-      light.shadow.mapSize.set(shadowResolution, shadowResolution);
-      light.shadow.camera.left = -5;
-      light.shadow.camera.right = 5;
-      light.shadow.camera.top = 5;
-      light.shadow.camera.bottom = -5;
-      light.shadow.camera.near = 0.1;
-      light.shadow.camera.far = 30;
-      light.shadow.bias = -0.0004;
-      light.shadow.normalBias = 0.025;
-      light.shadow.radius = 4;
+      configureShadow(light, controls.keyLightSoftness);
     }
     return light;
   };
@@ -1095,6 +1261,7 @@ function applyLightingPreset(
     const light = child as THREE.DirectionalLight;
     const role = light.userData.studioRole as "key" | "fill" | "rim" | undefined;
     if (role === "key") {
+      light.visible = controls.keyLightEnabled !== false;
       light.intensity *= controls.keyLightPower / 100;
       const baseDirection = light.userData.baseDirection as THREE.Vector3;
       const baseAzimuth = Math.atan2(baseDirection.x, baseDirection.z);
@@ -1111,11 +1278,32 @@ function applyLightingPreset(
         radius * Math.sin(elevation),
         radius * Math.cos(elevation) * Math.cos(azimuth)
       );
+      if (controls.keyLightPosition) light.position.fromArray(controls.keyLightPosition);
     } else if (role === "fill") {
+      light.visible = controls.fillLightEnabled !== false;
       light.intensity *= controls.fillLightPower / 100;
     } else if (role === "rim") {
+      light.visible = controls.rimLightEnabled !== false;
       light.intensity *= controls.rimLightPower / 100;
     }
+  }
+
+  for (const customLight of controls.customLights) {
+    if (customLight.enabled === false) continue;
+    const azimuth = THREE.MathUtils.degToRad(customLight.azimuth);
+    const elevation = THREE.MathUtils.degToRad(customLight.elevation);
+    const radius = 8;
+    const light = new THREE.DirectionalLight(customLight.color, 3 * customLight.power / 100);
+    light.userData.customLightId = customLight.id;
+    light.position.set(
+      radius * Math.cos(elevation) * Math.sin(azimuth),
+      radius * Math.sin(elevation),
+      radius * Math.cos(elevation) * Math.cos(azimuth)
+    );
+    if (customLight.position) light.position.fromArray(customLight.position);
+    light.castShadow = true;
+    configureShadow(light, customLight.softness);
+    lightsGroup.add(light);
   }
 }
 
@@ -1135,22 +1323,99 @@ function getLightAngleOffsets(position: THREE.Vector3, baseDirection: THREE.Vect
 
 const LIGHT_GIZMO_RADIUS = 2;
 
-function syncLightGizmoPosition(lightsGroup: THREE.Group, lightGizmo: THREE.Group) {
+function syncLightGizmoPosition(lightsGroup: THREE.Group, lightGizmo: THREE.Group, freePosition = false) {
   const keyLight = lightsGroup.children.find((child) => child.userData.studioRole === "key");
   if (!(keyLight instanceof THREE.DirectionalLight)) return;
+  if (freePosition) {
+    lightGizmo.position.copy(keyLight.position);
+    return;
+  }
   const direction = keyLight.position.clone().normalize();
   if (direction.lengthSq() > 0) lightGizmo.position.copy(direction.multiplyScalar(LIGHT_GIZMO_RADIUS));
 }
 
-function createDirectionalShadowReceiver(opacity = 0.45) {
-  const receiver = new THREE.Mesh(
-    new THREE.PlaneGeometry(10, 10),
-    new THREE.ShadowMaterial({ color: 0x000000, opacity, depthWrite: false })
-  );
-  receiver.rotation.x = -Math.PI / 2;
-  receiver.position.y = -2.18;
-  receiver.receiveShadow = true;
-  return receiver;
+function syncCustomLightGizmos(gizmo: THREE.Group, customLights: CustomStudioLight[]) {
+  while (gizmo.children.length > 0) {
+    const child = gizmo.children[0];
+    gizmo.remove(child);
+    disposeObject(child);
+  }
+  for (const light of customLights) {
+    if (light.enabled === false) continue;
+    const azimuth = THREE.MathUtils.degToRad(light.azimuth);
+    const elevation = THREE.MathUtils.degToRad(light.elevation);
+    const position = light.position
+      ? new THREE.Vector3(...light.position)
+      : new THREE.Vector3(
+          LIGHT_GIZMO_RADIUS * Math.cos(elevation) * Math.sin(azimuth),
+          LIGHT_GIZMO_RADIUS * Math.sin(elevation),
+          LIGHT_GIZMO_RADIUS * Math.cos(elevation) * Math.cos(azimuth)
+        );
+    if (position.lengthSq() < 1e-8) position.set(0, 0, 0.1);
+    const marker = new THREE.Group();
+    marker.position.copy(position);
+    marker.userData.customLightId = light.id;
+    marker.userData.lastDirection = position.clone().normalize();
+    const direction = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), position.clone().negate()]),
+      new THREE.LineBasicMaterial({
+        color: 0x263238,
+        depthTest: false,
+        transparent: true,
+        opacity: 0.38,
+      })
+    );
+    direction.userData.customLightDirection = true;
+    direction.renderOrder = 49;
+    const hitTarget = new THREE.Mesh(
+      new THREE.SphereGeometry(0.35, 12, 8),
+      new THREE.MeshBasicMaterial({
+        colorWrite: false,
+        depthTest: false,
+        depthWrite: false,
+        transparent: true,
+        opacity: 0,
+      })
+    );
+    const bulb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.105, 16, 12),
+      new THREE.MeshBasicMaterial({ color: light.color, depthTest: false, depthWrite: false, transparent: true, opacity: 0.95 })
+    );
+    const outline = new THREE.Mesh(
+      new THREE.TorusGeometry(0.22, 0.03, 6, 32),
+      new THREE.MeshBasicMaterial({ color: 0x263238, depthTest: false, depthWrite: false, transparent: true, opacity: 0.8 })
+    );
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.19, 0.012, 6, 32),
+      new THREE.MeshBasicMaterial({ color: light.color, depthTest: false, depthWrite: false, transparent: true, opacity: 0.9 })
+    );
+    outline.renderOrder = 50;
+    ring.renderOrder = 51;
+    bulb.renderOrder = 52;
+    marker.add(direction, hitTarget, outline, ring, bulb);
+    gizmo.add(marker);
+  }
+}
+
+function syncCustomLightDirection(marker: THREE.Object3D, light?: THREE.DirectionalLight) {
+  const markerPosition = marker.position.clone();
+  if (markerPosition.lengthSq() < 1e-8) {
+    const previousDirection = marker.userData.lastDirection;
+    if (previousDirection instanceof THREE.Vector3) markerPosition.copy(previousDirection).multiplyScalar(0.1);
+    else markerPosition.set(0, 0, 0.1);
+  }
+  marker.userData.lastDirection = markerPosition.clone().normalize();
+  marker.position.copy(markerPosition);
+  const directionLine = marker.children.find((child) => child.userData.customLightDirection);
+  if (directionLine instanceof THREE.Line) {
+    const position = directionLine.geometry.getAttribute("position") as THREE.BufferAttribute;
+    position.setXYZ(1, -marker.position.x, -marker.position.y, -marker.position.z);
+    position.needsUpdate = true;
+    directionLine.geometry.computeBoundingSphere();
+  }
+  if (light) {
+    light.position.copy(marker.position);
+  }
 }
 
 let exportCanvasInstance: HTMLCanvasElement | null = null;
@@ -1158,12 +1423,12 @@ let exportRendererInstance: THREE.WebGLRenderer | null = null;
 let exportPmremInstance: THREE.PMREMGenerator | null = null;
 let exportEnvTextureInstance: THREE.Texture | null = null;
 
-function getSharedExportRenderer(size: number, alpha: boolean) {
+function getSharedExportRenderer(width: number, height: number, alpha: boolean) {
   if (!exportCanvasInstance) {
     exportCanvasInstance = document.createElement("canvas");
   }
-  exportCanvasInstance.width = size;
-  exportCanvasInstance.height = size;
+  exportCanvasInstance.width = width;
+  exportCanvasInstance.height = height;
 
   const isContextLost = exportRendererInstance?.getContext()?.isContextLost();
   if (!exportRendererInstance || isContextLost) {
@@ -1193,7 +1458,7 @@ function getSharedExportRenderer(size: number, alpha: boolean) {
 
   exportRendererInstance.shadowMap.enabled = true;
   exportRendererInstance.shadowMap.needsUpdate = true;
-  exportRendererInstance.setSize(size, size, false);
+  exportRendererInstance.setSize(width, height, false);
   return {
     canvas: exportCanvasInstance,
     renderer: exportRendererInstance,
@@ -1206,6 +1471,7 @@ const IconPreview = forwardRef<
   {
     asset?: IconAsset;
     assets?: IconAsset[];
+    sceneVisible: boolean;
     controls: StudioControls;
     anchorsVisible: boolean;
     onError: (error: string) => void;
@@ -1215,7 +1481,7 @@ const IconPreview = forwardRef<
     onCameraChange: (camera: CameraState) => void;
   }
 >(function IconPreview(
-  { asset, assets = [], controls, anchorsVisible, onError, onTransformChange, onTransformCommit, onLightChange, onCameraChange },
+  { asset, assets = [], sceneVisible, controls, anchorsVisible, onError, onTransformChange, onTransformCommit, onLightChange, onCameraChange },
   ref
 ) {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -1228,18 +1494,19 @@ const IconPreview = forwardRef<
   const axesRef = useRef<THREE.AxesHelper | null>(null);
   const iconRef = useRef<THREE.Group | null>(null);
   const selectedObjectRef = useRef<THREE.Object3D | null>(null);
+  const selectedCustomLightIdRef = useRef<string | null>(null);
   const anchorHelpersRef = useRef<THREE.Group | null>(null);
   const lightGizmoRef = useRef<THREE.Group | null>(null);
+  const customLightGizmosRef = useRef<THREE.Group | null>(null);
   const lightOrbitRef = useRef<THREE.Group | null>(null);
   const viewportToolRef = useRef<ViewportTool>("select");
   const cameraViewRef = useRef<CameraView>("perspective");
   const lightsGroupRef = useRef<THREE.Group | null>(null);
-  const shadowMeshRef = useRef<THREE.Mesh | null>(null);
-  const groundShadowRef = useRef<THREE.Mesh | null>(null);
   const framedSceneSignatureRef = useRef<string | null>(null);
   const frameRef = useRef<number | null>(null);
   const animationStartedAtRef = useRef<number | null>(null);
   const previousAnimationRef = useRef<AnimationKind>("none");
+  const needsRenderRef = useRef(true);
   const controlsRefCurrent = useRef<StudioControls>(controls);
   const anchorsVisibleRef = useRef(anchorsVisible);
   const onTransformCommitRef = useRef(onTransformCommit);
@@ -1267,6 +1534,9 @@ const IconPreview = forwardRef<
   }, [onCameraChange, onLightChange, onTransformChange]);
 
   const clearIcon = useCallback(() => {
+    needsRenderRef.current = true;
+    transformRef.current?.detach();
+    selectedObjectRef.current = null;
     if (sceneRef.current && iconRef.current) {
       sceneRef.current.remove(iconRef.current);
       disposeObject(iconRef.current);
@@ -1283,7 +1553,11 @@ const IconPreview = forwardRef<
     async (nextAsset: IconAsset, nextControls: StudioControls) => {
       if (!sceneRef.current) return;
       clearIcon();
-      const sceneAssets = assets.length ? assets : [nextAsset];
+      const sceneAssets = assets;
+      if (!sceneAssets.length) {
+        onError("");
+        return;
+      }
       const group = await createSceneGroup(sceneAssets, nextControls, false);
       sceneRef.current.add(group);
       iconRef.current = group;
@@ -1313,11 +1587,25 @@ const IconPreview = forwardRef<
         rendererRef.current.shadowMap.needsUpdate = true;
       }
       selectedObjectRef.current =
-        group.children.find((child) => child.userData.assetId === nextAsset.id) ?? group;
+        group.children.find((child) => child.userData.assetId === nextAsset.id) ?? null;
       if (transformRef.current && viewportToolRef.current !== "select") {
-        const target =
-          viewportToolRef.current === "light" ? lightGizmoRef.current : selectedObjectRef.current;
-        if (target) transformRef.current.attach(target);
+        if (viewportToolRef.current === "light") {
+          const selectedMarker = selectedCustomLightIdRef.current &&
+            customLightGizmosRef.current?.children.find(
+              (marker) => marker.userData.customLightId === selectedCustomLightIdRef.current
+            );
+          const target = selectedMarker || lightGizmoRef.current;
+          if (target) transformRef.current.attach(target);
+          else transformRef.current.detach();
+          transformRef.current.setMode("translate");
+          transformRef.current.setSpace("world");
+          transformRef.current.getHelper().visible = Boolean(target);
+          if (lightGizmoRef.current) lightGizmoRef.current.visible = !selectedMarker;
+          if (lightOrbitRef.current) lightOrbitRef.current.visible = !selectedMarker;
+        } else {
+          if (selectedObjectRef.current) transformRef.current.attach(selectedObjectRef.current);
+          else transformRef.current.detach();
+        }
       }
       const sceneSignature = sceneAssets.map((sceneAsset) => sceneAsset.id).sort().join("|");
       if (framedSceneSignatureRef.current !== sceneSignature && cameraRef.current && controlsRef.current) {
@@ -1365,17 +1653,18 @@ const IconPreview = forwardRef<
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
-    renderer.shadowMap.enabled = initialControls.showShadow;
+    renderer.shadowMap.enabled = initialControls.showShadow && initialControls.lightingEnabled;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = initialControls.animation !== "none";
-    renderer.shadowMap.needsUpdate = initialControls.showShadow;
+    renderer.shadowMap.needsUpdate = initialControls.showShadow && initialControls.lightingEnabled;
     mount.appendChild(renderer.domElement);
 
     // Studio IBL Environment
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     pmremGenerator.compileEquirectangularShader();
     const envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = envTexture;
+    scene.userData.studioEnvironmentTexture = envTexture;
+    scene.environment = null;
 
     // Lights
     const lightsGroup = new THREE.Group();
@@ -1433,56 +1722,23 @@ const IconPreview = forwardRef<
     lightAxes.renderOrder = 52;
     lightGizmo.add(lightBulb, lightHalo, lightAxes);
     lightGizmo.renderOrder = 21;
-    scene.add(lightOrbit, lightGizmo);
+    const customLightGizmos = new THREE.Group();
+    customLightGizmos.name = "Custom light positions";
+    customLightGizmos.visible = initialControls.lightingEnabled &&
+      initialControls.customLights.some((light) => light.enabled !== false);
+    customLightGizmos.renderOrder = 21;
+    syncCustomLightGizmos(customLightGizmos, initialControls.customLights);
+    scene.add(lightOrbit, lightGizmo, customLightGizmos);
     lightOrbitRef.current = lightOrbit;
     lightGizmoRef.current = lightGizmo;
-    syncLightGizmoPosition(lightsGroup, lightGizmo);
+    customLightGizmosRef.current = customLightGizmos;
+    syncLightGizmoPosition(
+      lightsGroup,
+      lightGizmo,
+      Boolean(controlsRefCurrent.current.keyLightPosition)
+    );
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.45));
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x091a16, 0.65));
-
-    // Ground Contact Shadow (offset with polygonOffset to prevent Z-fighting)
-    const shadowGeo = new THREE.PlaneGeometry(6, 6);
-    const canvas = document.createElement("canvas");
-    canvas.width = 128;
-    canvas.height = 128;
-    const ctx = canvas.getContext("2d");
-    if (ctx) {
-      const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 60);
-      grad.addColorStop(0, "rgba(0, 0, 0, 0.4)");
-      grad.addColorStop(0.5, "rgba(0, 0, 0, 0.12)");
-      grad.addColorStop(1, "rgba(0, 0, 0, 0)");
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 128, 128);
-    }
-    const shadowTexture = new THREE.CanvasTexture(canvas);
-    const shadowMat = new THREE.MeshBasicMaterial({
-      map: shadowTexture,
-      transparent: true,
-      opacity: initialControls.showShadow ? 0.6 : 0,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: 1,
-      polygonOffsetUnits: 1,
-    });
-    const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
-    shadowMesh.rotation.x = -Math.PI / 2;
-    shadowMesh.position.y = -2.2;
-    scene.add(shadowMesh);
-    shadowMeshRef.current = shadowMesh;
-
-    const groundShadowGeometry = new THREE.PlaneGeometry(10, 10);
-    const groundShadowMaterial = new THREE.ShadowMaterial({
-      color: 0x000000,
-      opacity: initialControls.showShadow ? 0.45 : 0,
-      depthWrite: false,
-    });
-    const groundShadow = new THREE.Mesh(groundShadowGeometry, groundShadowMaterial);
-    groundShadow.rotation.x = -Math.PI / 2;
-    groundShadow.position.y = -2.18;
-    groundShadow.receiveShadow = true;
-    scene.add(groundShadow);
-    groundShadowRef.current = groundShadow;
+    scene.environment = null;
 
     const orbit = new OrbitControls(camera, renderer.domElement);
     orbit.enableDamping = true;
@@ -1516,6 +1772,7 @@ const IconPreview = forwardRef<
     transformRef.current = transform;
 
     const publishCamera = () => {
+      needsRenderRef.current = true;
       if (!cameraRef.current || !controlsRef.current) return;
       const position = cameraRef.current.position;
       const target = controlsRef.current.target;
@@ -1544,15 +1801,36 @@ const IconPreview = forwardRef<
       };
     };
     const publishTransform = () => {
-      if (rendererRef.current && controlsRefCurrent.current.showShadow) {
+      needsRenderRef.current = true;
+      const attachedCustomLightId = transform.object?.userData.customLightId;
+      if (
+        rendererRef.current &&
+        controlsRefCurrent.current.showShadow &&
+        typeof attachedCustomLightId !== "string"
+      ) {
         rendererRef.current.shadowMap.needsUpdate = true;
       }
       if (viewportToolRef.current === "light") {
+        const attachedObject = transform.object;
+        const customLightId = attachedObject?.userData.customLightId;
+        if (typeof customLightId === "string" && attachedObject) {
+          const light = lightsGroupRef.current?.children.find(
+            (child) => child.userData.customLightId === customLightId
+          );
+          syncCustomLightDirection(
+            attachedObject,
+            light instanceof THREE.DirectionalLight ? light : undefined
+          );
+          return;
+        }
         const keyLight = lightsGroupRef.current?.children.find((child) => child.userData.studioRole === "key");
         const baseDirection = keyLight?.userData.baseDirection;
         const gizmoPosition = lightGizmoRef.current?.position;
         if (baseDirection instanceof THREE.Vector3 && gizmoPosition) {
-          onLightChangeRef.current(getLightAngleOffsets(gizmoPosition, baseDirection));
+          onLightChangeRef.current({
+            ...getLightAngleOffsets(gizmoPosition, baseDirection),
+            keyLightPosition: [gizmoPosition.x, gizmoPosition.y, gizmoPosition.z],
+          });
         }
         return;
       }
@@ -1561,7 +1839,45 @@ const IconPreview = forwardRef<
     };
     const onTransformDragging = (event: { value: unknown }) => {
       orbit.enabled = event.value !== true;
-      if (event.value !== true && viewportToolRef.current !== "light") {
+      if (event.value !== true && viewportToolRef.current === "light") {
+        const attachedObject = transform.object;
+        const customLightId = attachedObject?.userData.customLightId;
+        if (typeof customLightId === "string" && attachedObject) {
+          const direction = attachedObject.position.clone().normalize();
+          if (direction.lengthSq() > 0) {
+            const azimuth = THREE.MathUtils.radToDeg(Math.atan2(direction.x, direction.z));
+            const elevation = THREE.MathUtils.radToDeg(
+              Math.asin(THREE.MathUtils.clamp(direction.y, -1, 1))
+            );
+            const position: [number, number, number] = [
+              attachedObject.position.x,
+              attachedObject.position.y,
+              attachedObject.position.z,
+            ];
+            const customLights = controlsRefCurrent.current.customLights.map((light) =>
+              light.id === customLightId
+                ? {
+                    ...light,
+                    azimuth,
+                    elevation,
+                    position,
+                  }
+                : light
+            );
+            onLightChangeRef.current({ customLights });
+          }
+        } else {
+          const keyLight = lightsGroupRef.current?.children.find((child) => child.userData.studioRole === "key");
+          const baseDirection = keyLight?.userData.baseDirection;
+          const gizmoPosition = lightGizmoRef.current?.position;
+          if (baseDirection instanceof THREE.Vector3 && gizmoPosition) {
+            onLightChangeRef.current({
+              ...getLightAngleOffsets(gizmoPosition, baseDirection),
+              keyLightPosition: [gizmoPosition.x, gizmoPosition.y, gizmoPosition.z],
+            });
+          }
+        }
+      } else if (event.value !== true) {
         const values = readTransform();
         if (values) onTransformCommitRef.current(values);
       }
@@ -1578,6 +1894,7 @@ const IconPreview = forwardRef<
     renderer.domElement.addEventListener("contextmenu", handleContextMenu);
 
     const resize = () => {
+      needsRenderRef.current = true;
       const rect = mount.getBoundingClientRect();
       const width = Math.max(1, rect.width);
       const height = Math.max(1, rect.height);
@@ -1615,7 +1932,11 @@ const IconPreview = forwardRef<
       }
 
       orbit.update();
-      renderer.render(scene, camera);
+      const shouldRender = c.animation !== "none" || needsRenderRef.current;
+      if (shouldRender) {
+        renderer.render(scene, camera);
+        needsRenderRef.current = false;
+      }
       frameRef.current = requestAnimationFrame(animate);
     };
     animate();
@@ -1636,6 +1957,11 @@ const IconPreview = forwardRef<
       disposeObject(lightGizmo);
       lightOrbitRef.current = null;
       lightGizmoRef.current = null;
+      if (customLightGizmosRef.current) {
+        scene.remove(customLightGizmosRef.current);
+        disposeObject(customLightGizmosRef.current);
+        customLightGizmosRef.current = null;
+      }
       lightsGroupRef.current = null;
       scene.remove(grid);
       grid.geometry.dispose();
@@ -1647,40 +1973,96 @@ const IconPreview = forwardRef<
       else axes.material.dispose();
       envTexture.dispose();
       pmremGenerator.dispose();
-      shadowGeo.dispose();
-      shadowMat.dispose();
-      shadowTexture.dispose();
       renderer.domElement.removeEventListener("contextmenu", handleContextMenu);
       renderer.dispose();
       renderer.domElement.remove();
-      groundShadowGeometry.dispose();
-      groundShadowMaterial.dispose();
     };
   }, [clearIcon, onError]);
 
   // Lighting updates
   useEffect(() => {
+    needsRenderRef.current = true;
     if (lightsGroupRef.current) {
       applyLightingPreset(controls.lighting, lightsGroupRef.current, {
+        lightingEnabled: controls.lightingEnabled,
         keyLightPower: controls.keyLightPower,
         fillLightPower: controls.fillLightPower,
         rimLightPower: controls.rimLightPower,
+        keyLightEnabled: controls.keyLightEnabled,
+        fillLightEnabled: controls.fillLightEnabled,
+        rimLightEnabled: controls.rimLightEnabled,
+        keyLightSoftness: controls.keyLightSoftness,
         keyLightAzimuth: controls.keyLightAzimuth,
         keyLightElevation: controls.keyLightElevation,
+        keyLightPosition: controls.keyLightPosition,
+        customLights: controls.customLights,
         fastPreview: controls.fastPreview,
       });
-      if (lightGizmoRef.current) syncLightGizmoPosition(lightsGroupRef.current, lightGizmoRef.current);
+      if (sceneRef.current) {
+        sceneRef.current.environment = null;
+        sceneRef.current.children
+          .filter((child) => child instanceof THREE.AmbientLight || child instanceof THREE.HemisphereLight)
+          .forEach((child) => sceneRef.current?.remove(child));
+      }
+      if (lightGizmoRef.current) {
+        syncLightGizmoPosition(
+          lightsGroupRef.current,
+          lightGizmoRef.current,
+          Boolean(controls.keyLightPosition)
+        );
+      }
+      if (customLightGizmosRef.current) {
+        if (viewportToolRef.current === "light" && selectedCustomLightIdRef.current) {
+          transformRef.current?.detach();
+        }
+        syncCustomLightGizmos(customLightGizmosRef.current, controls.customLights);
+        customLightGizmosRef.current.visible = controls.lightingEnabled &&
+          controls.customLights.some((light) => light.enabled !== false);
+        if (viewportToolRef.current === "light" && transformRef.current) {
+          const selectedLightId = selectedCustomLightIdRef.current;
+          const activeMarker = selectedLightId && customLightGizmosRef.current.children.find(
+            (marker) => marker.userData.customLightId === selectedLightId
+          );
+          if (activeMarker) {
+            transformRef.current.attach(activeMarker);
+            transformRef.current.setMode("translate");
+            transformRef.current.setSpace("world");
+            transformRef.current.getHelper().visible = controls.lightingEnabled;
+            if (lightGizmoRef.current) lightGizmoRef.current.visible = false;
+            if (lightOrbitRef.current) lightOrbitRef.current.visible = false;
+          } else {
+            selectedCustomLightIdRef.current = null;
+            if (lightGizmoRef.current) lightGizmoRef.current.visible = controls.lightingEnabled;
+            if (lightOrbitRef.current) lightOrbitRef.current.visible = controls.lightingEnabled;
+            if (controls.lightingEnabled && lightGizmoRef.current) {
+              transformRef.current.attach(lightGizmoRef.current);
+            } else {
+              transformRef.current.detach();
+            }
+            transformRef.current.setMode("translate");
+            transformRef.current.setSpace("world");
+            transformRef.current.getHelper().visible = controls.lightingEnabled;
+          }
+        }
+      }
       if (rendererRef.current && controls.showShadow) {
         rendererRef.current.shadowMap.needsUpdate = true;
       }
     }
   }, [
     controls.lighting,
+    controls.lightingEnabled,
     controls.keyLightPower,
     controls.fillLightPower,
     controls.rimLightPower,
+    controls.keyLightEnabled,
+    controls.fillLightEnabled,
+    controls.rimLightEnabled,
+    controls.keyLightSoftness,
     controls.keyLightAzimuth,
     controls.keyLightElevation,
+    controls.keyLightPosition,
+    controls.customLights,
     controls.fastPreview,
   ]);
 
@@ -1690,39 +2072,36 @@ const IconPreview = forwardRef<
         ? controls.fastPreview ? 1.5 : 2
         : controls.fastPreview ? 1.25 : 1.5;
       rendererRef.current.setPixelRatio(Math.min(window.devicePixelRatio, pixelRatioCap));
-      rendererRef.current.shadowMap.enabled = controls.showShadow;
+      rendererRef.current.shadowMap.enabled = controls.showShadow && controls.lightingEnabled;
       rendererRef.current.shadowMap.autoUpdate = controls.animation !== "none";
-      if (controls.showShadow) rendererRef.current.shadowMap.needsUpdate = true;
+      if (controls.showShadow && controls.lightingEnabled) rendererRef.current.shadowMap.needsUpdate = true;
     }
-  }, [controls.animation, controls.fastPreview, controls.showShadow]);
+  }, [controls.animation, controls.fastPreview, controls.showShadow, controls.lightingEnabled]);
 
   // Shadow visibility
   useEffect(() => {
-    if (shadowMeshRef.current) {
-      (shadowMeshRef.current.material as THREE.MeshBasicMaterial).opacity = controls.showShadow ? 0.6 : 0;
-    }
-    if (groundShadowRef.current) {
-      (groundShadowRef.current.material as THREE.ShadowMaterial).opacity = controls.showShadow ? 0.45 : 0;
-    }
     if (rendererRef.current) {
-      rendererRef.current.shadowMap.enabled = controls.showShadow;
-      rendererRef.current.shadowMap.needsUpdate = controls.showShadow;
+      rendererRef.current.shadowMap.enabled = controls.showShadow && controls.lightingEnabled;
+      rendererRef.current.shadowMap.needsUpdate = controls.showShadow && controls.lightingEnabled;
     }
-  }, [controls.showShadow]);
+  }, [controls.showShadow, controls.lightingEnabled]);
 
   // Instant 0ms Position & Rotation Transform Updates
   useEffect(() => {
     if (!selectedObjectRef.current) return;
+    if (transformRef.current?.dragging) return;
     selectedObjectRef.current.rotation.x = THREE.MathUtils.degToRad(controls.rotX);
     selectedObjectRef.current.rotation.y = THREE.MathUtils.degToRad(controls.rotY);
     selectedObjectRef.current.rotation.z = THREE.MathUtils.degToRad(controls.rotZ);
     selectedObjectRef.current.position.set(controls.posX / 30, -controls.posY / 30, controls.posZ / 30);
+    const baseScale = (selectedObjectRef.current.userData?.baseScale as number) || 1;
+    selectedObjectRef.current.scale.setScalar(baseScale * controls.scale / 100);
     if (rendererRef.current && controls.showShadow) rendererRef.current.shadowMap.needsUpdate = true;
-  }, [controls.rotX, controls.rotY, controls.rotZ, controls.posX, controls.posY, controls.posZ]);
+  }, [controls.rotX, controls.rotY, controls.rotZ, controls.posX, controls.posY, controls.posZ, controls.scale]);
 
   // Instant 0ms Material updates
   useEffect(() => {
-    const target = selectedObjectRef.current || iconRef.current;
+    const target = selectedObjectRef.current;
     if (!target) return;
     let active = true;
     const current = controlsRefCurrent.current;
@@ -1861,10 +2240,14 @@ const IconPreview = forwardRef<
         controlsRef.current.target.copy(target);
         controlsRef.current.update();
       },
-      setViewportTool: (tool) => {
+      setViewportTool: (tool, customLightId) => {
         viewportToolRef.current = tool;
-        if (lightOrbitRef.current) lightOrbitRef.current.visible = tool === "light";
-        if (lightGizmoRef.current) lightGizmoRef.current.visible = tool === "light";
+        needsRenderRef.current = true;
+        selectedCustomLightIdRef.current = tool === "light" ? customLightId ?? null : null;
+        const positioningCustomLight = tool === "light" && Boolean(customLightId);
+        if (lightOrbitRef.current) lightOrbitRef.current.visible = tool === "light" && !positioningCustomLight;
+        if (lightGizmoRef.current) lightGizmoRef.current.visible = tool === "light" && !positioningCustomLight;
+        if (rendererRef.current) rendererRef.current.domElement.style.cursor = "";
         if (!transformRef.current) return;
         if (tool === "select") {
           transformRef.current.detach();
@@ -1872,7 +2255,28 @@ const IconPreview = forwardRef<
           if (controlsRef.current) controlsRef.current.enabled = true;
           return;
         }
-        const target = tool === "light" ? lightGizmoRef.current : selectedObjectRef.current;
+        if (positioningCustomLight) {
+          const selectedMarker = customLightGizmosRef.current?.children.find(
+            (marker) => marker.userData.customLightId === customLightId
+          );
+          if (!selectedMarker) {
+            transformRef.current.detach();
+            transformRef.current.getHelper().visible = false;
+            return;
+          }
+          transformRef.current.attach(selectedMarker);
+          transformRef.current.setMode("translate");
+          transformRef.current.setSpace("world");
+          transformRef.current.getHelper().visible = true;
+          if (controlsRef.current) controlsRef.current.enabled = true;
+          return;
+        }
+        const selectedCustomMarker = customLightId && customLightGizmosRef.current?.children.find(
+          (marker) => marker.userData.customLightId === customLightId
+        );
+        const target = tool === "light"
+          ? selectedCustomMarker || lightGizmoRef.current
+          : selectedObjectRef.current;
         if (!target) {
           transformRef.current.detach();
           transformRef.current.getHelper().visible = false;
@@ -1880,9 +2284,12 @@ const IconPreview = forwardRef<
         }
         transformRef.current.attach(target);
         transformRef.current.setMode(tool === "translate" || tool === "light" ? "translate" : tool);
+        transformRef.current.setSpace("world");
         transformRef.current.getHelper().visible = true;
+        if (controlsRef.current) controlsRef.current.enabled = true;
       },
       setGuidesVisible: (visible) => {
+        needsRenderRef.current = true;
         if (gridRef.current) gridRef.current.visible = visible;
         if (axesRef.current) axesRef.current.visible = visible;
       },
@@ -1910,15 +2317,18 @@ const IconPreview = forwardRef<
       },
       exportBlob: async (targetAsset, format, resolution, sceneAssets) => {
         const size = resolutionSize[resolution];
-        const { canvas: offCanvas, renderer: offRenderer, envTexture } = getSharedExportRenderer(size, controls.alpha);
+        const aspect = cameraFrameAspect[controls.frameRatio];
+        const width = aspect >= 1 ? size : Math.round(size * aspect);
+        const height = aspect >= 1 ? Math.round(size / aspect) : size;
+        const { canvas: offCanvas, renderer: offRenderer, envTexture } = getSharedExportRenderer(width, height, controls.alpha);
 
         const bgHex = new THREE.Color(controls.bgColor).getHex();
         offRenderer.setClearColor(controls.alpha ? 0x000000 : bgHex, controls.alpha ? 0 : 1);
-        offRenderer.shadowMap.enabled = controls.showShadow && controls.exportShadow;
+        offRenderer.shadowMap.enabled = controls.lightingEnabled && controls.showShadow && controls.exportShadow;
         offRenderer.shadowMap.autoUpdate = true;
 
         const offScene = new THREE.Scene();
-        const offCamera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+        const offCamera = new THREE.PerspectiveCamera(36, aspect, 0.1, 100);
         const previewCamera = cameraRef.current;
         offCamera.fov = previewCamera?.fov || 36;
         offCamera.zoom = previewCamera?.zoom || 1;
@@ -1934,46 +2344,12 @@ const IconPreview = forwardRef<
         );
         offCamera.updateProjectionMatrix();
 
-        if (envTexture) {
-          offScene.environment = envTexture;
-        }
+        offScene.environment = null;
 
         const offLights = new THREE.Group();
         offScene.add(offLights);
-        applyLightingPreset(controls.lighting, offLights, { ...controls, fastPreview: false });
-        offScene.add(new THREE.AmbientLight(0xffffff, 0.45));
-        offScene.add(new THREE.HemisphereLight(0xffffff, 0x091a16, 0.65));
-
-        let shadowReceiver: THREE.Mesh | null = null;
-        if (controls.exportShadow) {
-          const shadowGeo = new THREE.PlaneGeometry(6, 6);
-          const shadowCanvas = document.createElement("canvas");
-          shadowCanvas.width = 128;
-          shadowCanvas.height = 128;
-          const sCtx = shadowCanvas.getContext("2d");
-          if (sCtx) {
-            const grad = sCtx.createRadialGradient(64, 64, 0, 64, 64, 60);
-            grad.addColorStop(0, "rgba(0, 0, 0, 0.4)");
-            grad.addColorStop(0.5, "rgba(0, 0, 0, 0.12)");
-            grad.addColorStop(1, "rgba(0, 0, 0, 0)");
-            sCtx.fillStyle = grad;
-            sCtx.fillRect(0, 0, 128, 128);
-          }
-          const shadowMat = new THREE.MeshBasicMaterial({
-            map: new THREE.CanvasTexture(shadowCanvas),
-            transparent: true,
-            opacity: 0.6,
-            depthWrite: false,
-          });
-          const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
-          shadowMesh.rotation.x = -Math.PI / 2;
-          shadowMesh.position.y = -2.2;
-          offScene.add(shadowMesh);
-          if (controls.showShadow) {
-            shadowReceiver = createDirectionalShadowReceiver();
-            offScene.add(shadowReceiver);
-          }
-        }
+        applyLightingPreset(controls.lighting, offLights, { ...controls, fastPreview: false }, true);
+        offScene.environment = null;
 
         const exportGroup = await createSceneGroup(
           sceneAssets?.length ? sceneAssets : [targetAsset],
@@ -1998,7 +2374,6 @@ const IconPreview = forwardRef<
         // Clean up only geometry and mesh objects; keep persistent WebGL context alive for the next batch icon!
         offScene.remove(exportGroup);
         disposeObject(exportGroup);
-        if (shadowReceiver) disposeObject(shadowReceiver);
         offScene.clear();
 
         return blob;
@@ -2062,7 +2437,7 @@ const IconPreview = forwardRef<
         offRenderer.outputColorSpace = THREE.SRGBColorSpace;
         offRenderer.toneMapping = THREE.ACESFilmicToneMapping;
         offRenderer.toneMappingExposure = 1.15;
-        offRenderer.shadowMap.enabled = controls.showShadow && controls.exportShadow;
+        offRenderer.shadowMap.enabled = controls.lightingEnabled && controls.showShadow && controls.exportShadow;
         offRenderer.shadowMap.type = THREE.PCFShadowMap;
         offRenderer.shadowMap.autoUpdate = true;
 
@@ -2093,43 +2468,12 @@ const IconPreview = forwardRef<
         const pmremGenerator = new THREE.PMREMGenerator(offRenderer);
         pmremGenerator.compileEquirectangularShader();
         const envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.02).texture;
-        offScene.environment = envTexture;
+        offScene.environment = null;
 
         const offLights = new THREE.Group();
         offScene.add(offLights);
-        applyLightingPreset(controls.lighting, offLights, { ...controls, fastPreview: false });
-        offScene.add(new THREE.AmbientLight(0xffffff, 0.45));
-        offScene.add(new THREE.HemisphereLight(0xffffff, 0x091a16, 0.65));
-
-        let shadowReceiver: THREE.Mesh | null = null;
-        if (controls.showShadow && controls.exportShadow) {
-          const shadowGeo = new THREE.PlaneGeometry(6, 6);
-          const shadowCanvas = document.createElement("canvas");
-          shadowCanvas.width = 512;
-          shadowCanvas.height = 512;
-          const sCtx = shadowCanvas.getContext("2d");
-          if (sCtx) {
-            const grad = sCtx.createRadialGradient(256, 256, 0, 256, 256, 240);
-            grad.addColorStop(0, "rgba(0, 0, 0, 0.45)");
-            grad.addColorStop(0.3, "rgba(0, 0, 0, 0.22)");
-            grad.addColorStop(0.65, "rgba(0, 0, 0, 0.06)");
-            grad.addColorStop(1, "rgba(0, 0, 0, 0)");
-            sCtx.fillStyle = grad;
-            sCtx.fillRect(0, 0, 512, 512);
-          }
-          const shadowMat = new THREE.MeshBasicMaterial({
-            map: new THREE.CanvasTexture(shadowCanvas),
-            transparent: true,
-            opacity: 0.6,
-            depthWrite: false,
-          });
-          const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
-          shadowMesh.rotation.x = -Math.PI / 2;
-          shadowMesh.position.y = -2.2;
-          offScene.add(shadowMesh);
-          shadowReceiver = createDirectionalShadowReceiver();
-          offScene.add(shadowReceiver);
-        }
+        applyLightingPreset(controls.lighting, offLights, { ...controls, fastPreview: false }, true);
+        offScene.environment = null;
 
         const exportGroup = await createSceneGroup(
           sceneAssets?.length ? sceneAssets : [targetAsset],
@@ -2253,7 +2597,6 @@ const IconPreview = forwardRef<
           try {
             offScene.remove(exportGroup);
             disposeObject(exportGroup);
-            if (shadowReceiver) disposeObject(shadowReceiver);
           } catch {}
           try {
             envTexture.dispose();
@@ -2272,6 +2615,8 @@ const IconPreview = forwardRef<
     <div
       ref={mountRef}
       className="absolute inset-0 cursor-grab active:cursor-grabbing"
+      style={{ visibility: sceneVisible ? "visible" : "hidden" }}
+      aria-hidden={!sceneVisible}
       aria-label="Interactive 3D icon viewport"
     />
   );
@@ -2296,13 +2641,28 @@ function Slider({
 }) {
   const safeVal = typeof value === "number" && !isNaN(value) ? value : min;
   const progress = `${Math.min(100, Math.max(0, ((safeVal - min) / (max - min)) * 100))}%`;
+  const commitNumber = (rawValue: string) => {
+    const parsed = Number(rawValue);
+    if (!Number.isFinite(parsed)) return;
+    onChange(Math.min(max, Math.max(min, parsed)));
+  };
 
   return (
     <label className="block space-y-2">
       <span className="flex items-center justify-between text-xs font-bold uppercase tracking-[0.16em] text-[var(--text-secondary)]">
         <span>{label}</span>
-        <span className="text-primary font-mono font-bold">
-          {safeVal}
+        <span className="flex items-center gap-1 text-primary font-mono font-bold">
+          <input
+            type="number"
+            min={min}
+            max={max}
+            step={step}
+            value={safeVal}
+            onChange={(event) => commitNumber(event.target.value)}
+            onBlur={(event) => commitNumber(event.target.value)}
+            className="h-6 w-16 rounded border border-[var(--card-border)] bg-[var(--card-bg)] px-1 text-right text-xs text-primary outline-none focus:border-primary"
+            aria-label={`${label} number`}
+          />
           {suffix}
         </span>
       </span>
@@ -2326,6 +2686,11 @@ export default function IconStudio() {
   const [assets, setAssets] = useState<IconAsset[]>([]);
   const [selectedId, setSelectedId] = useState<string>("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [activeCustomLightId, setActiveCustomLightId] = useState<string | null>(null);
+  const [previewIds, setPreviewIds] = useState<string[]>([]);
+  const [cameraFrameVisible, setCameraFrameVisible] = useState(false);
+  const [assetContextMenu, setAssetContextMenu] = useState<{ assetId: string; x: number; y: number } | null>(null);
+  const [copiedLayerStyle, setCopiedLayerStyle] = useState<Partial<StudioControls> | null>(null);
   const [controls, setControls] = useState<StudioControls>(defaultControls);
   const [controlsHydrated, setControlsHydrated] = useState(false);
   const [viewportTool, setViewportTool] = useState<ViewportTool>("select");
@@ -2342,7 +2707,7 @@ export default function IconStudio() {
   const [hexDraft, setHexDraft] = useState(defaultControls.color);
   const [bgHexDraft, setBgHexDraft] = useState(defaultControls.bgColor);
   const [error, setError] = useState("");
-  const [batch, setBatch] = useState<BatchStatus>({ running: false, current: "", completed: 0, failed: 0 });
+  const [batch, setBatch] = useState<BatchStatus>({ running: false, current: "", completed: 0, failed: 0, total: 0 });
   const [videoRecording, setVideoRecording] = useState(false);
   const [videoProgress, setVideoProgress] = useState(0);
   const [completedVideos, setCompletedVideos] = useState<
@@ -2359,11 +2724,7 @@ export default function IconStudio() {
   const restoredAssetsRef = useRef(false);
   const initializationStartedRef = useRef(false);
   const selectedAsset = assets.find((asset) => asset.id === selectedId);
-  const activeSceneAssets = selectedIds.length
-    ? assets.filter((asset) => selectedIds.includes(asset.id))
-    : selectedAsset
-      ? [selectedAsset]
-      : [];
+  const activeSceneAssets = assets.filter((asset) => previewIds.includes(asset.id));
 
   useEffect(() => {
     if (!selectedAsset) return;
@@ -2531,7 +2892,8 @@ export default function IconStudio() {
       setAssets(finalAssets);
       if (newSelectedId) {
         setSelectedId(newSelectedId);
-        setSelectedIds([newSelectedId]);
+        setSelectedIds([]);
+        setPreviewIds([newSelectedId]);
       }
       restoredAssetsRef.current = true;
     };
@@ -2580,7 +2942,8 @@ export default function IconStudio() {
       if (!parsed.length) return;
       setAssets((current) => [...current, ...parsed].slice(0, MAX_FILES));
       setSelectedId(parsed[0].id);
-      setSelectedIds((current) => Array.from(new Set([...current, ...parsed.map((asset) => asset.id)])));
+      setSelectedIds([]);
+      setPreviewIds((current) => current.length ? current : [parsed[0].id]);
       setError("");
     },
     [assets.length]
@@ -2608,7 +2971,8 @@ export default function IconStudio() {
     };
     setAssets((current) => [sample, ...current].slice(0, MAX_FILES));
     setSelectedId(sample.id);
-    setSelectedIds([sample.id]);
+    setSelectedIds([]);
+    setPreviewIds([sample.id]);
     setError("");
   };
 
@@ -2629,16 +2993,87 @@ export default function IconStudio() {
     };
     setAssets((current) => [shape, ...current].slice(0, MAX_FILES));
     setSelectedId(shape.id);
-    setSelectedIds((current) => Array.from(new Set([...current, shape.id])));
+    setSelectedIds([]);
+    setPreviewIds((current) => Array.from(new Set([...current, shape.id])));
     setError("");
   };
 
   const handleAssetSelect = (id: string, event?: React.MouseEvent) => {
-    if (event) {
-      event.stopPropagation();
-    }
+    event?.stopPropagation();
     setSelectedId(id);
-    setSelectedIds((current) => current.includes(id) ? current : [...current, id]);
+    if (event?.ctrlKey || event?.metaKey) {
+      setSelectedIds((current) => current.includes(id)
+        ? current.filter((selectedId) => selectedId !== id)
+        : [...current, id]);
+    } else {
+      setSelectedIds([id]);
+    }
+  };
+
+  const togglePreviewAsset = (id: string) => {
+    setPreviewIds((current) => current.includes(id)
+      ? current.filter((previewId) => previewId !== id)
+      : [...current, id]);
+  };
+
+  const openAssetContextMenu = (assetId: string, event: React.MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setSelectedId(assetId);
+    setAssetContextMenu({
+      assetId,
+      x: Math.min(event.clientX, window.innerWidth - 220),
+      y: Math.min(event.clientY, window.innerHeight - 100),
+    });
+  };
+
+  const copyLayerStyle = (assetId: string) => {
+    const asset = assets.find((item) => item.id === assetId);
+    if (!asset) return;
+    const style: Partial<StudioControls> = {};
+    const neutralTransform: Partial<StudioControls> = {
+      posX: 0,
+      posY: 0,
+      posZ: 0,
+      rotX: 0,
+      rotY: 0,
+      rotZ: 0,
+      scale: 100,
+    };
+    for (const key of layerStyleKeys) {
+      const value = asset.id === selectedId
+        ? controls[key]
+        : asset.objectControls?.[key] ?? neutralTransform[key] ?? defaultControls[key];
+      Object.assign(style, { [key]: value });
+    }
+    setCopiedLayerStyle(style);
+    if (asset.id === selectedId) {
+      setAssets((current) => current.map((item) =>
+        item.id === assetId
+          ? { ...item, objectControls: { ...item.objectControls, ...style } }
+          : item
+      ));
+    }
+    setAssetContextMenu(null);
+  };
+
+  const pasteLayerStyle = () => {
+    if (!copiedLayerStyle) return;
+    const fallbackTargetId = assetContextMenu?.assetId || selectedId;
+    const targetIds = selectedIds.length
+      ? selectedIds
+      : fallbackTargetId ? [fallbackTargetId] : [];
+    if (!targetIds.length) return;
+    setAssets((current) => current.map((asset) =>
+      targetIds.includes(asset.id)
+        ? { ...asset, objectControls: { ...asset.objectControls, ...copiedLayerStyle } }
+        : asset
+    ));
+    if (targetIds.includes(selectedId)) {
+      setControls((current) => ({ ...current, ...copiedLayerStyle }));
+      if (copiedLayerStyle.color) setHexDraft(copiedLayerStyle.color);
+    }
+    setAssetContextMenu(null);
   };
 
   const removeAsset = (id: string, event?: React.MouseEvent) => {
@@ -2646,30 +3081,23 @@ export default function IconStudio() {
       event.stopPropagation();
       event.preventDefault();
     }
-    setAssets((current) => {
-      const remaining = current.filter((asset) => asset.id !== id);
-      setSelectedIds((currentSelected) => {
-        const nextSelection = currentSelected.filter((item) => item !== id);
-        if (selectedId === id) {
-          setSelectedId(nextSelection[0] ?? remaining[0]?.id ?? "");
-        }
-        return nextSelection;
-      });
-      return remaining;
-    });
+    const remaining = assets.filter((asset) => asset.id !== id);
+    const nextSelection = selectedIds.filter((item) => item !== id);
+    setAssets(remaining);
+    setSelectedIds(nextSelection);
+    setPreviewIds((currentPreview) => currentPreview.filter((item) => item !== id));
+    if (selectedId === id) setSelectedId(nextSelection[0] ?? remaining[0]?.id ?? "");
   };
 
   const removeSelectedAssets = useCallback(() => {
     if (!selectedIds.length) return;
 
-    setAssets((current) => {
-      const remaining = current.filter((asset) => !selectedIds.includes(asset.id));
-      const nextSelectedId = remaining[0]?.id ?? "";
-      setSelectedId(nextSelectedId);
-      setSelectedIds(nextSelectedId ? [nextSelectedId] : []);
-      return remaining;
-    });
-  }, [selectedIds]);
+    const remaining = assets.filter((asset) => !selectedIds.includes(asset.id));
+    setAssets(remaining);
+    if (selectedIds.includes(selectedId)) setSelectedId(remaining[0]?.id ?? "");
+    setSelectedIds([]);
+    setPreviewIds((current) => current.filter((id) => !selectedIds.includes(id)));
+  }, [assets, selectedIds]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -2687,7 +3115,6 @@ export default function IconStudio() {
         if (!assets.length) return;
         const allIds = assets.map((asset) => asset.id);
         setSelectedIds(allIds);
-        setSelectedId(allIds[allIds.length - 1] ?? "");
         return;
       }
 
@@ -2710,12 +3137,20 @@ export default function IconStudio() {
     setAssets([]);
     setSelectedId("");
     setSelectedIds([]);
-    setBatch({ running: false, current: "", completed: 0, failed: 0 });
+    setPreviewIds([]);
+    setAssetContextMenu(null);
+    setBatch({ running: false, current: "", completed: 0, failed: 0, total: 0 });
     setError("");
   };
 
   const updateControl = <K extends keyof StudioControls>(key: K, value: StudioControls[K]) => {
-    setControls((current) => ({ ...current, [key]: value }));
+    setControls((current) => ({
+      ...current,
+      [key]: value,
+      ...(key === "lighting" || key === "keyLightAzimuth" || key === "keyLightElevation"
+        ? { keyLightPosition: null }
+        : {}),
+    }));
     if (!selectedAsset) return;
     const objectKeys = new Set<keyof StudioControls>([
       "color", "colorMode", "material", "texture", "textureDataUrl", "textureScale",
@@ -2728,6 +3163,32 @@ export default function IconStudio() {
         ? { ...asset, objectControls: { ...asset.objectControls, [key]: value } }
         : asset
     ));
+  };
+
+  const addCustomLight = () => {
+    if (controls.customLights.length >= 3) return;
+    updateControl("customLights", [
+      ...controls.customLights,
+      {
+        id: `custom-light-${Date.now()}`,
+        color: "#ffffff",
+        power: 70,
+        azimuth: 45,
+        elevation: 35,
+        softness: 4,
+        enabled: true,
+      },
+    ]);
+  };
+
+  const updateCustomLight = (id: string, patch: Partial<CustomStudioLight>) => {
+    const clearFreePosition = "azimuth" in patch || "elevation" in patch;
+    updateControl(
+      "customLights",
+      controls.customLights.map((light) => light.id === id
+        ? { ...light, ...patch, ...(clearFreePosition ? { position: null } : {}) }
+        : light)
+    );
   };
 
   const updateColor = (color: string) => {
@@ -2836,6 +3297,7 @@ export default function IconStudio() {
         if (event.key === "Escape") {
           previewRef.current?.setViewportTool("select");
           setViewportTool("select");
+          setActiveCustomLightId(null);
           return;
         }
       }
@@ -2851,9 +3313,14 @@ export default function IconStudio() {
     previewRef.current?.setCameraView(view);
   };
 
-  const setActiveViewportTool = (tool: ViewportTool) => {
+  const setActiveViewportTool = (tool: ViewportTool, customLightId?: string) => {
+    if (tool === "light" && !controls.lightingEnabled) return;
+    if (tool !== "select" && selectedAsset && !activeSceneAssets.some((asset) => asset.id === selectedAsset.id)) {
+      setPreviewIds((current) => current.includes(selectedAsset.id) ? current : [...current, selectedAsset.id]);
+    }
     setViewportTool(tool);
-    previewRef.current?.setViewportTool(tool);
+    setActiveCustomLightId(tool === "light" ? customLightId ?? null : null);
+    previewRef.current?.setViewportTool(tool, customLightId);
   };
 
   const setViewportGuides = (visible: boolean) => {
@@ -2862,23 +3329,118 @@ export default function IconStudio() {
   };
 
   const resetView = () => {
-    setControls((c) => ({ ...c, rotX: defaultControls.rotX, rotY: defaultControls.rotY, rotZ: defaultControls.rotZ, posX: 0, posY: 0, posZ: 0, scale: defaultControls.scale }));
+    const resetTransform = {
+      rotX: defaultControls.rotX,
+      rotY: defaultControls.rotY,
+      rotZ: defaultControls.rotZ,
+      posX: 0,
+      posY: 0,
+      posZ: 0,
+      scale: defaultControls.scale,
+    };
+    setControls((current) => ({ ...current, ...resetTransform }));
+    if (selectedAsset) {
+      setAssets((current) => current.map((asset) =>
+        asset.id === selectedAsset.id
+          ? { ...asset, objectControls: { ...asset.objectControls, ...resetTransform } }
+          : asset
+      ));
+    }
     previewRef.current?.resetView();
     previewRef.current?.centerObject();
   };
 
   const centerAndAlignObject = () => {
-    setControls((c) => ({
-      ...c,
+    const centeredPosition = {
       posX: 0,
       posY: 0,
       posZ: 0,
-    }));
+    };
+    setControls((current) => ({ ...current, ...centeredPosition }));
+    if (selectedAsset) {
+      setAssets((current) => current.map((asset) =>
+        asset.id === selectedAsset.id
+          ? { ...asset, objectControls: { ...asset.objectControls, ...centeredPosition } }
+          : asset
+      ));
+    }
     previewRef.current?.centerObject();
+  };
+
+  const alignSelectedAssets = async (alignment: LayerAlignment) => {
+    const targets = assets.filter((asset) => selectedIds.includes(asset.id));
+    if (targets.length < 2) return;
+    let group: THREE.Group | null = null;
+    try {
+      group = await createSceneGroup(targets, controls, false);
+      group.updateMatrixWorld(true);
+      const bounds = group.children.map((object) => ({
+        id: object.userData.assetId as string,
+        box: new THREE.Box3().setFromObject(object),
+      }));
+      const horizontal = alignment.endsWith("X");
+      const axis = horizontal ? "x" : "y";
+      const minOf = (box: THREE.Box3) => axis === "x" ? box.min.x : box.min.y;
+      const maxOf = (box: THREE.Box3) => axis === "x" ? box.max.x : box.max.y;
+      const centerOf = (box: THREE.Box3) => (minOf(box) + maxOf(box)) / 2;
+      const adjustments = new Map<string, number>();
+
+      if (alignment === "distributeX" || alignment === "distributeY") {
+        if (bounds.length < 3) return;
+        const sorted = [...bounds].sort((a, b) => centerOf(a.box) - centerOf(b.box));
+        const totalSize = sorted.reduce((sum, item) => sum + maxOf(item.box) - minOf(item.box), 0);
+        const gap = (maxOf(sorted[sorted.length - 1].box) - minOf(sorted[0].box) - totalSize) / (sorted.length - 1);
+        let nextStart = minOf(sorted[0].box);
+        sorted.forEach((item, index) => {
+          if (index > 0) {
+            adjustments.set(item.id, nextStart - minOf(item.box));
+          }
+          nextStart += maxOf(item.box) - minOf(item.box) + gap;
+        });
+      } else {
+        const overallMin = Math.min(...bounds.map((item) => minOf(item.box)));
+        const overallMax = Math.max(...bounds.map((item) => maxOf(item.box)));
+        const overallCenter = (overallMin + overallMax) / 2;
+        for (const item of bounds) {
+          const target = alignment === "left" || alignment === "bottom"
+            ? overallMin
+            : alignment === "right" || alignment === "top"
+              ? overallMax
+              : overallCenter;
+          const current = alignment === "left" || alignment === "bottom"
+            ? minOf(item.box)
+            : alignment === "right" || alignment === "top"
+              ? maxOf(item.box)
+              : centerOf(item.box);
+          adjustments.set(item.id, target - current);
+        }
+      }
+
+      const positions = new Map<string, { posX: number; posY: number }>();
+      const alignedAssets = assets.map((asset) => {
+        const delta = adjustments.get(asset.id);
+        if (delta === undefined) return asset;
+        const posX = (asset.objectControls?.posX ?? 0) + (axis === "x" ? delta * 30 : 0);
+        const posY = (asset.objectControls?.posY ?? 0) - (axis === "y" ? delta * 30 : 0);
+        positions.set(asset.id, { posX, posY });
+        return { ...asset, objectControls: { ...asset.objectControls, posX, posY } };
+      });
+      setAssets(alignedAssets);
+      const activePosition = positions.get(selectedId);
+      if (activePosition) setControls((current) => ({ ...current, ...activePosition }));
+    } catch (alignmentError) {
+      setError(alignmentError instanceof Error ? alignmentError.message : "Unable to align selected layers.");
+    } finally {
+      if (group) disposeObject(group);
+    }
   };
 
   const exportCurrent = async (format: ExportFormat) => {
     if (!selectedAsset || !previewRef.current) return;
+    if (format !== "svg" && activeSceneAssets.length === 0) {
+      setError("Tick at least one asset in the list to export the preview scene.");
+      return;
+    }
     if (format === "mp4" && document.visibilityState !== "visible") {
       setError(VIDEO_EXPORT_VISIBILITY_ERROR);
       return;
@@ -2888,7 +3450,7 @@ export default function IconStudio() {
       const baseName = selectedAsset.name.replace(/\.svg$/i, "");
       if (format === "png" || format === "webp") {
         const blob = await previewRef.current.exportBlob(selectedAsset, format, controls.resolution, activeSceneAssets);
-        downloadBlob(blob, `${baseName}-3d-${controls.resolution}.${format}`);
+        downloadBlob(blob, `${baseName}-3d-${controls.resolution}-${controls.frameRatio.replace(":", "x")}.${format}`);
       } else if (format === "svg") {
         downloadText(selectedAsset.text, `${baseName}.svg`, "image/svg+xml;charset=utf-8");
       } else if (format === "obj") {
@@ -2928,19 +3490,24 @@ export default function IconStudio() {
     }
   };
 
-  const exportSelectedVideos = async () => {
+  const getBatchTargets = (mode: "preview" | "selected" | "all") => {
+    const foregroundAssets = assets.filter((asset) => asset.role !== "template");
+    if (mode === "all") return foregroundAssets;
+    const ids = mode === "selected" ? selectedIds : previewIds;
+    return foregroundAssets.filter((asset) => ids.includes(asset.id));
+  };
+
+  const exportSelectedVideos = async (mode: "preview" | "selected" | "all" = "preview") => {
     if (!previewRef.current || videoRecording || batch.running) return;
     const templateAssets = assets.filter((asset) => asset.role === "template");
-    const selectedAssets = assets.filter((asset) =>
-      selectedIds.includes(asset.id) && asset.role !== "template"
-    );
-    const targets = selectedAssets.length
-      ? selectedAssets
-      : assets.filter((asset) => asset.role !== "template");
-    if (!targets.length) return;
+    const targets = getBatchTargets(mode);
+    if (!targets.length) {
+      setError(mode === "selected" ? "Select at least one layer first." : mode === "preview" ? "Tick at least one layer for preview." : "No Template layers are available to export.");
+      return;
+    }
 
     cancelBatch.current = false;
-    setBatch({ running: true, current: `Starting video export (0/${targets.length})...`, completed: 0, failed: 0 });
+    setBatch({ running: true, current: `Starting video export (0/${targets.length})...`, completed: 0, failed: 0, total: targets.length });
     setVideoRecording(true);
     setVideoProgress(0);
 
@@ -2954,9 +3521,8 @@ export default function IconStudio() {
       for (let idx = 0; idx < targets.length; idx++) {
         if (cancelBatch.current) break;
         const asset = targets[idx];
-        setSelectedId(asset.id);
         const statusLabel = `(${idx + 1}/${targets.length}) ${asset.name}`;
-        setBatch({ running: true, current: statusLabel, completed, failed });
+        setBatch({ running: true, current: statusLabel, completed, failed, total: targets.length });
         setVideoProgress(0);
 
         try {
@@ -3004,7 +3570,7 @@ export default function IconStudio() {
           console.error("Video export error for:", asset.name, videoError);
         }
 
-        setBatch({ running: true, current: statusLabel, completed, failed });
+        setBatch({ running: true, current: statusLabel, completed, failed, total: targets.length });
         // Give browser download pipeline and GPU thread time to breathe before next icon
         await new Promise((resolve) => window.setTimeout(resolve, 1000));
       }
@@ -3012,7 +3578,7 @@ export default function IconStudio() {
       // If 2 or more videos were exported, provide a unified ZIP bundle
       // This guarantees the user gets ALL videos in one package even if browser blocks multiple automatic downloads!
       if (!cancelBatch.current && targets.length > 1 && completed > 0) {
-        setBatch({ running: true, current: "Packaging all videos into ZIP bundle...", completed, failed });
+        setBatch({ running: true, current: "Packaging all videos into ZIP bundle...", completed, failed, total: targets.length });
         const zipBlob = await zip.generateAsync({ type: "blob" });
         downloadBlob(zipBlob, `3d-icons-${controls.videoResolution}-${completed}-videos.zip`);
       }
@@ -3046,19 +3612,17 @@ export default function IconStudio() {
     }
   };
 
-  const exportBatch = async () => {
+  const exportBatch = async (mode: "preview" | "selected" | "all" = "preview") => {
     if (!assets.length || !previewRef.current) return;
     const templateAssets = assets.filter((asset) => asset.role === "template");
-    const selectedAssets = assets.filter((asset) =>
-      selectedIds.includes(asset.id) && asset.role !== "template"
-    );
-    const targets = selectedAssets.length
-      ? selectedAssets
-      : assets.filter((asset) => asset.role !== "template");
-    if (!targets.length) return;
+    const targets = getBatchTargets(mode);
+    if (!targets.length) {
+      setError(mode === "selected" ? "Select at least one layer first." : mode === "preview" ? "Tick at least one layer for preview." : "No Template layers are available to export.");
+      return;
+    }
 
     cancelBatch.current = false;
-    setBatch({ running: true, current: `Starting 4K export (0/${targets.length})...`, completed: 0, failed: 0 });
+    setBatch({ running: true, current: `Starting ${controls.resolution} export (0/${targets.length})...`, completed: 0, failed: 0, total: targets.length });
     try {
       await consumeFeatureCredit("three_d_generation", targets.length);
       const JSZip = (await import("jszip")).default;
@@ -3069,7 +3633,7 @@ export default function IconStudio() {
         if (cancelBatch.current) break;
         const asset = targets[idx];
         const statusLabel = `(${idx + 1}/${targets.length}) ${asset.name}`;
-        setBatch({ running: true, current: statusLabel, completed, failed });
+        setBatch({ running: true, current: statusLabel, completed, failed, total: targets.length });
         await yieldToBrowser();
         try {
           const blob = await previewRef.current.exportBlob(
@@ -3078,13 +3642,13 @@ export default function IconStudio() {
             controls.resolution,
             [...templateAssets, asset]
           );
-          zip.file(`${asset.name.replace(/\.svg$/i, "")}-3d-${controls.resolution}.png`, blob);
+          zip.file(`${asset.name.replace(/\.svg$/i, "")}-3d-${controls.resolution}-${controls.frameRatio.replace(":", "x")}.png`, blob);
           completed += 1;
         } catch (itemErr) {
           console.error(`Export failed for ${asset.name}:`, itemErr);
           failed += 1;
         }
-        setBatch({ running: true, current: statusLabel, completed, failed });
+        setBatch({ running: true, current: statusLabel, completed, failed, total: targets.length });
         // Let React paint progress and allow memory/GPU buffer cleanup between 4K renders
         await new Promise((r) => setTimeout(r, 40));
       }
@@ -3094,7 +3658,7 @@ export default function IconStudio() {
         const zipBlob = await zip.generateAsync({ type: "blob" }, (metadata) => {
           setBatch((cur) => ({ ...cur, current: `Packaging ZIP (${Math.round(metadata.percent)}%)...` }));
         });
-        downloadBlob(zipBlob, `3d-icons-${controls.resolution}-${completed}-items.zip`);
+        downloadBlob(zipBlob, `3d-icons-${controls.resolution}-${controls.frameRatio.replace(":", "x")}-${completed}-items.zip`);
       }
       if (failed > 0) {
         setError(`${completed} exported successfully, ${failed} failed.`);
@@ -3121,13 +3685,15 @@ export default function IconStudio() {
         null
       }
       exportOptions={[
-        { label: `Download PNG (${controls.resolution})`, onClick: () => exportCurrent("png") },
+        { label: `Preview PNG (${controls.resolution} · ${controls.frameRatio})`, onClick: () => exportCurrent("png") },
         { label: "WebP", onClick: () => exportCurrent("webp") },
         { label: "3D GLB", onClick: () => exportCurrent("gltf") },
         { label: "OBJ", onClick: () => exportCurrent("obj") },
         { label: `${controls.videoDuration}s Video (${controls.videoResolution})`, onClick: () => exportCurrent("mp4") },
-        { label: `ZIP (${selectedIds.length ? `${selectedIds.length} Selected` : `All ${assets.length}`})`, onClick: () => exportBatch() },
-        { label: `Videos (${selectedIds.length})`, onClick: () => exportSelectedVideos() },
+        { label: `ZIP Preview layers separately (${getBatchTargets("preview").length})`, onClick: () => exportBatch("preview") },
+        { label: `ZIP Selected layers separately (${getBatchTargets("selected").length})`, onClick: () => exportBatch("selected") },
+        { label: `ZIP All templates separately (${getBatchTargets("all").length})`, onClick: () => exportBatch("all") },
+        { label: `Videos for preview layers (${getBatchTargets("preview").length})`, onClick: () => exportSelectedVideos("preview") },
       ]}
       exportDisabled={!selectedAsset || videoRecording || batch.running}
       hudLeft={
@@ -3156,7 +3722,7 @@ export default function IconStudio() {
         <div className="studio-legacy">
 
           {/* VIEWPORT & SCENE CONTROLS */}
-          <section className="space-y-3 rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 shadow-lg">
+          <section className="studio-viewport-section space-y-3 rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 shadow-lg">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-extrabold text-foreground">Viewport & Scene</h2>
               <span className="text-[10px] font-bold text-primary">{activeSceneAssets.length} in scene</span>
@@ -3169,32 +3735,69 @@ export default function IconStudio() {
               <button type="button" onClick={centerAndAlignObject} disabled={!selectedAsset} className="rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-1 py-2 text-[10px] font-bold text-[var(--text-secondary)] hover:text-foreground disabled:opacity-40">Center</button>
             </div>
 
+            <div className="space-y-1.5">
+              <span className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--text-secondary)]">
+                Align selected layers
+              </span>
+              <div className="grid grid-cols-3 gap-1">
+                {([
+                  ["left", "Align left", AlignHorizontalJustifyStart],
+                  ["centerX", "Align center horizontally", AlignHorizontalJustifyCenter],
+                  ["right", "Align right", AlignHorizontalJustifyEnd],
+                  ["top", "Align top", AlignVerticalJustifyStart],
+                  ["centerY", "Align center vertically", AlignVerticalJustifyCenter],
+                  ["bottom", "Align bottom", AlignVerticalJustifyEnd],
+                  ["distributeX", "Distribute horizontally", AlignHorizontalDistributeCenter],
+                  ["distributeY", "Distribute vertically", AlignVerticalDistributeCenter],
+                ] as [LayerAlignment, string, IconGlyph][]).map(([alignment, label, AlignmentIcon]) => (
+                  <button
+                    key={alignment}
+                    type="button"
+                    onClick={() => void alignSelectedAssets(alignment)}
+                    disabled={selectedIds.length < (alignment.startsWith("distribute") ? 3 : 2)}
+                    className="flex h-9 items-center justify-center rounded-md border border-[var(--card-border)] bg-[var(--input-bg)] text-[var(--text-secondary)] hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+                    title={label}
+                    aria-label={label}
+                  >
+                    <AlignmentIcon size={16} />
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div>
               <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--text-secondary)]">Viewport Tool</span>
               <div className="grid grid-cols-5 gap-1.5">
                 {([
-                  ["select", "Select"],
-                  ["translate", "Move"],
-                  ["rotate", "Rotate"],
-                  ["scale", "Scale"],
-                  ["light", "Light"],
-                ] as const).map(([tool, label]) => (
+                  ["select", "Select", MousePointer2],
+                  ["translate", "Move", Move],
+                  ["rotate", "Rotate", RotateCw],
+                  ["scale", "Scale", Scaling],
+                  ["light", "Light", Sun],
+                ] as [ViewportTool, string, IconGlyph][]).map(([tool, label, ToolIcon]) => (
                   <button
                     key={tool}
                     type="button"
                     data-active={viewportTool === tool}
                     onClick={() => setActiveViewportTool(tool)}
-                    disabled={!selectedAsset}
-                    className="studio-hbtn w-full justify-center px-1 text-[10px]"
-                    title={tool === "light" ? "Drag the key light around the object" : undefined}
+                    disabled={!selectedAsset || (tool === "light" && !controls.lightingEnabled)}
+                    className="studio-hbtn flex h-9 w-full items-center justify-center px-1"
+                    title={tool === "light"
+                      ? activeCustomLightId
+                        ? "Use the X, Y, or Z handle to move the selected light"
+                        : "Drag the key light around the object"
+                      : label}
+                    aria-label={label}
                   >
-                    {label}
+                    <ToolIcon size={16} />
                   </button>
                 ))}
               </div>
               {viewportTool === "light" ? (
                 <p className="mt-1.5 text-[10px] text-[var(--text-secondary)]">
-                  Drag the amber handle to move the key light.
+                  {activeCustomLightId
+                    ? "Drag an X, Y, or Z axis to position the selected light."
+                    : "Drag the amber handle to move the key light."}
                 </p>
               ) : null}
             </div>
@@ -3220,6 +3823,22 @@ export default function IconStudio() {
                   </button>
                 ))}
               </div>
+              <div className="mt-2 grid grid-cols-2 gap-1.5">
+                <label className="flex items-center justify-between gap-2 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-2 py-1.5 text-[10px] font-bold text-[var(--text-secondary)]">
+                  Frame ratio
+                  <select
+                    value={controls.frameRatio}
+                    onChange={(event) => updateControl("frameRatio", event.target.value as CameraFrameRatio)}
+                    className="min-w-0 bg-transparent text-foreground outline-none"
+                    aria-label="Export frame ratio"
+                  >
+                    {(["1:1", "4:3", "16:9", "9:16"] as CameraFrameRatio[]).map((ratio) => (
+                      <option key={ratio} value={ratio}>{ratio}</option>
+                    ))}
+                  </select>
+                </label>
+                <span className="self-center text-[9px] text-[var(--text-muted)]">PNG / WebP export</span>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-1.5">
@@ -3244,6 +3863,16 @@ export default function IconStudio() {
               </button>
               <button
                 type="button"
+                data-active={cameraFrameVisible}
+                onClick={() => setCameraFrameVisible((visible) => !visible)}
+                disabled={!selectedAsset}
+                aria-pressed={cameraFrameVisible}
+                className="studio-hbtn justify-center text-[10px]"
+              >
+                Camera
+              </button>
+              <button
+                type="button"
                 data-active={controls.fastPreview}
                 onClick={() => updateControl("fastPreview", !controls.fastPreview)}
                 className="studio-hbtn justify-center text-[10px]"
@@ -3257,13 +3886,6 @@ export default function IconStudio() {
                 className="studio-hbtn justify-center text-[10px]"
               >
                 {copySuccess ? "Copied!" : "Copy PNG"}
-              </button>
-              <button
-                type="button"
-                onClick={() => router.push("/dashboard/splitter")}
-                className="studio-hbtn justify-center text-[10px]"
-              >
-                Icon Splitter
               </button>
             </div>
           </section>
@@ -3291,12 +3913,12 @@ export default function IconStudio() {
           </section>
 
           {/* LOADED ASSETS */}
-          <section className="rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 space-y-2.5 shadow-lg">
+          <section className="studio-loaded-assets-section rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 space-y-2.5 shadow-lg">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="whitespace-nowrap text-sm font-extrabold text-foreground">Loaded Assets</h2>
                 <p className="text-xs text-[var(--text-secondary)]">
-                  {assets.length}/{MAX_FILES} loaded
+                  {assets.length}/{MAX_FILES} loaded · {selectedIds.length} selected · {previewIds.length} in preview
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
@@ -3318,7 +3940,7 @@ export default function IconStudio() {
                   onClick={() => viewportFileInputRef.current?.click()}
                   disabled={assets.length >= MAX_FILES || batch.running}
                   className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-primary/30 bg-primary/10 px-2.5 py-1.5 text-[11px] font-bold text-primary hover:bg-primary/20 transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-40"
-                  title="Add SVGs to the current scene"
+                  title="Add SVGs to the asset list"
                 >
                   <Upload className="h-3.5 w-3.5" />
                   Add SVGs
@@ -3356,7 +3978,16 @@ export default function IconStudio() {
                       }}
                       className="text-[11px] font-bold text-primary hover:underline cursor-pointer"
                     >
-                      {selectedIds.length === assets.length ? "Deselect All" : "Select All"}
+                      {selectedIds.length === assets.length ? "Deselect all" : "Select all"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewIds(
+                        previewIds.length === assets.length ? [] : assets.map((asset) => asset.id)
+                      )}
+                      className="text-[11px] font-bold text-[var(--text-secondary)] hover:text-primary cursor-pointer"
+                    >
+                      {previewIds.length === assets.length ? "Clear preview" : "Preview all"}
                     </button>
                   </div>
                 </div>
@@ -3364,12 +3995,14 @@ export default function IconStudio() {
                 <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1 custom-scrollbar">
                   {assets.map((asset) => {
                     const isSelected = selectedIds.includes(asset.id);
+                    const isInPreview = previewIds.includes(asset.id);
                     const isActive = selectedId === asset.id;
 
                     return (
                       <div
                         key={asset.id}
                         onClick={(event) => handleAssetSelect(asset.id, event)}
+                        onContextMenu={(event) => openAssetContextMenu(asset.id, event)}
                         className={`flex w-full items-center gap-2.5 rounded-xl border p-2 text-left transition-all duration-150 cursor-pointer select-none ${
                           isActive
                             ? "border-amber-400 bg-amber-400/10 ring-1 ring-amber-400/40 shadow-sm"
@@ -3378,28 +4011,22 @@ export default function IconStudio() {
                             : "border-[var(--card-border)] bg-[var(--input-bg)] hover:border-primary/30"
                         }`}
                       >
-                        {/* Explicit Checkbox for multi-select without needing keyboard modifier */}
+                        {/* Preview membership is separate from row selection. */}
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            if (isSelected) {
-                              const next = selectedIds.filter((id) => id !== asset.id);
-                              setSelectedIds(next);
-                              if (selectedId === asset.id) setSelectedId(next[0] ?? "");
-                            } else {
-                              setSelectedId(asset.id);
-                              setSelectedIds((current) => current.includes(asset.id) ? current : [...current, asset.id]);
-                            }
+                            togglePreviewAsset(asset.id);
                           }}
                           className={`h-4 w-4 rounded border flex items-center justify-center transition-colors shrink-0 ${
-                            isSelected
+                            isInPreview
                               ? "bg-primary border-primary text-black"
                               : "border-[var(--card-border)] bg-[var(--input-bg)] hover:border-primary"
                           }`}
-                          aria-label={`Toggle select ${asset.name}`}
+                          aria-label={`Toggle ${asset.name} in preview`}
+                          aria-pressed={isInPreview}
                         >
-                          {isSelected && <Check className="h-3 w-3 stroke-[3]" />}
+                          {isInPreview && <Check className="h-3 w-3 stroke-[3]" />}
                         </button>
 
                         <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/90 p-1 shrink-0">
@@ -3427,7 +4054,9 @@ export default function IconStudio() {
                               ? "border-primary bg-primary/15 text-primary"
                               : "border-[var(--card-border)] text-[var(--text-secondary)]"
                           }`}
-                          title="Use this object as a fixed template in batch exports"
+                          title={asset.role === "template"
+                            ? "Use as a fixed Base in every separate batch export"
+                            : "Export this Template as an individual batch target"}
                         >
                           {asset.role === "template" ? "Base" : "Template"}
                         </button>
@@ -3445,6 +4074,40 @@ export default function IconStudio() {
                 </div>
               </div>
             )}
+            {assetContextMenu ? (
+              <>
+                <button
+                  type="button"
+                  className="fixed inset-0 z-40 cursor-default"
+                  aria-label="Close layer actions"
+                  onClick={() => setAssetContextMenu(null)}
+                />
+                <div
+                  role="menu"
+                  className="fixed z-50 min-w-48 rounded-lg border border-[var(--card-border)] bg-[var(--card-bg)] p-1.5 shadow-xl"
+                  style={{ left: assetContextMenu.x, top: assetContextMenu.y }}
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => copyLayerStyle(assetContextMenu.assetId)}
+                    className="block w-full rounded-md px-2.5 py-2 text-left text-xs font-semibold text-foreground hover:bg-primary/10"
+                  >
+                    Copy Layer Style
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={!copiedLayerStyle}
+                    onClick={pasteLayerStyle}
+                    className="block w-full rounded-md px-2.5 py-2 text-left text-xs font-semibold text-foreground hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    Paste Style to Selected
+                  </button>
+                </div>
+              </>
+            ) : null}
           </section>
 
           {/* 3D KINETIC ANIMATIONS & VIDEO DURATION */}
@@ -3764,12 +4427,10 @@ export default function IconStudio() {
                   />
                   <span className="min-w-0">
                     <span className="block truncate text-[11px] font-bold text-foreground">{materialLabels[kind]}</span>
-                    <span className="block truncate text-[9px] text-[var(--text-secondary)]">{materialDescriptions[kind]}</span>
                   </span>
                 </button>
               ))}
             </div>
-            <p className="text-[10px] text-[var(--text-muted)]">WebGL PBR shading · hardware acceleration when available</p>
           </section>
 
           <section className="space-y-3 rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 shadow-lg">
@@ -3884,7 +4545,6 @@ export default function IconStudio() {
             <h2 className="text-sm font-extrabold text-foreground">Extrusion & Bevel Smoothing</h2>
             <Slider label="Depth (Thickness)" min={1} max={60} value={controls.depth} onChange={(value) => updateControl("depth", value)} />
             <Slider label="Bevel Sharpness" min={0} max={20} step={0.1} value={controls.bevel} onChange={(value) => updateControl("bevel", value)} />
-            <p className="text-[10px] text-[var(--text-muted)]">Live shadows: 512 px in Fast Preview, 1024 px in HQ.</p>
             <Slider label="Surface Roughness" min={0} max={100} suffix="%" value={controls.roughness} onChange={(value) => updateControl("roughness", value)} />
             <Slider label="Brightness" min={50} max={180} suffix="%" value={controls.brightness} onChange={(value) => updateControl("brightness", value)} />
           </section>
@@ -3894,6 +4554,18 @@ export default function IconStudio() {
             <h2 className="text-sm font-extrabold flex items-center gap-2 text-foreground">
               <Sun className="h-4 w-4 text-primary" /> Studio Lighting
             </h2>
+            <label className="flex items-center justify-between gap-3 border-b border-[var(--card-border)] pb-2 text-xs font-bold text-[var(--text-secondary)]">
+              <span>Lighting enabled</span>
+              <input
+                type="checkbox"
+                checked={controls.lightingEnabled}
+                onChange={(event) => {
+                  if (!event.target.checked && viewportTool === "light") setActiveViewportTool("select");
+                  updateControl("lightingEnabled", event.target.checked);
+                }}
+                className="accent-primary h-4 w-4 rounded"
+              />
+            </label>
             <SegmentedToggle<LightingPreset>
               options={(
                 [
@@ -3912,11 +4584,102 @@ export default function IconStudio() {
               ariaLabel="Studio lighting"
             />
             <div className="space-y-2 border-t border-[var(--card-border)] pt-3">
-              <Slider label="Key Light Power" min={0} max={200} suffix="%" value={controls.keyLightPower} onChange={(value) => updateControl("keyLightPower", value)} />
-              <Slider label="Fill Light Power" min={0} max={200} suffix="%" value={controls.fillLightPower} onChange={(value) => updateControl("fillLightPower", value)} />
-              <Slider label="Rim Light Power" min={0} max={200} suffix="%" value={controls.rimLightPower} onChange={(value) => updateControl("rimLightPower", value)} />
+              <div className="grid grid-cols-3 gap-2">
+                {([
+                  ["keyLightEnabled", "Key"],
+                  ["fillLightEnabled", "Fill"],
+                  ["rimLightEnabled", "Rim"],
+                ] as const).map(([key, label]) => (
+                  <label key={key} className="flex items-center justify-center gap-1.5 rounded-md border border-[var(--card-border)] px-2 py-1.5 text-[10px] font-bold text-[var(--text-secondary)]">
+                    <input
+                      type="checkbox"
+                      checked={controls[key]}
+                      onChange={(event) => updateControl(key, event.target.checked)}
+                      className="accent-primary h-3.5 w-3.5"
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+              <Slider label="Key Light Power" min={0} max={500} suffix="%" value={controls.keyLightPower} onChange={(value) => updateControl("keyLightPower", value)} />
+              <Slider label="Fill Light Power" min={0} max={500} suffix="%" value={controls.fillLightPower} onChange={(value) => updateControl("fillLightPower", value)} />
+              <Slider label="Rim Light Power" min={0} max={500} suffix="%" value={controls.rimLightPower} onChange={(value) => updateControl("rimLightPower", value)} />
               <Slider label="Key Azimuth" min={-180} max={180} suffix="°" value={controls.keyLightAzimuth} onChange={(value) => updateControl("keyLightAzimuth", value)} />
               <Slider label="Key Elevation" min={-60} max={60} suffix="°" value={controls.keyLightElevation} onChange={(value) => updateControl("keyLightElevation", value)} />
+              <Slider label="Key Shadow Softness" min={0} max={12} step={0.5} value={controls.keyLightSoftness} onChange={(value) => updateControl("keyLightSoftness", value)} />
+            </div>
+            <div className="space-y-2 border-t border-[var(--card-border)] pt-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--text-secondary)]">
+                  Extra directional lights ({controls.customLights.length}/3)
+                </span>
+                <button
+                  type="button"
+                  onClick={addCustomLight}
+                  disabled={controls.customLights.length >= 3}
+                  className="rounded-md border border-[var(--card-border)] px-2 py-1 text-[10px] font-bold text-primary disabled:opacity-40"
+                >
+                  Add Light
+                </button>
+              </div>
+              {controls.customLights.map((light, index) => (
+                <div key={light.id} className="space-y-2 rounded-lg border border-[var(--card-border)] p-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="flex items-center gap-1.5 text-[11px] font-bold text-foreground">
+                      <input
+                        type="checkbox"
+                        checked={light.enabled !== false}
+                        onChange={(event) => {
+                          if (!event.target.checked && activeCustomLightId === light.id) {
+                            setActiveViewportTool("light");
+                          }
+                          updateCustomLight(light.id, { enabled: event.target.checked });
+                        }}
+                        className="accent-primary h-3.5 w-3.5"
+                        aria-label={`Enable light ${index + 1}`}
+                      />
+                      Light {index + 1}
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        value={light.color}
+                        onChange={(event) => updateCustomLight(light.id, { color: event.target.value })}
+                        aria-label={`Light ${index + 1} color`}
+                        className="h-6 w-8 cursor-pointer rounded border-0 bg-transparent p-0"
+                      />
+                      <button
+                        type="button"
+                        data-active={activeCustomLightId === light.id}
+                        onClick={() => setActiveViewportTool("light", light.id)}
+                        disabled={!selectedAsset || !controls.lightingEnabled || light.enabled === false}
+                        className="studio-hbtn flex items-center gap-1 px-2 py-1 text-[10px] disabled:cursor-not-allowed disabled:opacity-40"
+                        aria-pressed={activeCustomLightId === light.id}
+                        aria-label={`Position light ${index + 1} in viewport`}
+                        title="Select this light to show its X, Y, and Z controls"
+                      >
+                        <Move className="h-3 w-3" />
+                        Position
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (activeCustomLightId === light.id) setActiveViewportTool("light");
+                          updateControl("customLights", controls.customLights.filter((item) => item.id !== light.id));
+                        }}
+                        className="text-[10px] font-bold text-red-400 hover:text-red-300"
+                        aria-label={`Remove light ${index + 1}`}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                  <Slider label="Power" min={0} max={500} suffix="%" value={light.power} onChange={(value) => updateCustomLight(light.id, { power: value })} />
+                  <Slider label="Azimuth" min={-180} max={180} suffix="°" value={light.azimuth} onChange={(value) => updateCustomLight(light.id, { azimuth: value })} />
+                  <Slider label="Elevation" min={-60} max={60} suffix="°" value={light.elevation} onChange={(value) => updateCustomLight(light.id, { elevation: value })} />
+                  <Slider label="Shadow Softness" min={0} max={12} step={0.5} value={light.softness} onChange={(value) => updateCustomLight(light.id, { softness: value })} />
+                </div>
+              ))}
             </div>
             <label className="flex items-center gap-2 text-xs font-bold text-[var(--text-secondary)] pt-1 cursor-pointer">
               <input
@@ -3969,25 +4732,35 @@ export default function IconStudio() {
             }}
           >
             {selectedAsset ? (
-              <IconPreview
-                ref={previewRef}
-                asset={selectedAsset}
-                assets={activeSceneAssets}
-                controls={controls}
-                anchorsVisible={anchorsVisible}
-                onError={setError}
-                onTransformChange={(values) => setControls((current) => ({ ...current, ...values }))}
-                onLightChange={(values) => setControls((current) => ({ ...current, ...values }))}
-                onTransformCommit={(values) => {
-                  if (!selectedAsset) return;
-                  setAssets((current) => current.map((item) =>
-                    item.id === selectedAsset.id
-                      ? { ...item, objectControls: { ...item.objectControls, ...values } }
-                      : item
-                  ));
-                }}
-                onCameraChange={setCameraState}
-              />
+              <>
+                <IconPreview
+                  ref={previewRef}
+                  asset={selectedAsset}
+                  assets={activeSceneAssets}
+                  sceneVisible={activeSceneAssets.length > 0}
+                  controls={controls}
+                  anchorsVisible={anchorsVisible}
+                  onError={setError}
+                  onTransformChange={(values) => setControls((current) => ({ ...current, ...values }))}
+                  onLightChange={(values) => setControls((current) => ({ ...current, ...values }))}
+                  onTransformCommit={(values) => {
+                    if (!selectedAsset) return;
+                    setAssets((current) => current.map((item) =>
+                      item.id === selectedAsset.id
+                        ? { ...item, objectControls: { ...item.objectControls, ...values } }
+                        : item
+                    ));
+                  }}
+                  onCameraChange={setCameraState}
+                />
+                {activeSceneAssets.length === 0 ? (
+                  <div className="absolute inset-0 z-10 flex items-center justify-center p-6 text-center text-xs text-[var(--text-secondary)]">
+                    No layers in preview. Tick an asset to show it here.
+                  </div>
+                ) : cameraFrameVisible ? (
+                  <CameraFrameOverlay ratio={controls.frameRatio} />
+                ) : null}
+              </>
             ) : (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center">
                 <button
@@ -4051,7 +4824,7 @@ export default function IconStudio() {
                     <div
                       className="h-full rounded-full bg-primary transition-all duration-300"
                       style={{
-                        width: `${assets.length ? ((batch.completed + batch.failed) / assets.length) * 100 : 0}%`,
+                        width: `${batch.total ? ((batch.completed + batch.failed) / batch.total) * 100 : 0}%`,
                       }}
                     />
                   </div>
