@@ -34,7 +34,7 @@ interface TimelineDockProps {
   onResyncCamera: () => void;
 }
 
-type BarKind = 'route' | 'country' | 'pin';
+type BarKind = 'route' | 'country' | 'pin' | 'follow';
 
 interface BarItem {
   id: string;
@@ -151,7 +151,7 @@ export function TimelineDock({
   const zoomRef = useRef(zoom);
   const durRef = useRef(dur);
   const pendingAnchorRef = useRef<{ t: number; x: number } | null>(null);
-  const lanesRef = useRef<Record<BarKind, Record<string, number>>>({ route: {}, country: {}, pin: {} });
+  const lanesRef = useRef<Record<BarKind, Record<string, number>>>({ route: {}, country: {}, pin: {}, follow: {} });
   pxPerSecRef.current = pxPerSec;
   durRef.current = dur;
 
@@ -247,8 +247,21 @@ export function TimelineDock({
         start: p.startTime,
         end: p.endTime != null && p.endTime > p.startTime ? p.endTime : null,
       })),
+      follow: (animation.followClips ?? []).map((c) => ({
+        id: c.id,
+        kind: 'follow' as const,
+        label:
+          c.targetType === 'route'
+            ? `Follow: ${animation.routes.find((r) => r.id === c.targetId)?.name ?? 'route'}`
+            : c.targetType === 'pin'
+              ? `Focus: ${animation.animatedPins.find((p) => p.id === c.targetId)?.label || 'pin'}`
+              : 'Pin tour',
+        color: '#2F80FF',
+        start: c.startTime,
+        end: c.endTime,
+      })),
     }),
-    [animation.routes, animation.countryHighlights, animation.animatedPins]
+    [animation.routes, animation.countryHighlights, animation.animatedPins, animation.followClips]
   );
 
   // Lanes are frozen while dragging so bars do not jump between rows.
@@ -257,6 +270,7 @@ export function TimelineDock({
       route: assignLanes(bars.route, dur),
       country: assignLanes(bars.country, dur),
       pin: assignLanes(bars.pin, dur),
+      follow: assignLanes(bars.follow, dur),
     };
   }
   const laneCount = (kind: BarKind) => {
@@ -273,7 +287,7 @@ export function TimelineDock({
   const snapTargets = (excludeKf?: Set<string>, excludeBar?: string): number[] => {
     const out: number[] = [currentTime, 0, dur];
     for (const k of keyframes) if (!excludeKf || !excludeKf.has(k.id)) out.push(k.time);
-    for (const kind of ['route', 'country', 'pin'] as BarKind[]) {
+    for (const kind of ['route', 'country', 'pin', 'follow'] as BarKind[]) {
       for (const b of bars[kind]) {
         if (b.id === excludeBar) continue;
         out.push(b.start);
@@ -385,6 +399,14 @@ export function TimelineDock({
           ),
         };
       }
+      if (kind === 'follow') {
+        return {
+          ...prev,
+          followClips: (prev.followClips ?? []).map((c) =>
+            c.id === id ? { ...c, startTime: start, endTime: end ?? c.endTime } : c
+          ),
+        };
+      }
       if (kind === 'country') {
         return {
           ...prev,
@@ -434,6 +456,7 @@ export function TimelineDock({
       },
       onEnd: (moved) => {
         if (!moved) onJumpToTime(initStart);
+        else onResyncCamera();
       },
     });
   };
@@ -792,6 +815,7 @@ export function TimelineDock({
                 </div>
               </div>
 
+              {renderBarTrack('follow', 'Follow')}
               {renderBarTrack('country', 'Countries')}
               {renderBarTrack('route', 'Routes')}
               {renderBarTrack('pin', 'Pins')}

@@ -531,6 +531,21 @@ export default function App() {
     showNotice('Camera stop updated');
   };
 
+  const handleCaptureFollowView = (id: string) => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    const zoom = Number(map.getZoom().toFixed(2));
+    const pitch = Math.round(map.getPitch());
+    const bearing = Math.round(map.getBearing());
+    setAnimation((prev) => ({
+      ...prev,
+      followClips: (prev.followClips ?? []).map((c) =>
+        c.id === id ? { ...c, zoom, pitch, bearing: c.autoBearing ? c.bearing : bearing } : c
+      ),
+    }));
+    showNotice('Follow camera view saved');
+  };
+
   const handleAutoMotionPreset = (kind: 'zoom-in' | 'orbit' | 'flyover-tilt') => {
     const map = mapInstanceRef.current;
     const c = map ? map.getCenter() : { lng: viewport.centerLon, lat: viewport.centerLat };
@@ -1132,6 +1147,7 @@ export default function App() {
           onJumpToTime={handleJumpToTime}
           onAddKeyframeAtPlayhead={handleAddKeyframeAtPlayhead}
           onUpdateKeyframeAtId={handleUpdateKeyframeAtId}
+          onCaptureFollowView={handleCaptureFollowView}
           onAutoMotionPreset={handleAutoMotionPreset}
           animationPickMode={animationPickMode}
           onChangeAnimationPickMode={setAnimationPickMode}

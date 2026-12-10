@@ -241,6 +241,30 @@ export interface CameraKeyframe {
   easing: AnimationEasing;
 }
 
+/**
+ * A time range where the camera tracks a target instead of (or blended over) the keyframe camera.
+ * 'route' follows a route's traveller, 'pin' holds on one animated pin, 'pin-tour' glides pin to pin
+ * in start-time order.
+ */
+export type CameraFollowTarget = 'route' | 'pin' | 'pin-tour';
+
+export interface CameraFollowClip {
+  id: string;
+  targetType: CameraFollowTarget;
+  /** Route or pin id; unused for 'pin-tour'. */
+  targetId: string;
+  startTime: number;
+  endTime: number;
+  /** Camera values while following; null keeps whatever the keyframes give at that moment. */
+  zoom: number | null;
+  pitch: number | null;
+  bearing: number | null;
+  /** Rotate the camera to face the direction of travel (routes and pin tours). */
+  autoBearing: boolean;
+  /** Seconds used to blend into and out of the follow. */
+  blend: number;
+}
+
 export type TravellerIconType = 'plane' | 'arrow' | 'ship' | 'dot' | 'none';
 
 export interface AnimatedRoute {
@@ -314,6 +338,8 @@ export interface AnimationProjectState {
   particles: boolean;
   vignette: number;
   keyframes: CameraKeyframe[];
+  /** Camera follow clips (route / pin tracking). Optional so older saved projects still load. */
+  followClips?: CameraFollowClip[];
   routes: AnimatedRoute[];
   animatedPins: AnimatedPin[];
   countryHighlights: CountryHighlight[];

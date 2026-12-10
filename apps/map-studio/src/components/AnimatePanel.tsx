@@ -20,6 +20,7 @@ import type {
   AnimationPickMode,
   AnimationProjectState,
   BaseMapStyle,
+  CameraFollowClip,
   CountryHighlight,
   GeoGroupEntry,
   LineStyle,
@@ -46,6 +47,7 @@ interface AnimatePanelProps {
   onJumpToTime: (time: number) => void;
   onAddKeyframeAtPlayhead: () => void;
   onUpdateKeyframeAtId: (id: string) => void;
+  onCaptureFollowView: (id: string) => void;
   onAutoMotionPreset: (kind: 'zoom-in' | 'orbit' | 'flyover-tilt') => void;
   pickMode: AnimationPickMode;
   onChangePickMode: (mode: AnimationPickMode) => void;
@@ -74,6 +76,7 @@ export function AnimatePanel({
   onJumpToTime,
   onAddKeyframeAtPlayhead,
   onUpdateKeyframeAtId,
+  onCaptureFollowView,
   onAutoMotionPreset,
   pickMode,
   onChangePickMode,
@@ -105,6 +108,71 @@ export function AnimatePanel({
   const [pinRemoteHits, setPinRemoteHits] = useState<SearchEntry[]>([]);
   const [pinStyle, setPinStyle] = useState<AnimatedPinStyle>('callout');
   const [pinColor, setPinColor] = useState('#FF7A1A');
+
+  const [followPick, setFollowPick] = useState('');
+  const followOptions = useMemo(() => {
+    const opts: { value: string; label: string }[] = [];
+    for (const r of animation.routes) opts.push({ value: `route:${r.id}`, label: `Route · ${r.name}` });
+    for (const p of animation.animatedPins) opts.push({ value: `pin:${p.id}`, label: `Pin · ${p.label || 'Untitled'}` });
+    if (animation.animatedPins.length > 1) opts.push({ value: 'pin-tour:', label: 'Pin tour (all pins in order)' });
+    return opts;
+  }, [animation.routes, animation.animatedPins]);
+  const followValue = followOptions.some((o) => o.value === followPick) ? followPick : followOptions[0]?.value ?? '';
+
+  const addFollowClip = () => {
+    if (!followValue) return;
+    const sep = followValue.indexOf(':');
+    const targetType = followValue.slice(0, sep) as CameraFollowClip['targetType'];
+    const targetId = followValue.slice(sep + 1);
+    const dur = animation.duration;
+    let start = Math.min(Number(currentTime.toFixed(1)), Math.max(0, dur - 1));
+    let end = start + 4;
+    if (targetType === 'route') {
+      const rt = animation.routes.find((r) => r.id === targetId);
+      if (rt && rt.endTime > start + 0.5) end = rt.endTime;
+    } else if (targetType === 'pin') {
+      const pin = animation.animatedPins.find((p) => p.id === targetId);
+      if (pin?.endTime != null && pin.endTime > start + 0.5) end = pin.endTime;
+      else end = start + 3;
+    } else {
+      const last = Math.max(...animation.animatedPins.map((p) => p.startTime));
+      if (last + 2 > start + 0.5) end = last + 2;
+    }
+    end = Math.min(dur, Number(end.toFixed(1)));
+    if (end - start < 0.5) start = Math.max(0, Number((end - 2).toFixed(1)));
+    const clip: CameraFollowClip = {
+      id: `follow-${Date.now()}`,
+      targetType,
+      targetId,
+      startTime: start,
+      endTime: end,
+      zoom: null,
+      pitch: null,
+      bearing: null,
+      autoBearing: targetType !== 'pin',
+      blend: 0.8,
+    };
+    onChangeAnimation((prev) => ({ ...prev, followClips: [...(prev.followClips ?? []), clip] }));
+  };
+
+  const updateFollowClip = (id: string, patch: Partial<CameraFollowClip>) => {
+    onChangeAnimation((prev) => ({
+      ...prev,
+      followClips: (prev.followClips ?? []).map((c) => (c.id === id ? { ...c, ...patch } : c)),
+    }));
+  };
+
+  const followClipLabel = (c: CameraFollowClip) => {
+    if (c.targetType === 'route') {
+      const rt = animation.routes.find((r) => r.id === c.targetId);
+      return rt ? `Route · ${rt.name}` : 'Route (missing)';
+    }
+    if (c.targetType === 'pin') {
+      const pin = animation.animatedPins.find((p) => p.id === c.targetId);
+      return pin ? `Pin · ${pin.label || 'Untitled'}` : 'Pin (missing)';
+    }
+    return 'Pin tour';
+  };
 
   const [countrySearch, setCountrySearch] = useState('');
   const [highlightColor, setHighlightColor] = useState('#16C784');
@@ -566,6 +634,175 @@ export function AnimatePanel({
                 </button>
               </div>
             </div>
+          </div>
+
+          <div className="p-2.5 rounded-[10px] bg-[#1A211C] border border-[#3C4A41] space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="font-display text-[13px] font-semibold text-[#DCE5DC]">Camera Follow</span>
+              <span className="font-mono text-[11px] text-[#859489]">{animation.followClips?.length ?? 0}</span>
+            </div>
+            {followOptions.length === 0 ? (
+              <p className="text-[11px] text-[#859489]">Add a route or an animated pin to follow it with the camera.</p>
+            ) : (
+              <>
+                <select
+                  value={followValue}
+                  onChange={(e) => setFollowPick(e.target.value)}
+                  className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-1 text-[11px] text-[#DCE5DC]"
+                >
+                  {followOptions.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={addFollowClip}
+                  className="w-full py-1.5 px-2.5 rounded-[8px] bg-[#0E1510] hover:bg-[#242C27] border border-[#3C4A41] text-xs font-semibold text-[#DCE5DC] cursor-pointer"
+                >
+                  <span className="font-mono">Follow from {currentTime.toFixed(1)}s</span>
+                </button>
+              </>
+            )}
+
+            {[...(animation.followClips ?? [])]
+              .sort((a, b) => a.startTime - b.startTime)
+              .map((c) => {
+                const field =
+                  'w-full bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-0.5 text-[11px] font-mono text-[#DCE5DC] focus:outline-none focus:border-[#16C784]';
+                const optNum = (v: string) => (v.trim() === '' || Number.isNaN(Number(v)) ? null : Number(v));
+                return (
+                  <div key={c.id} className="p-2 rounded-[8px] bg-[#0E1510] border border-[#3C4A41] space-y-1.5">
+                    <div className="flex items-center justify-between gap-1">
+                      <button
+                        type="button"
+                        onClick={() => onJumpToTime(c.startTime)}
+                        className="text-[11px] text-[#8CC4FF] hover:underline truncate text-left cursor-pointer"
+                      >
+                        {followClipLabel(c)}
+                      </button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => onCaptureFollowView(c.id)}
+                          title="Use the map's current zoom, tilt and rotation for this follow"
+                          className="px-1.5 py-0.5 rounded-[4px] text-[10px] text-[#BBCABE] hover:text-[#47E49E] border border-[#3C4A41] cursor-pointer"
+                        >
+                          Use current view
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onChangeAnimation((prev) => ({
+                              ...prev,
+                              followClips: (prev.followClips ?? []).filter((x) => x.id !== c.id),
+                            }))
+                          }
+                          className="p-1 text-[#859489] hover:text-[#FFB4AB] cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5 text-[10px] text-[#859489]">
+                      <label className="space-y-0.5">
+                        <span>Start (s)</span>
+                        <input
+                          type="number"
+                          step={0.1}
+                          min={0}
+                          max={animation.duration}
+                          value={c.startTime}
+                          onChange={(e) =>
+                            updateFollowClip(c.id, {
+                              startTime: Math.max(0, Math.min(c.endTime - 0.2, Number(e.target.value) || 0)),
+                            })
+                          }
+                          className={field}
+                        />
+                      </label>
+                      <label className="space-y-0.5">
+                        <span>End (s)</span>
+                        <input
+                          type="number"
+                          step={0.1}
+                          min={0}
+                          max={animation.duration}
+                          value={c.endTime}
+                          onChange={(e) =>
+                            updateFollowClip(c.id, {
+                              endTime: Math.min(animation.duration, Math.max(c.startTime + 0.2, Number(e.target.value) || 0)),
+                            })
+                          }
+                          className={field}
+                        />
+                      </label>
+                      <label className="space-y-0.5">
+                        <span>Blend (s)</span>
+                        <input
+                          type="number"
+                          step={0.1}
+                          min={0}
+                          max={5}
+                          value={c.blend}
+                          onChange={(e) => updateFollowClip(c.id, { blend: Math.max(0, Math.min(5, Number(e.target.value) || 0)) })}
+                          className={field}
+                        />
+                      </label>
+                      <label className="space-y-0.5">
+                        <span>Zoom</span>
+                        <input
+                          type="number"
+                          step={0.1}
+                          min={0}
+                          max={20}
+                          placeholder="keep"
+                          value={c.zoom ?? ''}
+                          onChange={(e) => updateFollowClip(c.id, { zoom: optNum(e.target.value) })}
+                          className={field}
+                        />
+                      </label>
+                      <label className="space-y-0.5">
+                        <span>Tilt</span>
+                        <input
+                          type="number"
+                          step={1}
+                          min={0}
+                          max={85}
+                          placeholder="keep"
+                          value={c.pitch ?? ''}
+                          onChange={(e) => updateFollowClip(c.id, { pitch: optNum(e.target.value) })}
+                          className={field}
+                        />
+                      </label>
+                      <label className="space-y-0.5">
+                        <span>Rotation</span>
+                        <input
+                          type="number"
+                          step={1}
+                          placeholder={c.autoBearing && c.targetType !== 'pin' ? 'auto' : 'keep'}
+                          disabled={c.autoBearing && c.targetType !== 'pin'}
+                          value={c.bearing ?? ''}
+                          onChange={(e) => updateFollowClip(c.id, { bearing: optNum(e.target.value) })}
+                          className={`${field} disabled:opacity-40`}
+                        />
+                      </label>
+                    </div>
+                    {c.targetType !== 'pin' && (
+                      <label className="inline-flex items-center gap-1.5 text-[11px] text-[#BBCABE] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={c.autoBearing}
+                          onChange={(e) => updateFollowClip(c.id, { autoBearing: e.target.checked })}
+                          className="accent-[#16C784] cursor-pointer"
+                        />
+                        <span>Rotate to face direction of travel</span>
+                      </label>
+                    )}
+                  </div>
+                );
+              })}
           </div>
 
           <div className="space-y-1.5">

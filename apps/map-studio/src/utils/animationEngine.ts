@@ -1,8 +1,10 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import type {
+  AnimatedPin,
   AnimatedRoute,
   AnimationEasing,
   AnimationProjectState,
+  CameraFollowClip,
   CameraKeyframe,
   MapViewport,
   TravellerIconType,
@@ -676,11 +678,140 @@ export function drawAnimationOverlay(
   }
 }
 
-/** Camera at time t: keyframes first, then any route follow on top. */
+function smoothstep(u: number): number {
+  const x = clamp(u, 0, 1);
+  return x * x * (3 - 2 * x);
+}
+
+/** Compass heading (0 = north, clockwise) from point a to point b. */
+function headingDeg(a: [number, number], b: [number, number]): number {
+  const dLon = ((b[0] - a[0] + 540) % 360) - 180;
+  const dx = dLon * Math.cos(((a[1] + b[1]) / 2) * DEG2RAD);
+  const dy = b[1] - a[1];
+  return (Math.atan2(dx, dy) * RAD2DEG + 360) % 360;
+}
+
+/** Averages several headings (as unit vectors) so sharp waypoint turns do not snap the camera. */
+function averageHeading(headings: number[]): number | null {
+  if (headings.length === 0) return null;
+  let sx = 0;
+  let sy = 0;
+  for (const h of headings) {
+    sx += Math.sin(h * DEG2RAD);
+    sy += Math.cos(h * DEG2RAD);
+  }
+  if (Math.hypot(sx, sy) < 1e-6) return headings[0];
+  return (Math.atan2(sx, sy) * RAD2DEG + 360) % 360;
+}
+
+const HEADING_LOOKAHEADS = [0.4, 1.0, 1.8];
+
+/** Direction of travel of a route's traveller at time t, looking a little ahead (or back at the end). */
+function routeHeadingAt(rt: AnimatedRoute, timeSec: number): number | null {
+  const here = routeHeadLonLat(rt, timeSec);
+  if (!here) return null;
+  const hs: number[] = [];
+  for (const off of HEADING_LOOKAHEADS) {
+    const ahead = routeHeadLonLat(rt, Math.min(timeSec + off, rt.endTime));
+    if (ahead && Math.hypot(ahead[0] - here[0], ahead[1] - here[1]) > 1e-7) hs.push(headingDeg(here, ahead));
+  }
+  if (hs.length === 0) {
+    const back = routeHeadLonLat(rt, Math.max(rt.startTime, timeSec - HEADING_LOOKAHEADS[1]));
+    if (back && Math.hypot(here[0] - back[0], here[1] - back[1]) > 1e-7) hs.push(headingDeg(back, here));
+  }
+  return averageHeading(hs);
+}
+
+interface FollowTarget {
+  pos: [number, number];
+  heading: number | null;
+}
+
+/** Where a pin tour's camera is at time t: holds on a pin, then glides to the next just before it appears. */
+function pinTourAt(pins: AnimatedPin[], timeSec: number): FollowTarget | null {
+  if (pins.length === 0) return null;
+  const sorted = [...pins].sort((a, b) => a.startTime - b.startTime);
+  const pos = (p: AnimatedPin): [number, number] => [p.lon, p.lat];
+  let i = -1;
+  for (let k = 0; k < sorted.length; k++) if (sorted[k].startTime <= timeSec) i = k;
+  if (i === -1) return { pos: pos(sorted[0]), heading: null };
+  const cur = sorted[i];
+  if (i === sorted.length - 1) {
+    const prev = sorted[i - 1];
+    return { pos: pos(cur), heading: prev ? headingDeg(pos(prev), pos(cur)) : null };
+  }
+  const next = sorted[i + 1];
+  const travel = Math.max(0.2, Math.min(1.4, (next.startTime - cur.startTime) * 0.6));
+  const travelStart = next.startTime - travel;
+  const heading = headingDeg(pos(cur), pos(next));
+  if (timeSec <= travelStart) return { pos: pos(cur), heading };
+  const u = smoothstep((timeSec - travelStart) / travel);
+  return {
+    pos: [lerpAngle(cur.lon, next.lon, u), lerp(cur.lat, next.lat, u)],
+    heading,
+  };
+}
+
+function followTargetAt(animation: AnimationProjectState, clip: CameraFollowClip, timeSec: number): FollowTarget | null {
+  if (clip.targetType === 'route') {
+    const rt = animation.routes.find((r) => r.id === clip.targetId);
+    if (!rt) return null;
+    const head = routeHeadLonLat(rt, timeSec);
+    if (head) return { pos: head, heading: routeHeadingAt(rt, timeSec) };
+    const w0 = rt.waypoints[0];
+    return w0 ? { pos: [w0.lon, w0.lat], heading: null } : null;
+  }
+  if (clip.targetType === 'pin') {
+    const pin = animation.animatedPins.find((p) => p.id === clip.targetId);
+    return pin ? { pos: [pin.lon, pin.lat], heading: null } : null;
+  }
+  return pinTourAt(animation.animatedPins, timeSec);
+}
+
+/** Blends the camera onto every follow clip that is active at time t (later clips win). */
+export function applyFollowClips(cam: MapViewport, animation: AnimationProjectState, timeSec: number): MapViewport {
+  const clips = animation.followClips;
+  if (!clips || clips.length === 0) return cam;
+  const active = clips
+    .filter((c) => timeSec >= c.startTime && timeSec <= c.endTime)
+    .sort((a, b) => a.startTime - b.startTime);
+  let out = cam;
+  for (const clip of active) {
+    const target = followTargetAt(animation, clip, timeSec);
+    if (!target) continue;
+    const span = Math.max(0.0001, clip.endTime - clip.startTime);
+    const blend = clamp(clip.blend, 0, span / 2);
+    const w =
+      blend <= 0
+        ? 1
+        : smoothstep(Math.min((timeSec - clip.startTime) / blend, (clip.endTime - timeSec) / blend));
+    const bearingGoal =
+      clip.autoBearing && target.heading != null ? target.heading : clip.bearing ?? out.bearing;
+    out = {
+      centerLon: lerpAngle(out.centerLon, target.pos[0], w),
+      centerLat: lerp(out.centerLat, target.pos[1], w),
+      zoom: lerp(out.zoom, clip.zoom ?? out.zoom, w),
+      pitch: lerp(out.pitch, clip.pitch ?? out.pitch, w),
+      bearing: lerpAngle(out.bearing, bearingGoal, w),
+    };
+  }
+  return out;
+}
+
+/** Camera at time t: keyframes first, then legacy route follow, then follow clips on top. */
 export function cameraAtTime(animation: AnimationProjectState, timeSec: number, fallback: MapViewport): MapViewport {
-  return applyRouteFollow(evaluateCameraAtTime(animation.keyframes, timeSec, fallback), animation.routes, timeSec);
+  const base = applyRouteFollow(
+    evaluateCameraAtTime(animation.keyframes, timeSec, fallback),
+    animation.routes,
+    timeSec
+  );
+  return applyFollowClips(base, animation, timeSec);
 }
 
 export function hasCameraMotion(animation: AnimationProjectState): boolean {
-  return animation.keyframes.length > 0 || animation.routes.some((r) => r.followCamera);
+  return (
+    animation.keyframes.length > 0 ||
+    (animation.followClips?.length ?? 0) > 0 ||
+    animation.routes.some((r) => r.followCamera)
+  );
 }
