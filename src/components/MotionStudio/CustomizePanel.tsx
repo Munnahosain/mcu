@@ -1,9 +1,22 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { autoKey, keyValuesAt, readColors, readKeys, readScene, replaceColor, setKeys, type Keyframe, setBackground, setLayerStyle, setSpeed, setText, type LayerStyle, type SceneBackground } from './sceneCustomize';
+import { DEFAULT_LOOK, readLook, readParams, setLook, setParam, type SceneLook, autoKey, keyValuesAt, readColors, readKeys, readScene, replaceColor, setKeys, type Keyframe, setBackground, setLayerStyle, setSpeed, setText, type LayerStyle, type SceneBackground } from './sceneCustomize';
 
-const TABS = ['Colors', 'Text', 'Layers', 'Motion', 'Speed', 'Background'] as const;
+const TABS = ['Controls', 'Look', 'Colors', 'Text', 'Layers', 'Motion', 'Speed', 'Background'] as const;
+const LOOK_SLIDERS: Array<{ key: keyof SceneLook; name: string; min: number; max: number; step: number; unit: string }> = [
+  { key: 'zoom', name: 'Zoom', min: 0.5, max: 3, step: 0.05, unit: '×' },
+  { key: 'x', name: 'Move left/right', min: -50, max: 50, step: 1, unit: '%' },
+  { key: 'y', name: 'Move up/down', min: -50, max: 50, step: 1, unit: '%' },
+  { key: 'rotate', name: 'Rotate', min: -180, max: 180, step: 1, unit: '°' },
+  { key: 'brightness', name: 'Brightness', min: 0.4, max: 1.8, step: 0.05, unit: '×' },
+  { key: 'contrast', name: 'Contrast', min: 0.4, max: 2, step: 0.05, unit: '×' },
+  { key: 'saturate', name: 'Saturation', min: 0, max: 3, step: 0.05, unit: '×' },
+  { key: 'hue', name: 'Hue shift', min: -180, max: 180, step: 1, unit: '°' },
+  { key: 'blur', name: 'Blur', min: 0, max: 12, step: 0.5, unit: 'px' },
+  { key: 'vignette', name: 'Vignette', min: 0, max: 1, step: 0.05, unit: '' },
+  { key: 'grain', name: 'Film grain', min: 0, max: 0.6, step: 0.02, unit: '' },
+];
 const MOTION_SLIDERS: Array<{ key: 'x' | 'y' | 'scale' | 'rotate' | 'opacity'; name: string; min: number; max: number; step: number; unit: string }> = [
   { key: 'x', name: 'Move X', min: -100, max: 100, step: 1, unit: '' },
   { key: 'y', name: 'Move Y', min: -100, max: 100, step: 1, unit: '' },
@@ -45,10 +58,12 @@ const label = 'flex items-center gap-2 text-[10px] text-[var(--text-secondary)]'
 const link = 'text-[10px] text-primary disabled:opacity-50';
 
 export function CustomizePanel({ html, duration, currentTime, disabled, onChange, onSpeed, onFocusLayer, onSeek }: Props) {
-  const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Colors');
+  const [open, setOpen] = useState(true);
+  const [tab, setTab] = useState<(typeof TABS)[number]>('Look');
   const [layerId, setLayerId] = useState('');
   const scene = useMemo(() => open ? readScene(html) : null, [html, open]);
+  const look = useMemo(() => open && tab === 'Look' ? readLook(html) : DEFAULT_LOOK, [html, open, tab]);
+  const params = useMemo(() => open && tab === 'Controls' ? readParams(html) : [], [html, open, tab]);
   const colors = useMemo(() => open ? readColors(html) : [], [html, open]);
   const layer = scene?.layers.find((item) => item.id === layerId);
 
@@ -76,6 +91,21 @@ export function CustomizePanel({ html, duration, currentTime, disabled, onChange
       <button type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)} className="flex w-full items-center justify-between text-[11px] font-semibold"><span>Customize</span><span className="text-[10px] font-normal text-[var(--text-secondary)]">{open ? 'Close' : 'Colors, text, speed'}</span></button>
       {open && scene && <fieldset disabled={disabled} className="mt-2 min-w-0 space-y-2 disabled:opacity-60">
         <div className="flex flex-wrap gap-1">{TABS.map((name) => <button key={name} type="button" aria-pressed={tab === name} onClick={() => setTab(name)} className={`rounded-full border px-2 py-1 text-[10px] ${tab === name ? 'border-primary text-primary' : 'border-[var(--card-border)] text-[var(--text-secondary)]'}`}>{name}</button>)}</div>
+
+        {tab === 'Controls' && (params.length ? <div className="space-y-1.5">
+          {params.map((param) => <label key={param.key} className={label}><span className="w-20 shrink-0 truncate" title={param.label}>{param.label}</span>
+            <LiveInput type="range" min={param.min} max={param.max} step={param.step} value={param.value} onCommit={(value) => onChange(setParam(html, param.key, Number(value)))} className="min-w-0 flex-1" />
+            <span className="w-10 text-right">{Math.round(param.value * 100) / 100}</span></label>)}
+          <p className="text-[10px] text-[var(--text-secondary)]">Settings made for this scene by the AI, such as count, size or glow. They apply to preview and export.</p>
+        </div> : <p className="text-[10px] text-[var(--text-secondary)]">This scene has no scene-specific controls. Use Look for zoom, colour and effects, or generate again: new scenes include their own controls.</p>)}
+
+        {tab === 'Look' && <div className="space-y-1.5">
+          {LOOK_SLIDERS.map((item) => <label key={item.key} className={label}><span className="w-24 shrink-0">{item.name}</span>
+            <LiveInput type="range" min={item.min} max={item.max} step={item.step} value={look[item.key]} onCommit={(value) => onChange(setLook(html, { ...look, [item.key]: Number(value) }))} className="min-w-0 flex-1" />
+            <span className="w-12 text-right">{Math.round(look[item.key] * 100) / 100}{item.unit}</span></label>)}
+          <button type="button" className={link} onClick={() => onChange(setLook(html, null))}>Reset look</button>
+          <p className="text-[10px] text-[var(--text-secondary)]">Works on any scene and is included in the exported video.</p>
+        </div>}
 
         {tab === 'Colors' && (colors.length ? <div className="flex flex-wrap gap-2">{colors.map((color) => <LiveInput key={color} type="color" aria-label={`Replace colour ${color}`} title={color} value={color} onCommit={(value) => onChange(replaceColor(html, color, value))} className="motion-color h-8 w-8" />)}</div>
           : <p className="text-[10px] text-[var(--text-secondary)]">No editable colours were found in this scene.</p>)}
