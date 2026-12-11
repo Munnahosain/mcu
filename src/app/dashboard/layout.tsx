@@ -51,7 +51,6 @@ const navLinks = [
   { name: "3D Icon Studio", href: "/dashboard/3d-icon-studio", icon: "box", color: "orange" },
   { name: DATA_STUDIO_NAME, href: "/dashboard/map-studio", icon: "map-pin", color: "green" },
   { name: "Motion Studio", href: "/dashboard/svg-motion", icon: "film", color: "pink" },
-  { name: "Video Studio", href: "/dashboard/video-studio", icon: "film", color: "teal" },
   { name: "BG Remover", href: "/dashboard/bg-remover", icon: "eraser", color: "red" },
   { name: "Bento", href: "/dashboard/bento", icon: "layout-dashboard", color: "purple" },
   { name: "Grid", href: "/dashboard/grid-generator", icon: "grid3-x3", color: "pink" },
@@ -343,7 +342,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
 
   const isFlush = FLUSH_ROUTES.has(pathname || "");
-  const isCanvasRoute = isSvgMotion || isMapStudio || pathname === "/dashboard/video-studio";
+  const isCanvasRoute = isSvgMotion || isMapStudio;
   const routeTitle = getRouteTitle(pathname);
   const showInspector = (hasInspector || INSPECTOR_ROUTES.has(pathname || "")) && !isCanvasRoute && inspectorOpen;
 
@@ -397,16 +396,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <span className="hidden sm:inline">Search</span>
               <kbd className="studio-shortcut-hint hidden sm:inline">{commandShortcutLabel}</kbd>
             </button>
+            {pathname === "/dashboard/3d-icon-studio" ? (
             <Link
               href="/dashboard/splitter"
               className="studio-btn-primary min-h-9 whitespace-nowrap"
               aria-label="Open Icon Splitter"
-              aria-current={pathname === "/dashboard/splitter" ? "page" : undefined}
               title="Icon Splitter"
             >
               <Scissors className="h-4 w-4" />
               <span className="hidden sm:inline">Icon Splitter</span>
             </Link>
+            ) : null}
             <ThemeToggle iconOnly className="studio-icon-btn" />
             <div ref={setActionsEl} className="hidden items-center gap-2 empty:hidden sm:flex" />
             <div className="relative" ref={profileRef}>
