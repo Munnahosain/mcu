@@ -100,6 +100,20 @@ function rebuildStyle(document: Document) {
         : 'transparent';
     rules.push(`html{background:${paint}!important;min-height:100%}body{background:transparent!important}`);
   }
+  const look = readLookMeta(document);
+  if (look) {
+    const filters = [
+      look.brightness !== 1 ? `brightness(${look.brightness})` : '',
+      look.contrast !== 1 ? `contrast(${look.contrast})` : '',
+      look.saturate !== 1 ? `saturate(${look.saturate})` : '',
+      look.hue ? `hue-rotate(${look.hue}deg)` : '',
+      look.blur > 0 ? `blur(${look.blur}px)` : '',
+    ].filter(Boolean).join(' ');
+    if (filters) rules.push(`html{filter:${filters}!important}`);
+    if (look.zoom !== 1 || look.x || look.y || look.rotate) rules.push(`html{overflow:hidden!important}body{transform-origin:50% 50%!important;transform:translate(${look.x}%,${look.y}%) rotate(${look.rotate}deg) scale(${look.zoom})!important}`);
+    if (look.vignette > 0) rules.push(`html::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:2147483000;background:radial-gradient(ellipse at center,rgba(0,0,0,0) ${Math.round(75 - look.vignette * 35)}%,rgba(0,0,0,${(look.vignette * 0.85).toFixed(2)}) 100%)}`);
+    if (look.grain > 0) rules.push(`html::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:2147483001;mix-blend-mode:overlay;opacity:${look.grain};background-image:url("data:image/svg+xml;utf8,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='3'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>")}")}`);
+  }
   rules.push('[data-mcu-wait],[data-mcu-wait] *{visibility:hidden!important}');
   let sheet = document.querySelector('style[data-mcu-custom]');
   if (!sheet) {
@@ -108,6 +122,67 @@ function rebuildStyle(document: Document) {
     document.head.append(sheet);
   }
   sheet.textContent = rules.join('\n');
+}
+
+export type SceneLook = { zoom: number; x: number; y: number; rotate: number; brightness: number; contrast: number; saturate: number; hue: number; blur: number; vignette: number; grain: number };
+export const DEFAULT_LOOK: SceneLook = { zoom: 1, x: 0, y: 0, rotate: 0, brightness: 1, contrast: 1, saturate: 1, hue: 0, blur: 0, vignette: 0, grain: 0 };
+
+function readLookMeta(document: Document): SceneLook | null {
+  try {
+    const raw = JSON.parse(document.querySelector('meta[name="mcu-look"]')?.getAttribute('content') || '') as Partial<SceneLook>;
+    return {
+      zoom: clamp(raw.zoom, 0.5, 3, 1), x: clamp(raw.x, -50, 50, 0), y: clamp(raw.y, -50, 50, 0), rotate: clamp(raw.rotate, -180, 180, 0),
+      brightness: clamp(raw.brightness, 0.4, 1.8, 1), contrast: clamp(raw.contrast, 0.4, 2, 1), saturate: clamp(raw.saturate, 0, 3, 1),
+      hue: clamp(raw.hue, -180, 180, 0), blur: clamp(raw.blur, 0, 12, 0), vignette: clamp(raw.vignette, 0, 1, 0), grain: clamp(raw.grain, 0, 0.6, 0),
+    };
+  } catch { return null; }
+}
+
+export function readLook(source: string): SceneLook {
+  return readLookMeta(parse(source)) ?? DEFAULT_LOOK;
+}
+
+export function setLook(source: string, look: SceneLook | null) {
+  const same = look && (Object.keys(DEFAULT_LOOK) as Array<keyof SceneLook>).every((key) => look[key] === DEFAULT_LOOK[key]);
+  return edit(source, (document) => setMeta(document, 'mcu-look', !look || same ? null : JSON.stringify(look)));
+}
+
+/* ---------- scene parameters (declared by the AI, tuned with sliders) ---------- */
+
+export type SceneParam = { key: string; label: string; min: number; max: number; step: number; value: number };
+
+/** The scene lists its tunable settings in <script type="application/json" id="mcu-params">. */
+export function readParams(source: string): SceneParam[] {
+  const document = parse(source);
+  let declared: unknown[] = [];
+  try { declared = JSON.parse(document.querySelector('script#mcu-params')?.textContent || '[]'); } catch { return []; }
+  let saved: Record<string, number> = {};
+  try { saved = JSON.parse(document.querySelector('meta[name="mcu-param-values"]')?.getAttribute('content') || '{}'); } catch { /* defaults */ }
+  if (!Array.isArray(declared)) return [];
+  return declared.slice(0, 10).flatMap((item) => {
+    const entry = item as Partial<SceneParam>;
+    if (!entry || typeof entry.key !== 'string' || !/^[\w-]{1,32}$/.test(entry.key)) return [];
+    const min = Number.isFinite(Number(entry.min)) ? Number(entry.min) : 0;
+    const max = Number.isFinite(Number(entry.max)) && Number(entry.max) > min ? Number(entry.max) : min + 1;
+    const step = Number(entry.step) > 0 ? Number(entry.step) : (max - min) / 100;
+    const base = clamp(entry.value, min, max, min);
+    return [{ key: entry.key, label: String(entry.label || entry.key).slice(0, 24), min, max, step, value: clamp(saved[entry.key], min, max, base) }];
+  });
+}
+
+export function setParam(source: string, key: string, value: number) {
+  return edit(source, (document) => {
+    let saved: Record<string, number> = {};
+    try { saved = JSON.parse(document.querySelector('meta[name="mcu-param-values"]')?.getAttribute('content') || '{}'); } catch { /* start fresh */ }
+    saved[key] = value;
+    setMeta(document, 'mcu-param-values', JSON.stringify(saved));
+    document.head.querySelector('script[data-mcu-params]')?.remove();
+    const script = document.createElement('script');
+    script.setAttribute('data-mcu-params', '');
+    script.textContent = `window.__mcuParams=${JSON.stringify(saved)};`;
+    // Must run before the scene's own scripts, so it goes first in <head>.
+    document.head.prepend(script);
+  });
 }
 
 function readBackgroundMeta(document: Document): SceneBackground | null {

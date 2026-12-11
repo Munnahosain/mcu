@@ -12,6 +12,7 @@ import { SHA256 } from '@noble/hashes/sha2';
 import { uploadFileToS3 } from '@/lib/storage/s3-client';
 import { stageSize } from './stage';
 import { KeyTrack } from './KeyTrack';
+import { injectMotionKit } from './motionKit';
 import { CustomizePanel } from './CustomizePanel';
 import { annotateScene, readKeys, readScene, readSpeed, setKeys } from './sceneCustomize';
 import { analyseFrames } from './sceneQuality';
@@ -382,7 +383,7 @@ export default function MotionStudio() {
 
   const outputSize = resolveOutputSize(resolution, aspectRatio, customAspectWidth, customAspectHeight);
   const stage = stageSize(outputSize.width, outputSize.height);
-  const previewDocument = useMemo(() => html ? addPreviewBridge(inlineAssets(annotateScene(html), assets)) : '', [html, assets]);
+  const previewDocument = useMemo(() => html ? addPreviewBridge(inlineAssets(annotateScene(injectMotionKit(html)), assets)) : '', [html, assets]);
   const focusedLayer = useRef<string | null>(null);
   const [keyLayerId, setKeyLayerId] = useState<string | null>(null);
   const focusLayer = useCallback((id: string | null) => {
@@ -831,7 +832,7 @@ export default function MotionStudio() {
     setBusy('render');
     setProgress(0);
     setStatus(`Rendering ${jobResolution.width}×${jobResolution.height} frames for ${job.name}… keep this window open`);
-    const frameDocument = addPreviewBridge(inlineAssets(job.html, job.assets));
+    const frameDocument = addPreviewBridge(inlineAssets(injectMotionKit(job.html), job.assets));
     try {
       await new Promise<void>((resolve, reject) => {
         const timeout = window.setTimeout(() => {

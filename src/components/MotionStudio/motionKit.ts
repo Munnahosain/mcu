@@ -24,7 +24,8 @@ var place=function(el,x,y,scale,rot,opacity){el.style.transform='translate('+x+'
 var loop=function(t,period,phase){return ((t/period)+(phase||0))%1};
 var wave=function(t,period,phase){return Math.sin((t/period+(phase||0))*Math.PI*2)};
 var grain=function(opacity){var d=document.createElement('div');d.style.cssText='position:absolute;inset:0;pointer-events:none;mix-blend-mode:overlay;opacity:'+(opacity==null?.12:opacity)+';background-image:url("data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns=\\'http://www.w3.org/2000/svg\\' width=\\'160\\' height=\\'160\\'><filter id=\\'n\\'><feTurbulence type=\\'fractalNoise\\' baseFrequency=\\'.9\\' numOctaves=\\'2\\' seed=\\'3\\'/></filter><rect width=\\'100%\\' height=\\'100%\\' filter=\\'url(#n)\\'/></svg>')+'")';return d};
-window.MCU={clamp:clamp,p:p,progress:p,ease:ease,lerp:lerp,rng:rng,tween:tween,stagger:stagger,splitText:splitText,draw:draw,place:place,loop:loop,wave:wave,grain:grain,
+var param=function(k,d){var v=window.__mcuParams&&window.__mcuParams[k];return v==null?d:Number(v)};
+window.MCU={param:param,clamp:clamp,p:p,progress:p,ease:ease,lerp:lerp,rng:rng,tween:tween,stagger:stagger,splitText:splitText,draw:draw,place:place,loop:loop,wave:wave,grain:grain,
  easeOutExpo:ease.outExpo,easeInOutCubic:ease.inOutCubic,easeOutBack:ease.outBack};
 })();`;
 

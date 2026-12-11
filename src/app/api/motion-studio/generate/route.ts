@@ -18,6 +18,7 @@ ABSTRACT BACKGROUND MODE: create a seamless, stock-style abstract motion backgro
 - Build depth in layers: a rich gradient base, large soft shapes or flowing waves/ribbons/aurora/smoke/particles/bokeh/grid, a glow or light-bloom pass, fine grain, and a gentle vignette.
 - Fully deterministic: seeded random only (window.MCU provides helpers), a pure function of t, bounded for loops (no while loops), cheap enough to draw each frame.
 - The subject, mood and colours in the request decide the look. Never fall back to a generic purple gradient.`;
+const REFERENCE_ANALYST = `You are an art director analysing reference images for a motion designer. Describe, in 200 to 280 words of plain text and in this order: 1) overall composition and where the focal subject sits; 2) the main shapes, objects and illustration style (flat, 3D, glass, neon, paper, line art, photographic, etc.); 3) exact colours as hex values with where each is used (background, subject, accents, highlights); 4) typography if any (weight, case, spacing, position); 5) lighting, glow, shadows, texture and grain; 6) 4 specific animation ideas that fit this look (what moves, how, in what order, with what easing). Be concrete and measurable. No preamble.`;
 const MAX_IMAGES = 5; // the lowest per-request image limit among the supported providers
 
 const SYSTEM = `You are MCUSTOCK AI Motion Studio, a motion-graphics developer creating original, stock-conscious animation. Return one complete self-contained HTML document with inline CSS and JavaScript. The request may be a detailed description, a short title, or only a keyword. When it is short, art-direct it yourself: a concept that fits the topic, a clear visual hierarchy, layered background, midground and foreground, and several elements moving with eased, staggered timing. Show the user\'s words as on-screen text only when they read like a title or message, spelled exactly as given and in their language; never add placeholder text. Lay the scene out for the stage size given in the request: set html and body to fill it with no margin and hidden overflow, and keep text inside a 6% safe margin. The studio scales the stage up for export, so build with HTML, CSS and inline SVG to stay sharp; if a canvas is unavoidable, size its backing store by (window.__motionScale || 1) inside seek. Define window.seek(t) so it sets the complete visual state deterministically for any time from zero to the requested duration. Use the supplied random seed and a seeded pseudo-random generator for procedural variation; never call Math.random directly. Treat each variation key as a new art direction: vary composition, visual metaphor, shape language, palette relationships, timing, and movement paths, not merely random particle positions. Avoid copying a recent scene when a different key is supplied. Do not use timers, requestAnimationFrame, CSS transitions, or Date for animation. Use system fonts. Images may only use the supplied assets/ filenames. For transparent output, leave html and body backgrounds transparent. Avoid brand names, logos, copyrighted characters, misleading claims, and rapid flashing unless explicitly requested. 
@@ -25,6 +26,7 @@ Follow the user\'s request first: its subject, wording, colours, layout and move
 Quality bar, unless the request asks for something minimal: a finished broadcast-grade piece, not a demo. Plan three phases across the duration (build-in, development with a focal moment, resolve or seamless return). Use at least four visual layers (textured or gradient background, atmosphere such as light, grain or particles, main subject, typography or detail accents). Build the subject from detailed inline SVG and CSS, not a few plain circles and boxes. Combine several techniques: per-letter or per-word type animation, SVG path drawing, clip-path or mask reveals, parallax depth, scale with overshoot, motion blur or glow. Something must be visibly moving in every second.
 A helper library is already loaded as window.MCU (do not redefine it): MCU.clamp, MCU.p(t,start,end) progress 0..1, MCU.ease.{outExpo,outCubic,outQuart,inOutCubic,inOutSine,outBack,outElastic}, MCU.tween(t,start,dur,easing), MCU.lerp, MCU.rng(seed), MCU.splitText(el,'words'|'chars') returning spans, MCU.draw(pathEl,progress) for stroke drawing, MCU.place(el,x,y,scale,rotDeg,opacity), MCU.loop(t,period), MCU.wave(t,period,phase), MCU.grain(opacity) returning a film-grain div. Compute motion inside seek(t) with these helpers, and give elements different start times. When the request gives a colour system, declare it as CSS variables on :root and use only them (plus tints and shades). Create elements once, outside seek; seek only updates them.
 Every image listed as an asset must appear in the scene as <img src="assets/NAME"> with the exact name, sized by its stated aspect ratio, never redrawn, stretched or cropped, and animated as a hero element.
+Tunable controls: put exactly one <script type="application/json" id="mcu-params">[{"key":"count","label":"Elements","min":10,"max":120,"step":1,"value":60}, ...]</script> in <head> listing 4 to 6 settings that change the look, such as element count, size, motion speed, glow or bloom strength, spread, depth or intensity (keys are letters or digits only). Inside seek(t) read each one with MCU.param('key', defaultValue) and use it for real: build the maximum number of elements once and show only the first N, scale sizes by it, multiply glow or blur radius by it. The listed value must be the setting your design uses by default, so with no changes the scene looks exactly as designed.
 If needed, GSAP 3.12.5 may be loaded from cdnjs.cloudflare.com and must use a paused timeline controlled by seek(t). Output HTML only, without markdown fences or commentary.`;
 type MotionImage = { label: string; mimeType: 'image/jpeg' | 'image/png'; base64: string; dataUrl: string };
 
@@ -172,18 +174,34 @@ export async function POST(req: Request) {
       : '';
     // The random direction only adds variety when nothing else defines the look.
     const direction = body.current || references.length ? '' : ` Art direction, to follow wherever the request leaves it open: ${designDirection.brief}`;
-    const settings = `Stage size: ${stage.width}x${stage.height} CSS pixels. Duration: ${duration} seconds. Frame rate: ${fps} FPS. Output target: ${resolution}, ${canvasWidth}×${canvasHeight} (${aspectRatio}). Random seed: ${seed}. Variation key: ${variationKey}. Available image assets: ${assetList}.\n${body.brand || ''}${referenceBrief}`;
-    const user = operation === 'explain'
+    const settingsBase = `Stage size: ${stage.width}x${stage.height} CSS pixels. Duration: ${duration} seconds. Frame rate: ${fps} FPS. Output target: ${resolution}, ${canvasWidth}×${canvasHeight} (${aspectRatio}). Random seed: ${seed}. Variation key: ${variationKey}. Available image assets: ${assetList}.\n${body.brand || ''}${referenceBrief}`;
+    let settings = settingsBase;
+    const withAnalysis = (analysis: string) => analysis ? `${settingsBase}\nWritten analysis of the reference images (follow it closely):\n${analysis}` : settingsBase;
+    const buildUser = () => operation === 'explain'
       ? `Explain this animation source in concise, practical terms for its editor. Describe composition, timing, color/motion systems, and limitations. Do not output replacement HTML.\nPrompt: ${prompt || 'Explain this source.'}\nCanvas: ${canvasWidth}×${canvasHeight} (${aspectRatio}). Duration: ${duration}s at ${fps} FPS. Seed: ${seed}.\nCurrent HTML:\n${stripMotionKit(body.current || '')}`
       : body.current
         ? `${settings}\nCurrent HTML:\n${stripMotionKit(body.current)}\n\nChange request (apply exactly this, keep everything else, and return the whole document): ${prompt || 'Refine the current scene using the attached images.'}`
         : abstractKind
           ? `${settings}${palette.length ? ` Use this palette: ${palette.join(', ')}.` : ''}\n\nRequest: ${prompt || 'An abstract motion background.'}`
           : `${settings}${direction}\n\nRequest: ${prompt || 'Create an original animation inspired by the attached reference images.'}`;
+    let referenceAnalysis = '';
     receipt = (await consumeCredits(userId, 1, 'Motion Studio generation', 'svg_motion', { usesOwnApiKey: true })).receipt;
     creditReserved = true;
+    const analysisStarted = Date.now();
+    if (references.length && !body.current && operation !== 'explain') {
+      // First look at the references on their own, so the scene is built from a precise written brief as well as the pictures.
+      try {
+        const analysis = await runWithKeyPool(
+          { userId, preferredProvider: provider, preferredModel: model, deadlineAt: Date.now() + 45_000, callTimeoutMs: 40_000 },
+          ({ provider: keyProvider, apiKey: key, model: keyModel }, timeoutMs) => providerRequest(keyProvider, keyModel || model, key, `Analyse these reference images.${prompt ? ` The motion designer's request: ${prompt}` : ''}`, timeoutMs, references, REFERENCE_ANALYST),
+        );
+        referenceAnalysis = analysis.text.trim().slice(0, 2400);
+        settings = withAnalysis(referenceAnalysis);
+      } catch { /* the scene is still built from the images themselves */ }
+    }
+    const user = buildUser();
     const result = await runWithKeyPool(
-      { userId, preferredProvider: provider, preferredModel: model, deadlineAt: Date.now() + 110_000, callTimeoutMs: 90_000 },
+      { userId, preferredProvider: provider, preferredModel: model, deadlineAt: Date.now() + Math.max(60_000, 112_000 - (Date.now() - analysisStarted)), callTimeoutMs: 90_000 },
       ({ provider: keyProvider, apiKey: key, model: keyModel }, timeoutMs) => providerRequest(keyProvider, keyModel || model, key, user, timeoutMs, images, operation === 'explain' ? 'Explain source code clearly. Return concise plain text or Markdown only; do not generate replacement code.' : SYSTEM + (abstractKind && !body.current ? ABSTRACT_RULES : '')),
     );
     if (operation === 'explain') return NextResponse.json({ success: true, explanation: result.text, provider: result.provider, model: result.model });
