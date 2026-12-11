@@ -499,9 +499,8 @@ html.light .studio-chip[data-tone="accent"] { color: var(--primary); }
 }
 .studio-rail-tip {
   pointer-events: none;
-  position: absolute;
-  left: 56px;
-  top: 50%;
+  position: fixed;
+  left: 62px;
   z-index: 90;
   transform: translateY(-50%);
   white-space: nowrap;
@@ -514,12 +513,10 @@ html.light .studio-chip[data-tone="accent"] { color: var(--primary); }
   font-weight: 500;
   letter-spacing: 0.3px;
   color: var(--s-on-surface);
-  opacity: 0;
+  opacity: 1;
   box-shadow: 0 10px 26px rgba(0, 0, 0, .16), inset 0 1px 0 color-mix(in srgb, var(--rail-accent, var(--primary)) 16%, transparent);
   transition: none;
 }
-.studio-rail-link:hover .studio-rail-tip,
-.studio-rail-link:focus-visible .studio-rail-tip { opacity: 1; }
 
 /* Inspector */
 .studio-inspector {

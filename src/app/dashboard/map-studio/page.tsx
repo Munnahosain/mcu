@@ -1,32 +1,10 @@
-"use client";
+import type { Metadata } from "next";
 
-import { Layers } from "@/components/ui/icon-compat";
-import EmbeddedStudio from "@/components/EmbeddedStudio";
-import DataStudioSwitch from "@/components/dashboard/DataStudioSwitch";
-import { StudioTopbarBadge } from "@/components/studio/StudioSlots";
+export const metadata: Metadata = {
+  title: "Data Studio | MCUSTOCK",
+};
 
-// Map Studio web build lives in public/map-studio (built with base path /map-studio/).
-// Set NEXT_PUBLIC_MAP_STUDIO_URL to host the folder elsewhere (address ending in index.html).
-const STUDIO_URL = process.env.NEXT_PUBLIC_MAP_STUDIO_URL || "/map-studio/index.html";
-
+// The Map Studio itself is kept alive by the dashboard layout (PersistentMapStudioTab).
 export default function MapStudioPage() {
-  return (
-    <>
-      <StudioTopbarBadge>
-        <DataStudioSwitch current="map" />
-      </StudioTopbarBadge>
-      <EmbeddedStudio
-        title="Map Studio"
-        url={STUDIO_URL}
-        icon={<Layers className="h-5 w-5" />}
-        syncTheme
-        installHint={
-          <>
-            Copy the Map Studio build (the <code>dist</code> folder, built with base path <code>/map-studio/</code>) into{" "}
-            <code>public/map-studio</code>.
-          </>
-        }
-      />
-    </>
-  );
+  return null;
 }
