@@ -1,7 +1,7 @@
 "use client";
 
+import { useState } from "react";
 import dynamic from "next/dynamic";
-import FeaturePageGate from "@/components/dashboard/FeaturePageGate";
 
 const BentoBuilder = dynamic(
   () => import("@/components/dashboard/BentoBuilder"),
@@ -9,13 +9,14 @@ const BentoBuilder = dynamic(
 );
 
 export default function PersistentBentoTab({ active }: { active: boolean }) {
-  if (!active) return null;
+  // Keep the studio mounted after the first visit so switching back is instant and state survives.
+  const [visited, setVisited] = useState(active);
+  if (active && !visited) setVisited(true);
+  if (!visited && !active) return null;
 
   return (
-    <div className="h-full min-h-0 w-full">
-      <FeaturePageGate active={active} feature="Bento Studio" keys={["bento_generation"]}>
-        <BentoBuilder active={active} />
-      </FeaturePageGate>
+    <div className={active ? "h-full min-h-0 w-full" : "hidden"}>
+      <BentoBuilder active={active} />
     </div>
   );
 }

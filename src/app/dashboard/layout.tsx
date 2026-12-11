@@ -23,9 +23,9 @@ import DesktopWindowControls from "@/components/DesktopWindowControls";
 import Icon, { IconName, type IconPalette } from "@/components/ui/Icon";
 import { GeneratorStateProvider } from "./GeneratorStateContext";
 import { prefetchCreditSummary } from "@/components/dashboard/CreditSummary";
-import FeaturePageGate from "@/components/dashboard/FeaturePageGate";
 import { StudioSlotsProvider } from "@/components/studio/StudioSlots";
 import { formatStudioShortcut, getStudioShortcut, matchCustomStudioShortcut, matchesStudioShortcut } from "@/lib/studio-shortcuts";
+import PersistentMapStudioTab from "./PersistentMapStudioTab";
 import PersistentBentoTab from "./PersistentBentoTab";
 import PersistentTradingTab from "./PersistentTradingTab";
 import PersistentTypeboxTab from "./PersistentTypeboxTab";
@@ -37,25 +37,6 @@ import "@fontsource/geist-sans/500.css";
 import "@fontsource/geist-sans/600.css";
 import "@fontsource/space-mono/400.css";
 import "@/styles/studio-tokens.css";
-
-const dashboardFeatureGates = [
-  { path: "/dashboard/analytics", keys: ["analysis"], feature: "Market analysis" },
-  { path: "/dashboard/generator", keys: ["ai_tools", "metadata_generation", "prompt_generation"], feature: "AI Generator" },
-  { path: "/dashboard/prompts", keys: ["ai_tools", "prompt_generation"], feature: "Prompt Generator" },
-  { path: "/dashboard/svg-motion", keys: ["ai_tools", "svg_motion"], feature: "Motion Studio AI" },
-  { path: "/dashboard/video-studio", keys: ["ai_tools"], feature: "AI Video Studio" },
-  { path: "/dashboard/bg-remover", keys: ["ai_tools", "background_removal"], feature: "Background remover" },
-  { path: "/dashboard/3d-icon-studio", keys: ["three_d_generation"], feature: "3D Studio" },
-  { path: "/dashboard/grid-generator", keys: ["grid_generation"], feature: "Grid Generator" },
-  { path: "/dashboard/palette", keys: ["palette_generation"], feature: "Palette Studio" },
-  { path: "/dashboard/ascii", keys: ["ascii_generation"], feature: "ASCII Studio" },
-  { path: "/dashboard/events", keys: ["ai_tools", "general_ai"], feature: "AI Event Ideas" },
-];
-
-function getDashboardFeatureGate(pathname: string | null) {
-  if (!pathname) return null;
-  return dashboardFeatureGates.find(({ path }) => pathname === path || pathname.startsWith(`${path}/`)) || null;
-}
 
 function isDashboardNavActive(pathname: string | null, href: string) {
   if (!pathname) return false;
@@ -135,6 +116,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const router = useRouter();
   const [chromeHidden, setChromeHidden] = useState(false);
   const [commandShortcutLabel, setCommandShortcutLabel] = useState("Ctrl+K");
+  const [railTip, setRailTip] = useState<{ name: string; top: number; accent: string } | null>(null);
+  const showRailTip = (name: string, accent: string, el: HTMLElement) => {
+    const rect = el.getBoundingClientRect();
+    setRailTip({ name, accent, top: rect.top + rect.height / 2 });
+  };
+  const hideRailTip = () => setRailTip(null);
   const toggleChrome = () => setChromeHidden((hidden) => !hidden);
 
   useEffect(() => {
@@ -345,7 +332,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const isSvgMotion = pathname?.startsWith('/dashboard/svg-motion');
   const isMapStudio = pathname === '/dashboard/map-studio';
 
-  const currentFeatureGate = getDashboardFeatureGate(pathname);
   const filteredCommandLinks = commandLinks.filter((link) =>
     `${link.name} ${link.href}`.toLowerCase().includes(commandQuery.trim().toLowerCase())
   );
@@ -469,20 +455,22 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             {railLinks.map((link) => {
               const active = isDashboardNavActive(pathname, link.href);
               return (
-                <Link key={link.href} href={link.href} scroll={false} onMouseEnter={() => router.prefetch(link.href)} aria-current={active ? "page" : undefined} aria-label={link.name} className="studio-rail-link" style={{ "--rail-accent": `var(--c-${link.color})` } as React.CSSProperties}>
+                <Link key={link.href} href={link.href} scroll={false} onMouseEnter={(event) => { router.prefetch(link.href); showRailTip(link.name, `var(--c-${link.color})`, event.currentTarget); }} onMouseLeave={hideRailTip} onFocus={(event) => showRailTip(link.name, `var(--c-${link.color})`, event.currentTarget)} onBlur={hideRailTip} onClick={hideRailTip} aria-current={active ? "page" : undefined} aria-label={link.name} className="studio-rail-link" style={{ "--rail-accent": `var(--c-${link.color})` } as React.CSSProperties}>
                   <Icon name={link.icon} palette={link.color} className="h-5 w-5" />
-                  <span className="studio-rail-tip">{link.name}</span>
                 </Link>
               );
             })}
           </nav>
           <div className="flex w-full flex-col items-center border-t border-[var(--s-outline-variant)] px-2 pt-2.5">
-            <Link href="/dashboard/settings" aria-current={isDashboardNavActive(pathname, "/dashboard/settings") ? "page" : undefined} aria-label="Settings" className="studio-rail-link" style={{ "--rail-accent": "var(--c-purple)" } as React.CSSProperties}>
+            <Link href="/dashboard/settings" onMouseEnter={(event) => showRailTip("Settings", "var(--c-purple)", event.currentTarget)} onMouseLeave={hideRailTip} onFocus={(event) => showRailTip("Settings", "var(--c-purple)", event.currentTarget)} onBlur={hideRailTip} onClick={hideRailTip} aria-current={isDashboardNavActive(pathname, "/dashboard/settings") ? "page" : undefined} aria-label="Settings" className="studio-rail-link" style={{ "--rail-accent": "var(--c-purple)" } as React.CSSProperties}>
               <Icon name="settings" palette="purple" className="h-5 w-5" />
-              <span className="studio-rail-tip">Settings</span>
             </Link>
           </div>
         </aside>
+
+        {railTip ? (
+          <span className="studio-rail-tip" role="tooltip" style={{ top: railTip.top, "--rail-accent": railTip.accent } as React.CSSProperties}>{railTip.name}</span>
+        ) : null}
 
         {/* Right inspector (desktop, 296px). Pages fill it through <StudioInspector>. */}
         <aside ref={setInspectorEl} className={`studio-inspector fixed bottom-0 right-0 top-[var(--studio-chrome-top)] z-[50] ${showInspector ? "hidden lg:flex" : "hidden"}`} aria-label="Properties" />
@@ -536,16 +524,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         >
           <div className={isCanvasRoute ? "flex w-full min-h-0 min-w-0 flex-1 flex-col" : isFlush ? "w-full" : "mx-auto w-full max-w-[1920px]"}>
             <div className={isCanvasRoute ? "flex w-full min-h-0 min-w-0 flex-1 flex-col" : "w-full"}>
-              {currentFeatureGate ? (
-                <FeaturePageGate
-                  feature={currentFeatureGate.feature}
-                  keys={currentFeatureGate.keys}
-                >
-                  {children}
-                </FeaturePageGate>
-              ) : (
-                children
-              )}
+              {children}
+              <PersistentMapStudioTab active={pathname === "/dashboard/map-studio"} />
               <PersistentBentoTab active={pathname === "/dashboard/bento"} />
               <PersistentTradingTab active={pathname === "/dashboard/trading"} />
               <PersistentTypeboxTab active={pathname === "/dashboard/typebox"} />

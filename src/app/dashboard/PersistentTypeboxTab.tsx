@@ -1,7 +1,7 @@
 "use client";
 
+import { useState } from "react";
 import dynamic from "next/dynamic";
-import FeaturePageGate from "@/components/dashboard/FeaturePageGate";
 import { StudioActiveContext, StudioLoadingState } from "@/components/studio/StudioWorkspace";
 
 const TypeboxStudio = dynamic(
@@ -10,15 +10,16 @@ const TypeboxStudio = dynamic(
 );
 
 export default function PersistentTypeboxTab({ active }: { active: boolean }) {
-  if (!active) return null;
+  // Keep the studio mounted after the first visit so switching back is instant and state survives.
+  const [visited, setVisited] = useState(active);
+  if (active && !visited) setVisited(true);
+  if (!visited && !active) return null;
 
   return (
-    <div className="min-h-full w-full">
-      <FeaturePageGate active={active} feature="Typebox" keys={["typebox_generation"]}>
-        <StudioActiveContext.Provider value={active}>
+    <div className={active ? "min-h-full w-full" : "hidden"}>
+      <StudioActiveContext.Provider value={active}>
           <TypeboxStudio />
         </StudioActiveContext.Provider>
-      </FeaturePageGate>
     </div>
   );
 }

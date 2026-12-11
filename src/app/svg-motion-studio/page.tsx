@@ -1,6 +1,5 @@
 import { Metadata } from 'next';
 import MotionStudio from '@/components/MotionStudio/MotionStudio';
-import FeaturePageGate from '@/components/dashboard/FeaturePageGate';
 
 export const metadata: Metadata = {
   title: 'MCUSTOCK Motion Studio | AI Motion Design & Animation',
@@ -22,9 +21,7 @@ export const metadata: Metadata = {
 export default function SvgMotionStudioPage() {
   return (
     <main className="fixed inset-0 overflow-hidden bg-[var(--main-bg)] text-foreground" style={{ padding: 0 }}>
-      <FeaturePageGate feature="Motion Studio" keys={["svg_motion"]}>
-        <MotionStudio />
-      </FeaturePageGate>
+      <MotionStudio />
     </main>
   );
 }

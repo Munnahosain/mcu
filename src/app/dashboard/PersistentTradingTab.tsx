@@ -1,7 +1,7 @@
 "use client";
 
+import { useState } from "react";
 import dynamic from "next/dynamic";
-import FeaturePageGate from "@/components/dashboard/FeaturePageGate";
 import { StudioActiveContext, StudioLoadingState } from "@/components/studio/StudioWorkspace";
 
 const TradingStudio = dynamic(
@@ -10,15 +10,16 @@ const TradingStudio = dynamic(
 );
 
 export default function PersistentTradingTab({ active }: { active: boolean }) {
-  if (!active) return null;
+  // Keep the studio mounted after the first visit so switching back is instant and state survives.
+  const [visited, setVisited] = useState(active);
+  if (active && !visited) setVisited(true);
+  if (!visited && !active) return null;
 
   return (
-    <div className="min-h-full w-full">
-      <FeaturePageGate active={active} feature="Trading Studio" keys={["trading_generation"]}>
-        <StudioActiveContext.Provider value={active}>
+    <div className={active ? "min-h-full w-full" : "hidden"}>
+      <StudioActiveContext.Provider value={active}>
           <TradingStudio active={active} />
         </StudioActiveContext.Provider>
-      </FeaturePageGate>
     </div>
   );
 }
