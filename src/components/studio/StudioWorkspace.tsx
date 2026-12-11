@@ -15,6 +15,11 @@ export const StudioActiveContext = createContext(true);
 export interface ExportOption {
   label: string;
   onClick: () => void | Promise<void>;
+  /** Options with the same group are listed together under a heading. */
+  group?: string;
+  /** Small second line, e.g. the resolution or how many layers are included. */
+  hint?: string;
+  disabled?: boolean;
 }
 
 export function StudioLoadingState({ title }: { title: string }) {
@@ -28,6 +33,7 @@ export function StudioLoadingState({ title }: { title: string }) {
 
 function ExportMenu({ options, disabled, busy }: { options: ExportOption[]; disabled?: boolean; busy?: boolean }) {
   const [open, setOpen] = useState(false);
+  const grouped = options.some((option) => option.group);
   if (options.length === 1) {
     return <button type="button" data-studio-export className="studio-btn-primary" disabled={disabled} onClick={() => void options[0].onClick()}>{busy ? "Exporting..." : options[0].label}</button>;
   }
@@ -39,12 +45,29 @@ function ExportMenu({ options, disabled, busy }: { options: ExportOption[]; disa
       {open ? (
         <>
           <div className="fixed inset-0 z-[90]" onClick={() => setOpen(false)} aria-hidden="true" />
-          <div role="menu" className="studio-popover absolute right-0 top-full z-[100] mt-2 w-56 p-1.5">
-            {options.map((option) => (
-              <button key={option.label} type="button" role="menuitem" className="studio-row-btn !border-transparent !bg-transparent hover:!bg-[var(--s-surface-high)]" onClick={() => { setOpen(false); void option.onClick(); }}>
-                {option.label}
-              </button>
-            ))}
+          <div role="menu" className={`studio-popover absolute right-0 top-full z-[100] mt-2 max-h-[min(70vh,560px)] overflow-y-auto p-1.5 ${grouped ? "w-72" : "w-56"}`}>
+            {options.map((option, index) => {
+              const startsGroup = grouped && option.group !== options[index - 1]?.group;
+              return (
+                <div key={option.label}>
+                  {startsGroup ? (
+                    <div className={`px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--s-on-surface-variant)] ${index === 0 ? "pt-1" : "mt-1.5 border-t border-[var(--s-outline-variant)] pt-2.5"}`}>
+                      {option.group}
+                    </div>
+                  ) : null}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={option.disabled}
+                    className="studio-row-btn !flex-col !items-start !justify-start !gap-0 !text-left !border-transparent !bg-transparent hover:!bg-[var(--s-surface-high)] disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={() => { setOpen(false); void option.onClick(); }}
+                  >
+                    <span className="block">{option.label}</span>
+                    {option.hint ? <span className="block text-[11px] font-normal text-[var(--s-on-surface-variant)]">{option.hint}</span> : null}
+                  </button>
+                </div>
+              );
+            })}
           </div>
         </>
       ) : null}

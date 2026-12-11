@@ -149,15 +149,17 @@ export type StudioControls = {
   // Animations & Video
   animation: AnimationKind;
   animSpeed: number;
+  /** Also animate Base layers. Off keeps the base still while the icon layers move. */
+  animateBase: boolean;
   videoDuration: number; // 5 to 60 seconds
   videoResolution: VideoResolution;
   videoFps: VideoFPS;
 };
 
+// Look only. Position, rotation and scale belong to each layer and must not travel with a style copy.
 const layerStyleKeys: (keyof StudioControls)[] = [
   "color", "colorMode", "material", "texture", "textureDataUrl", "textureScale",
   "depth", "bevel", "bevelSmoothing", "roughness", "brightness",
-  "posX", "posY", "posZ", "rotX", "rotY", "rotZ", "scale",
 ];
 
 type BatchStatus = {
@@ -397,6 +399,7 @@ const defaultControls: StudioControls = {
   exportQuality: "smooth",
   animation: "none",
   animSpeed: 1,
+  animateBase: false,
   videoDuration: 10,
   videoResolution: "1080p",
   videoFps: 30,
@@ -754,8 +757,13 @@ function disposeMaterial(material: THREE.Material, disposedTextures = new Set<TH
   material.dispose();
 }
 
+/** The color a path should actually render with: its own SVG color, or the custom layer color. */
+function resolveLayerHex(controls: StudioControls, pathHexColor?: string) {
+  return controls.colorMode === "svg" && pathHexColor ? pathHexColor : controls.color;
+}
+
 function makeMaterial(controls: StudioControls, pathHexColor?: string, textureMap: THREE.Texture | null = null) {
-  const hex = controls.colorMode === "svg" && pathHexColor ? pathHexColor : controls.color;
+  const hex = resolveLayerHex(controls, pathHexColor);
   const baseColor = new THREE.Color(hex).multiplyScalar(controls.brightness / 100);
   const roughness = controls.roughness / 100;
   const map = textureMap;
@@ -902,11 +910,13 @@ async function createIconGroup(asset: IconAsset, controls: StudioControls, isExp
   data.paths.forEach((path, pathIndex) => {
     const pathColor = parseColorFromPath(path, gradientMap, controls.color);
     const faceMaterial = makeMaterial(controls, pathColor, textureMap);
+    // Side walls and the raised inset must follow the custom color too, not the SVG's original fill.
+    const layerHex = resolveLayerHex(controls, pathColor);
     const material = asset.preparedFor3D && controls.material !== "glass"
       ? [
           faceMaterial,
           new THREE.MeshPhysicalMaterial({
-            color: new THREE.Color(pathColor).multiplyScalar((controls.brightness / 100) * 0.42),
+            color: new THREE.Color(layerHex).multiplyScalar((controls.brightness / 100) * 0.42),
             roughness: 0.22,
             metalness: 0.16,
             clearcoat: 0.9,
@@ -975,7 +985,7 @@ async function createIconGroup(asset: IconAsset, controls: StudioControls, isExp
           );
           insetGeometry.computeVertexNormals();
 
-          const insetColor = new THREE.Color(pathColor);
+          const insetColor = new THREE.Color(layerHex);
           const insetLightness = insetColor.getHSL({ h: 0, s: 0, l: 0 }).l;
           if (insetLightness > 0.85) insetColor.multiplyScalar(0.86);
           else insetColor.lerp(new THREE.Color(0xffffff), 0.28);
@@ -1116,7 +1126,8 @@ async function createSceneGroup(
   return parent;
 }
 
-function getAnimationTargets(group: THREE.Group): THREE.Object3D[] {
+function getAnimationTargets(group: THREE.Group, animateBase = false): THREE.Object3D[] {
+  if (animateBase) return group.children;
   return group.userData.animationTargets as THREE.Object3D[] | undefined ?? group.children;
 }
 
@@ -1920,7 +1931,7 @@ const IconPreview = forwardRef<
       const speed = c.animSpeed || 1;
 
       if (iconRef.current) {
-        getAnimationTargets(iconRef.current).forEach((target) => {
+        getAnimationTargets(iconRef.current, c.animateBase).forEach((target) => {
           applyAnimationPose(target, c.animation, elapsed, speed);
         });
         if (anchorHelpersRef.current) {
@@ -2546,7 +2557,7 @@ const IconPreview = forwardRef<
             const frameProgress = i / totalFrames;
             const animTime = frameProgress * duration;
 
-            getAnimationTargets(exportGroup).forEach((target) => {
+            getAnimationTargets(exportGroup, controls.animateBase).forEach((target) => {
               applyAnimationPose(
                 target,
                 videoAnimation,
@@ -3047,13 +3058,6 @@ export default function IconStudio() {
       Object.assign(style, { [key]: value });
     }
     setCopiedLayerStyle(style);
-    if (asset.id === selectedId) {
-      setAssets((current) => current.map((item) =>
-        item.id === assetId
-          ? { ...item, objectControls: { ...item.objectControls, ...style } }
-          : item
-      ));
-    }
     setAssetContextMenu(null);
   };
 
@@ -3075,6 +3079,9 @@ export default function IconStudio() {
     }
     setAssetContextMenu(null);
   };
+
+  const layerStyleActionsRef = useRef({ copy: copyLayerStyle, paste: pasteLayerStyle, hasCopied: false });
+  layerStyleActionsRef.current = { copy: copyLayerStyle, paste: pasteLayerStyle, hasCopied: copiedLayerStyle !== null };
 
   const removeAsset = (id: string, event?: React.MouseEvent) => {
     if (event) {
@@ -3118,6 +3125,23 @@ export default function IconStudio() {
         return;
       }
 
+      // Ctrl/Cmd+C copies the selected layer's look (color, material, depth...), Ctrl/Cmd+V pastes it.
+      // Position, rotation and scale are never copied.
+      if ((event.key === "c" || event.key === "C") && isModifierPressed) {
+        if (window.getSelection()?.toString()) return;
+        const sourceId = selectedIds.length === 1 ? selectedIds[0] : selectedId;
+        if (!sourceId) return;
+        event.preventDefault();
+        layerStyleActionsRef.current.copy(sourceId);
+        return;
+      }
+      if ((event.key === "v" || event.key === "V") && isModifierPressed) {
+        if (!layerStyleActionsRef.current.hasCopied) return;
+        event.preventDefault();
+        layerStyleActionsRef.current.paste();
+        return;
+      }
+
       if ((event.key === "Delete" || event.key === "Backspace") && selectedIds.length > 0) {
         event.preventDefault();
         removeSelectedAssets();
@@ -3126,7 +3150,7 @@ export default function IconStudio() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [assets, selectedIds, removeSelectedAssets]);
+  }, [assets, selectedIds, selectedId, removeSelectedAssets]);
 
   const clearAssets = () => {
     cancelBatch.current = true;
@@ -3685,15 +3709,15 @@ export default function IconStudio() {
         null
       }
       exportOptions={[
-        { label: `Preview PNG (${controls.resolution} · ${controls.frameRatio})`, onClick: () => exportCurrent("png") },
-        { label: "WebP", onClick: () => exportCurrent("webp") },
-        { label: "3D GLB", onClick: () => exportCurrent("gltf") },
-        { label: "OBJ", onClick: () => exportCurrent("obj") },
-        { label: `${controls.videoDuration}s Video (${controls.videoResolution})`, onClick: () => exportCurrent("mp4") },
-        { label: `ZIP Preview layers separately (${getBatchTargets("preview").length})`, onClick: () => exportBatch("preview") },
-        { label: `ZIP Selected layers separately (${getBatchTargets("selected").length})`, onClick: () => exportBatch("selected") },
-        { label: `ZIP All templates separately (${getBatchTargets("all").length})`, onClick: () => exportBatch("all") },
-        { label: `Videos for preview layers (${getBatchTargets("preview").length})`, onClick: () => exportSelectedVideos("preview") },
+        { group: "Image · current preview", label: "PNG", hint: `${controls.resolution} · ${controls.frameRatio}`, onClick: () => exportCurrent("png") },
+        { group: "Image · current preview", label: "WebP", hint: `${controls.resolution} · ${controls.frameRatio}`, onClick: () => exportCurrent("webp") },
+        { group: "3D model · current preview", label: "GLB", hint: "With colors and materials", onClick: () => exportCurrent("gltf") },
+        { group: "3D model · current preview", label: "OBJ", hint: "Shape only, no colors", onClick: () => exportCurrent("obj") },
+        { group: "Video · current preview", label: "Video (MP4)", hint: `${controls.videoDuration}s · ${controls.videoResolution}`, onClick: () => exportCurrent("mp4") },
+        { group: "Separate files · ZIP", label: "Layers as PNG", hint: `${getBatchTargets("preview").length} ticked`, disabled: getBatchTargets("preview").length === 0, onClick: () => exportBatch("preview") },
+        { group: "Separate files · ZIP", label: "Selected as PNG", hint: `${getBatchTargets("selected").length} selected`, disabled: getBatchTargets("selected").length === 0, onClick: () => exportBatch("selected") },
+        { group: "Separate files · ZIP", label: "All layers as PNG", hint: `${getBatchTargets("all").length} layers`, disabled: getBatchTargets("all").length === 0, onClick: () => exportBatch("all") },
+        { group: "Separate files · ZIP", label: "Layers as videos", hint: `${getBatchTargets("preview").length} ticked`, disabled: getBatchTargets("preview").length === 0, onClick: () => exportSelectedVideos("preview") },
       ]}
       exportDisabled={!selectedAsset || videoRecording || batch.running}
       hudLeft={
@@ -4208,6 +4232,25 @@ export default function IconStudio() {
                 />
               </div>
             )}
+
+            {controls.animation !== "none" && activeSceneAssets.some((asset) => asset.role === "template") ? (
+              <div className="space-y-1 pt-1 border-t border-[var(--card-border)]">
+                <label className="flex items-center gap-2 text-xs font-bold text-[var(--text-secondary)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={controls.animateBase}
+                    onChange={(event) => updateControl("animateBase", event.target.checked)}
+                    className="accent-primary cursor-pointer h-3.5 w-3.5 rounded"
+                  />
+                  <span>Animate Base layer too</span>
+                </label>
+                {!controls.animateBase ? (
+                  <p className="text-[10px] leading-snug text-[var(--text-secondary)]">
+                    The Base stays still while the other layers animate. Turn this on to move the Base with them.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
           </section>
 
           {/* BACKGROUND COLOR & ALPHA */}
