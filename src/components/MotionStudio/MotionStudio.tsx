@@ -12,12 +12,12 @@ import { SHA256 } from '@noble/hashes/sha2';
 import { uploadFileToS3 } from '@/lib/storage/s3-client';
 import { stageSize } from './stage';
 import { KeyTrack } from './KeyTrack';
-import { injectMotionKit } from './motionKit';
+import { injectMotionKit, stripMotionKit } from './motionKit';
 import { CustomizePanel } from './CustomizePanel';
 import { annotateScene, readKeys, readScene, readSpeed, setKeys } from './sceneCustomize';
 import { analyseFrames } from './sceneQuality';
 import { BUILT_IN_TEMPLATES } from './builtInTemplates';
-import { GenerationProgress, readGenerationEstimate, recordGenerationTime } from './GenerationProgress';
+import { CodeWriter, readGenerationEstimate, recordGenerationTime } from './GenerationProgress';
 import { ASSET_MOTIONS, ASSET_POSITIONS, describeAsset, extractPalette, inlineAssets, placeAsset, readAssetPlacement, safeAssetName, sceneUsesAsset, type AssetMotion, type AssetPlacement, type AssetPosition } from './sceneAssets';
 
 type MotionAsset = { name: string; data: string };
@@ -360,6 +360,7 @@ export default function MotionStudio() {
   const [timelineHeight, setTimelineHeight] = useState(168);
   const [codeHistory, setCodeHistory] = useState<string[]>([]);
   const [editCurrent, setEditCurrent] = useState(false);
+  const [revealCode, setRevealCode] = useState<string | null>(null);
   const [generation, setGeneration] = useState({ estimate: 45, title: '' });
   const [historyCursor, setHistoryCursor] = useState(-1);
   const renderCancelledRef = useRef(false);
@@ -645,6 +646,7 @@ export default function MotionStudio() {
         if (nextStatus === 'blank') setStatus('The scene still looks blank. Try a more specific prompt or another model.');
         else if (nextStatus === 'static') setStatus('Scene ready · little movement was detected, so you may want to ask for stronger motion in the prompt');
       }
+      setRevealCode(stripMotionKit(scene));
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Motion generation failed.');
     } finally {
@@ -1348,7 +1350,7 @@ export default function MotionStudio() {
           <div className="studio-preview-viewport motion-stage-wrap !min-h-0 !p-1.5 sm:!p-2.5" onWheel={(event) => { event.preventDefault(); setPreviewZoom((value) => Math.max(0.5, Math.min(2.5, Number((value + (event.deltaY < 0 ? 0.1 : -0.1)).toFixed(2))))); }} title="Scroll to zoom the preview">
             <div ref={previewWrapRef} className="studio-preview-frame">
               <div className="motion-stage relative w-full max-w-full overflow-hidden bg-[#101114]" data-quality={previewQuality} style={{ width: previewBounds.width || undefined, height: previewBounds.height || undefined, aspectRatio: aspectRatio === 'Custom' ? `${customAspectWidth} / ${customAspectHeight}` : aspectRatio.replace(':', ' / '), visibility: previewBounds.width > 0 ? 'visible' : 'hidden' }}>
-              {busy === 'generate' && <GenerationProgress estimate={generation.estimate} title={generation.title} />}
+              {(busy === 'generate' || revealCode) && <CodeWriter estimate={generation.estimate} title={generation.title} code={revealCode ?? undefined} onDone={() => { setRevealCode(null); setCurrentTime(0); setPlaying(true); }} />}
               <div className="absolute inset-0" style={{ transform: `scale(${previewZoom})`, transformOrigin: 'center', transition: 'transform 100ms ease-out' }}>
                 {html ? <iframe ref={previewRef} key={html} title="Motion scene preview" sandbox="allow-scripts" srcDoc={previewDocument} onLoad={() => { previewRef.current?.contentWindow?.postMessage({ type: 'mcu-motion-inspect' }, '*'); previewRef.current?.contentWindow?.postMessage({ type: 'mcu-motion-seek', time: currentTime }, '*'); previewRef.current?.contentWindow?.postMessage({ type: 'mcu-motion-focus', id: focusedLayer.current }, '*'); }} className="absolute left-0 top-0 max-w-none origin-top-left border-0" style={{ width: stage.width, height: stage.height, transform: `scale(${(previewBounds.width || stage.width) / stage.width})` }} /> : <div className="motion-empty-scene absolute inset-0 grid place-items-center overflow-hidden"><div className="motion-grid-lines absolute inset-0 opacity-30" /><div className="relative text-center"><div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl border border-white/10 bg-white/[0.04] text-primary shadow-[0_0_55px_rgba(22,199,132,.14)]"><Clapperboard className="h-6 w-6" /></div><div className="text-sm font-semibold text-white">Your canvas is ready</div><div className="mt-1 text-xs text-white/50">Describe a motion or import an animation to begin</div><div className="mx-auto mt-5 flex w-fit items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[10px] text-white/60"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />{outputSize.width} × {outputSize.height} · {aspectRatio} canvas</div></div></div>}
                 </div>
