@@ -18,13 +18,22 @@ import {
   extractLogoColors,
   readFileAsDataUrl,
   readableOn,
+  luminance,
+  boardInk,
+  boardSwatches,
+  BOARD_FONT,
 } from "./bentoLogo";
+import { ensureLockupFonts } from "./lockupType";
 import { CollapsibleSection, CompactSidebarSlider } from "./StudioControls";
 import StudioWorkspace, { StudioActiveContext } from "@/components/studio/StudioWorkspace";
 import LogoGridView from "./LogoGridView";
 import { isAutosaveEnabled } from "@/lib/studio-prefs";
 import IconAuditView from "./IconAuditView";
 import LockupView from "./LockupView";
+import GridMakerView from "./GridMakerView";
+import ExportKitView from "./ExportKitView";
+import PatternView from "./PatternView";
+import GuidelinesView from "./GuidelinesView";
 import { useParsedLogo } from "@/lib/logo-construction/useParsedLogo";
 import {
   type DetectOptions,
@@ -38,7 +47,7 @@ import {
 
 const STORAGE_KEY = "bento_layout_v6_pro";
 
-type StudioMode = "bento" | "grid" | "icons" | "lockup";
+type StudioMode = "bento" | "grid" | "maker" | "icons" | "lockup" | "export" | "pattern" | "guide";
 
 interface WidgetInstance {
   id: string;
@@ -58,6 +67,19 @@ const APPLE_PRESET: WidgetInstance[] = [
   { id: 'bottom-2', type: 'empty-med', x: 2, y: 2, w: 1, h: 1 },
   { id: 'right-1', type: 'empty-dark', x: 3, y: 0, w: 1, h: 3 },
 ];
+
+// PiixGrid-style client presentation board: big lockup, app icons, pencil sketch,
+// stacked mini lockup, swatches and a type specimen on a brand-coloured frame.
+const BRAND_BOARD: WidgetInstance[] = [
+  { id: 'bb-lockup', type: 'empty-light', x: 0, y: 0, w: 3, h: 2, content: 'lockup' },
+  { id: 'bb-icons', type: 'empty-light', x: 3, y: 0, w: 1, h: 1, content: 'icons' },
+  { id: 'bb-sketch', type: 'empty-light', x: 3, y: 1, w: 1, h: 1, content: 'sketch' },
+  { id: 'bb-logo', type: 'empty-light', x: 0, y: 2, w: 1, h: 1, content: 'logo' },
+  { id: 'bb-swatches', type: 'empty-light', x: 1, y: 2, w: 2, h: 1, content: 'swatches' },
+  { id: 'bb-type', type: 'empty-light', x: 3, y: 2, w: 1, h: 1, content: 'type' },
+];
+
+const BRAND_BOARD_SETTINGS = { canvasWidth: 880, canvasHeight: 600, cols: 4, rows: 3, gap: 14, margins: 18, radius: 18 };
 
 const GRID_STYLES = [
   "Bento", "Uniform", "Abstract", "Mondrian", "Fibonacci",
@@ -172,6 +194,27 @@ export default function BentoBuilder({ active = true }: { active?: boolean }) {
     return svgToDataUrl(renderConstructionSvg(parsedLogo, detectConstruction(parsedLogo, detect), cellRender));
   }, [parsedLogo, detect, gridRender]);
 
+  // Hand-drawn pencil construction sheet used by the "Pencil sketch" cell.
+  const sketchSrc = useMemo(() => {
+    if (!parsedLogo) return null;
+    const sketchRender: RenderOptions = {
+      ...gridRender,
+      style: "pencil",
+      background: "transparent",
+      logoDisplay: "faded",
+      layers: { ...gridRender.layers, clearspace: false, anchors: false, handles: false, diagonals: false },
+    };
+    return svgToDataUrl(renderConstructionSvg(parsedLogo, detectConstruction(parsedLogo, detect), sketchRender));
+  }, [parsedLogo, detect, gridRender]);
+
+  const applyBrandBoard = () => {
+    setSettings((prev) => ({ ...prev, ...BRAND_BOARD_SETTINGS }));
+    setWidgets(BRAND_BOARD.map((w) => ({ ...w })));
+    setSelectedId(null);
+  };
+
+  useEffect(() => { ensureLockupFonts(); }, []);
+
   const withAutoContent = (list: WidgetInstance[]) => {
     const assigned = autoAssignContent(list);
     return list.map((w) => ({ ...w, content: assigned.get(w.id) ?? "empty" }));
@@ -191,7 +234,8 @@ export default function BentoBuilder({ active = true }: { active?: boolean }) {
         const base = file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim();
         if (base) setBrandName(base.charAt(0).toUpperCase() + base.slice(1));
       }
-      setWidgets((prev) => withAutoContent(prev));
+      if (!logo) applyBrandBoard();
+      else setWidgets((prev) => withAutoContent(prev));
     } catch {
       setLogoError("Could not read this file.");
     }
@@ -439,7 +483,7 @@ export default function BentoBuilder({ active = true }: { active?: boolean }) {
     try {
       let dataUrl = '';
       const isDark = document.documentElement.classList.contains('dark');
-      const currentBg = isDark ? '#090D16' : '#00E5FF';
+      const currentBg = theme ? theme.primary : isDark ? '#090D16' : '#00E5FF';
       if (format === 'png') {
         const options = { backgroundColor: currentBg, style: { transform: 'scale(1)', borderRadius: '0' } };
         dataUrl = await htmlToImage.toPng(gridRef.current, options);
@@ -462,7 +506,7 @@ export default function BentoBuilder({ active = true }: { active?: boolean }) {
 
     const isDark = document.documentElement.classList.contains('dark');
     const primaryColor = isDark ? '#00E5FF' : '#090D16';
-    const bgColor = isDark ? '#090D16' : '#00E5FF';
+    const bgColor = theme ? theme.primary : isDark ? '#090D16' : '#00E5FF';
 
     const colorMap: Record<string, string> = {
       'empty-light': isDark ? 'rgba(0, 229, 255, 0.1)' : 'rgba(9, 13, 22, 0.1)',
@@ -480,7 +524,7 @@ export default function BentoBuilder({ active = true }: { active?: boolean }) {
       const fill = logo && theme ? cellBackground(content, w.type, theme) : (colorMap[w.type] || primaryColor);
       const rect = `    <rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${width.toFixed(2)}" height="${height.toFixed(2)}" rx="${radius}" ry="${radius}" fill="${fill}" />`;
       if (!logo || !theme || content === 'empty') return rect;
-      return `${rect}\n    ${cellContentSvg(w.id, content, { x, y, width, height, radius }, logo, theme, brandName, constructionSrc)}`;
+      return `${rect}\n    ${cellContentSvg(w.id, content, { x, y, width, height, radius }, logo, theme, brandName, constructionSrc, sketchSrc)}`;
     }).join('\n');
 
     const svg = `<?xml version="1.0" encoding="UTF-8"?>
@@ -488,6 +532,7 @@ export default function BentoBuilder({ active = true }: { active?: boolean }) {
   <title>Bento Layout</title>
   <defs>
 ${SVG_DEFS}
+    <style>@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400..800&amp;display=swap');</style>
   </defs>
   <rect x="0" y="0" width="${canvasWidth}" height="${canvasHeight}" fill="${bgColor}" />
 ${rectangles}
@@ -658,7 +703,7 @@ ${rectangles}
           {logo && theme ? (
             <div className="relative w-full h-full overflow-hidden transition-all duration-300"
                style={{ borderRadius: `${settings.radius}px`, backgroundColor: cellBackground(w.content ?? 'empty', w.type, theme) }}>
-              <CellContentView content={w.content ?? 'empty'} logo={logo} theme={theme} brandName={brandName} width={width} height={height} constructionSrc={constructionSrc} />
+              <CellContentView content={w.content ?? 'empty'} logo={logo} theme={theme} brandName={brandName} width={width} height={height} constructionSrc={constructionSrc} sketchSrc={sketchSrc} />
             </div>
           ) : (
           <div className="relative w-full h-full overflow-hidden transition-all duration-300"
@@ -669,7 +714,7 @@ ${rectangles}
         </div>
       );
     });
-  }, [widgets, hoveredId, selectedId, mergeSourceId, isEditing, settings, rowHeight, getGridCoords, isExporting, logo, theme, brandName, constructionSrc]);
+  }, [widgets, hoveredId, selectedId, mergeSourceId, isEditing, settings, rowHeight, getGridCoords, isExporting, logo, theme, brandName, constructionSrc, sketchSrc]);
 
   const selectedWidget = selectedId ? widgets.find(w => w.id === selectedId) : undefined;
 
@@ -729,7 +774,7 @@ ${rectangles}
 
   const modeSwitch = (
     <SegmentedToggle<StudioMode>
-      options={[{ id: "bento", label: "Bento" }, { id: "grid", label: "Logo Grid" }, { id: "icons", label: "Icon & Scale" }, { id: "lockup", label: "Lockup" }]}
+      options={[{ id: "bento", label: "Bento" }, { id: "grid", label: "Logo Grid" }, { id: "maker", label: "Grid Maker" }, { id: "icons", label: "Icon & Scale" }, { id: "lockup", label: "Lockup" }, { id: "pattern", label: "Pattern" }, { id: "guide", label: "Guidelines" }, { id: "export", label: "Export Kit" }]}
       value={mode}
       onChange={(v) => setMode(v)}
       columns={2}
@@ -767,6 +812,38 @@ ${rectangles}
     );
   }
 
+  if (mode === "guide") {
+    return (
+      <StudioActiveContext.Provider value={active}>
+        <GuidelinesView logo={logo} theme={theme} brandName={brandName} constructionSrc={constructionSrc} sketchSrc={sketchSrc} onUploadClick={() => logoInputRef.current?.click()} modeSwitch={modeSwitch} logoSection={logoSection} />
+      </StudioActiveContext.Provider>
+    );
+  }
+
+  if (mode === "pattern") {
+    return (
+      <StudioActiveContext.Provider value={active}>
+        <PatternView logo={logo} theme={theme} onUploadClick={() => logoInputRef.current?.click()} modeSwitch={modeSwitch} logoSection={logoSection} />
+      </StudioActiveContext.Provider>
+    );
+  }
+
+  if (mode === "export") {
+    return (
+      <StudioActiveContext.Provider value={active}>
+        <ExportKitView logo={logo} theme={theme} brandName={brandName} onUploadClick={() => logoInputRef.current?.click()} modeSwitch={modeSwitch} logoSection={logoSection} />
+      </StudioActiveContext.Provider>
+    );
+  }
+
+  if (mode === "maker") {
+    return (
+      <StudioActiveContext.Provider value={active}>
+        <GridMakerView logo={logo} modeSwitch={modeSwitch} logoSection={logoSection} />
+      </StudioActiveContext.Provider>
+    );
+  }
+
   if (mode === "grid") {
     return (
       <StudioActiveContext.Provider value={active}>
@@ -795,6 +872,7 @@ ${rectangles}
         <>
           <button type="button" className="studio-btn-primary !h-8 !px-3 !py-1" onClick={() => generateRandomGrid()}>Randomize Grid</button>
           <button type="button" className="studio-hbtn" onClick={() => { setSettings(DEFAULT_SETTINGS); setWidgets(APPLE_PRESET.map(w => ({ ...w }))); setSelectedId(null); }}>Reset</button>
+          {logo ? <button type="button" className="studio-hbtn" onClick={applyBrandBoard}>Brand Board</button> : null}
           {logo ? <button type="button" className="studio-hbtn" onClick={() => setWidgets(prev => withAutoContent(prev))}>Auto Fill Cells</button> : null}
         </>
       }
@@ -814,7 +892,7 @@ ${rectangles}
       canvas={
         <div style={{ transform: `scale(${zoom})`, transformOrigin: 'center', transition: isExporting ? 'none' : 'transform 0.2s cubic-bezier(0.19, 1, 0.22, 1)' }} className="flex items-center justify-center">
           <div ref={gridRef} onContextMenu={(e) => e.preventDefault()} onClick={() => setSelectedId(null)} className="relative select-none touch-none overflow-hidden rounded-[12px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-low)] shadow-[0_24px_60px_rgba(0,0,0,0.12)]"
-            style={{ width: `${settings.canvasWidth}px`, height: `${settings.canvasHeight}px`, transition: 'all 0.4s cubic-bezier(0.19, 1, 0.22, 1)' }}>
+            style={{ width: `${settings.canvasWidth}px`, height: `${settings.canvasHeight}px`, backgroundColor: theme ? theme.primary : undefined, transition: 'all 0.4s cubic-bezier(0.19, 1, 0.22, 1)' }}>
             {mounted && (
               <>
                 {/* Grid Guides */}
@@ -936,8 +1014,9 @@ ${rectangles}
   );
 }
 
-function CellContentView({ content, logo, theme, brandName, width, height, constructionSrc }: {
+function CellContentView({ content, logo, theme, brandName, width, height, constructionSrc, sketchSrc }: {
   constructionSrc: string | null;
+  sketchSrc: string | null;
   content: CellContent;
   logo: BrandLogo;
   theme: BrandTheme;
@@ -949,6 +1028,72 @@ function CellContentView({ content, logo, theme, brandName, width, height, const
   const kind: CellContent = content === 'construction' && !constructionSrc ? 'logo' : content;
 
   switch (kind) {
+    case 'lockup': {
+      const iconH = Math.min(height * 0.42, width * 0.3);
+      const fs = Math.min(iconH * 0.9, (width * 0.6) / Math.max(brandName.length * 0.62, 1));
+      return (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none" style={{ gap: iconH * 0.28 }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={logo.src} alt="" draggable={false} style={{ height: iconH, width: iconH, objectFit: 'contain' }} />
+          <span style={{ color: boardInk(theme), fontFamily: BOARD_FONT, fontSize: fs, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1, whiteSpace: 'nowrap' }}>{brandName}</span>
+        </div>
+      );
+    }
+    case 'icons': {
+      const s = Math.min(height * 0.62, width * 0.4);
+      const tile = (bg: string, white: boolean) => (
+        <div style={{ width: s, height: s, borderRadius: s * 0.24, backgroundColor: bg, padding: s * 0.2 }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={logo.src} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'contain', filter: white ? 'brightness(0) invert(1)' : undefined }} />
+        </div>
+      );
+      return (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none" style={{ gap: s * 0.18 }}>
+          {tile(theme.primary, luminance(theme.primary) < 0.6)}
+          {tile(boardInk(theme), true)}
+        </div>
+      );
+    }
+    case 'sketch': {
+      const pad = short * 0.08;
+      return (
+        <div className="absolute pointer-events-none" style={{ inset: pad }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={sketchSrc ?? logo.src} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'contain', opacity: sketchSrc ? 1 : 0.35 }} />
+        </div>
+      );
+    }
+    case 'swatches': {
+      const sw = boardSwatches(logo, theme);
+      const pad = short * 0.08;
+      return (
+        <div className="absolute flex pointer-events-none" style={{ inset: pad, gap: pad }}>
+          {sw.map((c) => (
+            <div key={c.hex} className="flex flex-1 items-end" style={{ backgroundColor: c.hex, borderRadius: pad * 0.5, padding: 8 }}>
+              <span style={{ color: readableOn(c.hex), fontFamily: BOARD_FONT, fontSize: Math.max(7, Math.min(width / sw.length * 0.14, 12)), fontWeight: 600 }}>{c.hex}</span>
+            </div>
+          ))}
+        </div>
+      );
+    }
+    case 'type': {
+      const pad = short * 0.1;
+      const big = Math.min(height * 0.42, width * 0.3);
+      const fs = Math.max(6, Math.min(width * 0.046, 10));
+      const ink = boardInk(theme);
+      return (
+        <div className="absolute pointer-events-none" style={{ inset: pad, fontFamily: BOARD_FONT, color: ink }}>
+          <div style={{ fontSize: big, fontWeight: 700, lineHeight: 1 }}>Aa</div>
+          <div style={{ position: 'absolute', bottom: 0, left: 0, fontSize: fs, fontWeight: 700, lineHeight: 1.3 }}>
+            Sora<div style={{ fontWeight: 400, opacity: 0.55, fontSize: fs * 0.85 }}>Medium / Sora</div>
+          </div>
+          <div style={{ position: 'absolute', top: 0, left: '46%', fontSize: fs, fontWeight: 600, lineHeight: 1.35, whiteSpace: 'nowrap' }}>
+            ABCDEFGHIJKLM<br />NOPQRSTUVWXYZ
+            <div style={{ fontWeight: 400, opacity: 0.7, marginTop: fs * 0.5 }}>abcdefghijklm<br />0123456789</div>
+          </div>
+        </div>
+      );
+    }
     case 'construction': {
       const pad = short * 0.06;
       return (
