@@ -9,9 +9,19 @@ export type CellContent =
   | "icon"
   | "wordmark"
   | "palette"
-  | "pattern";
+  | "pattern"
+  | "lockup"
+  | "icons"
+  | "sketch"
+  | "swatches"
+  | "type";
 
 export const CELL_CONTENT_OPTIONS: { id: CellContent; label: string }[] = [
+  { id: "lockup", label: "Lockup" },
+  { id: "icons", label: "App icons" },
+  { id: "sketch", label: "Pencil sketch" },
+  { id: "swatches", label: "Swatches" },
+  { id: "type", label: "Type specimen" },
   { id: "logo", label: "Logo" },
   { id: "construction", label: "Construction" },
   { id: "logo-inverted", label: "Inverted" },
@@ -163,6 +173,23 @@ export function deriveTheme(colors: string[]): BrandTheme {
   return { primary, dark, light, onPrimary: readableOn(primary) };
 }
 
+
+// ---------- brand board helpers ----------
+
+export const BOARD_FONT = '"Sora", "Inter", Helvetica, Arial, sans-serif';
+
+/** Dark ink for text on white board tiles (brand dark, never pure black). */
+export const boardInk = (theme: BrandTheme) => (luminance(theme.dark) < 0.12 ? theme.dark : "#111111");
+
+/** Up to two flat swatches: brand primary and brand dark, each with a hex label. */
+export function boardSwatches(logo: BrandLogo, theme: BrandTheme): { hex: string; name: string }[] {
+  const dark = luminance(theme.dark) < 0.12 ? theme.dark : "#111111";
+  const list = [{ hex: theme.primary, name: "Primary" }, { hex: dark, name: "Dark" }];
+  const extra = logo.colors.find((c) => c !== theme.primary && c !== dark && distance(c, theme.primary) > 60 && distance(c, dark) > 60);
+  if (extra) list.push({ hex: extra, name: "Accent" });
+  return list;
+}
+
 // ---------- auto fill ----------
 
 interface Sized {
@@ -171,7 +198,7 @@ interface Sized {
   h: number;
 }
 
-const AUTO_ORDER: CellContent[] = ["logo", "construction", "logo-inverted", "palette", "icon", "wordmark", "pattern"];
+const AUTO_ORDER: CellContent[] = ["lockup", "swatches", "icons", "sketch", "type", "logo", "construction", "logo-inverted", "palette", "icon", "wordmark", "pattern"];
 
 /** Assigns content to cells: largest cell gets the main logo, then the rest in order. */
 export function autoAssignContent<T extends Sized>(cells: T[]): Map<string, CellContent> {
@@ -191,6 +218,12 @@ export function autoAssignContent<T extends Sized>(cells: T[]): Map<string, Cell
 
 export function cellBackground(content: CellContent, type: string, theme: BrandTheme): string {
   switch (content) {
+    case "lockup":
+    case "icons":
+    case "sketch":
+    case "swatches":
+    case "type":
+      return "#FFFFFF";
     case "logo":
     case "construction":
     case "pattern":
@@ -232,7 +265,8 @@ export function cellContentSvg(
   logo: BrandLogo,
   theme: BrandTheme,
   brandName: string,
-  constructionSrc?: string | null
+  constructionSrc?: string | null,
+  sketchSrc?: string | null
 ): string {
   const { x, y, width, height } = box;
   const src = esc(logo.src);
@@ -247,6 +281,60 @@ export function cellContentSvg(
   };
 
   switch (content) {
+    case "lockup": {
+      const iconH = Math.min(height * 0.42, width * 0.3);
+      const fs = Math.min(iconH * 0.9, (width * 0.6) / Math.max(brandName.length * 0.62, 1));
+      const gap = iconH * 0.28;
+      const textW = fs * 0.6 * brandName.length;
+      const total = iconH + gap + textW;
+      const sx = x + (width - total) / 2;
+      return `<image href="${src}" x="${sx.toFixed(2)}" y="${(y + (height - iconH) / 2).toFixed(2)}" width="${iconH.toFixed(2)}" height="${iconH.toFixed(2)}" preserveAspectRatio="xMidYMid meet" />
+    <text x="${(sx + iconH + gap).toFixed(2)}" y="${(y + height / 2).toFixed(2)}" fill="${boardInk(theme)}" font-family='${BOARD_FONT}' font-weight="700" font-size="${fs.toFixed(2)}" letter-spacing="${(-fs * 0.03).toFixed(2)}" dominant-baseline="central">${esc(brandName)}</text>`;
+    }
+    case "icons": {
+      const s = Math.min(height * 0.62, width * 0.4);
+      const gap = s * 0.18;
+      const ix = x + (width - (s * 2 + gap)) / 2;
+      const iy = y + (height - s) / 2;
+      const r = (s * 0.24).toFixed(2);
+      const inner = (ox: number, white: boolean) =>
+        `<image href="${src}" x="${(ox + s * 0.2).toFixed(2)}" y="${(iy + s * 0.2).toFixed(2)}" width="${(s * 0.6).toFixed(2)}" height="${(s * 0.6).toFixed(2)}" preserveAspectRatio="xMidYMid meet"${white ? ' filter="url(#logo-white)"' : ""} />`;
+      return `<rect x="${ix.toFixed(2)}" y="${iy.toFixed(2)}" width="${s.toFixed(2)}" height="${s.toFixed(2)}" rx="${r}" fill="${theme.primary}" />
+    ${inner(ix, luminance(theme.primary) < 0.6)}
+    <rect x="${(ix + s + gap).toFixed(2)}" y="${iy.toFixed(2)}" width="${s.toFixed(2)}" height="${s.toFixed(2)}" rx="${r}" fill="${boardInk(theme)}" />
+    ${inner(ix + s + gap, true)}`;
+    }
+    case "sketch": {
+      if (!sketchSrc) return centeredImage(0.55);
+      const pad = Math.min(width, height) * 0.08;
+      return `<image href="${esc(sketchSrc)}" x="${(x + pad).toFixed(2)}" y="${(y + pad).toFixed(2)}" width="${(width - pad * 2).toFixed(2)}" height="${(height - pad * 2).toFixed(2)}" preserveAspectRatio="xMidYMid meet" />`;
+    }
+    case "swatches": {
+      const sw = boardSwatches(logo, theme);
+      const pad = Math.min(width, height) * 0.08;
+      const iw = width - pad * 2;
+      const ih = height - pad * 2;
+      const cw = (iw - pad * (sw.length - 1)) / sw.length;
+      return sw.map((c, i) => {
+        const cx = x + pad + i * (cw + pad);
+        const fs = Math.max(7, Math.min(cw * 0.16, 12));
+        return `<rect x="${cx.toFixed(2)}" y="${(y + pad).toFixed(2)}" width="${cw.toFixed(2)}" height="${ih.toFixed(2)}" rx="${(pad * 0.5).toFixed(2)}" fill="${c.hex}" />
+    <text x="${(cx + fs).toFixed(2)}" y="${(y + pad + ih - fs * 1.2).toFixed(2)}" fill="${readableOn(c.hex)}" font-family='${BOARD_FONT}' font-weight="600" font-size="${fs.toFixed(2)}">${c.hex}</text>`;
+      }).join("\n    ");
+    }
+    case "type": {
+      const pad = Math.min(width, height) * 0.1;
+      const big = Math.min(height * 0.42, width * 0.3);
+      const ink = boardInk(theme);
+      const fs = Math.max(6, Math.min(width * 0.046, 10));
+      return `<text x="${(x + pad).toFixed(2)}" y="${(y + pad + big * 0.8).toFixed(2)}" fill="${ink}" font-family='${BOARD_FONT}' font-weight="700" font-size="${big.toFixed(2)}">Aa</text>
+    <text x="${(x + pad).toFixed(2)}" y="${(y + height - pad - fs * 1.3).toFixed(2)}" fill="${ink}" font-family='${BOARD_FONT}' font-weight="700" font-size="${fs.toFixed(2)}">Sora</text>
+    <text x="${(x + pad).toFixed(2)}" y="${(y + height - pad).toFixed(2)}" fill="${ink}" opacity="0.55" font-family='${BOARD_FONT}' font-size="${(fs * 0.85).toFixed(2)}">Medium / Sora</text>
+    <text x="${(x + width * 0.46).toFixed(2)}" y="${(y + pad + fs).toFixed(2)}" fill="${ink}" font-family='${BOARD_FONT}' font-weight="600" font-size="${fs.toFixed(2)}">ABCDEFGHIJKLM</text>
+    <text x="${(x + width * 0.46).toFixed(2)}" y="${(y + pad + fs * 2.3).toFixed(2)}" fill="${ink}" font-family='${BOARD_FONT}' font-weight="600" font-size="${fs.toFixed(2)}">NOPQRSTUVWXYZ</text>
+    <text x="${(x + width * 0.46).toFixed(2)}" y="${(y + pad + fs * 4).toFixed(2)}" fill="${ink}" opacity="0.7" font-family='${BOARD_FONT}' font-size="${fs.toFixed(2)}">abcdefghijklm</text>
+    <text x="${(x + width * 0.46).toFixed(2)}" y="${(y + pad + fs * 5.3).toFixed(2)}" fill="${ink}" opacity="0.7" font-family='${BOARD_FONT}' font-size="${fs.toFixed(2)}">0123456789</text>`;
+    }
     case "logo":
       return centeredImage(0.55);
     case "construction": {
