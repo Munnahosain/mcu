@@ -23,7 +23,7 @@ export async function GET(req: Request) {
     const params = new URL(req.url).searchParams;
     const parseDate = (value: string | null) => {
       const date = value ? new Date(value) : null;
-      return date && !Number.isNaN(date.getTime()) ? date : null;
+      return date instanceof Date && !Number.isNaN(date.getTime()) ? date : null;
     };
     const limit = Math.min(200, Math.max(1, Math.floor(Number(params.get('limit')) || 50)));
     const { items, total, nextCursor } = await listUserHistory(userId, {

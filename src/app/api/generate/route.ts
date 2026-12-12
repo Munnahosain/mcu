@@ -130,9 +130,13 @@ export async function POST(req: Request) {
     const providerHint = (formData.get('provider') as string) || 'Groq';
     const modelHint = (formData.get('model') as string) || '';
 
-    const titleLength = Math.min(Math.max(parseInt((formData.get('titleLength') as string) || '200', 10), 10), 500);
-    const descriptionLength = Math.min(Math.max(parseInt((formData.get('descriptionLength') as string) || '150', 10), 50), 500);
-    const keywordsCount = Math.min(Math.max(parseInt((formData.get('keywordsCount') as string) || '30', 10), 5), 50);
+    const parseSafeInt = (value: FormDataEntryValue | null, fallback: number, min: number, max: number) => {
+      const parsed = parseInt(String(value ?? ''), 10);
+      return Number.isFinite(parsed) ? Math.min(Math.max(parsed, min), max) : fallback;
+    };
+    const titleLength = parseSafeInt(formData.get('titleLength'), 200, 10, 500);
+    const descriptionLength = parseSafeInt(formData.get('descriptionLength'), 150, 50, 500);
+    const keywordsCount = parseSafeInt(formData.get('keywordsCount'), 30, 5, 50);
     const platform = (formData.get('platform') as string) || 'General';
     const additionalKeywords = ((formData.get('additionalKeywords') as string) || '').trim();
     const negativeTitleWords = ((formData.get('negativeTitleWords') as string) || '').trim();
@@ -151,7 +155,8 @@ export async function POST(req: Request) {
     const { base64, dataUrl } = await withImageDecode(() => prepareImage(imageBuffer, 512, 65));
     mark('image', stageStartedAt);
     stageStartedAt = Date.now();
-    creditReceipt = (await consumeCredits(userId, 1, 'AI metadata generation', 'metadata_generation', { usesOwnApiKey: true })).receipt;
+    const creditsResult = await consumeCredits(userId, 1, 'AI metadata generation', 'metadata_generation', { usesOwnApiKey: true });
+    creditReceipt = creditsResult.receipt;
     creditReserved = true;
     mark('credits', stageStartedAt);
 

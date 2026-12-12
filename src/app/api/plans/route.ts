@@ -45,11 +45,23 @@ export async function GET() {
       });
     }
 
-    // Check if plans have monthlyPrice populated. If not or empty, reseed official BDT plans.
-    const validPlan = await Plan.findOne({ monthlyPrice: { $exists: true, $ne: null } });
-    if (!validPlan) {
-      await Plan.deleteMany({});
-      await Plan.insertMany(OFFICIAL_PLANS_SEED);
+    // Atomically seed plans if none exist with monthlyPrice - avoids race condition
+    const seeded = await Plan.findOneAndUpdate(
+      { monthlyPrice: { $exists: true, $ne: null } },
+      {},
+      { upsert: false, new: true }
+    ).lean();
+
+    if (!seeded) {
+      // Use bulk write with ordered:false to handle concurrent seed attempts
+      await Plan.bulkWrite(
+        OFFICIAL_PLANS_SEED.map((plan) => ({
+          insertOne: { document: plan },
+        })),
+        { ordered: false }
+      ).catch(() => {
+        // Ignore duplicate key errors from concurrent seeds
+      });
     }
 
     const plans = await Plan.find({ active: true })

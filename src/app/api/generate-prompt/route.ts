@@ -46,7 +46,12 @@ export async function POST(req: Request) {
     const clientKey = (formData.get('apiKey') as string | null)?.trim() || '';
     const providerHint = (formData.get('provider') as string) || 'Groq';
     const modelHint = (formData.get('model') as string) || '';
-    const promptLength = Math.min(Math.max(parseInt((formData.get('promptLength') as string) || '600', 10), 100), 1500);
+
+    const parseSafeInt = (value: FormDataEntryValue | null, fallback: number, min: number, max: number) => {
+      const parsed = parseInt(String(value ?? ''), 10);
+      return Number.isFinite(parsed) ? Math.min(Math.max(parsed, min), max) : fallback;
+    };
+    const promptLength = parseSafeInt(formData.get('promptLength'), 600, 100, 1500);
 
     const usePrefix = formData.get('usePrefix') === 'true';
     const prefixText = ((formData.get('prefixText') as string) || '').trim();
@@ -54,7 +59,7 @@ export async function POST(req: Request) {
     const suffixText = ((formData.get('suffixText') as string) || '').trim();
     const useNegativePrompt = formData.get('useNegativePrompt') === 'true';
     const negativePromptText = ((formData.get('negativePromptText') as string) || '').trim();
-    const instructionsStr = ((formData.get('instructions') as string) || '').trim().toLowerCase();
+    const instructionsStr = String(formData.get('instructions') ?? '').trim().toLowerCase();
 
     const uploadError = validateImageUpload(image);
     if (uploadError) return uploadError;
@@ -66,7 +71,8 @@ export async function POST(req: Request) {
       ? (await prepareVectorPreview(buffer, image.name)).buffer
       : buffer;
     const { base64, dataUrl } = await withImageDecode(() => prepareImage(imageBuffer, 768, 75));
-    creditReceipt = (await consumeCredits(userId, 1, 'AI prompt generation', 'prompt_generation', { usesOwnApiKey: true })).receipt;
+    const creditsResult = await consumeCredits(userId, 1, 'AI prompt generation', 'prompt_generation', { usesOwnApiKey: true });
+    creditReceipt = creditsResult.receipt;
     creditReserved = true;
 
     console.log(`[generate-prompt] provider=${providerHint}, model=${modelHint}, length=${promptLength}`);

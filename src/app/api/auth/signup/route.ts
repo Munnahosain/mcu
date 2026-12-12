@@ -76,14 +76,9 @@ export async function POST(req: Request) {
       }) as Record<string, unknown> | null;
     } catch (createErr: unknown) {
       // MongoDB duplicate key error code 11000
-      if (
-        createErr &&
-        typeof createErr === 'object' &&
-        ('code' in createErr && (createErr as { code: number }).code === 11000 ||
-          (createErr as { name?: string }).name === 'MongoServerError' ||
-          String(createErr).includes('duplicate key') ||
-          String(createErr).includes('E11000'))
-      ) {
+      const hasErrorCode = createErr && typeof createErr === 'object' && 'code' in createErr;
+      const isDuplicateKey = hasErrorCode && (createErr as { code: number }).code === 11000;
+      if (isDuplicateKey || (createErr as { name?: string }).name === 'MongoServerError') {
         return NextResponse.json(
           { success: false, error: 'Email already registered' },
           { status: 400 }
