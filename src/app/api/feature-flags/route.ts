@@ -28,8 +28,18 @@ export async function GET(req: Request) {
     ?.split(',')
     .map((key) => key.trim().toLowerCase())
     .filter(Boolean) || [];
-  if (keys.length === 0 || keys.some((key) => !CHECKABLE_FLAGS.has(key))) {
-    return featureFlagResponse({ success: false, error: 'Unsupported feature flag.' }, 400);
+  // Filter to only known flags; report unknown ones
+  const unknownKeys = keys.filter((key) => !CHECKABLE_FLAGS.has(key));
+  const knownKeys = keys.filter((key) => CHECKABLE_FLAGS.has(key));
+  if (unknownKeys.length > 0) {
+    return featureFlagResponse({
+      success: false,
+      error: 'Unsupported feature flag.',
+      unknownKeys
+    }, 400);
+  }
+  if (keys.length === 0) {
+    return featureFlagResponse({ success: false, error: 'No feature flags specified.' }, 400);
   }
 
   const denial = await getFirstFeatureFlagDenial(userId, keys.map((key) => ({

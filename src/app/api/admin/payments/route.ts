@@ -56,8 +56,14 @@ export async function GET(req: Request) {
     if (status && ['pending', 'approved', 'rejected', 'cancelled'].includes(status)) query.status = status;
     if (from || to) {
       query.createdAt = {};
-      if (from && !Number.isNaN(Date.parse(from))) (query.createdAt as Record<string, Date>).$gte = new Date(`${from}T00:00:00.000Z`);
-      if (to && !Number.isNaN(Date.parse(to))) (query.createdAt as Record<string, Date>).$lte = new Date(`${to}T23:59:59.999Z`);
+      if (from) {
+        const fromDate = new Date(from);
+        if (!Number.isNaN(fromDate.getTime())) (query.createdAt as Record<string, Date>).$gte = new Date(fromDate.getTime());
+      }
+      if (to) {
+        const toDate = new Date(to);
+        if (!Number.isNaN(toDate.getTime())) (query.createdAt as Record<string, Date>).$lte = new Date(toDate.getTime() + 24 * 60 * 60 * 1000 - 1);
+      }
     }
     if (search) {
       const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
