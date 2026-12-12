@@ -30,6 +30,7 @@ import LogoGridView from "./LogoGridView";
 import { isAutosaveEnabled } from "@/lib/studio-prefs";
 import IconAuditView from "./IconAuditView";
 import LockupView from "./LockupView";
+import GridMakerView from "./GridMakerView";
 import { useParsedLogo } from "@/lib/logo-construction/useParsedLogo";
 import {
   type DetectOptions,
@@ -43,7 +44,7 @@ import {
 
 const STORAGE_KEY = "bento_layout_v6_pro";
 
-type StudioMode = "bento" | "grid" | "icons" | "lockup";
+type StudioMode = "bento" | "grid" | "maker" | "icons" | "lockup";
 
 interface WidgetInstance {
   id: string;
@@ -770,7 +771,7 @@ ${rectangles}
 
   const modeSwitch = (
     <SegmentedToggle<StudioMode>
-      options={[{ id: "bento", label: "Bento" }, { id: "grid", label: "Logo Grid" }, { id: "icons", label: "Icon & Scale" }, { id: "lockup", label: "Lockup" }]}
+      options={[{ id: "bento", label: "Bento" }, { id: "grid", label: "Logo Grid" }, { id: "maker", label: "Grid Maker" }, { id: "icons", label: "Icon & Scale" }, { id: "lockup", label: "Lockup" }]}
       value={mode}
       onChange={(v) => setMode(v)}
       columns={2}
@@ -804,6 +805,14 @@ ${rectangles}
             logoSection={logoSection}
           />
         )}
+      </StudioActiveContext.Provider>
+    );
+  }
+
+  if (mode === "maker") {
+    return (
+      <StudioActiveContext.Provider value={active}>
+        <GridMakerView logo={logo} modeSwitch={modeSwitch} logoSection={logoSection} />
       </StudioActiveContext.Provider>
     );
   }
