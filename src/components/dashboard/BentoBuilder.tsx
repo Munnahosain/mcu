@@ -33,6 +33,7 @@ import LockupView from "./LockupView";
 import GridMakerView from "./GridMakerView";
 import ExportKitView from "./ExportKitView";
 import PatternView from "./PatternView";
+import GuidelinesView from "./GuidelinesView";
 import { useParsedLogo } from "@/lib/logo-construction/useParsedLogo";
 import {
   type DetectOptions,
@@ -46,7 +47,7 @@ import {
 
 const STORAGE_KEY = "bento_layout_v6_pro";
 
-type StudioMode = "bento" | "grid" | "maker" | "icons" | "lockup" | "export" | "pattern";
+type StudioMode = "bento" | "grid" | "maker" | "icons" | "lockup" | "export" | "pattern" | "guide";
 
 interface WidgetInstance {
   id: string;
@@ -773,7 +774,7 @@ ${rectangles}
 
   const modeSwitch = (
     <SegmentedToggle<StudioMode>
-      options={[{ id: "bento", label: "Bento" }, { id: "grid", label: "Logo Grid" }, { id: "maker", label: "Grid Maker" }, { id: "icons", label: "Icon & Scale" }, { id: "lockup", label: "Lockup" }, { id: "pattern", label: "Pattern" }, { id: "export", label: "Export Kit" }]}
+      options={[{ id: "bento", label: "Bento" }, { id: "grid", label: "Logo Grid" }, { id: "maker", label: "Grid Maker" }, { id: "icons", label: "Icon & Scale" }, { id: "lockup", label: "Lockup" }, { id: "pattern", label: "Pattern" }, { id: "guide", label: "Guidelines" }, { id: "export", label: "Export Kit" }]}
       value={mode}
       onChange={(v) => setMode(v)}
       columns={2}
@@ -807,6 +808,14 @@ ${rectangles}
             logoSection={logoSection}
           />
         )}
+      </StudioActiveContext.Provider>
+    );
+  }
+
+  if (mode === "guide") {
+    return (
+      <StudioActiveContext.Provider value={active}>
+        <GuidelinesView logo={logo} theme={theme} brandName={brandName} constructionSrc={constructionSrc} sketchSrc={sketchSrc} onUploadClick={() => logoInputRef.current?.click()} modeSwitch={modeSwitch} logoSection={logoSection} />
       </StudioActiveContext.Provider>
     );
   }
