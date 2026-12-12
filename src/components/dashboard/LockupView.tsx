@@ -15,6 +15,14 @@ type Layout = "horizontal" | "stacked" | "wordmark";
 type Surface = "light" | "dark" | "brand";
 
 const BASE_ICON = 120; // px, logo height in the preview
+const PHI = 1.618;
+
+function measureText(text: string, family: string, weight: number, size: number): number {
+  const ctx = document.createElement("canvas").getContext("2d");
+  if (!ctx) return size * text.length * 0.6;
+  ctx.font = `${weight} ${size}px "${family}", sans-serif`;
+  return ctx.measureText(text).width;
+}
 
 export default function LockupView({
   logo,
@@ -47,6 +55,10 @@ export default function LockupView({
   const [matching, setMatching] = useState(false);
   const [fontsReady, setFontsReady] = useState(0);
   const [isExporting, setIsExporting] = useState(false);
+  const [showClear, setShowClear] = useState(true);
+  const [clearPct, setClearPct] = useState(25); // x as % of the logo height
+  const [sheet, setSheet] = useState(false);    // show horizontal + stacked together
+  const [aspect, setAspect] = useState(1);
   const stageRef = useRef<HTMLDivElement>(null);
 
   const fontSize = (BASE_ICON * textScale) / 100 / 0.72; // cap height ≈ 0.72em
@@ -56,6 +68,13 @@ export default function LockupView({
   useEffect(() => {
     ensureLockupFonts();
   }, []);
+
+  useEffect(() => {
+    if (!logo) return;
+    const img = new Image();
+    img.onload = () => setAspect(img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1);
+    img.src = logo.src;
+  }, [logo]);
 
   useEffect(() => {
     let cancelled = false;
@@ -75,6 +94,27 @@ export default function LockupView({
   const bg = surface === "dark" ? "#0F1115" : surface === "brand" ? theme?.primary ?? "#111111" : "#FFFFFF";
   const ink = surface === "light" ? (brandText && theme ? theme.dark : "#111111") : "#FFFFFF";
   const logoFilter = surface === "light" ? undefined : "brightness(0) invert(1)";
+
+  const markW = Math.min(BASE_ICON * aspect, BASE_ICON * 2.5);
+  const scaleFor = (px: number) => Math.min(100, Math.max(20, Math.round(((px * 0.72) / BASE_ICON) * 100)));
+
+  /** Horizontal balance: cap height ≈ logo height / φ^1.5, gap ≈ logo height / φ³. */
+  const hBalance = () => {
+    setLayout("horizontal");
+    setTextScale(Math.round(100 / Math.pow(PHI, 1.5)));
+    setGap(Math.round(100 / Math.pow(PHI, 3)));
+  };
+  /** Vertical balance: stacked, wordmark width = logo width × φ. */
+  const vBalance = () => {
+    setLayout("stacked");
+    const probe = 100;
+    const w = measureText(brandName, font.family, safeWeight, probe) + (tracking / 100) * probe * Math.max(brandName.length - 1, 0);
+    const size = (probe * markW * PHI) / Math.max(w, 1);
+    setTextScale(scaleFor(size));
+    setGap(Math.round(100 / Math.pow(PHI, 3)));
+  };
+  const autoKern = () => { setOptical(true); setTracking(-2); };
+  const resetType = () => { setFont(LOCKUP_FONTS[0]); setWeight(700); setTracking(-2); setOptical(true); setTextScale(55); setGap(28); };
 
   const runMatch = async () => {
     if (!logo) return;
@@ -123,18 +163,36 @@ export default function LockupView({
   );
 
   const gapPx = (BASE_ICON * gap) / 100;
+  const xPx = (BASE_ICON * clearPct) / 100;
+  const xFont = Math.max(8, xPx * 0.5);
+  const clearColor = surface === "light" ? "#E5484D" : "#FF8A8F";
+
+  const art = (lay: Layout) => (
+    <div style={{ position: "relative", display: "inline-flex", flexDirection: lay === "stacked" ? "column" : "row", alignItems: "center", justifyContent: "center", margin: showClear ? xPx : 0 }}>
+      {lay !== "wordmark" && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={logo?.src} alt="" draggable={false} style={{ height: BASE_ICON, width: "auto", maxWidth: BASE_ICON * 2.5, objectFit: "contain", filter: logoFilter }} />
+      )}
+      {lay !== "wordmark" && <div style={lay === "stacked" ? { height: gapPx } : { width: gapPx }} />}
+      {wordmark}
+      {showClear && (
+        <div aria-hidden style={{ position: "absolute", inset: -xPx, pointerEvents: "none" }}>
+          <div style={{ position: "absolute", inset: 0, border: `1px solid ${clearColor}` }} />
+          <div style={{ position: "absolute", inset: xPx, border: `1px dashed ${clearColor}`, opacity: 0.8 }} />
+          {[{ left: 0, top: 0 }, { right: 0, top: 0 }, { left: 0, bottom: 0 }, { right: 0, bottom: 0 }].map((pos, i) => (
+            <span key={i} style={{ position: "absolute", width: xPx, height: xPx, display: "flex", alignItems: "center", justifyContent: "center", background: `${clearColor}22`, color: clearColor, fontFamily: "Inter, sans-serif", fontStyle: "italic", fontSize: xFont, ...pos }}>x</span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
   const canvas = !logo ? (
     <EmptyLogoPrompt onUploadClick={onUploadClick} />
   ) : (
     <div className="dashboard-liquid-card overflow-hidden rounded-[12px] border border-primary/20 shadow-[0_40px_100px_rgba(0,0,0,0.08)]">
-      <div ref={stageRef} style={{ backgroundColor: bg, padding: BASE_ICON * 0.5 }}
-        className={`flex items-center justify-center ${layout === "stacked" ? "flex-col" : "flex-row"}`}>
-        {layout !== "wordmark" && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={logo.src} alt="" draggable={false} style={{ height: BASE_ICON, width: "auto", maxWidth: BASE_ICON * 2.5, objectFit: "contain", filter: logoFilter }} />
-        )}
-        {layout !== "wordmark" && <div style={layout === "stacked" ? { height: gapPx } : { width: gapPx }} />}
-        {wordmark}
+      <div ref={stageRef} style={{ backgroundColor: bg, padding: BASE_ICON * 0.4, gap: BASE_ICON * 0.4 }} className="flex flex-col items-center justify-center">
+        {sheet ? <>{art("stacked")}{art("horizontal")}</> : art(layout)}
       </div>
     </div>
   );
@@ -155,6 +213,24 @@ export default function LockupView({
 
       {logo && (
         <>
+          <CollapsibleSection title="Logo balance" isCollapsed={!!collapsed["Balance"]} onToggle={() => toggle("Balance")}>
+            <div className="space-y-5">
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" className="studio-hbtn !h-10" onClick={hBalance}>H-Balance</button>
+                <button type="button" className="studio-hbtn !h-10" onClick={vBalance}>V-Balance</button>
+              </div>
+              <p className="studio-hud-label !whitespace-normal">Optical 1.618 φ. H-Balance sets text and gap beside the logo; V-Balance stacks it with the wordmark φ times the logo width.</p>
+            </div>
+          </CollapsibleSection>
+
+          <CollapsibleSection title="Clearspace" isCollapsed={!!collapsed["Clearspace"]} onToggle={() => toggle("Clearspace")}>
+            <div className="space-y-5">
+              <SidebarSwitch label="Show clearspace" checked={showClear} onChange={setShowClear} />
+              <CompactSidebarSlider label="x size" value={clearPct} min={10} max={50} step={1} onChange={setClearPct} tooltip={`x = ${clearPct}% of the logo height`} />
+              <SidebarSwitch label="Show both layouts" checked={sheet} onChange={setSheet} />
+            </div>
+          </CollapsibleSection>
+
           <CollapsibleSection title="Layout" isCollapsed={!!collapsed["Layout"]} onToggle={() => toggle("Layout")}>
             <div className="space-y-6">
               <SegmentedToggle<Layout>
@@ -203,6 +279,10 @@ export default function LockupView({
               </button>
               <CompactSidebarSlider label="Tracking" value={tracking} min={-10} max={30} step={1} onChange={setTracking} tooltip={`${(tracking / 100).toFixed(2)} em`} />
               <SidebarSwitch label="Optical kerning" checked={optical} onChange={setOptical} />
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" className="studio-hbtn !h-10" onClick={autoKern}>Auto Kern</button>
+                <button type="button" className="studio-hbtn !h-10" onClick={resetType}>Reset</button>
+              </div>
               {surface === "light" && theme && <SidebarSwitch label="Brand-colored text" checked={brandText} onChange={setBrandText} />}
             </div>
           </CollapsibleSection>
