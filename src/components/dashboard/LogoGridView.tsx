@@ -16,6 +16,7 @@ import {
   svgToDataUrl,
 } from "@/lib/logo-construction/engine";
 import type { ParseStatus } from "@/lib/logo-construction/useParsedLogo";
+import { DETAIL_PRESETS, DEFAULT_DETAIL, type DetailLevel } from "@/lib/logo-construction/presets";
 import { CollapsibleSection, CompactSidebarSlider, SidebarSwitch } from "./StudioControls";
 
 const ACCENTS = ["#2F6BFF", "#E5484D", "#12A594", "#F59E0B", "#8E4EC6", "#111111"];
@@ -56,6 +57,7 @@ export default function LogoGridView({
   logoSection: ReactNode;
 }) {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [detail, setDetail] = useState<DetailLevel>(DEFAULT_DETAIL);
   const toggle = (name: string) => setCollapsed((p) => ({ ...p, [name]: !p[name] }));
   const [zoom, setZoom] = useState(1);
   const [isExporting, setIsExporting] = useState(false);
@@ -162,6 +164,22 @@ export default function LogoGridView({
             {modeSwitch}
           </div>
                           {logoSection}
+
+              <CollapsibleSection title="Detail" isCollapsed={!!collapsed["Detail"]} onToggle={() => toggle("Detail")}>
+                <SegmentedToggle<DetailLevel>
+                  options={(Object.keys(DETAIL_PRESETS) as DetailLevel[]).map((id) => ({ id, label: DETAIL_PRESETS[id].label }))}
+                  value={detail}
+                  onChange={(id) => {
+                    setDetail(id);
+                    setDetect(DETAIL_PRESETS[id].detect);
+                    setRender((current) => ({ ...current, ...DETAIL_PRESETS[id].render }));
+                  }}
+                  size="md"
+                  className="w-full"
+                  ariaLabel="Construction detail"
+                />
+                <p className="studio-hud-label mt-2 !whitespace-normal">Essential keeps only the key guides. Full draws every anchor, handle and line.</p>
+              </CollapsibleSection>
 
               <CollapsibleSection title="Layers" isCollapsed={!!collapsed["Layers"]} onToggle={() => toggle("Layers")}>
                 <div className="space-y-1">

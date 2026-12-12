@@ -96,8 +96,9 @@ function svgFor(logo: BrandLogo, img: HTMLImageElement, variant: Variant, darkBg
 
 const slug = (s: string) => (s || "brand").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "brand";
 
-export default function ExportKitView({ logo, theme, brandName, onUploadClick, modeSwitch, logoSection }: {
+export default function ExportKitView({ logo, mark, theme, brandName, onUploadClick, modeSwitch, logoSection }: {
   logo: BrandLogo | null;
+  mark?: BrandLogo | null;
   theme: BrandTheme | null;
   brandName: string;
   onUploadClick: () => void;
@@ -122,21 +123,24 @@ export default function ExportKitView({ logo, theme, brandName, onUploadClick, m
   };
 
   const chosen = useMemo(() => VARIANTS.filter((v) => variants[v.id]), [variants]);
-  const fileCount = chosen.length * ((fmt.png ? scales.length : 0) + (fmt.svg ? 1 : 0) + (fmt.pdf ? 1 : 0));
+  const fileCount = (mark && logo && mark.src !== logo.src ? 2 : 1) * chosen.length * ((fmt.png ? scales.length : 0) + (fmt.svg ? 1 : 0) + (fmt.pdf ? 1 : 0));
 
   const exportKit = async () => {
     if (!logo || !chosen.length || !fileCount) return;
     setIsExporting(true);
     try {
       await consumeFeatureCredit("bento_generation");
-      const img = await loadImage(logo.src);
       const zip = new JSZip();
-      const base = slug(brandName);
       const { jsPDF } = await import("jspdf");
       let done = 0;
+      const sets: { asset: BrandLogo; base: string }[] = [{ asset: logo, base: slug(brandName) }];
+      if (mark && mark.src !== logo.src) sets.push({ asset: mark, base: `${slug(brandName)}-mark` });
+      for (const set of sets) {
+      const img = await loadImage(set.asset.src);
+      const base = set.base;
       for (const v of chosen) {
         const dir = `${base}-${v.id}`;
-        if (fmt.svg) zip.file(`${dir}/svg/${base}-${v.id}.svg`, svgFor(logo, img, v.id, darkBg));
+        if (fmt.svg) zip.file(`${dir}/svg/${base}-${v.id}.svg`, svgFor(set.asset, img, v.id, darkBg));
         if (fmt.png) {
           for (const sc of scales) {
             const c = await renderPng(img, v.id, sc, darkBg);
@@ -152,10 +156,11 @@ export default function ExportKitView({ logo, theme, brandName, onUploadClick, m
           zip.file(`${dir}/pdf/${base}-${v.id}.pdf`, pdf.output("blob"));
         }
       }
+      }
       zip.file("README.txt", `${brandName} logo kit\n\nFolders: one per colour variation, each with svg/, png/ (1x-4x, base ${BASE}px) and pdf/.\nPNG and PDF are raster exports in RGB. For CMYK/print vector (AI, EPS) open the SVG in Illustrator.\n`);
       const out = await zip.generateAsync({ type: "blob" });
       const url = URL.createObjectURL(out);
-      downloadHref(url, `${base}-logo-kit.zip`);
+      downloadHref(url, `${slug(brandName)}-logo-kit.zip`);
       setTimeout(() => URL.revokeObjectURL(url), 10000);
     } catch {
       alert("Export failed.");
