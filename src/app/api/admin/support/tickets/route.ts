@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin, authorizationErrorResponse } from '@/server/auth/authorization';
-import { getTicketList } from '@/src/app/api/admin/support/tickets/list-utils';
+import { getTicketList } from './list-utils';
 
 export async function GET(req: Request) {
   try {
