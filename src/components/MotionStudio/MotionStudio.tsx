@@ -856,9 +856,18 @@ export default function MotionStudio() {
     }
     try {
       const frames = Math.max(1, Math.round(job.duration * job.fps));
-      const captureFrame = (time: number, index: number) => {
+      const captureFrame = async (time: number, index: number) => {
         if (renderCancelledRef.current) throw new Error('Render cancelled.');
-        if (document.visibilityState !== 'visible') throw new Error('Keep this window visible until the export finishes.');
+        if (document.visibilityState !== 'visible') {
+          // Browsers stop drawing in hidden tabs, so wait here instead of failing; the export carries on when the tab is shown again.
+          setStatus('Export paused. Open this tab again to continue.');
+          await new Promise<void>((resolve) => {
+            const check = () => { if (document.visibilityState === 'visible' || renderCancelledRef.current) { document.removeEventListener('visibilitychange', check); resolve(); } };
+            document.addEventListener('visibilitychange', check);
+          });
+          if (renderCancelledRef.current) throw new Error('Render cancelled.');
+          setStatus(`Rendering ${jobResolution.width}×${jobResolution.height} frames for ${job.name}…`);
+        }
         return addCaptureFrame(time, index, 'render', jobStage, jobStage.scale);
       };
       const { exportMotionVideo } = await import('./videoExport');
@@ -1207,7 +1216,7 @@ export default function MotionStudio() {
           </div>
 
           {showLayers && <section id="motion-scene-layers" className="mt-3 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] p-2.5" aria-label="Scene layers">
-            <div className="flex items-center justify-between gap-2"><div><div className="text-[10px] font-semibold">Scene layers</div><div className="text-[9px] text-[var(--text-secondary)]">Hide or remove text, images, and SVG shapes</div></div><button type="button" disabled={!html} onClick={() => previewRef.current?.contentWindow?.postMessage({ type: 'mcu-motion-inspect' }, '*')} className="rounded-md border border-[var(--card-border)] px-2 py-1 text-[9px] text-[var(--text-secondary)] disabled:opacity-40">Refresh</button></div>
+            <div className="flex items-center justify-between gap-2"><div><div className="text-[10px] font-semibold">Scene layers</div></div><button type="button" disabled={!html} onClick={() => previewRef.current?.contentWindow?.postMessage({ type: 'mcu-motion-inspect' }, '*')} className="rounded-md border border-[var(--card-border)] px-2 py-1 text-[9px] text-[var(--text-secondary)] disabled:opacity-40">Refresh</button></div>
             {!html ? <p className="mt-2 text-[9px] text-[var(--text-secondary)]">Generate a scene first to inspect its layers.</p> : sceneLayers.length === 0 ? <p className="mt-2 text-[9px] text-[var(--text-secondary)]">No editable text or image layers were detected in this scene.</p> : <div className="mt-2 max-h-44 space-y-1 overflow-y-auto">{sceneLayers.map((layer) => <div key={layer.id} className="flex min-w-0 items-center gap-1.5 rounded-md border border-[var(--card-border)] bg-[var(--card-bg)] px-2 py-1.5"><span className="w-8 shrink-0 text-[8px] uppercase text-[var(--text-secondary)]">{layer.kind}</span><span className="min-w-0 flex-1 truncate text-[9px]" title={layer.label}>{layer.label}</span><button type="button" aria-label={`${layer.visible ? 'Hide' : 'Show'} ${layer.label}`} title={layer.visible ? 'Hide layer' : 'Show layer'} onClick={() => applySceneLayerAction(layer, 'toggle')} className="grid h-6 w-6 shrink-0 place-items-center rounded hover:bg-primary/10">{layer.visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5 text-primary" />}</button><button type="button" aria-label={`Remove ${layer.label}`} title="Remove layer" onClick={() => applySceneLayerAction(layer, 'remove')} className="grid h-6 w-6 shrink-0 place-items-center rounded text-red-500 hover:bg-red-500/10"><Trash2 className="h-3.5 w-3.5" /></button></div>)}</div>}
           </section>}
 
@@ -1236,7 +1245,7 @@ export default function MotionStudio() {
           {html && <CustomizePanel html={html} duration={duration} currentTime={currentTime} disabled={busy !== null} onChange={commitScene} onSpeed={applySpeed} onFocusLayer={focusLayer} onSeek={(time) => { setPlaying(false); setCurrentTime(Math.max(0, Math.min(duration, time))); }} />}
 
           <button type="button" onClick={() => uploadRef.current?.click()} className="mt-4 flex w-full items-center justify-between rounded-lg border border-dashed border-[var(--card-border)] bg-[var(--input-bg)] px-3 py-2.5 text-left transition hover:border-primary/50">
-            <span className="flex items-center gap-2"><Upload className="h-4 w-4 text-primary" /><span><span className="block text-[11px] font-medium">Add image assets</span><span className="text-[9px] text-[var(--text-secondary)]">Logos, artwork · up to 10 files</span></span></span><span className="text-[10px] text-[var(--text-secondary)]">{assets.length}</span>
+            <span className="flex items-center gap-2"><Upload className="h-4 w-4 text-primary" /><span><span className="block text-[11px] font-medium">Add image assets</span></span></span><span className="text-[10px] text-[var(--text-secondary)]">{assets.length}</span>
           </button>
           {assets.length > 0 && <ul className="mt-2 space-y-1.5">{assets.map((asset) => {
             const placement = readAssetPlacement(html, asset.name);
@@ -1280,13 +1289,12 @@ export default function MotionStudio() {
 
           <section className="mt-3 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] p-2.5" aria-label="Video encoding and poster options">
             <div className="text-[10px] font-semibold">Video quality & poster</div>
-            <label className="motion-label mt-2 flex items-center justify-between" htmlFor="motion-crf"><span>Quality (CRF {crf})</span><span className="text-[8px] font-normal">lower = cleaner, larger file</span></label>
+            <label className="motion-label mt-2 flex items-center justify-between" htmlFor="motion-crf"><span>Quality (CRF {crf})</span></label>
             <input id="motion-crf" type="range" min={14} max={30} value={crf} onChange={(event) => setCrf(Number(event.target.value))} className="w-full accent-primary" />
             <label className="motion-label mt-2" htmlFor="motion-encoder-speed">Encoder speed</label>
             <select id="motion-encoder-speed" className="motion-input" value={encoderPreset} onChange={(event) => setEncoderPreset(event.target.value)}><option value="ultrafast">Very fast · larger file</option><option value="faster">Fast</option><option value="medium">Balanced</option><option value="slow">Slow · smaller file</option><option value="slower">Very slow · smallest file</option></select>
-            <label className="motion-label mt-2 flex items-center justify-between" htmlFor="motion-poster-time"><span>Poster frame · {posterFrameTime.toFixed(2)}s</span><span className="text-[8px] font-normal">MP4/MOV cover + PNG · WebM PNG</span></label>
+            <label className="motion-label mt-2 flex items-center justify-between" htmlFor="motion-poster-time"><span>Poster frame · {posterFrameTime.toFixed(2)}s</span></label>
             <input id="motion-poster-time" type="range" min={0} max={Math.max(0, duration - 1 / fps)} step={1 / fps} value={Math.min(posterFrameTime, Math.max(0, duration - 1 / fps))} onChange={(event) => setPosterFrameTime(Number(event.target.value))} className="w-full accent-primary" />
-            {format === 'webm' && <p className="mt-1 text-[8px] text-[var(--text-secondary)]">CRF adjusts WebM recording bitrate approximately; MP4/MOV use the H.264 encoder directly.</p>}
           </section>
           <section id="motion-render-queue" className="mt-3 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] p-2.5" aria-label="Sequential render queue">
             <div className="flex items-center justify-between gap-2"><span className="text-[10px] font-semibold">Render queue</span><span className="rounded-full border border-[var(--card-border)] px-2 py-0.5 text-[9px] text-[var(--text-secondary)]">{renderQueue.filter((job) => job.state === 'queued' || job.state === 'rendering').length} pending</span></div>
@@ -1312,9 +1320,6 @@ export default function MotionStudio() {
             <select id="motion-stock-platform" className="motion-input" value={stockPlatform} onChange={(event) => setStockPlatform(event.target.value)}>
               <option>Adobe Stock</option><option>Shutterstock</option><option>iStock</option><option>Pond5</option>
             </select>
-            {stockPlatform === 'Adobe Stock' && <p className={`mt-1 text-[9px] leading-relaxed ${duration < 5 || format === 'webm' ? 'text-amber-600' : 'text-[var(--text-secondary)]'}`}>
-              {duration < 5 || format === 'webm' ? 'Adobe Stock clips need 5–60 seconds and an accepted MOV or MP4 format; adjust the duration or format before uploading.' : 'Duration and container meet Adobe Stock’s basic video checks. Review visual quality, rights, releases, accurate metadata, and mark AI-generated work in Adobe’s upload flow.'}
-            </p>}
             <button type="button" onClick={() => void generateStockMetadata()} disabled={!html || busy !== null} className="mt-2 inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-primary/25 px-3 text-[10px] font-semibold text-primary transition hover:bg-primary/5 disabled:cursor-not-allowed disabled:opacity-45">
               {busy === 'metadata' ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}{busy === 'metadata' ? 'Analyzing scene frames…' : stockMetadata ? 'Regenerate metadata' : 'Generate stock metadata'}
             </button>
@@ -1323,7 +1328,6 @@ export default function MotionStudio() {
               <div><label className="motion-label" htmlFor="motion-stock-description">Description</label><textarea id="motion-stock-description" className="motion-input min-h-16 resize-y" maxLength={500} value={stockMetadata.description} onChange={(event) => setStockMetadata((current) => current ? { ...current, description: event.target.value } : current)} /></div>
               <div><label className="motion-label" htmlFor="motion-stock-keywords">Keywords (comma separated)</label><textarea id="motion-stock-keywords" className="motion-input min-h-16 resize-y" value={stockMetadata.keywords.join(', ')} onChange={(event) => setStockMetadata((current) => current ? { ...current, keywords: event.target.value.split(',').map((word) => word.trim()).filter(Boolean) } : current)} /></div>
               <div className="flex items-center justify-between gap-2"><span className="text-[9px] text-[var(--text-secondary)]">{stockMetadata.category}</span><button type="button" onClick={downloadStockCsv} className="rounded-md border border-primary/25 px-2.5 py-1.5 text-[10px] font-semibold text-primary hover:bg-primary/5">Download CSV</button></div>
-              <p className="text-[9px] leading-relaxed text-[var(--text-secondary)]">Review IP, accuracy, disclosure, technical specs, and the agency’s current rules before submitting. No metadata generator can guarantee acceptance.</p>
             </div>}
           </section>
 
@@ -1339,7 +1343,7 @@ export default function MotionStudio() {
         <section className="motion-studio-preview-panel flex min-w-0 min-h-0 flex-col overflow-hidden rounded-lg border border-[var(--card-border)] bg-[var(--card-bg)]" style={{ gridColumn: 1, gridRow: 1 }}>
             <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-[var(--card-border)] px-2.5 py-1.5 sm:px-3">
             <span className="h-1.5 w-1.5 rounded-full bg-primary" /><span className="text-[11px] font-semibold">Preview</span>
-            <span className="truncate text-[9px] text-[var(--text-secondary)]">{modelLabel || 'Scene preview'}</span>
+            <span className="truncate text-[9px] text-[var(--text-secondary)]">{modelLabel}</span>
             <span className="rounded border border-primary/25 bg-primary/5 px-2 py-1 font-mono text-[9px] font-semibold text-primary">{aspectRatio === 'Custom' ? `${customAspectWidth}:${customAspectHeight}` : aspectRatio} · {outputSize.width} × {outputSize.height}</span>
             <label className="sr-only" htmlFor="motion-aspect-ratio">Aspect ratio</label><select id="motion-aspect-ratio" value={aspectRatio} onChange={(event) => setAspectRatio(event.target.value)} className="motion-studio-select"><option>16:9</option><option>9:16</option><option>1:1</option><option>4:5</option><option>Custom</option></select>
             {aspectRatio === 'Custom' && <span className="flex items-center gap-1"><input aria-label="Custom aspect width" type="number" min={64} max={7680} value={customAspectWidth} onChange={(event) => setCustomAspectWidth(Math.max(64, Math.min(7680, Number(event.target.value) || 64)))} className="motion-studio-dimension" /><span>:</span><input aria-label="Custom aspect height" type="number" min={64} max={7680} value={customAspectHeight} onChange={(event) => setCustomAspectHeight(Math.max(64, Math.min(7680, Number(event.target.value) || 64)))} className="motion-studio-dimension" /></span>}
@@ -1393,7 +1397,7 @@ export default function MotionStudio() {
         </div>
         {aiExplanation && <div className="motion-ai-explanation" aria-live="polite"><div className="flex items-center justify-between"><span>AI explanation</span><button type="button" onClick={() => setAiExplanation('')} aria-label="Close explanation">×</button></div><p>{aiExplanation}</p></div>}
       </section>}
-      <div className="flex min-h-7 shrink-0 items-center gap-2 border-t border-[var(--card-border)] bg-[var(--card-bg)] px-3 text-[9px] text-[var(--text-secondary)]"><span className="h-1.5 w-1.5 rounded-full bg-primary/80" />{busy === 'render' ? 'Local browser render · keep this workspace open' : busy === 'generate' ? 'AI request · uses configured MCUSTOCK credits or your selected provider key' : 'Browser-saved projects and queue · local render · optional S3 output upload'}</div>
+      <div className="flex min-h-7 shrink-0 items-center gap-2 border-t border-[var(--card-border)] bg-[var(--card-bg)] px-3 text-[9px] text-[var(--text-secondary)]"><span className="h-1.5 w-1.5 rounded-full bg-primary/80" />{busy === 'render' ? 'Rendering' : busy === 'generate' ? 'Generating' : 'Ready'}</div>
     </div>
   );
 }
