@@ -8028,3 +8028,20 @@ input[type="radio"] { accent-color: var(--primary); }
 .mcu-generate-bar { height: 100%; transform-origin: bottom; animation: mcuGenerateBar 1s ease-in-out infinite; }
 @keyframes mcuGenerateBar { 0%, 100% { transform: scaleY(.25); opacity: .5; } 50% { transform: scaleY(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .mcu-generate-bar { animation: none; transform: scaleY(.6); } }
+
+/* Brand loader: the logo is revealed from bottom to top, holds, then fades and repeats. */
+@keyframes mcu-loader-reveal {
+  0% { clip-path: inset(100% 0 0 0); opacity: 1; }
+  55% { clip-path: inset(0 0 0 0); opacity: 1; }
+  80% { clip-path: inset(0 0 0 0); opacity: 1; }
+  100% { clip-path: inset(0 0 0 0); opacity: 0; }
+}
+@keyframes mcu-loader-glow {
+  0%, 100% { filter: drop-shadow(0 0 0 transparent); }
+  60% { filter: drop-shadow(0 0 18px color-mix(in srgb, var(--color-primary, #19d3a2) 55%, transparent)); }
+}
+.mcu-loader-logo { animation: mcu-loader-glow 2.4s ease-in-out infinite; }
+.mcu-loader-reveal { animation: mcu-loader-reveal 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .mcu-loader-logo, .mcu-loader-reveal { animation: none; }
+}

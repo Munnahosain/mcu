@@ -25,6 +25,7 @@ import { GeneratorStateProvider } from "./GeneratorStateContext";
 import { prefetchCreditSummary } from "@/components/dashboard/CreditSummary";
 import { StudioSlotsProvider } from "@/components/studio/StudioSlots";
 import { formatStudioShortcut, getStudioShortcut, matchCustomStudioShortcut, matchesStudioShortcut } from "@/lib/studio-shortcuts";
+import BrandLoader from "@/components/BrandLoader";
 import PersistentMapStudioTab from "./PersistentMapStudioTab";
 import PersistentBentoTab from "./PersistentBentoTab";
 import PersistentTradingTab from "./PersistentTradingTab";
@@ -316,7 +317,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <span className="font-semibold">MCUSTOCK AI</span>
           <DesktopWindowControls />
         </div>
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary/20 border-t-primary" />
+        <BrandLoader />
       </div>
     );
   }
