@@ -663,7 +663,7 @@ export default function MotionStudio() {
     const frameWindow = (source === 'render' ? renderPreviewRef : previewRef).current?.contentWindow;
     if (!frameWindow) { reject(new Error('Preview is not ready yet.')); return; }
     const id = `${Date.now()}-${index}`;
-    const timeout = window.setTimeout(() => { window.removeEventListener('message', onMessage); reject(new Error('The scene could not render a frame. Check external assets and retry.')); }, 12_000);
+    const timeout = window.setTimeout(() => { window.removeEventListener('message', onMessage); reject(new Error('The scene could not render a frame. Check external assets and retry.')); }, source === 'render' ? 30_000 : 12_000);
     const onMessage = (event: MessageEvent) => {
       if (event.source !== frameWindow || event.data?.id !== id) return;
       window.clearTimeout(timeout);
@@ -856,19 +856,30 @@ export default function MotionStudio() {
     }
     try {
       const frames = Math.max(1, Math.round(job.duration * job.fps));
+      const waitUntilVisible = async () => {
+        if (document.visibilityState === 'visible') return;
+        // Browsers stop drawing in hidden tabs, so wait here instead of failing; the export carries on when the tab is shown again.
+        setStatus('Export paused. Open this tab again to continue.');
+        await new Promise<void>((resolve) => {
+          const check = () => { if (document.visibilityState === 'visible' || renderCancelledRef.current) { document.removeEventListener('visibilitychange', check); resolve(); } };
+          document.addEventListener('visibilitychange', check);
+        });
+        if (!renderCancelledRef.current) setStatus(`Rendering ${jobResolution.width}×${jobResolution.height} frames for ${job.name}…`);
+      };
       const captureFrame = async (time: number, index: number) => {
-        if (renderCancelledRef.current) throw new Error('Render cancelled.');
-        if (document.visibilityState !== 'visible') {
-          // Browsers stop drawing in hidden tabs, so wait here instead of failing; the export carries on when the tab is shown again.
-          setStatus('Export paused. Open this tab again to continue.');
-          await new Promise<void>((resolve) => {
-            const check = () => { if (document.visibilityState === 'visible' || renderCancelledRef.current) { document.removeEventListener('visibilitychange', check); resolve(); } };
-            document.addEventListener('visibilitychange', check);
-          });
+        // A frame can time out if the tab was hidden or the machine was busy, so try again a couple of times before giving up.
+        for (let attempt = 0; ; attempt += 1) {
           if (renderCancelledRef.current) throw new Error('Render cancelled.');
-          setStatus(`Rendering ${jobResolution.width}×${jobResolution.height} frames for ${job.name}…`);
+          await waitUntilVisible();
+          if (renderCancelledRef.current) throw new Error('Render cancelled.');
+          try {
+            return await addCaptureFrame(time, index, 'render', jobStage, jobStage.scale);
+          } catch (error) {
+            const timedOut = error instanceof Error && error.message.startsWith('The scene could not render a frame');
+            if (!timedOut || attempt >= 2) throw error;
+            await new Promise((resolve) => window.setTimeout(resolve, 500));
+          }
         }
-        return addCaptureFrame(time, index, 'render', jobStage, jobStage.scale);
       };
       const { exportMotionVideo } = await import('./videoExport');
       const encoded = await exportMotionVideo({
