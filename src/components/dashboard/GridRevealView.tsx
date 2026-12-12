@@ -6,7 +6,7 @@ import SegmentedToggle from "@/components/ui/SegmentedToggle";
 import { consumeFeatureCredit } from "@/lib/feature-credits";
 import { type DetectOptions, type ParsedLogo, type RenderOptions, detectConstruction } from "@/lib/logo-construction/engine";
 import type { ParseStatus } from "@/lib/logo-construction/useParsedLogo";
-import { frameDataUrl, planReveal, revealFrame } from "@/lib/grid-reveal";
+import { frameDataUrl, planReveal, revealFrame, REVEAL_PRESETS, type RevealPresetId } from "@/lib/grid-reveal";
 import { encodeFrames } from "@/lib/frame-encode";
 import { CollapsibleSection, CompactSidebarSlider } from "./StudioControls";
 import StudioShell, { EmptyLogoPrompt, downloadHref } from "./StudioShell";
@@ -27,6 +27,7 @@ export default function GridRevealView({ parsed, status, error, hasLogo, detect,
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const toggle = (name: string) => setCollapsed((p) => ({ ...p, [name]: !p[name] }));
   const [look, setLook] = useState({ style: render.style, background: render.background === "transparent" ? "light" : render.background, accent: render.accent });
+  const [preset, setPreset] = useState<RevealPresetId>("classic");
   const [duration, setDuration] = useState(3);
   const [hold, setHold] = useState(1);
   const [fps, setFps] = useState(24);
@@ -59,8 +60,8 @@ export default function GridRevealView({ parsed, status, error, hasLogo, detect,
   }, [playing, plan, duration, total]);
 
   useEffect(() => {
-    if (stageRef.current && plan) stageRef.current.innerHTML = revealFrame(plan, t);
-  }, [plan, t]);
+    if (stageRef.current && plan) stageRef.current.innerHTML = revealFrame(plan, t, preset);
+  }, [plan, t, preset]);
 
   const exportAs = async (format: "gif" | "mp4") => {
     if (!plan) return;
@@ -81,7 +82,7 @@ export default function GridRevealView({ parsed, status, error, hasLogo, detect,
         setBusy(`Rendering frames ${i + 1} / ${count}`);
         const p = Math.min(1, (i / fps) / duration);
         const img = new Image();
-        img.src = frameDataUrl(plan, p);
+        img.src = frameDataUrl(plan, p, preset);
         await img.decode();
         ctx.fillStyle = plan.background ?? "#FFFFFF";
         ctx.fillRect(0, 0, size, size);
@@ -139,6 +140,16 @@ export default function GridRevealView({ parsed, status, error, hasLogo, detect,
       {logoSection}
       {hasLogo && (
         <>
+          <CollapsibleSection title="Animation" isCollapsed={!!collapsed["Animation"]} onToggle={() => toggle("Animation")}>
+            <div className="grid grid-cols-2 gap-2">
+              {(Object.keys(REVEAL_PRESETS) as RevealPresetId[]).map((id) => (
+                <button key={id} type="button" onClick={() => { setPreset(id); setT(0); setPlaying(true); }}
+                  className={`rounded-[10px] border px-2 py-2 text-[12px] transition-colors ${preset === id ? "border-primary bg-[var(--s-surface-container-high)] text-[var(--s-on-surface)]" : "border-[var(--s-outline-variant)] text-[var(--s-on-surface-variant)]"}`}>
+                  {REVEAL_PRESETS[id].label}
+                </button>
+              ))}
+            </div>
+          </CollapsibleSection>
           <CollapsibleSection title="Timing" isCollapsed={!!collapsed["Timing"]} onToggle={() => toggle("Timing")}>
             <div className="space-y-5">
               <CompactSidebarSlider label="Draw time (s)" value={duration} min={1} max={8} step={0.5} onChange={setDuration} />

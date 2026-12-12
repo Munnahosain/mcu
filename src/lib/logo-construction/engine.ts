@@ -61,6 +61,8 @@ export interface DetectOptions {
   gridSensitivity: number;
   /** Max diagonal guides (default 16). */
   maxDiagonals?: number;
+  /** Max interior gridlines per axis, strongest first (default 24). The bounding box edges are always kept. */
+  maxGridLines?: number;
 }
 
 export const DEFAULT_DETECT: DetectOptions = {
@@ -508,16 +510,20 @@ export function detectConstruction(logo: ParsedLogo, opts: DetectOptions = DEFAU
   }
   const { x, y, w, h } = logo.bbox;
   const minHits = Math.max(1, opts.gridSensitivity);
-  const pickLines = (vals: { v: number; w: number }[], edges: number[]) => {
+  const gridCap = Math.max(0, opts.maxGridLines ?? 24);
+  const pickLines = (vals: { v: number; w: number }[], edges: number[], lo: number, hi: number) => {
+    const span = hi - lo;
     const clustered = cluster1D(vals, tol * 1.5)
       .filter((c) => c.w >= minHits)
+      // a line hugging the bounding box edge adds nothing: the edge itself is drawn
+      .filter((c) => c.v - lo > span * 0.015 && hi - c.v > span * 0.015)
       .sort((a, b) => b.w - a.w)
-      .slice(0, 24) // traced/complex artwork can produce hundreds; keep the strongest
+      .slice(0, gridCap) // traced/complex artwork can produce hundreds; keep the strongest
       .map((c) => c.v);
     return cluster1D([...clustered, ...edges].map((v) => ({ v, w: 1 })), tol * 1.5).map((c) => c.v);
   };
-  const vLines = pickLines(xs, [x, x + w]);
-  const hLines = pickLines(ys, [y, y + h]);
+  const vLines = pickLines(xs, [x, x + w], x, x + w);
+  const hLines = pickLines(ys, [y, y + h], y, y + h);
 
   // construction circles: fit a circle per curve segment, keep good fits, merge equals
   const strictness = 1 - opts.circleTolerance / 100; // 1 strict … 0 loose
@@ -665,19 +671,34 @@ export function renderConstructionSvg(logo: ParsedLogo, con: Construction, opts:
 
   const bg = opts.background === "transparent" ? null : pencil ? (dark ? "#1B1A18" : "#F3EFE6") : dark ? "#0F1115" : "#FFFFFF";
   const ink = pencil ? (dark ? "#CFCAC0" : "#5E5B55") : opts.accent;
-  const muted = pencil ? ink : opts.accent;
+  const muted = pencil ? (dark ? "#9C978C" : "#8A857B") : opts.accent;
   const monoFill = dark ? "#F5F5F5" : "#111111";
 
   const out: string[] = [];
   out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${f(view.x)} ${f(view.y)} ${f(view.w)} ${f(view.h)}" width="${f(view.w)}" height="${f(view.h)}">`);
   out.push(`<defs><clipPath id="lc-view"><rect x="${f(view.x)}" y="${f(view.y)}" width="${f(view.w)}" height="${f(view.h)}"/></clipPath>`);
   if (pencil) {
-    const freq = (0.035 / unit).toFixed(5);
-    out.push(`<filter id="lc-sketch" filterUnits="userSpaceOnUse" x="${f(view.x)}" y="${f(view.y)}" width="${f(view.w)}" height="${f(view.h)}"><feTurbulence type="fractalNoise" baseFrequency="${freq}" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="${f(unit * 2.4)}" xChannelSelector="R" yChannelSelector="G"/></filter>`);
-    out.push(`<filter id="lc-sketch2" filterUnits="userSpaceOnUse" x="${f(view.x)}" y="${f(view.y)}" width="${f(view.w)}" height="${f(view.h)}"><feTurbulence type="fractalNoise" baseFrequency="${freq}" numOctaves="2" seed="11" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="${f(unit * 3.2)}" xChannelSelector="R" yChannelSelector="G"/></filter>`);
+    // Graphite: warp the line like a shaky hand, then break it up with paper-tooth grain.
+    const wobble = (id: string, seed: number, amount: number) =>
+      `<filter id="${id}" filterUnits="userSpaceOnUse" x="${f(view.x)}" y="${f(view.y)}" width="${f(view.w)}" height="${f(view.h)}" color-interpolation-filters="sRGB">` +
+      `<feTurbulence type="fractalNoise" baseFrequency="${(0.028 / unit).toFixed(5)}" numOctaves="3" seed="${seed}" result="warp"/>` +
+      `<feDisplacementMap in="SourceGraphic" in2="warp" scale="${f(unit * amount)}" xChannelSelector="R" yChannelSelector="G" result="wob"/>` +
+      `<feTurbulence type="fractalNoise" baseFrequency="${(1.15 / unit).toFixed(5)}" numOctaves="2" seed="${seed + 5}" result="tooth"/>` +
+      `<feColorMatrix in="tooth" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -3.2 2.55" result="grain"/>` +
+      `<feComposite in="wob" in2="grain" operator="in" result="broken"/>` +
+      `<feComponentTransfer in="wob" result="soft"><feFuncA type="linear" slope="0.38"/></feComponentTransfer>` +
+      `<feMerge><feMergeNode in="soft"/><feMergeNode in="broken"/></feMerge>` +
+      `<feGaussianBlur stdDeviation="${f(unit * 0.22)}"/></filter>`;
+    out.push(wobble("lc-sketch", 3, 3.4));
+    out.push(wobble("lc-sketch2", 11, 4.6));
+    const step = unit * 3.6;
+    out.push(`<pattern id="lc-hatch" patternUnits="userSpaceOnUse" width="${f(step)}" height="${f(step)}" patternTransform="rotate(48)"><line x1="0" y1="0" x2="0" y2="${f(step)}" stroke="${ink}" stroke-width="${f(unit * 0.85)}"/></pattern>`);
+    out.push(`<pattern id="lc-hatch2" patternUnits="userSpaceOnUse" width="${f(step * 1.7)}" height="${f(step * 1.7)}" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="${f(step * 1.7)}" stroke="${ink}" stroke-width="${f(unit * 0.7)}"/></pattern>`);
+    out.push(`<filter id="lc-paper" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${(0.75 / unit).toFixed(5)}" numOctaves="3" seed="2"/><feColorMatrix type="matrix" values="0 0 0 0 0.35  0 0 0 0 0.32  0 0 0 0 0.28  0 0 0 1.4 -0.35"/></filter>`);
   }
   out.push(`</defs>`);
   if (bg) out.push(`<rect id="Background" x="${f(view.x)}" y="${f(view.y)}" width="${f(view.w)}" height="${f(view.h)}" fill="${bg}"/>`);
+  if (bg && pencil) out.push(`<rect id="Paper" x="${f(view.x)}" y="${f(view.y)}" width="${f(view.w)}" height="${f(view.h)}" filter="url(#lc-paper)" opacity="${dark ? 0.12 : 0.22}"/>`);
 
   // logo
   if (opts.logoDisplay !== "hidden") {
@@ -687,6 +708,14 @@ export function renderConstructionSvg(logo: ParsedLogo, con: Construction, opts:
       const d = contoursToD(s.contours);
       if (opts.logoDisplay === "outline") {
         out.push(`<path d="${d}" fill="none" stroke="${pencil ? ink : monoFill}" stroke-width="${f(sw * 1.4)}"/>`);
+        continue;
+      }
+      if (pencil && s.fill !== "none") {
+        // graphite shading: soft wash + diagonal hatching + cross-hatching, outlined by hand
+        out.push(`<path d="${d}" fill="${ink}" fill-opacity="0.12" fill-rule="${s.fillRule}"/>`);
+        out.push(`<path d="${d}" fill="url(#lc-hatch)" fill-rule="${s.fillRule}"/>`);
+        out.push(`<path d="${d}" fill="url(#lc-hatch2)" fill-rule="${s.fillRule}" opacity="0.55"/>`);
+        out.push(`<path d="${d}" fill="none" stroke="${ink}" stroke-width="${f(sw * 1.6)}" stroke-linejoin="round"/>`);
         continue;
       }
       const fill = s.fill === "none" ? "none" : opts.logoColor === "mono" || pencil ? (pencil ? ink : monoFill) : escAttr(s.fill);
