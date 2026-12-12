@@ -59,6 +59,8 @@ export interface DetectOptions {
   maxCircles: number;
   /** Minimum alignment hits for a gridline (1 = every tangent, 4 = only strong alignments). */
   gridSensitivity: number;
+  /** Max diagonal guides (default 16). */
+  maxDiagonals?: number;
 }
 
 export const DEFAULT_DETECT: DetectOptions = {
@@ -575,7 +577,7 @@ export function detectConstruction(logo: ParsedLogo, opts: DetectOptions = DEFAU
     if (hit) hit.weight += len;
     else diags.push({ x: mx, y: my, angle: ang, weight: len });
   }
-  const diagonals = diags.sort((a, b) => b.weight - a.weight).slice(0, 16);
+  const diagonals = diags.sort((a, b) => b.weight - a.weight).slice(0, Math.max(0, opts.maxDiagonals ?? 16));
 
   return { anchors: [...anchorMap.values()], handles, vLines, hLines, circles, diagonals };
 }

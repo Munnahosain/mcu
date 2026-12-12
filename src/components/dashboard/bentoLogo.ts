@@ -36,6 +36,10 @@ export interface BrandLogo {
   src: string; // data URL (svg or raster)
   name: string;
   colors: string[]; // extracted hex colours, most prominent first
+  /** Set when `src` is the symbol only: the complete logo (symbol + lettering). */
+  full?: string;
+  /** Set when the logo has lettering: the lettering alone. */
+  text?: string;
 }
 
 export interface BrandTheme {
@@ -282,6 +286,10 @@ export function cellContentSvg(
 
   switch (content) {
     case "lockup": {
+      if (logo.text && logo.full) {
+        const pad = Math.min(width, height) * 0.14;
+        return `<image href="${logo.full}" x="${(x + pad).toFixed(2)}" y="${(y + pad).toFixed(2)}" width="${(width - pad * 2).toFixed(2)}" height="${(height - pad * 2).toFixed(2)}" preserveAspectRatio="xMidYMid meet" />`;
+      }
       const iconH = Math.min(height * 0.42, width * 0.3);
       const fs = Math.min(iconH * 0.9, (width * 0.6) / Math.max(brandName.length * 0.62, 1));
       const gap = iconH * 0.28;
@@ -352,6 +360,10 @@ export function cellContentSvg(
     <image href="${src}" x="${(ix + s * 0.18).toFixed(2)}" y="${(iy + s * 0.18).toFixed(2)}" width="${(s * 0.64).toFixed(2)}" height="${(s * 0.64).toFixed(2)}" preserveAspectRatio="xMidYMid meet" />`;
     }
     case "wordmark": {
+      if (logo.text) {
+        const pad = Math.min(width, height) * 0.2;
+        return `<image href="${logo.text}" x="${(x + pad).toFixed(2)}" y="${(y + pad).toFixed(2)}" width="${(width - pad * 2).toFixed(2)}" height="${(height - pad * 2).toFixed(2)}" preserveAspectRatio="xMidYMid meet" filter="url(#logo-white)" />`;
+      }
       const size = Math.max(8, Math.min(height * 0.28, (width * 1.6) / Math.max(brandName.length, 1)));
       return `<text x="${(x + width / 2).toFixed(2)}" y="${(y + height / 2).toFixed(2)}" fill="${theme.light}" font-family="Inter, Helvetica, Arial, sans-serif" font-weight="700" font-size="${size.toFixed(2)}" text-anchor="middle" dominant-baseline="central">${esc(brandName)}</text>`;
     }
