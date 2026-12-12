@@ -898,6 +898,12 @@ ${rectangles}
     return (
       <StudioActiveContext.Provider value={active}>
         <LogoGridView
+          fullParsed={parsedFull}
+          parts={parts}
+          onTogglePart={(id) => setPartOverrides((p) => {
+            const cur = parts?.components.find((c) => c.id === id)?.role ?? "mark";
+            return { ...p, [id]: cur === "mark" ? "text" : "mark" };
+          })}
           parsed={parsedLogo}
           status={parseStatus}
           error={parseError}
