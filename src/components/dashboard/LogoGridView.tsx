@@ -16,6 +16,7 @@ import {
   svgToDataUrl,
 } from "@/lib/logo-construction/engine";
 import type { ParseStatus } from "@/lib/logo-construction/useParsedLogo";
+import { logoToDataUrl, type LogoParts } from "@/lib/logo-construction/parts";
 import { DETAIL_PRESETS, DEFAULT_DETAIL, type DetailLevel } from "@/lib/logo-construction/presets";
 import { CollapsibleSection, CompactSidebarSlider, SidebarSwitch } from "./StudioControls";
 
@@ -43,7 +44,13 @@ export default function LogoGridView({
   setRender,
   modeSwitch,
   logoSection,
+  fullParsed = null,
+  parts = null,
+  onTogglePart,
 }: {
+  fullParsed?: ParsedLogo | null;
+  parts?: LogoParts | null;
+  onTogglePart?: (id: number) => void;
   parsed: ParsedLogo | null;
   status: ParseStatus;
   error: string | null;
@@ -60,6 +67,10 @@ export default function LogoGridView({
   const [detail, setDetail] = useState<DetailLevel>(DEFAULT_DETAIL);
   const toggle = (name: string) => setCollapsed((p) => ({ ...p, [name]: !p[name] }));
   const [zoom, setZoom] = useState(1);
+  const [editParts, setEditParts] = useState(false);
+  const [hoverPart, setHoverPart] = useState<number | null>(null);
+  const canEdit = !!(fullParsed && parts && onTogglePart && parts.components.length > 1);
+  const fullSrc = useMemo(() => (fullParsed ? logoToDataUrl(fullParsed) : null), [fullParsed]);
   const [isExporting, setIsExporting] = useState(false);
   const workspaceRef = useRef<HTMLDivElement>(null);
 
@@ -130,13 +141,49 @@ export default function LogoGridView({
           <span className="studio-chip tabular-nums text-[var(--s-on-surface)]">
             {construction ? `${construction.anchors.length} anchors · ${construction.circles.length} circles · ${construction.vLines.length + construction.hLines.length} gridlines` : "Construction grid"}
           </span>
-          <span className="studio-mono text-[12px] tabular-nums text-[var(--primary)]">{Math.round(zoom * 100)}%</span>
+          <span className="studio-mono text-[12px] tabular-nums text-[var(--primary)]">{editParts ? "Click a part to switch Mark / Text" : `${Math.round(zoom * 100)}%`}</span>
         </>
       }
       inspectorChip="Logo Grid"
+      centerActions={
+        canEdit ? (
+          <button type="button" className={editParts ? "studio-btn-primary !h-8 !px-3 !py-1" : "studio-hbtn"} onClick={() => setEditParts((v) => !v)}>
+            {editParts ? "Done" : "Edit parts"}
+          </button>
+        ) : undefined
+      }
       canvas={
         <div className="flex min-h-[360px] w-full items-center justify-center">
-          {svg && view ? (
+          {editParts && canEdit && fullParsed && parts && fullSrc ? (
+            (() => {
+              const b = fullParsed.bbox;
+              const pad = Math.max(b.w, b.h) * 0.08;
+              const vb = { x: b.x - pad, y: b.y - pad, w: b.w + pad * 2, h: b.h + pad * 2 };
+              const u = Math.max(vb.w, vb.h) / 600;
+              return (
+                <div className="dashboard-liquid-card overflow-hidden rounded-[12px] border border-primary/20 bg-white shadow-[0_40px_100px_rgba(0,0,0,0.08)]" style={{ width: Math.min(760, (520 * vb.w) / vb.h) }}>
+                  <svg viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} className="block h-auto w-full">
+                    <image href={fullSrc} x={b.x} y={b.y} width={b.w} height={b.h} preserveAspectRatio="none" />
+                    {parts.components.map((c) => {
+                      const isMark = c.role === "mark";
+                      const hot = hoverPart === c.id;
+                      const m = u * 6;
+                      return (
+                        <g key={c.id} style={{ cursor: "pointer" }} onClick={() => onTogglePart?.(c.id)} onMouseEnter={() => setHoverPart(c.id)} onMouseLeave={() => setHoverPart(null)}>
+                          {!isMark && <rect x={c.box.x - m} y={c.box.y - m} width={c.box.w + m * 2} height={c.box.h + m * 2} fill="#ffffff" opacity={0.55} />}
+                          <rect x={c.box.x - m} y={c.box.y - m} width={c.box.w + m * 2} height={c.box.h + m * 2} rx={u * 4}
+                            fill={hot ? (isMark ? "rgba(47,107,255,0.10)" : "rgba(107,112,128,0.12)") : "transparent"}
+                            stroke={isMark ? "#2F6BFF" : "#8A90A0"} strokeWidth={u * 1.6} strokeDasharray={isMark ? undefined : `${u * 6} ${u * 4}`} />
+                          <rect x={c.box.x - m} y={c.box.y - m - u * 20} width={u * (isMark ? 38 : 34)} height={u * 20} rx={u * 4} fill={isMark ? "#2F6BFF" : "#8A90A0"} />
+                          <text x={c.box.x - m + u * 6} y={c.box.y - m - u * 6} fontSize={u * 12} fontFamily="Inter, sans-serif" fontWeight={600} fill="#fff">{isMark ? "Mark" : "Text"}</text>
+                        </g>
+                      );
+                    })}
+                  </svg>
+                </div>
+              );
+            })()
+          ) : svg && view ? (
             <div style={{ transform: `scale(${zoom})`, transformOrigin: "center", transition: "transform 0.2s cubic-bezier(0.19, 1, 0.22, 1)" }}>
               <div
                 className="dashboard-liquid-card border border-primary/20 shadow-[0_40px_100px_rgba(0,0,0,0.08)] rounded-[12px] overflow-hidden [&>svg]:block [&>svg]:h-auto [&>svg]:w-full"
