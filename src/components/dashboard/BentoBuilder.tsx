@@ -36,6 +36,8 @@ import PatternView from "./PatternView";
 import GuidelinesView from "./GuidelinesView";
 import GridRevealView from "./GridRevealView";
 import { useParsedLogo } from "@/lib/logo-construction/useParsedLogo";
+import { initialDetect, initialRender } from "@/lib/logo-construction/presets";
+import { analyzeParts, logoToDataUrl, type PartRole } from "@/lib/logo-construction/parts";
 import {
   type DetectOptions,
   type RenderOptions,
@@ -179,9 +181,27 @@ export default function BentoBuilder({ active = true }: { active?: boolean }) {
   const logoInputRef = useRef<HTMLInputElement>(null);
   const theme = useMemo(() => (logo ? deriveTheme(logo.colors) : null), [logo]);
   const [mode, setMode] = useState<StudioMode>("bento");
-  const [detect, setDetect] = useState<DetectOptions>(DEFAULT_DETECT);
-  const [gridRender, setGridRender] = useState<RenderOptions>(DEFAULT_RENDER);
-  const { parsed: parsedLogo, status: parseStatus, error: parseError } = useParsedLogo(logo?.src);
+  const [detect, setDetect] = useState<DetectOptions>(initialDetect);
+  const [gridRender, setGridRender] = useState<RenderOptions>(initialRender);
+  const { parsed: parsedFull, status: parseStatus, error: parseError } = useParsedLogo(logo?.src);
+
+  // Symbol vs lettering. Grids, patterns and app icons use the symbol only.
+  const [partOverrides, setPartOverrides] = useState<Record<number, PartRole>>({});
+  const logoSrc = logo?.src;
+  useEffect(() => { setPartOverrides({}); }, [logoSrc]);
+  const parts = useMemo(() => (parsedFull ? analyzeParts(parsedFull, partOverrides) : null), [parsedFull, partOverrides]);
+  const parsedLogo = parts?.mark ?? parsedFull;
+  // Vector versions of the logo (raster uploads are traced), split into symbol / lettering.
+  const markLogo = useMemo<BrandLogo | null>(() => {
+    if (!logo) return null;
+    if (!parts || !parts.mark) return logo;
+    return {
+      ...logo,
+      src: logoToDataUrl(parts.mark),
+      full: parts.hasText && parsedFull ? logoToDataUrl(parsedFull) : undefined,
+      text: parts.hasText && parts.text ? logoToDataUrl(parts.text) : undefined,
+    };
+  }, [logo, parts, parsedFull]);
 
   // Construction drawing used inside bento cells (same settings as the Logo Grid view).
   const constructionSrc = useMemo(() => {
@@ -525,7 +545,7 @@ export default function BentoBuilder({ active = true }: { active?: boolean }) {
       const fill = logo && theme ? cellBackground(content, w.type, theme) : (colorMap[w.type] || primaryColor);
       const rect = `    <rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${width.toFixed(2)}" height="${height.toFixed(2)}" rx="${radius}" ry="${radius}" fill="${fill}" />`;
       if (!logo || !theme || content === 'empty') return rect;
-      return `${rect}\n    ${cellContentSvg(w.id, content, { x, y, width, height, radius }, logo, theme, brandName, constructionSrc, sketchSrc)}`;
+      return `${rect}\n    ${cellContentSvg(w.id, content, { x, y, width, height, radius }, markLogo ?? logo, theme, brandName, constructionSrc, sketchSrc)}`;
     }).join('\n');
 
     const svg = `<?xml version="1.0" encoding="UTF-8"?>
@@ -704,7 +724,7 @@ ${rectangles}
           {logo && theme ? (
             <div className="relative w-full h-full overflow-hidden transition-all duration-300"
                style={{ borderRadius: `${settings.radius}px`, backgroundColor: cellBackground(w.content ?? 'empty', w.type, theme) }}>
-              <CellContentView content={w.content ?? 'empty'} logo={logo} theme={theme} brandName={brandName} width={width} height={height} constructionSrc={constructionSrc} sketchSrc={sketchSrc} />
+              <CellContentView content={w.content ?? 'empty'} logo={markLogo ?? logo} theme={theme} brandName={brandName} width={width} height={height} constructionSrc={constructionSrc} sketchSrc={sketchSrc} />
             </div>
           ) : (
           <div className="relative w-full h-full overflow-hidden transition-all duration-300"
@@ -715,7 +735,7 @@ ${rectangles}
         </div>
       );
     });
-  }, [widgets, hoveredId, selectedId, mergeSourceId, isEditing, settings, rowHeight, getGridCoords, isExporting, logo, theme, brandName, constructionSrc, sketchSrc]);
+  }, [widgets, hoveredId, selectedId, mergeSourceId, isEditing, settings, rowHeight, getGridCoords, isExporting, logo, markLogo, theme, brandName, constructionSrc, sketchSrc]);
 
   const selectedWidget = selectedId ? widgets.find(w => w.id === selectedId) : undefined;
 
@@ -763,6 +783,26 @@ ${rectangles}
         </button>
       )}
       {logoError && <p className="text-[12px] text-red-500">{logoError}</p>}
+      {logo && parts && parts.components.length > 1 && (
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <span className="studio-label">Parts</span>
+            <button type="button" className="text-[12px] font-medium text-[var(--primary)] hover:underline" onClick={() => setPartOverrides({})}>Auto detect</button>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {parts.components.map((c) => (
+              <button key={c.id} type="button" title={c.role === "mark" ? "Mark (click to make it text)" : "Text (click to make it mark)"}
+                onClick={() => setPartOverrides((p) => ({ ...p, [c.id]: c.role === "mark" ? "text" : "mark" }))}
+                className={`relative aspect-square rounded-[8px] border bg-white p-1.5 transition-colors ${c.role === "mark" ? "border-[var(--primary)]" : "border-[var(--s-outline-variant)] opacity-70"}`}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={c.src} alt="" className="h-full w-full object-contain" />
+                <span className={`absolute bottom-0.5 left-0.5 rounded px-1 text-[10px] font-semibold ${c.role === "mark" ? "bg-[var(--primary)] text-white" : "bg-[var(--s-surface-container)] text-[var(--s-on-surface-variant)]"}`}>{c.role === "mark" ? "Mark" : "Text"}</span>
+              </button>
+            ))}
+          </div>
+          <p className="studio-hud-label !whitespace-normal">Grid, pattern and app icons use the Mark only. Click a part to switch it between Mark and Text.</p>
+        </div>
+      )}
       {logo && (
         <div className="space-y-1.5">
           <label htmlFor="bento-brand-name" className="studio-label">Brand Name</label>
@@ -790,7 +830,7 @@ ${rectangles}
       <StudioActiveContext.Provider value={active}>
         {mode === "icons" ? (
           <IconAuditView
-            logo={logo}
+            logo={markLogo}
             theme={theme}
             parsed={parsedLogo}
             brandName={brandName}
@@ -800,7 +840,7 @@ ${rectangles}
           />
         ) : (
           <LockupView
-            logo={logo}
+            logo={markLogo}
             theme={theme}
             brandName={brandName}
             setBrandName={setBrandName}
@@ -825,7 +865,7 @@ ${rectangles}
   if (mode === "guide") {
     return (
       <StudioActiveContext.Provider value={active}>
-        <GuidelinesView logo={logo} theme={theme} brandName={brandName} constructionSrc={constructionSrc} sketchSrc={sketchSrc} onUploadClick={() => logoInputRef.current?.click()} modeSwitch={modeSwitch} logoSection={logoSection} />
+        <GuidelinesView logo={markLogo} theme={theme} brandName={brandName} constructionSrc={constructionSrc} sketchSrc={sketchSrc} onUploadClick={() => logoInputRef.current?.click()} modeSwitch={modeSwitch} logoSection={logoSection} />
       </StudioActiveContext.Provider>
     );
   }
@@ -833,7 +873,7 @@ ${rectangles}
   if (mode === "pattern") {
     return (
       <StudioActiveContext.Provider value={active}>
-        <PatternView logo={logo} theme={theme} onUploadClick={() => logoInputRef.current?.click()} modeSwitch={modeSwitch} logoSection={logoSection} />
+        <PatternView logo={markLogo} theme={theme} onUploadClick={() => logoInputRef.current?.click()} modeSwitch={modeSwitch} logoSection={logoSection} />
       </StudioActiveContext.Provider>
     );
   }
@@ -841,7 +881,7 @@ ${rectangles}
   if (mode === "export") {
     return (
       <StudioActiveContext.Provider value={active}>
-        <ExportKitView logo={logo} theme={theme} brandName={brandName} onUploadClick={() => logoInputRef.current?.click()} modeSwitch={modeSwitch} logoSection={logoSection} />
+        <ExportKitView logo={logo} mark={markLogo} theme={theme} brandName={brandName} onUploadClick={() => logoInputRef.current?.click()} modeSwitch={modeSwitch} logoSection={logoSection} />
       </StudioActiveContext.Provider>
     );
   }
@@ -849,7 +889,7 @@ ${rectangles}
   if (mode === "maker") {
     return (
       <StudioActiveContext.Provider value={active}>
-        <GridMakerView logo={logo} modeSwitch={modeSwitch} logoSection={logoSection} />
+        <GridMakerView logo={markLogo} modeSwitch={modeSwitch} logoSection={logoSection} />
       </StudioActiveContext.Provider>
     );
   }
@@ -1039,6 +1079,14 @@ function CellContentView({ content, logo, theme, brandName, width, height, const
 
   switch (kind) {
     case 'lockup': {
+      if (logo.text && logo.full) {
+        return (
+          <div className="absolute flex items-center justify-center pointer-events-none" style={{ inset: short * 0.14 }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={logo.full} alt="" draggable={false} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+          </div>
+        );
+      }
       const iconH = Math.min(height * 0.42, width * 0.3);
       const fs = Math.min(iconH * 0.9, (width * 0.6) / Math.max(brandName.length * 0.62, 1));
       return (
@@ -1135,6 +1183,14 @@ function CellContentView({ content, logo, theme, brandName, width, height, const
       );
     }
     case 'wordmark': {
+      if (logo.text) {
+        return (
+          <div className="absolute flex items-center justify-center pointer-events-none" style={{ inset: short * 0.2 }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={logo.text} alt="" draggable={false} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', filter: 'brightness(0) invert(1)' }} />
+          </div>
+        );
+      }
       const size = Math.max(8, Math.min(height * 0.28, (width * 1.6) / Math.max(brandName.length, 1)));
       return (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none px-2">
