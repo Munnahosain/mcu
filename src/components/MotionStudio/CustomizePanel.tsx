@@ -96,15 +96,13 @@ export function CustomizePanel({ html, duration, currentTime, disabled, onChange
           {params.map((param) => <label key={param.key} className={label}><span className="w-20 shrink-0 truncate" title={param.label}>{param.label}</span>
             <LiveInput type="range" min={param.min} max={param.max} step={param.step} value={param.value} onCommit={(value) => onChange(setParam(html, param.key, Number(value)))} className="min-w-0 flex-1" />
             <span className="w-10 text-right">{Math.round(param.value * 100) / 100}</span></label>)}
-          <p className="text-[10px] text-[var(--text-secondary)]">Settings made for this scene by the AI, such as count, size or glow. They apply to preview and export.</p>
-        </div> : <p className="text-[10px] text-[var(--text-secondary)]">This scene has no scene-specific controls. Use Look for zoom, colour and effects, or generate again: new scenes include their own controls.</p>)}
+        </div> : <p className="text-[10px] text-[var(--text-secondary)]">No controls in this scene. Use Look.</p>)}
 
         {tab === 'Look' && <div className="space-y-1.5">
           {LOOK_SLIDERS.map((item) => <label key={item.key} className={label}><span className="w-24 shrink-0">{item.name}</span>
             <LiveInput type="range" min={item.min} max={item.max} step={item.step} value={look[item.key]} onCommit={(value) => onChange(setLook(html, { ...look, [item.key]: Number(value) }))} className="min-w-0 flex-1" />
             <span className="w-12 text-right">{Math.round(look[item.key] * 100) / 100}{item.unit}</span></label>)}
           <button type="button" className={link} onClick={() => onChange(setLook(html, null))}>Reset look</button>
-          <p className="text-[10px] text-[var(--text-secondary)]">Works on any scene and is included in the exported video.</p>
         </div>}
 
         {tab === 'Colors' && (colors.length ? <div className="flex flex-wrap gap-2">{colors.map((color) => <LiveInput key={color} type="color" aria-label={`Replace colour ${color}`} title={color} value={color} onCommit={(value) => onChange(replaceColor(html, color, value))} className="motion-color h-8 w-8" />)}</div>
@@ -134,7 +132,6 @@ export function CustomizePanel({ html, duration, currentTime, disabled, onChange
         {tab === 'Motion' && <div className="space-y-2">
           <select aria-label="Layer to animate" className="motion-input" value={layerId} onChange={(event) => setLayerId(event.target.value)}><option value="">Choose a layer…</option>{scene.layers.map((item, index) => <option key={item.id} value={item.id}>{index + 1}. {item.label}</option>)}</select>
           {layerId && <>
-            <p className="text-[10px] text-[var(--text-secondary)]">Move the timeline to a time, then drag a slider. A keyframe is added there automatically.</p>
             {MOTION_SLIDERS.map((field) => <label key={field.key} className={label}><span className="w-14 shrink-0">{field.name}</span>
               <LiveInput key={`${layerId}-${field.key}`} type="range" min={field.min} max={field.max} step={field.step} value={Math.round(motion[field.key] * 100) / 100} onCommit={(value) => setMotion(field.key, Number(value))} className="min-w-0 flex-1" />
               <span className="w-10 text-right">{Math.round(motion[field.key] * 100) / 100}{field.unit}</span></label>)}
@@ -147,7 +144,6 @@ export function CustomizePanel({ html, duration, currentTime, disabled, onChange
 
         {tab === 'Speed' && <div className="space-y-1.5">
           <div className="flex flex-wrap gap-1">{SPEEDS.map((speed) => <button key={speed} type="button" aria-pressed={scene.speed === speed} onClick={() => { if (speed !== scene.speed) onSpeed(setSpeed(html, speed), Math.max(1, Math.min(60, Math.round(duration * scene.speed / speed * 100) / 100))); }} className={`rounded-md border px-2 py-1 text-[10px] ${scene.speed === speed ? 'border-primary text-primary' : 'border-[var(--card-border)]'}`}>{speed}×</button>)}</div>
-          <p className="text-[10px] text-[var(--text-secondary)]">Applies to the exported video. The duration changes with it, now {duration}s (1 to 60s).</p>
         </div>}
 
         {tab === 'Background' && <div className="space-y-2">
@@ -156,7 +152,6 @@ export function CustomizePanel({ html, duration, currentTime, disabled, onChange
             <LiveInput aria-label="Background colour" type="color" className="motion-color h-8 w-8" value={background.from} onCommit={(value) => paint({ from: value })} />
             {background.type === 'gradient' && <><LiveInput aria-label="Second background colour" type="color" className="motion-color h-8 w-8" value={background.to} onCommit={(value) => paint({ to: value })} /><LiveInput aria-label="Gradient angle" type="range" min={0} max={360} step={5} className="min-w-0 flex-1" value={background.angle} onCommit={(value) => paint({ angle: Number(value) })} /></>}
           </div>}
-          <p className="text-[10px] text-[var(--text-secondary)]">If the design has its own full-screen background layer, hide it under Layers. MP4 and MOV cannot store transparency.</p>
         </div>}
       </fieldset>}
     </section>
