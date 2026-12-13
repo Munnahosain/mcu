@@ -9,6 +9,7 @@ type Segmentation = { mask: { data: Uint8Array | Uint8ClampedArray; width: numbe
 type Segmenter = ((image: string) => Promise<Segmentation[]>) & { dispose?: () => Promise<void> | void };
 
 let segmenterPromise: Promise<Segmenter> | null = null;
+let loadedDevice: "webgpu" | "wasm" | null = null;
 
 export function supportsOfflineBgModel() {
   return typeof window !== "undefined" && typeof caches !== "undefined" && "createImageBitmap" in window;
@@ -23,8 +24,7 @@ export async function inspectOfflineBgModel() {
   try {
     const cache = await caches.open(HF_CACHE_NAME);
     const requests = (await cache.keys()).filter((request) => modelCacheUrl(request.url));
-    const hasWebGpu = webGpuAvailable();
-    const expectedFile = hasWebGpu ? "/onnx/model_fp16.onnx" : "/onnx/model.onnx";
+    const expectedFile = (await canUseWebGpu()) ? "/onnx/model_fp16.onnx" : "/onnx/model.onnx";
     const modelFile = requests.some((request) => request.url.includes(expectedFile));
     let bytes = 0;
     for (const request of requests) {
@@ -38,9 +38,23 @@ export async function inspectOfflineBgModel() {
 }
 
 const FORCE_WASM_KEY = "mcustock_bg_force_wasm";
-function webGpuAvailable() {
-  if (!(navigator as Navigator & { gpu?: unknown }).gpu) return false;
-  try { return localStorage.getItem(FORCE_WASM_KEY) !== "1"; } catch { return true; }
+type GpuNavigator = Navigator & { gpu?: { requestAdapter: () => Promise<{ features: Set<string> } | null> } };
+
+/** `navigator.gpu` alone is not enough: the GPU build of this model also needs an adapter with fp16 shaders. */
+async function canUseWebGpu() {
+  const { gpu } = navigator as GpuNavigator;
+  if (!gpu) return false;
+  try {
+    if (localStorage.getItem(FORCE_WASM_KEY) === "1") return false;
+  } catch { /* storage blocked: still try the GPU */ }
+  try {
+    return Boolean((await gpu.requestAdapter())?.features.has("shader-f16"));
+  } catch {
+    return false;
+  }
+}
+function rememberCpuOnly() {
+  try { localStorage.setItem(FORCE_WASM_KEY, "1"); } catch { /* ignore */ }
 }
 function isGpuRuntimeError(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
@@ -55,12 +69,31 @@ export async function loadOfflineBgModel(onProgress?: (progress: ModelProgress) 
       env.useBrowserCache = true;
       env.useFSCache = false;
       env.allowLocalModels = false;
-      const hasWebGpu = webGpuAvailable();
-      // Transformers.js adds the _fp16 suffix when dtype is fp16; do not pass a pre-suffixed model_file_name.
-      const options = hasWebGpu
-        ? { revision: OFFLINE_BG_MODEL_REVISION, device: "webgpu" as const, dtype: "fp16" as const, progress_callback: onProgress }
-        : { revision: OFFLINE_BG_MODEL_REVISION, device: "wasm" as const, progress_callback: onProgress };
-      return await pipeline("image-segmentation", OFFLINE_BG_MODEL_ID, options) as unknown as Segmenter;
+      // Name the precision for both devices: left out, the CPU build asks for model_quantized.onnx,
+      // which this repository does not ship. Transformers.js adds the file suffix itself.
+      const load = async (device: "webgpu" | "wasm") => await pipeline("image-segmentation", OFFLINE_BG_MODEL_ID, {
+        revision: OFFLINE_BG_MODEL_REVISION,
+        device,
+        dtype: device === "webgpu" ? "fp16" : "fp32",
+        progress_callback: onProgress,
+      }) as unknown as Segmenter;
+
+      if (await canUseWebGpu()) {
+        try {
+          const segmenter = await load("webgpu");
+          loadedDevice = "webgpu";
+          return segmenter;
+        } catch (error) {
+          if (!isGpuRuntimeError(error)) throw error;
+        }
+        const segmenter = await load("wasm");
+        rememberCpuOnly();
+        loadedDevice = "wasm";
+        return segmenter;
+      }
+      const segmenter = await load("wasm");
+      loadedDevice = "wasm";
+      return segmenter;
     })().catch((error) => {
       segmenterPromise = null;
       throw error;
@@ -80,8 +113,8 @@ export async function removeBgOffline(file: File, onProgress?: (progress: ModelP
     } catch (error) {
       // Some GPUs/drivers cap shader storage buffers below what the model needs.
       // Remember that and fall back to the CPU (WASM) build instead of failing every image.
-      if (!webGpuAvailable() || !isGpuRuntimeError(error)) throw error;
-      try { localStorage.setItem(FORCE_WASM_KEY, "1"); } catch { /* ignore */ }
+      if (loadedDevice !== "webgpu" || !isGpuRuntimeError(error)) throw error;
+      rememberCpuOnly();
       segmenterPromise = null;
       segmenter = await loadOfflineBgModel(onProgress);
       segments = await segmenter(sourceUrl);
@@ -136,6 +169,8 @@ export async function deleteOfflineBgModel() {
     await Promise.all(requests.map((request) => cache.delete(request)));
   } finally {
     segmenterPromise = null;
+    // Removing the model is also how a user retries the GPU after a fallback.
+    try { localStorage.removeItem(FORCE_WASM_KEY); } catch { /* ignore */ }
   }
 }
 
