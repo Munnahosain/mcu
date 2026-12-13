@@ -39,11 +39,17 @@ export interface WalletPlan extends PlanSpec {
   nextGrantAt: number;
 }
 
+export interface QueuedPlan {
+  spec: PlanSpec;
+  months: number;
+  days: number;
+}
+
 export interface Wallet {
   userId: string;
   plan: WalletPlan;
-  /** A cheaper plan bought during a paid period starts when that period ends. */
-  nextPlan: { spec: PlanSpec; months: number; days: number } | null;
+  /** Paid time waiting its turn, biggest plan first. Nothing that was paid for is ever dropped. */
+  queue: QueuedPlan[];
   grants: Grant[];
   used: number;
   metadataUsed: number;
@@ -134,10 +140,9 @@ export function syncWallet(wallet: Wallet, freeSpec: PlanSpec, now: number): Cre
         startCycle(wallet, startedAt, events);
         continue;
       }
-      if (wallet.nextPlan && now >= plan.paidUntil) {
-        const next = wallet.nextPlan;
+      if (wallet.queue.length && now >= plan.paidUntil) {
+        const next = wallet.queue.shift()!;
         const startedAt = plan.paidUntil;
-        wallet.nextPlan = null;
         beginPaidPlan(wallet, next.spec, next.months, next.days, startedAt, events);
         continue;
       }
@@ -173,6 +178,18 @@ function beginPaidPlan(wallet: Wallet, spec: PlanSpec, months: number, days: num
   startCycle(wallet, now, events, carryRollover);
 }
 
+function enqueue(wallet: Wallet, entry: QueuedPlan) {
+  const same = wallet.queue.find((queued) => queued.spec.slug === entry.spec.slug);
+  if (same) {
+    same.spec = entry.spec;
+    same.months += entry.months;
+    same.days += entry.days;
+  } else {
+    wallet.queue.push(entry);
+  }
+  wallet.queue.sort((a, b) => b.spec.monthlyCredits - a.spec.monthlyCredits);
+}
+
 export function activatePlan(
   wallet: Wallet,
   input: { spec: PlanSpec; months: number; days: number; sourceKey?: string },
@@ -196,11 +213,18 @@ export function activatePlan(
     }
     Object.assign(current, spec);
   } else if (paidNow && spec.monthlyCredits < current.monthlyCredits) {
-    wallet.nextPlan = { spec, months, days };
+    enqueue(wallet, { spec, months, days });
   } else {
     // New subscription or upgrade: starts now. Old plan credits can roll over.
-    wallet.nextPlan = null;
-    beginPaidPlan(wallet, spec, months, days, now, events, true);
+    if (paidNow && current.cyclesLeft > 0) {
+      // Months of the old plan that have not started yet come back after the new one.
+      const { paidUntil: _paidUntil, cyclesLeft, nextGrantAt: _nextGrantAt, ...oldSpec } = current;
+      enqueue(wallet, { spec: oldSpec, months: cyclesLeft, days: cyclesLeft * 30 });
+    }
+    // Time already queued for this same plan starts with it.
+    const waiting = wallet.queue.find((queued) => queued.spec.slug === spec.slug);
+    wallet.queue = wallet.queue.filter((queued) => queued !== waiting);
+    beginPaidPlan(wallet, spec, months + (waiting?.months ?? 0), days + (waiting?.days ?? 0), now, events, true);
     wallet.used = 0;
   }
   events.push({ type: 'subscription_purchase', amount: spec.monthlyCredits, reason: `${spec.slug} plan, ${months} month(s)` });
@@ -210,7 +234,7 @@ export function activatePlan(
 /** Admin change back to free: drops plan credits, keeps bought and bonus credits. */
 export function switchToFree(wallet: Wallet, freeSpec: PlanSpec, now: number): CreditEvent[] {
   const events: CreditEvent[] = [];
-  wallet.nextPlan = null;
+  wallet.queue = [];
   wallet.plan = freeWalletPlan(freeSpec, now);
   startCycle(wallet, now, events);
   return events;
@@ -312,7 +336,7 @@ export function createWallet(
   const wallet: Wallet = {
     userId,
     plan,
-    nextPlan: null,
+    queue: [],
     grants: [],
     used: Math.max(0, legacy.used),
     metadataUsed: 0,

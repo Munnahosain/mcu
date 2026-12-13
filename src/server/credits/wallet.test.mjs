@@ -147,3 +147,22 @@ test('custom credit and plan prices', () => {
   const plan = { monthlyPrice: 199, halfYearlyPrice: 1079, yearlyPrice: 1990 };
   assert.deepEqual(['month', 'half_year', 'year'].map((i) => planPrice(plan, i)), [199, 1079, 1990]);
 });
+
+test('upgrading keeps the unused months of the old plan for later', () => {
+  const w = newWallet();
+  logic.activatePlan(w, { spec: creator, months: 12, days: 365 }, T0);
+  logic.activatePlan(w, { spec: pro, months: 1, days: 30 }, T0 + DAY_MS);
+  assert.equal(w.plan.slug, 'pro');
+  assert.deepEqual(w.queue.map((q) => [q.spec.slug, q.months]), [['creator', 11]]);
+  logic.syncWallet(w, free, T0 + 31 * DAY_MS);
+  assert.equal(w.plan.slug, 'creator');
+  assert.equal(w.plan.cyclesLeft, 10);
+});
+
+test('buying a cheaper plan twice keeps both purchases', () => {
+  const w = newWallet();
+  logic.activatePlan(w, { spec: pro, months: 1, days: 30 }, T0);
+  logic.activatePlan(w, { spec: creator, months: 1, days: 30, sourceKey: 'p1' }, T0);
+  logic.activatePlan(w, { spec: creator, months: 6, days: 182, sourceKey: 'p2' }, T0);
+  assert.deepEqual(w.queue.map((q) => [q.spec.slug, q.months, q.days]), [['creator', 7, 212]]);
+});

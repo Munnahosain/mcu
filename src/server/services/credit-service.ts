@@ -60,7 +60,8 @@ export function planSpec(plan: PlanDoc | null | undefined, monthlyCredits?: numb
   const slug = plan?.slug || 'free';
   const fallback = PLAN_DEFAULTS[slug] ?? PLAN_DEFAULTS.free;
   const credits = Number(monthlyCredits || plan?.monthlyCredits || fallback.monthlyCredits);
-  const limit = Number(plan?.metadataLimit ?? fallback.metadataLimit);
+  // A custom paid plan with no limit set is unlimited, not held to the free plan's limit.
+  const limit = Number(plan?.metadataLimit ?? PLAN_DEFAULTS[slug]?.metadataLimit ?? 0);
   return {
     slug,
     planId: plan?._id ? String(plan._id) : null,
@@ -175,7 +176,7 @@ export function summarize(wallet: Wallet) {
   return {
     ...balance,
     total: balance.remaining + balance.used,
-    nextPlan: wallet.nextPlan?.spec.slug ?? null,
+    queued: wallet.queue.map((entry) => entry.spec.slug),
     plan: { slug: plan.slug, planId: plan.planId, paidUntil: plan.paidUntil ? new Date(plan.paidUntil).toISOString() : null, nextGrantAt: new Date(plan.nextGrantAt).toISOString() },
     metadata: { used: wallet.metadataUsed, limit: plan.metadataLimit },
     grants: wallet.grants.map((g) => ({ source: g.source, remaining: g.remaining, expiresAt: g.expiresAt ? new Date(g.expiresAt).toISOString() : null })),

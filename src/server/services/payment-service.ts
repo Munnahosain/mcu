@@ -183,7 +183,7 @@ async function deliverPurchase(payment: ApprovablePayment, adminId: string) {
   const credits = await activatePlanForUser(userId, { plan, monthlyCredits: payment.planSnapshot.credits, interval, sourceKey, adminId });
 
   // A cheaper plan bought during a paid period starts after it, so the current record stays active.
-  const queued = credits.nextPlan === plan.slug;
+  const queued = credits.plan.slug !== plan.slug && credits.queued.includes(String(plan.slug));
   const now = new Date();
   const paidUntil = credits.plan.paidUntil ? new Date(credits.plan.paidUntil) : now;
   const start = queued ? paidUntil : now;
