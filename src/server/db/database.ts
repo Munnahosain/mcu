@@ -83,7 +83,7 @@ export async function createUser({ name, email, password }: { name: string; emai
 
   await connectToDatabase();
   const freePlan = await Plan.findOne({ slug: 'free', active: true }).lean().catch(() => null);
-  const initialCredits = Number(freePlan?.monthlyCredits ?? 100);
+  const initialCredits = Number(freePlan?.monthlyCredits ?? 20);
 
   return await User.create({
     name: name.trim(),

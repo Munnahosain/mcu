@@ -21,6 +21,8 @@ function normalizePlan(input: Record<string, unknown>) {
     description: typeof input.description === 'string' ? input.description.trim() : '',
     monthlyPrice,
     yearlyPrice: Math.max(0, yearlyPrice),
+    halfYearlyPrice: Math.max(0, Number(input.halfYearlyPrice) || 0),
+    metadataLimit: Math.max(0, Number(input.metadataLimit) || 0),
     price: monthlyPrice,
     currency: 'BDT',
     billingInterval: input.billingInterval === 'year' ? 'year' : 'month',

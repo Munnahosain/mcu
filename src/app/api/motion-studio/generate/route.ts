@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAuthenticatedUserId } from '@/server/auth/request-auth';
 import { enforceRateLimit } from '@/server/auth/rate-limit';
-import { consumeCredits, InsufficientCreditsError, refundCredits, type CreditReceipt } from '@/server/services/credit-service';
 import { getFeatureFlagDenial } from '@/server/services/feature-flag-service';
 import { fetchWithTimeout, runWithKeyPool } from '@/server/services/vision-service';
 import { resolveModel } from '@/lib/ai-models';
@@ -100,8 +99,6 @@ function providerRequest(provider: string, model: string, apiKey: string, user: 
 
 export async function POST(req: Request) {
   let userId: string | null = null;
-  let receipt: CreditReceipt | null = null;
-  let creditReserved = false;
   try {
     userId = await getAuthenticatedUserId(req);
     if (!userId) return NextResponse.json({ success: false, error: 'Sign in to generate motion.' }, { status: 401 });
@@ -185,8 +182,6 @@ export async function POST(req: Request) {
           ? `${settings}${palette.length ? ` Use this palette: ${palette.join(', ')}.` : ''}\n\nRequest: ${prompt || 'An abstract motion background.'}`
           : `${settings}${direction}\n\nRequest: ${prompt || 'Create an original animation inspired by the attached reference images.'}`;
     let referenceAnalysis = '';
-    receipt = (await consumeCredits(userId, 1, 'Motion Studio generation', 'svg_motion', { usesOwnApiKey: true })).receipt;
-    creditReserved = true;
     const analysisStarted = Date.now();
     if (references.length && !body.current && operation !== 'explain') {
       // First look at the references on their own, so the scene is built from a precise written brief as well as the pictures.
@@ -223,10 +218,6 @@ export async function POST(req: Request) {
     };
     return NextResponse.json({ success: true, html, manifest, provider: result.provider, model: result.model, direction: body.current ? undefined : { style: designDirection.archetype.id, palette: designDirection.palette?.id } });
   } catch (error) {
-    if (creditReserved && userId) {
-      await refundCredits(userId, receipt ?? 1, 'Failed Motion Studio generation refund', 'svg_motion').catch(() => undefined);
-    }
-    if (error instanceof InsufficientCreditsError) return NextResponse.json({ success: false, error: error.message }, { status: 402 });
     const status = Number((error as { status?: number })?.status) || 502;
     const message = error instanceof Error ? error.message : 'Motion generation failed.';
     return NextResponse.json({ success: false, error: message }, { status: status >= 400 && status < 600 ? status : 502 });

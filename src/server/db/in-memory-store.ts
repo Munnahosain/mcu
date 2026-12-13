@@ -15,6 +15,8 @@ export interface InMemoryPayment {
   rejectionReason?: string;
   notes?: string;
   billingInterval?: string;
+  kind?: 'plan' | 'credits';
+  credits?: number;
   createdAt: string;
   updatedAt?: string;
 }

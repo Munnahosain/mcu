@@ -6,6 +6,7 @@ import {
 } from '@/components/ui/icon-compat';
 import { AI_DEFAULT_MODELS, AI_PROVIDERS } from '@/lib/ai-models';
 import { ensureAccessToken } from '@/lib/auth';
+import { itemId, payForDownload } from '@/lib/feature-credits';
 import { getActiveProvider, getProviderModels } from '@/lib/ai-settings';
 import { idbGetCollection, idbSyncCollection } from '@/lib/safeStorage';
 import { SHA256 } from '@noble/hashes/sha2';
@@ -176,6 +177,11 @@ function downloadMotionFile(data: Blob, filename: string, mimeType = data.type) 
   link.download = filename;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** One credit per scene, however it leaves the studio (video, HTML or source). */
+function payForMotion(scene: string) {
+  return payForDownload('motion_generation', [itemId('motion', scene)]);
 }
 
 function extractMotionDocument(text: string) {
@@ -806,6 +812,7 @@ export default function MotionStudio() {
 
   const uploadRenderOutput = async (job: MotionRenderJob) => {
     if (!job.output || !job.outputName || uploadingJobId) return;
+    if (!(await payForMotion(job.html))) return;
     setUploadingJobId(job.id); setStatus(`Uploading ${job.outputName} to configured cloud storage…`);
     const result = await uploadFileToS3(job.output, job.outputName, { folder: 'exports', onProgress: (percent) => setRenderQueue((current) => current.map((item) => item.id === job.id ? { ...item, uploadProgress: percent } : item)) });
     setUploadingJobId(null);
@@ -907,8 +914,11 @@ export default function MotionStudio() {
       }
       const cleanName = job.name.trim().replace(/[^a-z0-9-_]+/gi, '-').replace(/^-+|-+$/g, '') || 'motion';
       const outputName = `${cleanName}.${job.format}`;
-      downloadMotionFile(output, outputName, output.type);
-      if (posterBlob) downloadMotionFile(posterBlob, `${cleanName}-poster.png`, 'image/png');
+      // Without credits the render stays in the queue, where Download asks again.
+      if (await payForMotion(job.html)) {
+        downloadMotionFile(output, outputName, output.type);
+        if (posterBlob) downloadMotionFile(posterBlob, `${cleanName}-poster.png`, 'image/png');
+      }
       setProgress(100);
       let quality: MotionQualityReport | undefined;
       let qualityError = '';
@@ -1053,8 +1063,9 @@ export default function MotionStudio() {
     }
   };
 
-  const exportHtml = () => {
+  const exportHtml = async () => {
     if (!html) { setStatus('Create a scene before exporting HTML.'); return; }
+    if (!(await payForMotion(html))) return;
     const cleanName = projectName.trim().replace(/[^a-z0-9-_]+/gi, '-').replace(/^-+|-+$/g, '') || 'motion';
     downloadMotionFile(new Blob([inlineAssets(html, assets)], { type: 'text/html;charset=utf-8' }), `${cleanName}.html`, 'text/html');
     setStatus('Standalone HTML scene downloaded');
@@ -1319,7 +1330,7 @@ export default function MotionStudio() {
               {(job.state === 'rendering' || job.state === 'queued') && <div className="mt-1.5 h-1 overflow-hidden rounded bg-[var(--card-border)]"><div className="h-full bg-primary transition-[width]" style={{ width: `${job.progress || 0}%` }} /></div>}
               {job.error && <p className="mt-1 text-red-500">{job.error}</p>}
               {job.analysisWarning && <p className="mt-1 text-amber-600">Analysis: {job.analysisWarning}</p>}
-              <div className="mt-1 flex flex-wrap gap-1">{job.output && job.outputName && <button type="button" onClick={() => downloadMotionFile(job.output!, job.outputName!, job.output!.type)} className="rounded px-2 py-1 text-primary hover:bg-primary/10">Download</button>}{job.output && !job.cloudUrl && <button type="button" disabled={uploadingJobId !== null} onClick={() => void uploadRenderOutput(job)} className="rounded px-2 py-1 text-primary hover:bg-primary/10 disabled:opacity-40">{uploadingJobId === job.id ? `Uploading ${job.uploadProgress || 0}%` : 'Upload to S3'}</button>}{job.cloudUrl && <a href={job.cloudUrl} target="_blank" rel="noreferrer" className="rounded px-2 py-1 text-primary hover:bg-primary/10">Open cloud output</a>}{job.state === 'queued' && <button type="button" onClick={() => cancelQueuedRenderJob(job.id)} className="rounded px-2 py-1 text-[var(--text-secondary)] hover:text-foreground">Cancel</button>}{(job.state === 'failed' || job.state === 'cancelled') && <button type="button" disabled={queueRunning || busy !== null} onClick={() => retryRenderJob(job.id)} className="rounded px-2 py-1 text-primary hover:bg-primary/10 disabled:opacity-40">Retry</button>}{job.state !== 'rendering' && <button type="button" onClick={() => removeRenderJob(job.id)} className="rounded px-2 py-1 text-[var(--text-secondary)] hover:text-red-500">Remove</button>}</div>
+              <div className="mt-1 flex flex-wrap gap-1">{job.output && job.outputName && <button type="button" onClick={() => void payForMotion(job.html).then((paid) => { if (paid) downloadMotionFile(job.output!, job.outputName!, job.output!.type); })} className="rounded px-2 py-1 text-primary hover:bg-primary/10">Download</button>}{job.output && !job.cloudUrl && <button type="button" disabled={uploadingJobId !== null} onClick={() => void uploadRenderOutput(job)} className="rounded px-2 py-1 text-primary hover:bg-primary/10 disabled:opacity-40">{uploadingJobId === job.id ? `Uploading ${job.uploadProgress || 0}%` : 'Upload to S3'}</button>}{job.cloudUrl && <a href={job.cloudUrl} target="_blank" rel="noreferrer" className="rounded px-2 py-1 text-primary hover:bg-primary/10">Open cloud output</a>}{job.state === 'queued' && <button type="button" onClick={() => cancelQueuedRenderJob(job.id)} className="rounded px-2 py-1 text-[var(--text-secondary)] hover:text-foreground">Cancel</button>}{(job.state === 'failed' || job.state === 'cancelled') && <button type="button" disabled={queueRunning || busy !== null} onClick={() => retryRenderJob(job.id)} className="rounded px-2 py-1 text-primary hover:bg-primary/10 disabled:opacity-40">Retry</button>}{job.state !== 'rendering' && <button type="button" onClick={() => removeRenderJob(job.id)} className="rounded px-2 py-1 text-[var(--text-secondary)] hover:text-red-500">Remove</button>}</div>
               {job.quality && <details className="mt-1 border-t border-[var(--card-border)] pt-1"><summary className="cursor-pointer text-[var(--text-secondary)]">Production checks · {job.quality.width}×{job.quality.height} · {job.quality.codec}</summary><div className="mt-1 space-y-1 text-[var(--text-secondary)]"><div>Dimensions {job.quality.width}×{job.quality.height} (target {job.quality.expectedWidth}×{job.quality.expectedHeight}) · duration {job.quality.measuredDuration.toFixed(2)}s / {job.quality.expectedDuration}s · target {job.quality.fps} FPS</div><div>{job.quality.bitrateKbps} kb/s · {(job.quality.bytes / (1024 * 1024)).toFixed(1)} MB · audio {job.quality.audioIncluded ? 'included' : 'none selected'} · {job.quality.analyzedSamples} sampled frames</div><div>{job.quality.blackSamples} black samples · {job.quality.nearDuplicateSamples} near-duplicate pairs · {job.quality.brightnessJumps} large brightness changes</div><div>First/last perceptual similarity {job.quality.loopSimilarity}% (screening signal only)</div>{job.quality.potentialMatch && <div className="text-amber-600">Potential local similarity: {job.quality.potentialMatch.name} ({job.quality.potentialMatch.similarity}%)</div>}<div>Similarity checks only compare completed items in this local render queue. Loop similarity does not guarantee a seamless loop.</div>{job.originality && <div>SHA-256 {job.originality.outputHash} · seed {job.originality.seed} · {job.originality.provider}/{job.originality.model}</div>}</div></details>}
             </div>)}</div>}
           </section>
@@ -1399,7 +1410,7 @@ export default function MotionStudio() {
         <div className="flex h-10 items-center gap-2 border-b border-[var(--card-border)] px-3">
           <Code2 className="h-4 w-4 text-primary" /><span className="text-[11px] font-semibold">Source</span>
           {(['HTML', 'CSS', 'JavaScript'] as const).map((tab) => <button key={tab} type="button" aria-pressed={codeTab === tab} onClick={() => setCodeTab(tab)} className={`motion-code-tab ${codeTab === tab ? 'is-active' : ''}`}>{tab}</button>)}
-          <div className="ml-auto flex items-center gap-1"><button type="button" disabled={!html || busy !== null} onClick={() => void generate(`Explain this ${codeTab} source. Summarize the structure and animation behavior.`, 'explain')} className="motion-studio-icon-button">AI Explain</button><button type="button" disabled={!html || busy !== null} onClick={() => void generate(`Modify the current ${codeTab} source according to this request: ${prompt || 'Improve code quality while preserving the composition.'}`, 'generate', true)} className="motion-studio-icon-button">AI Modify</button><button type="button" disabled={!html || busy !== null} onClick={() => void generate(`Fix errors in the current scene source. Preview error: ${previewError || 'Check for syntax and runtime errors.'}`, 'generate', true)} className="motion-studio-icon-button">AI Fix</button><button type="button" disabled={!html || busy !== null} onClick={() => void generate('Optimize the current source for deterministic seeking and efficient frame rendering. Preserve the exact composition and visual style.', 'generate', true) } className="motion-studio-icon-button">Optimize</button><button type="button" onClick={() => { void navigator.clipboard.writeText(html).then(() => setStatus('Source copied')).catch(() => setStatus('Clipboard permission was not available.')); }} disabled={!html} className="motion-studio-icon-button">Copy</button><button type="button" onClick={() => exportHtml()} disabled={!html} className="motion-studio-icon-button">Download</button></div>
+          <div className="ml-auto flex items-center gap-1"><button type="button" disabled={!html || busy !== null} onClick={() => void generate(`Explain this ${codeTab} source. Summarize the structure and animation behavior.`, 'explain')} className="motion-studio-icon-button">AI Explain</button><button type="button" disabled={!html || busy !== null} onClick={() => void generate(`Modify the current ${codeTab} source according to this request: ${prompt || 'Improve code quality while preserving the composition.'}`, 'generate', true)} className="motion-studio-icon-button">AI Modify</button><button type="button" disabled={!html || busy !== null} onClick={() => void generate(`Fix errors in the current scene source. Preview error: ${previewError || 'Check for syntax and runtime errors.'}`, 'generate', true)} className="motion-studio-icon-button">AI Fix</button><button type="button" disabled={!html || busy !== null} onClick={() => void generate('Optimize the current source for deterministic seeking and efficient frame rendering. Preserve the exact composition and visual style.', 'generate', true) } className="motion-studio-icon-button">Optimize</button><button type="button" onClick={() => void payForMotion(html).then((paid) => { if (paid) return navigator.clipboard.writeText(html).then(() => setStatus('Source copied')); }).catch(() => setStatus('Clipboard permission was not available.'))} disabled={!html} className="motion-studio-icon-button">Copy</button><button type="button" onClick={() => exportHtml()} disabled={!html} className="motion-studio-icon-button">Download</button></div>
         </div>
         <div className="motion-code-editor-wrap" style={{ height: aiExplanation ? 'calc(100% - 6.5rem)' : undefined }}>
           <div ref={codeLineNumbersRef} className="motion-code-line-numbers" aria-hidden="true">{Array.from({ length: Math.max(1, readCodeTab(html, codeTab).split('\n').length) }, (_, index) => <span key={index}>{index + 1}</span>)}</div>

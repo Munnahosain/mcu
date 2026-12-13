@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import * as htmlToImage from "html-to-image";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
-import { consumeFeatureCredit } from "@/lib/feature-credits";
+import { itemId, payForDownload } from "@/lib/feature-credits";
 import { PAGE_H, PAGE_W, buildGuidePages } from "@/lib/brand-guide";
 import type { BrandLogo, BrandTheme } from "./bentoLogo";
 import { CollapsibleSection } from "./StudioControls";
@@ -48,7 +48,7 @@ export default function GuidelinesView({ logo, theme, brandName, constructionSrc
     if (!pages.length) return;
     setIsExporting(true);
     try {
-      await consumeFeatureCredit("bento_generation");
+      if (!(await payForDownload("bento_generation", [itemId("guidelines", brandName, logo?.src, theme)]))) return;
       const { jsPDF } = await import("jspdf");
       const pdf = new jsPDF({ orientation: "l", unit: "px", format: [PAGE_W, PAGE_H], compress: true });
       for (let i = 0; i < pages.length; i++) {

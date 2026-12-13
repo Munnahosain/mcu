@@ -4,6 +4,7 @@ import { isDevAuthAllowed } from '@/server/auth/secrets';
 import { hashPassword } from '@/server/auth/hash';
 import { createAccessToken, createRefreshToken, REFRESH_COOKIE, refreshCookieOptions } from '@/server/auth/jwt';
 import { enforceRateLimit } from '@/server/auth/rate-limit';
+import { attachReferrer, referralCodeFrom } from '@/server/services/referral-service';
 
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
@@ -93,6 +94,8 @@ export async function POST(req: Request) {
       email: user?.email,
       role: (user?.role as string) || 'user',
     };
+
+    await attachReferrer(normalizedUser.id, referralCodeFrom(req)).catch((error) => console.warn('[referral] attach failed:', error));
 
     const accessToken = await createAccessToken(normalizedUser.id);
     const refreshToken = await createRefreshToken(normalizedUser.id);

@@ -23,7 +23,9 @@ type Plan = {
   slug: string;
   description?: string;
   monthlyPrice: number;
+  halfYearlyPrice?: number;
   yearlyPrice: number;
+  metadataLimit?: number;
   price?: number;
   currency?: string;
   monthlyCredits: number;
@@ -46,12 +48,14 @@ const defaultPlanForm = {
   slug: "",
   description: "",
   monthlyPrice: "199",
+  halfYearlyPrice: "1079",
   yearlyPrice: "1990",
-  monthlyCredits: "2000",
+  metadataLimit: "0",
+  monthlyCredits: "500",
   batchLimit: "25",
   bgRemovalLimit: "50",
   creditRolloverEnabled: true,
-  maxRolloverCredits: "2000",
+  maxRolloverCredits: "500",
   activeDeviceLimit: "2",
   badgeText: "",
   isPopular: false,
@@ -133,7 +137,9 @@ export default function AdminPlansPage() {
       slug: plan.slug,
       description: plan.description || "",
       monthlyPrice: String(plan.monthlyPrice ?? plan.price ?? 0),
+      halfYearlyPrice: String(plan.halfYearlyPrice ?? 0),
       yearlyPrice: String(plan.yearlyPrice ?? 0),
+      metadataLimit: String(plan.metadataLimit ?? 0),
       monthlyCredits: String(plan.monthlyCredits || 0),
       batchLimit: String(plan.batchLimit || 5),
       bgRemovalLimit: String(plan.bgRemovalLimit || 3),
@@ -163,7 +169,9 @@ export default function AdminPlansPage() {
       slug: form.slug.trim().toLowerCase(),
       description: form.description.trim(),
       monthlyPrice: Number(form.monthlyPrice),
+      halfYearlyPrice: Number(form.halfYearlyPrice),
       yearlyPrice: Number(form.yearlyPrice),
+      metadataLimit: Number(form.metadataLimit),
       monthlyCredits: Number(form.monthlyCredits),
       batchLimit: Number(form.batchLimit),
       bgRemovalLimit: Number(form.bgRemovalLimit),
@@ -384,8 +392,8 @@ export default function AdminPlansPage() {
                       <span className="font-bold text-white">{plan.batchLimit || 5} files</span>
                     </div>
                     <div className="flex justify-between text-white/60">
-                      <span>BG Remover:</span>
-                      <span className="font-bold text-white">{plan.bgRemovalLimit || 3} / mo</span>
+                      <span>Metadata:</span>
+                      <span className="font-bold text-white">{plan.metadataLimit ? `${plan.metadataLimit} / mo` : "Unlimited"}</span>
                     </div>
                     <div className="flex justify-between text-white/60">
                       <span className="flex items-center gap-1">
@@ -533,7 +541,7 @@ export default function AdminPlansPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <label className="block text-xs font-semibold text-white/60">
-                  Monthly AI Credits *
+                  Monthly download credits *
                   <input
                     type="number"
                     min="0"
@@ -582,15 +590,13 @@ export default function AdminPlansPage() {
                 </label>
 
                 <label className="block text-xs font-semibold text-white/60">
-                  BG Remover Monthly Quota *
-                  <input
-                    type="number"
-                    min="0"
-                    required
-                    value={form.bgRemovalLimit}
-                    onChange={(e) => setForm({ ...form, bgRemovalLimit: e.target.value })}
-                    className="mt-1.5 w-full rounded-xl border border-white/10 bg-black/40 px-3.5 py-2.5 text-sm text-white outline-none focus:border-primary"
-                  />
+                  Metadata files / month (0 = unlimited)
+                  <input type="number" min="0" value={form.metadataLimit} onChange={(e) => setForm({ ...form, metadataLimit: e.target.value })} className="mt-1.5 w-full rounded-xl border border-white/10 bg-black/40 px-3.5 py-2.5 text-sm text-white outline-none focus:border-primary" />
+                </label>
+
+                <label className="block text-xs font-semibold text-white/60">
+                  6 month price (৳)
+                  <input type="number" min="0" value={form.halfYearlyPrice} onChange={(e) => setForm({ ...form, halfYearlyPrice: e.target.value })} className="mt-1.5 w-full rounded-xl border border-white/10 bg-black/40 px-3.5 py-2.5 text-sm text-white outline-none focus:border-primary" />
                 </label>
               </div>
 

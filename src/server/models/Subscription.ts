@@ -4,7 +4,7 @@ const SubscriptionSchema = new Schema(
   {
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     planId: { type: Schema.Types.ObjectId, ref: 'Plan', required: true, index: true },
-    billingInterval: { type: String, enum: ['month', 'year'], default: 'month' },
+    billingInterval: { type: String, enum: ['month', 'half_year', 'year'], default: 'month' },
     status: {
       type: String,
       enum: ['active', 'trial', 'past_due', 'cancelled', 'expired', 'suspended', 'pending_payment'],

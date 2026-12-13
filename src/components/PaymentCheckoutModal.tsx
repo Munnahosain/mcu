@@ -16,19 +16,23 @@ import {
   Clock,
   Check,
 } from "@/components/ui/icon-compat";
+import { customCreditPrice, INTERVALS, planPrice, type BillingInterval } from "@/server/credits/pricing";
 
 export type CheckoutPlan = {
   _id?: string;
   name: string;
   monthlyPrice: number;
+  halfYearlyPrice?: number;
   yearlyPrice: number;
   price?: number;
   monthlyCredits: number;
 };
 
 type PaymentCheckoutModalProps = {
-  plan: CheckoutPlan;
-  billingCycle: "monthly" | "yearly";
+  /** Either a plan with its billing period, or a number of credits to buy. */
+  plan?: CheckoutPlan;
+  billingInterval?: BillingInterval;
+  credits?: number;
   onClose: () => void;
   onSubmitted?: (paymentId: string) => void;
 };
@@ -91,7 +95,8 @@ const PROVIDER_THEMES: Record<
 
 export default function PaymentCheckoutModal({
   plan,
-  billingCycle,
+  billingInterval = "month",
+  credits,
   onClose,
   onSubmitted,
 }: PaymentCheckoutModalProps) {
@@ -111,10 +116,9 @@ export default function PaymentCheckoutModal({
     createdAt?: string;
   } | null>(null);
 
-  const amount =
-    billingCycle === "yearly"
-      ? Number(plan.yearlyPrice ?? plan.price ?? 0)
-      : Number(plan.monthlyPrice ?? plan.price ?? 0);
+  const amount = plan ? planPrice(plan, billingInterval) : customCreditPrice(credits ?? 0);
+  const itemName = plan ? `${plan.name} plan (${INTERVALS[billingInterval].label})` : `${(credits ?? 0).toLocaleString()} credits`;
+  const canOrder = plan ? Boolean(plan._id) : Boolean(credits);
 
   useEffect(() => {
     fetch("/api/payments/settings")
@@ -175,15 +179,14 @@ export default function PaymentCheckoutModal({
   };
 
   const submit = async () => {
-    if (!plan._id || !termsAccepted || !isTxIdValid || !isSenderValid) return;
+    if (!canOrder || !termsAccepted || !isTxIdValid || !isSenderValid) return;
     setProcessing(true);
     try {
       const response = await fetch("/api/payments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          planId: plan._id,
-          billingInterval: billingCycle === "yearly" ? "year" : "month",
+          ...(plan ? { kind: "plan", planId: plan._id, billingInterval } : { kind: "credits", credits }),
           senderNumber: senderNumber.trim(),
           transactionId: transactionId.trim(),
           termsAccepted,
@@ -277,10 +280,8 @@ export default function PaymentCheckoutModal({
 
             <div className="mt-3 space-y-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-foreground/55">Plan:</span>
-                <span className="font-bold text-foreground">
-                  {plan.name} ({billingCycle})
-                </span>
+                <span className="text-foreground/55">Item:</span>
+                <span className="font-bold text-foreground">{itemName}</span>
               </div>
 
               <div className="flex items-center justify-between">
@@ -336,7 +337,7 @@ export default function PaymentCheckoutModal({
               <ShieldCheck className="h-4 w-4 shrink-0 text-primary mt-0.5" />
               <span>
                 আমাদের অ্যাডমিন টিম ম্যানুয়াল ভেরিফিকেশন সম্পন্ন করার সাথে সাথেই আপনার অ্যাকাউন্টে{" "}
-                <strong className="text-foreground">{plan.monthlyCredits || 0} Credits</strong> ও প্রো ফিচারগুলো সক্রিয় হয়ে যাবে।
+                <strong className="text-foreground">{itemName}</strong> চালু হয়ে যাবে।
               </span>
             </p>
           </div>
@@ -384,7 +385,7 @@ export default function PaymentCheckoutModal({
                 </span>
               </div>
               <p className="mt-1 text-xs text-foreground/60">
-                Subscribing to <strong className="text-foreground">{plan.name}</strong> plan ({billingCycle}) for{" "}
+                Buying <strong className="text-foreground">{itemName}</strong> for{" "}
                 <strong className="text-primary">৳{amount.toLocaleString()}</strong> on{" "}
                 <strong className="text-foreground">MCUSTOCK</strong>.
               </p>
@@ -589,7 +590,7 @@ export default function PaymentCheckoutModal({
                 disabled={
                   processing ||
                   !settings?.enabled ||
-                  !plan._id ||
+                  !canOrder ||
                   !isSenderValid ||
                   !isTxIdValid ||
                   !termsAccepted

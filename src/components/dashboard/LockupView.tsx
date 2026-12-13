@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import * as htmlToImage from "html-to-image";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
 import LocalFontPicker from "@/components/ui/LocalFontPicker";
-import { consumeFeatureCredit } from "@/lib/feature-credits";
+import { itemId, payForDownload } from "@/lib/feature-credits";
 import type { BrandLogo, BrandTheme } from "./bentoLogo";
 import { CollapsibleSection, CompactSidebarSlider, SidebarSwitch } from "./StudioControls";
 import StudioShell, { EmptyLogoPrompt, downloadHref } from "./StudioShell";
@@ -130,7 +130,7 @@ export default function LockupView({
     if (!stageRef.current) return;
     setIsExporting(true);
     try {
-      await consumeFeatureCredit("bento_generation");
+      if (!(await payForDownload("bento_generation", [itemId("lockup", stageRef.current.innerHTML)]))) return;
       const href = await htmlToImage.toPng(stageRef.current, { pixelRatio: 4, backgroundColor: bg });
       downloadHref(href, `${(brandName || "brand").toLowerCase().replace(/\s+/g, "-")}-lockup.png`);
     } catch {
@@ -144,7 +144,7 @@ export default function LockupView({
     if (!stageRef.current) return;
     setIsExporting(true);
     try {
-      await consumeFeatureCredit("bento_generation");
+      if (!(await payForDownload("bento_generation", [itemId("lockup", stageRef.current.innerHTML)]))) return;
       const href = await htmlToImage.toPng(stageRef.current, { pixelRatio: 4, style: { background: "transparent" } });
       downloadHref(href, `${(brandName || "brand").toLowerCase().replace(/\s+/g, "-")}-lockup-transparent.png`);
     } catch {

@@ -2,6 +2,7 @@ import React, { useRef, useEffect } from 'react';
 import { DesignElement, PatternSettings } from '../types';
 import { calculateFabricMetrics } from '../utils/seamlessMath';
 import { drawTileToCanvas, exportFabricSpecSheet } from '../utils/exportUtils';
+import { payForPattern } from '../utils/charge';
 import {
   Scissors,
   Download,
@@ -101,7 +102,7 @@ export const FabricSpecView: React.FC<FabricSpecViewProps> = ({
 
           <button
             id="btn-download-spec-sheet"
-            onClick={() => { void exportFabricSpecSheet(elements, settings); }}
+            onClick={() => { void payForPattern(elements, settings).then((paid) => { if (paid) return exportFabricSpecSheet(elements, settings); }); }}
             className="flex items-center gap-2 bg-[#18c98a] hover:bg-[#14b179] text-[#071b17] font-bold px-4 py-2.5 rounded-lg shadow-md transition text-xs"
           >
             <Download className="w-4 h-4" />

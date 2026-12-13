@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import { AI_DEFAULT_MODELS, resolveModel } from '@/lib/ai-models';
 import { getAuthenticatedUserId } from '@/server/auth/request-auth';
 import { enforceRateLimit } from '@/server/auth/rate-limit';
-import { consumeCredits, InsufficientCreditsError, refundCredits, type CreditReceipt } from '@/server/services/credit-service';
 import { getFeatureFlagDenial } from '@/server/services/feature-flag-service';
 import { AllKeysExhaustedError, NoApiKeyError, fetchWithTimeout, runWithKeyPool } from '@/server/services/vision-service';
 import { providerErrorResponse } from '@/server/services/route-helpers';
@@ -95,11 +94,8 @@ async function requestGemini(model: string, apiKey: string, prompt: string, time
 }
 
 export async function POST(req: Request) {
-  let creditReceipt: CreditReceipt | null = null;
   const deadlineAt = Date.now() + 52_000;
   let userId: string | null = null;
-  let creditReserved = false;
-  let usesOwnApiKey = false;
   try {
     userId = await getAuthenticatedUserId(req);
     if (!userId) {
@@ -134,11 +130,8 @@ export async function POST(req: Request) {
 
     const suppliedApiKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
     // The user's own keys are always used (server picks them; other providers are tried if one runs out).
-    usesOwnApiKey = true;
 
     const prompt = buildPrompt(eventTitle.trim(), eventCategory || 'General', eventDate || 'Unspecified');
-    creditReceipt = (await consumeCredits(userId, 1, 'AI event idea generation', 'general_ai', { usesOwnApiKey })).receipt;
-    creditReserved = true;
     const result = await runWithKeyPool(
       { userId, preferredProvider: provider, preferredModel: model || '', clientKey: suppliedApiKey || undefined, deadlineAt },
       async (key, timeoutMs) => {
@@ -163,13 +156,6 @@ export async function POST(req: Request) {
     }
     return NextResponse.json({ success: true, data, provider: result.provider, usedFallbackProvider: result.usedFallbackProvider });
   } catch (error) {
-    if (creditReserved && userId) {
-      await refundCredits(userId, creditReceipt ?? 1, 'Failed AI event idea generation refund', 'general_ai', { usesOwnApiKey })
-        .catch((refundError) => console.error('[generate-event-ideas] credit refund error:', refundError));
-    }
-    if (error instanceof InsufficientCreditsError) {
-      return NextResponse.json({ success: false, error: error.message }, { status: 402 });
-    }
     if (error instanceof AllKeysExhaustedError) {
       return NextResponse.json({ success: false, error: error.message, code: error.code, retryAt: error.retryAt }, { status: 429 });
     }

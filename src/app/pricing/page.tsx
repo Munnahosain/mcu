@@ -2,264 +2,45 @@
 
 import { useState, useEffect, Fragment } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, Minus, Sparkles, Star, Layers, HelpCircle, ChevronDown, Zap, ShieldCheck } from "@/components/ui/icon-compat";
+import { ArrowRight, Check, Minus, Sparkles, Star, Layers, HelpCircle, ChevronDown, ShieldCheck } from "@/components/ui/icon-compat";
 import { motion, AnimatePresence } from "framer-motion";
 import MarketingChrome from "../../components/MarketingChrome";
 import MarketingFooter from "../../components/MarketingFooter";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
 import { ensureAccessToken, getAuthUser } from "@/lib/auth";
 import PaymentCheckoutModal from "@/components/PaymentCheckoutModal";
-
-interface IPlanData {
-  _id?: string;
-  name: string;
-  slug: string;
-  description: string;
-  monthlyPrice: number;
-  yearlyPrice: number;
-  price?: number;
-  currency?: string;
-  monthlyCredits: number;
-  batchLimit?: number;
-  bgRemovalLimit?: number;
-  creditRolloverEnabled?: boolean;
-  maxRolloverCredits?: number;
-  activeDeviceLimit?: number;
-  badgeText?: string;
-  isPopular?: boolean;
-  ctaText?: string;
-  features: string[];
-  sortOrder?: number;
-}
-
-const FALLBACK_PLANS: IPlanData[] = [
-  {
-    slug: "free",
-    name: "Free",
-    monthlyPrice: 0,
-    yearlyPrice: 0,
-    currency: "BDT",
-    monthlyCredits: 100,
-    batchLimit: 5,
-    bgRemovalLimit: 3,
-    creditRolloverEnabled: false,
-    maxRolloverCredits: 0,
-    activeDeviceLimit: 1,
-    badgeText: "",
-    isPopular: false,
-    ctaText: "Get Started Free",
-    description: "Explore the MCUSTOCK workflow and start producing stock assets.",
-    features: [
-      "100 AI credits / month",
-      "5 files / batch limit",
-      "Limited Background Remover (3 / month)",
-      "AI Metadata Generator (Title, Desc, Keywords)",
-      "AI Prompt Studio",
-      "Basic 3D Icon Studio (Basic Materials & Lighting)",
-      "Vector Sheet Splitter",
-      "Smart Grid & Bento Lab",
-      "Color Palette Studio",
-      "ASCII Studio & Events Trends",
-      "Stock CSV Export",
-      "Multi-provider BYO API Keys",
-      "1 active device",
-    ],
-  },
-  {
-    slug: "creator",
-    name: "Creator",
-    monthlyPrice: 199,
-    yearlyPrice: 1990,
-    currency: "BDT",
-    monthlyCredits: 2000,
-    batchLimit: 25,
-    bgRemovalLimit: 50,
-    creditRolloverEnabled: true,
-    maxRolloverCredits: 2000,
-    activeDeviceLimit: 2,
-    badgeText: "",
-    isPopular: false,
-    ctaText: "Start Creating",
-    description: "For individual creators producing and submitting content regularly.",
-    features: [
-      "2,000 AI credits / month",
-      "25 files / batch limit",
-      "High-Res Background Remover (50 / month)",
-      "Batch Metadata Generation",
-      "Advanced Metadata & Keyword Controls",
-      "AI Prompt Studio with advanced controls",
-      "Advanced 3D Icon Studio (PBR & Studio Lighting)",
-      "GLTF 3D Export",
-      "Vector Sheet Splitter with 3D Handoff",
-      "TODOTOOL Typebox Studio",
-      "Smart Grid & Bento & Color Palette",
-      "Stock CSV, PNG, SVG & JSON Exports",
-      "Multi-provider BYO API Keys",
-      "Priority AI Processing",
-      "Credit Rollover (Up to 2,000)",
-      "2 active devices",
-    ],
-  },
-  {
-    slug: "pro",
-    name: "Pro",
-    monthlyPrice: 499,
-    yearlyPrice: 4990,
-    currency: "BDT",
-    monthlyCredits: 7500,
-    batchLimit: 100,
-    bgRemovalLimit: 200,
-    creditRolloverEnabled: true,
-    maxRolloverCredits: 7500,
-    activeDeviceLimit: 3,
-    badgeText: "MOST POPULAR",
-    isPopular: true,
-    ctaText: "Go Pro",
-    description: "For serious stock contributors who want a complete AI-powered production workflow.",
-    features: [
-      "7,500 AI credits / month",
-      "100 files / batch (Large Batch)",
-      "4K Clean Alpha BG Remover (200 / month)",
-      "Advanced Metadata & SEO Generator",
-      "Advanced Prompt Studio with Presets",
-      "3D Icon Studio PRO (Materials, Lighting, PMREM IBL)",
-      "GLTF, OBJ & MP4 3D Exports",
-      "Vector Sheet Splitter 1-Click 3D Handoff",
-      "TODOTOOL Typebox Studio (All 6 engines)",
-      "Smart Grid & Bento Grid Suite",
-      "Color Palette Studio",
-      "All Export Formats (CSV, PNG, SVG, JSON, 3D)",
-      "Multi-provider BYO API Keys",
-      "Priority Queue Processing",
-      "Credit Rollover (Up to 7,500)",
-      "3 active devices",
-    ],
-  },
-  {
-    slug: "studio",
-    name: "Studio",
-    monthlyPrice: 999,
-    yearlyPrice: 9990,
-    currency: "BDT",
-    monthlyCredits: 20000,
-    batchLimit: 250,
-    bgRemovalLimit: 500,
-    creditRolloverEnabled: true,
-    maxRolloverCredits: 20000,
-    activeDeviceLimit: 5,
-    badgeText: "",
-    isPopular: false,
-    ctaText: "Choose Studio",
-    description: "Maximum production throughput and dedicated capacity for high-volume creators.",
-    features: [
-      "20,000 AI credits / month",
-      "250 files / batch (Very Large Batch)",
-      "Ultra-HD BG Remover (500 / month)",
-      "Advanced Metadata & Bulk Stock Automation",
-      "Advanced Prompt Studio (Unlimited Presets)",
-      "Studio 3D Engine (Custom HDRI, Turntable MP4)",
-      "GLTF, OBJ & MP4 3D Exports",
-      "Vector Sheet Splitter Unlimited + 3D Sync",
-      "TODOTOOL Typebox Studio",
-      "Smart Grid & Bento & Color Palette",
-      "All Export Formats (CSV, PNG, SVG, JSON, 3D)",
-      "Multi-provider BYO API Keys",
-      "Maximum Generation Priority",
-      "Credit Rollover (Up to 20,000)",
-      "5 active devices",
-      "24/7 Dedicated VIP Priority Support",
-    ],
-  },
-];
-
-const COMPARISON_CATEGORIES = [
-  {
-    category: "AI Generation & Metadata",
-    items: [
-      { name: "AI Metadata Generator", free: "✓", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "AI Prompt Studio", free: "✓", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "Batch Metadata", free: "—", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "Advanced Metadata", free: "—", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "Priority Processing", free: "—", creator: "✓", pro: "✓", studio: "Maximum" },
-      { name: "Multi-provider BYO API Keys", free: "✓", creator: "✓", pro: "✓", studio: "✓" },
-    ],
-  },
-  {
-    category: "Creative Studios & 3D",
-    items: [
-      { name: "3D Icon Studio", free: "Basic", creator: "Advanced", pro: "Advanced", studio: "Advanced" },
-      { name: "3D Materials", free: "Basic", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "3D Lighting", free: "Basic", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "GLTF Export", free: "—", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "OBJ Export", free: "—", creator: "—", pro: "✓", studio: "✓" },
-      { name: "MP4 Export", free: "—", creator: "—", pro: "✓", studio: "✓" },
-      { name: "AI Background Remover", free: "Limited", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "Vector Sheet Splitter", free: "✓", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "3D Handoff", free: "—", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "Smart Grid & Bento", free: "✓", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "Color Palette", free: "✓", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "Typebox Studio", free: "—", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "ASCII Studio", free: "✓", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "Events Trends", free: "✓", creator: "✓", pro: "✓", studio: "✓" },
-    ],
-  },
-  {
-    category: "Export Formats",
-    items: [
-      { name: "Stock CSV Export", free: "✓", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "PNG Export", free: "—", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "SVG Export", free: "—", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "JSON Export", free: "—", creator: "✓", pro: "✓", studio: "✓" },
-    ],
-  },
-  {
-    category: "Limits & Entitlements",
-    items: [
-      { name: "Monthly AI Credits", free: "100 / mo", creator: "2,000 / mo", pro: "7,500 / mo", studio: "20,000 / mo" },
-      { name: "Batch Limit", free: "5 files / batch", creator: "25 files / batch", pro: "100 files / batch", studio: "250 files / batch" },
-      { name: "BG Remover Quota", free: "3 / month", creator: "50 / month", pro: "200 / month", studio: "500 / month" },
-      { name: "Large Batch Support", free: "—", creator: "—", pro: "✓", studio: "✓" },
-      { name: "Very Large Batch Support", free: "—", creator: "—", pro: "—", studio: "✓" },
-      { name: "Credit Rollover", free: "—", creator: "✓ (Up to 2,000)", pro: "✓ (Up to 7,500)", studio: "✓ (Up to 20,000)" },
-      { name: "Active Devices", free: "1", creator: "2", pro: "3", studio: "5" },
-      { name: "Priority Support", free: "—", creator: "—", pro: "—", studio: "✓" },
-    ],
-  },
-];
+import { BILLING_OPTIONS, BILLING_SUFFIX, COMPARISON_CATEGORIES, FALLBACK_PLANS, type IPlanData } from "@/lib/pricing-plans";
+import { INTERVALS, planPrice, type BillingInterval } from "@/server/credits/pricing";
 
 const FAQS = [
   {
-    q: "What are AI credits?",
-    a: "AI credits are the usage units MCUSTOCK uses for AI-powered operations. Different operations require different amounts of credits (e.g. 1 credit for metadata or prompt generation, 2 credits for advanced metadata, and 5 credits for high-res background removal).",
+    q: "What is a credit?",
+    a: "One credit pays for one downloaded item. Generating and previewing is free; you pay only when you take a file. Downloading the same item again within 24 hours is free. AI metadata does not use credits: it has its own file limit.",
   },
   {
     q: "Do credits expire?",
-    a: "Free credits reset with each 30-day Free cycle. Paid-plan credits follow your billing cycle and roll over into the next month according to your plan's rollover policy (e.g. up to 7,500 credits rollover on the Pro plan).",
+    a: "Monthly plan credits last one month, and on paid plans unused ones roll over for one more month. Credits you buy last 12 months. Referral and bonus credits last 90 days.",
   },
   {
     q: "Can I use my own API key?",
-    a: "Yes! MCUSTOCK supports multiple AI providers including Groq, Google Gemini, OpenAI, Mistral AI and OpenRouter. You can configure your own provider keys in Settings.",
+    a: "Yes. You can add your own Groq, Google Gemini, OpenAI, Mistral AI or OpenRouter keys in Settings.",
   },
   {
     q: "What happens when I run out of credits?",
-    a: "AI operations that require credits will pause until your credits renew, you upgrade your plan, or you add more credits. All your non-AI tools (such as Vector Splitter, Grids, Palettes, and Export viewers) continue working without interruption.",
+    a: "Downloads that need a credit pause until your monthly credits renew, you upgrade, or you buy more. Creating and previewing keeps working.",
   },
   {
-    q: "Can I cancel anytime?",
-    a: "Yes. You can cancel your subscription at any time with zero penalty. Cancellation stops the next renewal, and your existing paid benefits remain active until the end of the current billing cycle.",
+    q: "Can I buy just a few credits?",
+    a: "Yes. Choose any amount from 50 to 10,000 on the plans page inside your dashboard.",
   },
   {
-    q: "Can I upgrade later?",
-    a: "Yes! You can upgrade, downgrade, or switch between monthly and yearly billing anytime from your Account Billing page.",
-  },
-  {
-    q: "Do failed requests consume credits?",
-    a: "No! Never. MCUSTOCK only charges credits for operations that succeed. If an operation fails or a batch partially fails, you are only deducted for successfully processed items.",
+    q: "How do renewals work?",
+    a: "Plans are paid by mobile payment for 1, 6 or 12 months and do not renew by themselves. After the period ends there are 3 extra days, then the account moves to Free. Bought credits stay.",
   },
 ];
 
 export default function PricingPage() {
-  const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">("monthly");
+  const [billingCycle, setBillingCycle] = useState<BillingInterval>("month");
   const [plans, setPlans] = useState<IPlanData[]>(FALLBACK_PLANS);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
@@ -313,20 +94,14 @@ export default function PricingPage() {
           {/* Billing Cycle Toggle */}
           <div className="pt-4 flex flex-col items-center justify-center gap-3">
             <div className="flex items-center justify-center gap-3">
-              <SegmentedToggle<"monthly" | "yearly">
-                options={[
-                  { id: "monthly", label: "Monthly" },
-                  { id: "yearly", label: "Yearly" },
-                ]}
+              <SegmentedToggle<BillingInterval>
+                options={BILLING_OPTIONS}
                 value={billingCycle}
                 onChange={(val) => setBillingCycle(val)}
                 size="md"
-                className="w-auto min-w-[240px]"
-                ariaLabel="Billing cycle selection"
+                className="w-auto min-w-[280px]"
+                ariaLabel="Billing period"
               />
-              <span className="inline-flex items-center rounded-full bg-primary/15 border border-primary/30 px-3 py-1 text-xs font-bold text-primary animate-pulse">
-                Save up to 17% with yearly billing
-              </span>
             </div>
           </div>
         </div>
@@ -335,15 +110,11 @@ export default function PricingPage() {
         <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 items-stretch">
           {plans.map((plan) => {
             const monthlyPrice = Number(plan.monthlyPrice ?? plan.price ?? 0);
-            const yearlyPrice = Number(plan.yearlyPrice ?? (monthlyPrice * 10));
             const isFree = monthlyPrice === 0;
-            const price = billingCycle === "yearly" ? yearlyPrice : monthlyPrice;
+            const price = planPrice(plan, billingCycle);
             const isPopular = plan.isPopular || plan.slug === "pro";
 
-            // Dynamic savings calculation
-            const monthlyEquivalent = monthlyPrice * 12;
-            const yearlySavings = monthlyEquivalent - yearlyPrice;
-            const savingsPercent = monthlyEquivalent > 0 ? Math.round((yearlySavings / monthlyEquivalent) * 100) : 0;
+            const savings = monthlyPrice * INTERVALS[billingCycle].months - price;
 
             const ctaHref = isFree
               ? (isLoggedIn ? "/dashboard" : "/signup")
@@ -390,26 +161,23 @@ export default function PricingPage() {
                         {isFree ? "৳0" : `৳${price.toLocaleString()}`}
                       </span>
                       <span className="text-xs font-semibold text-foreground/50">
-                        {isFree ? "Forever" : (billingCycle === "yearly" ? "/ year" : "/ month")}
+                        {isFree ? "Forever" : BILLING_SUFFIX[billingCycle]}
                       </span>
                     </div>
 
-                    {/* Dynamic Yearly Savings */}
-                    {billingCycle === "yearly" && !isFree && yearlySavings > 0 && (
-                      <p className="mt-1.5 text-xs font-bold text-primary flex items-center gap-1">
-                        <Zap className="h-3.5 w-3.5" /> Save ৳{yearlySavings.toLocaleString()} ({savingsPercent}% off)
-                      </p>
+                    {!isFree && savings > 0 && (
+                      <p className="mt-1.5 text-xs font-bold text-primary">Save ৳{savings.toLocaleString()}</p>
                     )}
 
                     {/* Credits Allocation & Quotas */}
                     <div className="mt-3 space-y-1.5">
                       <div className="inline-flex items-center gap-1.5 rounded-xl border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
                         <Sparkles className="h-3.5 w-3.5" />
-                        {plan.monthlyCredits.toLocaleString()} AI Credits / mo
+                        {plan.monthlyCredits.toLocaleString()} Credits / mo
                       </div>
                       <div className="flex items-center justify-between text-[11px] text-foreground/60 px-1">
                         <span>Batch: <strong className="text-foreground">{plan.batchLimit || (isFree ? 5 : 25)} files</strong></span>
-                        <span>BG Remover: <strong className="text-foreground">{plan.bgRemovalLimit || (isFree ? 3 : 50)}/mo</strong></span>
+                        <span>Metadata: <strong className="text-foreground">{plan.metadataLimit ? `${plan.metadataLimit}/mo` : "Unlimited"}</strong></span>
                       </div>
                     </div>
                   </div>
@@ -462,7 +230,7 @@ export default function PricingPage() {
 
         {paymentMessage ? <div className="rounded-2xl border border-primary/30 bg-primary/10 p-4 text-center text-sm font-bold text-primary">Payment submitted successfully. Payment ID: {paymentMessage}. Verification is pending.</div> : null}
 
-        {checkoutPlan ? <PaymentCheckoutModal plan={checkoutPlan} billingCycle={billingCycle} onClose={() => setCheckoutPlan(null)} onSubmitted={(paymentId) => { setPaymentMessage(paymentId); }} /> : null}
+        {checkoutPlan ? <PaymentCheckoutModal plan={checkoutPlan} billingInterval={billingCycle} onClose={() => setCheckoutPlan(null)} onSubmitted={(paymentId) => { setPaymentMessage(paymentId); }} /> : null}
 
         {/* Feature Comparison Section */}
         <div className="mx-auto max-w-6xl rounded-3xl border border-foreground/10 bg-foreground/[0.02] p-6 sm:p-10 space-y-8 shadow-xl">
@@ -474,7 +242,7 @@ export default function PricingPage() {
               Compare plans
             </h2>
             <p className="text-xs sm:text-sm text-foreground/60 max-w-xl mx-auto">
-              Everything you need to understand exactly what is included across each MCUSTOCK tier.
+              *Unlimited metadata has a fair-use limit of 2,000 files a day.
             </p>
           </div>
 

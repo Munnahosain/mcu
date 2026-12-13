@@ -5,7 +5,7 @@ import type { Dispatch, ReactNode, SetStateAction } from "react";
 import StudioWorkspace from "@/components/studio/StudioWorkspace";
 import { EmptyLogoPrompt } from "./StudioShell";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
-import { consumeFeatureCredit } from "@/lib/feature-credits";
+import { itemId, payForDownload } from "@/lib/feature-credits";
 import {
   type DetectOptions,
   type ParsedLogo,
@@ -96,7 +96,7 @@ export default function LogoGridView({
     if (!svg || !view) return;
     setIsExporting(true);
     try {
-      await consumeFeatureCredit("bento_generation");
+      if (!(await payForDownload("bento_generation", [itemId("logo-grid", svg)]))) return;
       let href = "";
       if (format === "svg") {
         href = svgToDataUrl(`<?xml version="1.0" encoding="UTF-8"?>\n${svg}`);

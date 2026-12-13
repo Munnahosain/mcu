@@ -3,7 +3,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUserId } from '@/server/auth/request-auth';
 import { enforceRateLimit } from '@/server/auth/rate-limit';
 import { resolveUserApiKey } from '@/server/services/vision-service';
-import { consumeCredits, InsufficientCreditsError, refundCredits, type CreditReceipt } from '@/server/services/credit-service';
 import { getFeatureFlagDenial } from '@/server/services/feature-flag-service';
 import { AnimationPlanJson, AnimationTarget, planJson, validateAnimationPlan } from '@/components/SvgMotionStudio/animationPlan';
 
@@ -88,10 +87,7 @@ function getProviderError(error: unknown): { message: string; status: number } {
 }
 
 export async function POST(req: NextRequest) {
-  let creditReceipt: CreditReceipt | null = null;
   let userId: string | null = null;
-  let creditReserved = false;
-  let usesOwnApiKey = false;
   try {
     userId = await getAuthenticatedUserId(req);
     if (!userId) return errorResponse('Authentication required to generate an animation plan.', 401);
@@ -138,13 +134,10 @@ export async function POST(req: NextRequest) {
     }));
 
     const storedGeminiKey = userId ? await resolveUserApiKey(userId, 'Google Gemini') : null;
-    usesOwnApiKey = Boolean(storedGeminiKey);
-    const effectiveApiKey = storedGeminiKey?.apiKey || process.env.GEMINI_API_KEY?.trim();
+    const effectiveApiKey = storedGeminiKey?.apiKey;
     if (!effectiveApiKey) {
-      return errorResponse('Add a Google Gemini API key in Settings or configure GEMINI_API_KEY on the server.', 503);
+      return errorResponse('Add your Google Gemini API key in Settings to use this feature.', 503);
     }
-    creditReceipt = (await consumeCredits(userId, 1, 'SVG motion AI plan generation', 'svg_motion', { usesOwnApiKey })).receipt;
-    creditReserved = true;
 
     const stockRules = body.stockMotion
       ? 'Stock Motion mode is ON: preserve the source composition, use controlled premium commercial movement, keep loops seamless, avoid chaos, random jitter, excessive deformation, and unnecessary motion.'
@@ -241,13 +234,6 @@ ${stockRules}`;
     const validated = validateAnimationPlan(rawPlan, targets, prompt);
     return NextResponse.json({ success: true, plan: planJson(validated) });
   } catch (error) {
-    if (creditReserved && userId) {
-      await refundCredits(userId, creditReceipt ?? 1, 'Failed SVG motion AI plan refund', 'svg_motion', { usesOwnApiKey })
-        .catch((refundError) => console.error('[svg-motion-ai] credit refund error:', refundError));
-    }
-    if (error instanceof InsufficientCreditsError) {
-      return errorResponse(error.message, 402);
-    }
     if (error instanceof Error && error.message.includes('unavailable SVG element')) {
       return errorResponse(error.message, 422);
     }

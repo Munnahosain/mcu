@@ -7,7 +7,6 @@ import {
   NoApiKeyError,
   prepareImage,
 } from '@/server/services/vision-service';
-import { consumeCredits, InsufficientCreditsError, refundCredits, type CreditReceipt } from '@/server/services/credit-service';
 import { getFirstFeatureFlagDenial } from '@/server/services/feature-flag-service';
 import { incrementUsage } from '@/server/services/usage-service';
 import { getVectorFormat, prepareVectorPreview, VectorPreviewError } from '@/server/services/vector-preview';
@@ -16,13 +15,9 @@ import { providerErrorResponse, unpackVectorUpload, validateImageUpload, withIma
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
-  let creditReceipt: CreditReceipt | null = null;
   const deadlineAt = Date.now() + 52_000;
-  let creditReserved = false;
-  let authenticatedUserId: string | null = null;
   try {
     const userId = await getAuthenticatedUserId(req);
-    authenticatedUserId = userId;
     if (!userId) {
       return NextResponse.json({ success: false, error: 'Authentication required to generate prompts.' }, { status: 401 });
     }
@@ -71,9 +66,6 @@ export async function POST(req: Request) {
       ? (await prepareVectorPreview(buffer, image.name)).buffer
       : buffer;
     const { base64, dataUrl } = await withImageDecode(() => prepareImage(imageBuffer, 768, 75));
-    const creditsResult = await consumeCredits(userId, 1, 'AI prompt generation', 'prompt_generation', { usesOwnApiKey: true });
-    creditReceipt = creditsResult.receipt;
-    creditReserved = true;
 
     console.log(`[generate-prompt] provider=${providerHint}, model=${modelHint}, length=${promptLength}`);
 
@@ -120,7 +112,6 @@ OUTPUT RULES:
 
     void Promise.all([
       incrementUsage(userId, 'apiRequests').catch((usageError) => console.error('[generate-prompt] usage api error:', usageError)),
-      incrementUsage(userId, 'creditsUsed').catch((usageError) => console.error('[generate-prompt] usage credits error:', usageError)),
     ]);
 
     return NextResponse.json({
@@ -130,12 +121,6 @@ OUTPUT RULES:
       usedFallbackProvider: result.usedFallbackProvider,
       previewDataUrl: vectorFormat ? dataUrl : undefined });
   } catch (error) {
-    if (creditReserved && authenticatedUserId) {
-      await refundCredits(authenticatedUserId, creditReceipt ?? 1, 'Failed AI prompt generation refund', 'prompt_generation', { usesOwnApiKey: true }).catch((refundError) => console.error('[generate-prompt] credit refund error:', refundError));
-    }
-    if (error instanceof InsufficientCreditsError) {
-      return NextResponse.json({ success: false, error: error.message }, { status: 402 });
-    }
     if (error instanceof AllKeysExhaustedError) {
       return NextResponse.json({ success: false, error: error.message, code: error.code, retryAt: error.retryAt }, { status: 429 });
     }

@@ -11,6 +11,7 @@ import {
   Layers,
 } from "@/components/ui/icon-compat";
 import { ProjectState } from './types';
+import { chargeDownload, itemId } from '@/lib/feature-credits';
 import {
   generateAnimatedSvg,
   generateCleanSvg,
@@ -59,11 +60,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({ isOpen, onClose, proje
       if (selectedFormat === 'animated-svg') {
         updateProgress({ percent: 60, text: 'Compiling CSS @keyframes and packaging SVG...' });
         const animatedSvg = generateAnimatedSvg(project);
+        await chargeDownload('svg_motion', [itemId('svg-motion', project.svgRaw, project.elements, project.tracks)]);
         downloadFile(animatedSvg, `${baseName}_animated.svg`, 'image/svg+xml');
         updateProgress({ percent: 100, text: 'Download ready!' });
       } else if (selectedFormat === 'clean-svg') {
         updateProgress({ percent: 60, text: 'Sanitizing and cleaning vector code...' });
         const cleanSvg = generateCleanSvg(project.svgRaw, project.elements, project.currentTime);
+        await chargeDownload('svg_motion', [itemId('svg-motion', project.svgRaw, project.elements, project.tracks)]);
         downloadFile(cleanSvg, `${baseName}_clean.svg`, 'image/svg+xml');
         updateProgress({ percent: 100, text: 'Download ready!' });
       } else if (selectedFormat === 'json-project') {
@@ -90,6 +93,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ isOpen, onClose, proje
         const recorded = await recordCanvasVideo(project, fps, scale, (pct) => {
           updateProgress({ percent: pct, text: `Rendering WebM frame ${pct}%...` });
         });
+        await chargeDownload('svg_motion', [itemId('svg-motion', project.svgRaw, project.elements, project.tracks)]);
         downloadFile(recorded.blob, `${baseName}.webm`, 'video/webm');
         updateProgress({ percent: 100, text: 'Video exported!' });
       } else if (selectedFormat === 'mp4') {
@@ -104,6 +108,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ isOpen, onClose, proje
             updateProgress({ percent: 76 + Math.round(pct * 0.23), text: `Encoding H.264 MP4 (${pct}%)...` });
           });
         }
+        await chargeDownload('svg_motion', [itemId('svg-motion', project.svgRaw, project.elements, project.tracks)]);
         downloadFile(mp4Blob, `${baseName}.mp4`, 'video/mp4');
         updateProgress({ percent: 100, text: 'MP4 exported!' });
       } else if (selectedFormat === 'png-sequence') {
@@ -119,6 +124,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ isOpen, onClose, proje
             });
           }
         );
+        await chargeDownload('svg_motion', [itemId('svg-motion', project.svgRaw, project.elements, project.tracks)]);
         downloadFile(zipBlob, `${baseName}_frames.zip`, 'application/zip');
         updateProgress({ percent: 100, text: 'Sequence exported!' });
       }

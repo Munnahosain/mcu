@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
-import { consumeFeatureCredit } from "@/lib/feature-credits";
+import { itemId, payForDownload } from "@/lib/feature-credits";
 import { DEFAULT_DETECT, detectConstruction, type ParsedLogo } from "@/lib/logo-construction/engine";
 import type { BrandLogo, BrandTheme } from "./bentoLogo";
 import { CollapsibleSection, CompactSidebarSlider } from "./StudioControls";
@@ -176,7 +176,7 @@ export default function IconAuditView({
     if (!logo) return;
     setIsExporting(true);
     try {
-      await consumeFeatureCredit("bento_generation");
+      if (!(await payForDownload("bento_generation", [itemId("app-icons", logo.src, style)]))) return;
       const { default: JSZip } = await import("jszip");
       const zip = new JSZip();
       const files: [string, IconShape | null, number][] = [
@@ -208,7 +208,7 @@ export default function IconAuditView({
     if (!logo) return;
     setIsExporting(true);
     try {
-      await consumeFeatureCredit("bento_generation");
+      if (!(await payForDownload("bento_generation", [itemId("app-icon", logo.src, style, shape)]))) return;
       const canvas = await renderIcon(logo.src, shape, size, style);
       downloadHref(canvas.toDataURL("image/png"), `app-icon-${shape}-${size}.png`);
     } catch {
