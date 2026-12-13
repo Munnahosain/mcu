@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft } from "@/components/ui/icon-compat";
@@ -7,6 +8,12 @@ import ThemeToggle from "@/components/ThemeToggle";
 import GoogleSignInButton from "@/components/GoogleSignInButton";
 
 export default function SignupPage() {
+  // Kept in a cookie so the sign-up request can tell the server who sent the invite.
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("ref");
+    if (code && /^[a-z0-9]{8}$/.test(code)) document.cookie = `mcu_ref=${code}; path=/; max-age=${30 * 86400}; SameSite=Lax`;
+  }, []);
+
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col justify-between p-4 sm:p-6">
       {/* Top navbar */}

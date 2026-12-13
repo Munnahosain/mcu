@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
-import { consumeFeatureCredit } from "@/lib/feature-credits";
+import { itemId, payForDownload } from "@/lib/feature-credits";
 import { DEFAULT_INFLATE, inflateLogo, type InflateOptions, type InflateStyle } from "@/lib/logo-inflate";
 import type { BrandLogo, BrandTheme } from "./bentoLogo";
 import { CollapsibleSection, CompactSidebarSlider, SidebarSwitch } from "./StudioControls";
@@ -72,7 +72,7 @@ export default function InflateView({ logo, theme, onUploadClick, modeSwitch, lo
     if (!img) return;
     setIsExporting(true);
     try {
-      await consumeFeatureCredit("bento_generation");
+      if (!(await payForDownload("bento_generation", [itemId("inflate", logo?.src, base)]))) return;
       const styles: InflateStyle[] = style === "both" ? ["glossy", "matte"] : [style];
       const cs = styles.map((s) => inflateLogo(img, { ...base, style: s, size }));
       let out = cs[0];

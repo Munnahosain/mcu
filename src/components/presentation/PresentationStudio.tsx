@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/icon-compat";
 import type { ExtractedIcon } from "@/types";
 import { triggerDownload } from "@/services/exportEngine";
+import { itemId } from "@/lib/feature-credits";
 import { gridLayout, renderIconAt, renderLayer, renderPageBackground, renderSheetSvg, styledIconSvg } from "@/lib/presentation/render";
 import { builtinTemplates, cloneDoc, compactOf, makeLayer, parseTemplateFile, serializeTemplate, uid, withFreshIds } from "@/lib/presentation/templates";
 import { DEFAULT_TWO_TONE, type IconStyle, type Layer, type PresentationIcon, type RenderContext, type SheetDoc, type StrokeStyle, type Template, type TwoToneStyle } from "@/lib/presentation/types";
@@ -27,7 +28,8 @@ export interface PresentationStudioProps {
   strokeWidth: number;
   onRename: (id: string, name: string) => void;
   /** Called before any download; throw to cancel (e.g. out of credits). */
-  onBeforeExport: (units: number) => Promise<void>;
+  /** Takes the credits for these items; false means do not download. */
+  onBeforeExport: (items: string[]) => Promise<boolean>;
   onError: (message: string) => void;
 }
 
@@ -761,9 +763,9 @@ export function PresentationStudio({ icons, sheetName, strokeStyle, strokeWidth,
   const downloadSheet = async () => {
     setBusy(true);
     try {
-      await onBeforeExport(1);
       const base = safeFile(sheetName || doc.title);
       const svg = buildSheetSvg();
+      if (!(await onBeforeExport([itemId("presentation", svg)]))) return;
       if (format === "svg") triggerDownload(new Blob([svg], { type: "image/svg+xml" }), `${base}-presentation.svg`);
       else triggerDownload(await rasterize(svg, Math.round(doc.width), Math.round(doc.height), format === "png" ? "image/png" : "image/jpeg"), `${base}-presentation.${format}`);
     } catch (cause) {
@@ -774,7 +776,8 @@ export function PresentationStudio({ icons, sheetName, strokeStyle, strokeWidth,
   const downloadAll = async () => {
     setBusy(true);
     try {
-      await onBeforeExport(Math.max(1, presIcons.length));
+      const items = presIcons.map((icon) => itemId("presentation-icon", styledIconSvg(icon, style)));
+      if (!(await onBeforeExport(items.length ? items : [itemId("presentation", buildSheetSvg())]))) return;
       const base = safeFile(sheetName || doc.title);
       const zip = new JSZip();
       zip.file(`${base}-presentation.svg`, buildSheetSvg());

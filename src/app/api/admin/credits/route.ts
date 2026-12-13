@@ -3,11 +3,12 @@ import { requireAdmin, authorizationErrorResponse } from '@/server/auth/authoriz
 import { connectToDatabase } from '@/server/db/mongodb';
 import { SystemSetting } from '@/server/models/SystemSetting';
 import { User } from '@/server/models/User';
-import { CreditLedger } from '@/server/models/CreditLedger';
+import { grantToUser, InsufficientCreditsError, removeFromUser } from '@/server/services/credit-service';
+import { Types } from 'mongoose';
 import { hasMongoDbConfig } from '@/server/db/database-config';
 import { inMemoryStore } from '@/server/db/in-memory-store';
-import { updateDevUserCredits, findDevUserById } from '@/server/auth/dev-auth';
-import { CREDIT_COST_KEYS, DEFAULT_CREDIT_COSTS, MAX_CREDIT_COST } from '@/server/services/credit-costs';
+import { findDevUserById } from '@/server/auth/dev-auth';
+import { CREDIT_COST_KEYS, CREDIT_COSTS_SETTING, DEFAULT_CREDIT_COSTS, MAX_CREDIT_COST } from '@/server/services/credit-costs';
 
 function validateCreditCosts(input: unknown) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
@@ -18,20 +19,13 @@ function validateCreditCosts(input: unknown) {
   const unknownKey = entries.find(([key]) => !CREDIT_COST_KEYS.includes(key as keyof typeof DEFAULT_CREDIT_COSTS));
   if (unknownKey) return { error: `Unsupported credit cost key: ${unknownKey[0]}.` };
 
-  const costs: Record<string, number | string> = {};
+  const costs: Record<string, number> = {};
   for (const [key, value] of entries) {
-    if (key === 'byo_api_mode') {
-      if (value !== 'charge' && value !== 'free' && value !== 'reduced') {
-        return { error: 'BYO API mode must be charge, free, or reduced.' };
-      }
-      costs[key] = value;
-    } else {
-      const amount = Number(value);
-      if (!Number.isInteger(amount) || amount < 1 || amount > MAX_CREDIT_COST) {
-        return { error: `${key} must be an integer between 1 and ${MAX_CREDIT_COST}.` };
-      }
-      costs[key] = amount;
+    const amount = Number(value);
+    if (!Number.isInteger(amount) || amount < 0 || amount > MAX_CREDIT_COST) {
+      return { error: `${key} must be a whole number between 0 and ${MAX_CREDIT_COST}.` };
     }
+    costs[key] = amount;
   }
   return { costs };
 }
@@ -49,7 +43,7 @@ export async function GET(req: Request) {
 
     await connectToDatabase();
 
-    const setting = await SystemSetting.findOne({ key: 'credit_costs' }).lean();
+    const setting = await SystemSetting.findOne({ key: CREDIT_COSTS_SETTING }).lean();
     const creditCosts = { ...DEFAULT_CREDIT_COSTS, ...(setting?.value as Record<string, unknown> || {}) };
 
     return NextResponse.json({
@@ -66,26 +60,37 @@ export async function POST(req: Request) {
     const actor = await requireAdmin(req);
     const body = await req.json().catch(() => ({}));
 
-    if (!hasMongoDbConfig()) {
-      if (body.action === 'adjust_user') {
-        const { userId, amount } = body;
-        const numAmount = Number(amount);
-        if (!userId || !Number.isFinite(numAmount) || numAmount === 0) {
-          return NextResponse.json({ success: false, error: 'Valid userId and non-zero amount are required.' }, { status: 400 });
-        }
-        updateDevUserCredits(userId, numAmount > 0 ? numAmount : 0, 0, numAmount < 0 ? Math.abs(numAmount) : 0);
-        const target = findDevUserById(userId);
-        return NextResponse.json({
-          success: true,
-          message: `Successfully adjusted credits by ${numAmount > 0 ? `+${numAmount}` : numAmount}.`,
-          user: {
-            id: userId,
-            email: target?.email || 'user@mcustock.com',
-            balance: (target?.credits.monthly ?? 0) + (target?.credits.bonus ?? 0),
-          },
-        });
+    if (body.action === 'adjust_user') {
+      const { userId, reason } = body;
+      const amount = Number(body.amount);
+      if (typeof userId !== 'string' || !userId || !Number.isInteger(amount) || amount === 0 || Math.abs(amount) > MAX_CREDIT_COST) {
+        return NextResponse.json({ success: false, error: 'Valid userId and non-zero whole amount are required.' }, { status: 400 });
       }
+      let email = findDevUserById(userId)?.email;
+      if (hasMongoDbConfig()) {
+        await connectToDatabase();
+        const user = Types.ObjectId.isValid(userId) ? await User.findById(userId).select('email').lean() as { email?: string } | null : null;
+        if (!user) return NextResponse.json({ success: false, error: 'User not found.' }, { status: 404 });
+        email = user.email;
+      }
+      let balance: number;
+      try {
+        const credits = amount > 0
+          ? await grantToUser(userId, { source: 'bonus', amount, reason: String(reason || 'Admin credit grant').slice(0, 300), adminId: String(actor._id) })
+          : await removeFromUser(userId, -amount, String(actor._id));
+        balance = credits.remaining;
+      } catch (error) {
+        if (error instanceof InsufficientCreditsError) return NextResponse.json({ success: false, error: 'User does not have enough credits.' }, { status: 409 });
+        throw error;
+      }
+      return NextResponse.json({
+        success: true,
+        message: `Successfully adjusted credits by ${amount > 0 ? `+${amount}` : amount}.`,
+        user: { id: userId, email, balance },
+      });
+    }
 
+    if (!hasMongoDbConfig()) {
       if (body.creditCosts !== undefined) {
         const validation = validateCreditCosts(body.creditCosts);
         if (validation.error) return NextResponse.json({ success: false, error: validation.error }, { status: 400 });
@@ -101,74 +106,16 @@ export async function POST(req: Request) {
 
     await connectToDatabase();
 
-    // Manual user credit adjustment
-    if (body.action === 'adjust_user') {
-      const { userId, amount, reason } = body;
-      const numAmount = Number(amount);
-      if (!userId || !Number.isFinite(numAmount) || numAmount === 0) {
-        return NextResponse.json({ success: false, error: 'Valid userId and non-zero amount are required.' }, { status: 400 });
-      }
-
-      const user = await User.findById(userId);
-      if (!user) {
-        return NextResponse.json({ success: false, error: 'User not found.' }, { status: 404 });
-      }
-
-      const beforeBalance = (user.credits?.monthly || 0) + (user.credits?.bonus || 0);
-
-      if (numAmount > 0) {
-        user.credits = {
-          ...user.credits,
-          bonus: (user.credits?.bonus || 0) + numAmount,
-        };
-      } else {
-        const deduct = Math.abs(numAmount);
-        const monthly = user.credits?.monthly || 0;
-        const bonus = user.credits?.bonus || 0;
-        const newMonthly = Math.max(0, monthly - deduct);
-        const remainingDeduct = Math.max(0, deduct - monthly);
-        const newBonus = Math.max(0, bonus - remainingDeduct);
-        user.credits = {
-          ...user.credits,
-          monthly: newMonthly,
-          bonus: newBonus,
-        };
-      }
-
-      await user.save();
-      const afterBalance = (user.credits?.monthly || 0) + (user.credits?.bonus || 0);
-
-      await CreditLedger.create({
-        userId,
-        type: numAmount > 0 ? 'admin_grant' : 'admin_deduct',
-        amount: numAmount,
-        balanceBefore: beforeBalance,
-        balanceAfter: afterBalance,
-        reason: reason || 'Admin manual credit adjustment',
-        createdBy: actor._id,
-      });
-
-      return NextResponse.json({
-        success: true,
-        message: `Successfully adjusted credits by ${numAmount > 0 ? `+${numAmount}` : numAmount}.`,
-        user: {
-          id: user._id,
-          email: user.email,
-          balance: afterBalance,
-        },
-      });
-    }
-
     // Save credit costs configuration
     if (body.creditCosts !== undefined) {
       const validation = validateCreditCosts(body.creditCosts);
       if (validation.error) return NextResponse.json({ success: false, error: validation.error }, { status: 400 });
-      const existing = await SystemSetting.findOne({ key: 'credit_costs' }).lean();
+      const existing = await SystemSetting.findOne({ key: CREDIT_COSTS_SETTING }).lean();
       const updated = await SystemSetting.findOneAndUpdate(
-        { key: 'credit_costs' },
+        { key: CREDIT_COSTS_SETTING },
         {
           $set: {
-            key: 'credit_costs',
+            key: CREDIT_COSTS_SETTING,
             value: { ...DEFAULT_CREDIT_COSTS, ...(existing?.value as Record<string, unknown> || {}), ...validation.costs },
             updatedBy: actor._id,
           },

@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import { getAuthenticatedUserId } from '@/server/auth/request-auth';
 import { enforceRateLimit } from '@/server/auth/rate-limit';
 import { AllKeysExhaustedError, generateWithFailover, NoApiKeyError } from '@/server/services/vision-service';
-import { consumeCredits, InsufficientCreditsError, refundCredits, type CreditReceipt } from '@/server/services/credit-service';
 import { getFirstFeatureFlagDenial } from '@/server/services/feature-flag-service';
 import { providerErrorResponse } from '@/server/services/route-helpers';
 
@@ -118,9 +117,7 @@ function sanitizeMetadata(raw: Json) {
 }
 
 export async function POST(req: Request) {
-  let receipt: CreditReceipt | null = null;
   let userId: string | null = null;
-  let reserved = false;
   try {
     userId = await getAuthenticatedUserId(req);
     if (!userId) {
@@ -154,8 +151,6 @@ export async function POST(req: Request) {
       prompt = metadataPrompt(ctx);
     }
 
-    receipt = (await consumeCredits(userId, 1, task === 'metadata' ? 'Map Studio metadata' : 'Map Studio AI map', 'general_ai', { usesOwnApiKey: true })).receipt;
-    reserved = true;
 
     const result = await generateWithFailover({
       userId,
@@ -177,14 +172,6 @@ export async function POST(req: Request) {
       provider: result.provider,
     });
   } catch (error) {
-    if (reserved && userId) {
-      await refundCredits(userId, receipt ?? 1, 'Failed Map Studio AI refund', 'general_ai', { usesOwnApiKey: true }).catch((e) =>
-        console.error('[map-studio-ai] refund error:', e)
-      );
-    }
-    if (error instanceof InsufficientCreditsError) {
-      return NextResponse.json({ success: false, error: error.message }, { status: 402 });
-    }
     if (error instanceof AllKeysExhaustedError) {
       return NextResponse.json({ success: false, error: error.message, code: error.code, retryAt: error.retryAt }, { status: 429 });
     }

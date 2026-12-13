@@ -11,6 +11,7 @@ import {
   generateTileSvg,
   triggerDownload,
 } from '../utils/exportUtils';
+import { payForPattern } from '../utils/charge';
 import {
   LayoutGrid,
   Scissors,
@@ -85,7 +86,8 @@ export const Header: React.FC<HeaderProps> = ({
     }
   }, []);
 
-  const handleExportSvg = () => {
+  const handleExportSvg = async () => {
+    if (!(await payForPattern(elements, settings))) return;
     const svgString = generateTileSvg(elements, settings);
     const blob = new Blob([svgString], { type: 'image/svg+xml' });
     const url = URL.createObjectURL(blob);
@@ -236,7 +238,7 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
               <button
                 onClick={() => {
-                  void exportHighResTile(elements, settings, 3);
+                  void payForPattern(elements, settings).then((paid) => { if (paid) return exportHighResTile(elements, settings, 3); });
                   setShowExportMenu(false);
                 }}
                 className="w-full text-left px-3 py-2 text-xs hover:bg-[var(--input-bg)] text-foreground flex flex-col transition"
@@ -260,7 +262,7 @@ export const Header: React.FC<HeaderProps> = ({
 
               <button
                 onClick={() => {
-                  void exportFabricSpecSheet(elements, settings);
+                  void payForPattern(elements, settings).then((paid) => { if (paid) return exportFabricSpecSheet(elements, settings); });
                   setShowExportMenu(false);
                 }}
                 className="w-full text-left px-3 py-2 text-xs hover:bg-[var(--input-bg)] text-primary flex flex-col transition"
@@ -273,7 +275,7 @@ export const Header: React.FC<HeaderProps> = ({
 
               <button
                 onClick={() => {
-                  void exportTiledFabric(elements, settings, 4, 4);
+                  void payForPattern(elements, settings).then((paid) => { if (paid) return exportTiledFabric(elements, settings, 4, 4); });
                   setShowExportMenu(false);
                 }}
                 className="w-full text-left px-3 py-2 text-xs hover:bg-[var(--input-bg)] text-foreground flex flex-col transition"

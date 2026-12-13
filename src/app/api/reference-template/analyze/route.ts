@@ -8,7 +8,6 @@ import {
   prepareImage,
 } from '@/server/services/vision-service';
 import { providerErrorResponse } from '@/server/services/route-helpers';
-import { consumeCredits, InsufficientCreditsError, refundCredits, type CreditReceipt } from '@/server/services/credit-service';
 import { getFeatureFlagDenial } from '@/server/services/feature-flag-service';
 import { incrementUsage } from '@/server/services/usage-service';
 
@@ -97,9 +96,7 @@ function normalizeAnalysis(value: Record<string, unknown>) {
 }
 
 export async function POST(req: Request) {
-  let creditReceipt: CreditReceipt | null = null;
   const deadlineAt = Date.now() + 52_000;
-  let creditReserved = false;
   let userId: string | null = null;
 
   try {
@@ -153,8 +150,6 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'This image could not be decoded. Choose a valid JPG, PNG, or WebP image.' }, { status: 400 });
     }
     const { base64, dataUrl } = preparedImage;
-    creditReceipt = (await consumeCredits(userId, 1, 'Reference template image analysis', 'prompt_generation', { usesOwnApiKey: true })).receipt;
-    creditReserved = true;
 
     const analysisPrompt = `Analyze this image as a reusable visual-template reference, not as a request to reproduce it. Return ONLY valid JSON with this exact shape:
 {
@@ -191,18 +186,10 @@ Include useful independently editable elements such as Person, Face, Pose, Outfi
 
     await Promise.all([
       incrementUsage(userId, 'apiRequests').catch((error) => console.error('[reference-template] usage api error:', error)),
-      incrementUsage(userId, 'creditsUsed').catch((error) => console.error('[reference-template] usage credits error:', error)),
     ]);
 
     return NextResponse.json({ success: true, analysis });
   } catch (error) {
-    if (creditReserved && userId) {
-      await refundCredits(userId, creditReceipt ?? 1, 'Failed reference template analysis refund', 'prompt_generation', { usesOwnApiKey: true })
-        .catch((refundError) => console.error('[reference-template] credit refund error:', refundError));
-    }
-    if (error instanceof InsufficientCreditsError) {
-      return NextResponse.json({ success: false, error: error.message }, { status: 402 });
-    }
     if (error instanceof AllKeysExhaustedError) {
       return NextResponse.json({ success: false, error: error.message, code: error.code, retryAt: error.retryAt }, { status: 429 });
     }

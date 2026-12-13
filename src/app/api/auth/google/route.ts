@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/server/db/mongodb";
+import { attachReferrer, referralCodeFrom } from "@/server/services/referral-service";
 import { User } from "@/server/models/User";
 import { Plan } from "@/server/models/Plan";
 import { hashPassword } from "@/server/auth/hash";
@@ -105,7 +106,7 @@ export async function POST(req: Request) {
           return NextResponse.json({ success: false, error: "This Google account is not an authorized admin." }, { status: 403 });
         }
         const freePlan = await Plan.findOne({ slug: "free", active: true }).lean();
-        const initialCredits = Number(freePlan?.monthlyCredits ?? (isConfiguredAdmin ? 2000 : 100));
+        const initialCredits = Number(freePlan?.monthlyCredits ?? (isConfiguredAdmin ? 2000 : 20));
         user = await User.create({
           name: googleUser.name || userEmail.split("@")[0],
           email: userEmail,
@@ -116,6 +117,7 @@ export async function POST(req: Request) {
           planId: freePlan?._id || null,
           credits: { monthly: initialCredits, bonus: 0, used: 0 },
         });
+        await attachReferrer(String(user._id), referralCodeFrom(req)).catch((error) => console.warn('[referral] attach failed:', error));
       } else {
         if (user.status && user.status !== 'active') {
           return NextResponse.json({ success: false, error: "This account is not active." }, { status: 403 });
@@ -128,20 +130,9 @@ export async function POST(req: Request) {
         if (isConfiguredAdmin && user.role !== 'super_admin') {
           user.role = 'super_admin';
         }
-        const activePlan = user.planId
-          ? await Plan.findById(user.planId).lean()
-          : await Plan.findOne({ slug: "free", active: true }).lean();
-
-        if (activePlan) {
-          user.planId = activePlan._id;
-          const targetMonthly = Number(activePlan.monthlyCredits ?? 100);
-          if (Number(user.credits?.monthly ?? 0) < targetMonthly && Number(user.credits?.used ?? 0) === 0) {
-            user.credits = {
-              monthly: targetMonthly,
-              bonus: Number(user.credits?.bonus ?? 0),
-              used: Number(user.credits?.used ?? 0),
-            };
-          }
+        if (!user.planId) {
+          const freePlan = await Plan.findOne({ slug: "free", active: true }).lean();
+          if (freePlan) user.planId = freePlan._id;
         }
         user.emailVerified = true;
         if (googleUser.picture) user.avatarUrl = googleUser.picture;

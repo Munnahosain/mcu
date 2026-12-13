@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import * as htmlToImage from 'html-to-image';
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
-import { consumeFeatureCredit } from "@/lib/feature-credits";
+import { itemId, payForDownload } from "@/lib/feature-credits";
 import {
   type BrandLogo,
   type BrandTheme,
@@ -500,7 +500,7 @@ export default function BentoBuilder({ active = true }: { active?: boolean }) {
 
   const exportLayout = async (format: 'png' | 'jpg' | 'svg') => {
     if (!gridRef.current) return;
-    await consumeFeatureCredit("bento_generation");
+    if (!(await payForDownload("bento_generation", [itemId("bento", generateCleanSvg())]))) return;
     setIsExporting(true);
     try {
       let dataUrl = '';

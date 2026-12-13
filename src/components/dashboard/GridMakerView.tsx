@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
-import { consumeFeatureCredit } from "@/lib/feature-credits";
+import { itemId, payForDownload } from "@/lib/feature-credits";
 import { DEFAULT_GRID, GRID_SYSTEMS, type GridId, type GridOptions, gridMarkup, gridThumb } from "@/lib/logo-grids";
 import type { BrandLogo } from "./bentoLogo";
 import { CollapsibleSection, CompactSidebarSlider, SidebarSwitch } from "./StudioControls";
@@ -39,7 +39,7 @@ export default function GridMakerView({ logo, modeSwitch, logoSection }: {
   const exportAs = async (fmt: "svg" | "png") => {
     setIsExporting(true);
     try {
-      await consumeFeatureCredit("bento_generation");
+      if (!(await payForDownload("bento_generation", [itemId("grid-maker", svg)]))) return;
       const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
       if (fmt === "svg") {
         downloadHref(dataUrl, `logo-grid-${id}.svg`);

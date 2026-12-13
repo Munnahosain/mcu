@@ -3,17 +3,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUserId } from '@/server/auth/request-auth';
 import { enforceRateLimit } from '@/server/auth/rate-limit';
 import { resolveUserApiKey } from '@/server/services/vision-service';
-import { consumeCredits, InsufficientCreditsError, refundCredits, type CreditReceipt } from '@/server/services/credit-service';
 import { getFeatureFlagDenial } from '@/server/services/feature-flag-service';
 import { recordVeoOperation } from '@/server/services/veo-operations';
 
 export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
-  let creditReceipt: CreditReceipt | null = null;
   let userId: string | null = null;
-  let creditReserved = false;
-  let usesOwnApiKey = false;
 
   try {
     userId = await getAuthenticatedUserId(req);
@@ -35,8 +31,7 @@ export async function POST(req: NextRequest) {
     if (rateLimitError) return rateLimitError;
 
     const storedGeminiKey = await resolveUserApiKey(userId, 'Google Gemini');
-    usesOwnApiKey = Boolean(storedGeminiKey);
-    const apiKey = storedGeminiKey?.apiKey || process.env.GEMINI_API_KEY?.trim();
+    const apiKey = storedGeminiKey?.apiKey;
 
     if (!apiKey) {
       return NextResponse.json(
@@ -58,8 +53,6 @@ export async function POST(req: NextRequest) {
     const validAspectRatios = ['16:9', '9:16'];
     const selectedAspectRatio = validAspectRatios.includes(aspectRatio) ? aspectRatio : '16:9';
 
-    creditReceipt = (await consumeCredits(userId, 5, 'Veo video generation', 'heavy_ai', { usesOwnApiKey })).receipt;
-    creditReserved = true;
 
     const ai = new GoogleGenAI({
       apiKey,
@@ -103,8 +96,6 @@ export async function POST(req: NextRequest) {
     await recordVeoOperation({
       operationName: operation.name,
       userId,
-      usesOwnApiKey,
-      receipt: creditReceipt ?? { monthlyDeducted: 0, bonusDeducted: 0, effectiveAmount: 0 },
     });
 
     return NextResponse.json({
@@ -113,13 +104,6 @@ export async function POST(req: NextRequest) {
       aspectRatio: selectedAspectRatio,
     });
   } catch (err: unknown) {
-    if (creditReserved && userId) {
-      await refundCredits(userId, creditReceipt ?? 5, 'Failed Veo video generation refund', 'heavy_ai', { usesOwnApiKey })
-        .catch((refundError) => console.error('[veo/generate] credit refund error:', refundError));
-    }
-    if (err instanceof InsufficientCreditsError) {
-      return NextResponse.json({ error: err.message }, { status: 402 });
-    }
     console.error('Veo video generation error:', err);
     return NextResponse.json({ error: 'Failed to start video generation. Please try again.' }, { status: 500 });
   }

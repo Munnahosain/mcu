@@ -24,7 +24,7 @@ import {
   Check,
 } from "@/components/ui/icon-compat";
 import { motion, AnimatePresence } from "framer-motion";
-import { consumeFeatureCredit } from "@/lib/feature-credits";
+import { itemId, payForDownload } from "@/lib/feature-credits";
 import { usePersistentState } from "@/lib/usePersistentState";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import StudioWorkspace from "@/components/studio/StudioWorkspace";
@@ -418,7 +418,7 @@ export default function RetroRasterStudioPage() {
 
   const handleDownloadHalftonePNG = async () => {
     if (!sourceImgRef.current) return;
-    await consumeFeatureCredit("ascii_generation");
+    if (!(await payForDownload("ascii_generation", [itemId("halftone", imageName, halftoneOptions)]))) return;
     const scaledCanvas = processHalftoneCanvas(sourceImgRef.current, halftoneOptions, exportScale);
     const link = document.createElement("a");
     link.href = scaledCanvas.toDataURL("image/png");
@@ -429,7 +429,7 @@ export default function RetroRasterStudioPage() {
 
   const handleDownloadHalftoneSVG = async () => {
     if (!sourceImgRef.current) return;
-    await consumeFeatureCredit("ascii_generation");
+    if (!(await payForDownload("ascii_generation", [itemId("halftone", imageName, halftoneOptions)]))) return;
     const svgString = generateHalftoneSVG(sourceImgRef.current, halftoneOptions);
     const blob = new Blob([svgString], { type: "image/svg+xml" });
     const url = URL.createObjectURL(blob);
@@ -443,6 +443,7 @@ export default function RetroRasterStudioPage() {
 
   const handleCopyHalftoneToClipboard = async () => {
     if (!sourceImgRef.current) return;
+    if (!(await payForDownload("ascii_generation", [itemId("halftone", imageName, halftoneOptions)]))) return;
     const canvas = processHalftoneCanvas(sourceImgRef.current, halftoneOptions, 1);
     canvas.toBlob(async (blob) => {
       if (blob) {
@@ -477,7 +478,7 @@ export default function RetroRasterStudioPage() {
 
   const handleDownloadDitherPNG = async () => {
     if (!sourceImgRef.current) return;
-    await consumeFeatureCredit("ascii_generation");
+    if (!(await payForDownload("ascii_generation", [itemId("dither", imageName, ditherOptions)]))) return;
     const scaledCanvas = processDitherCanvas(sourceImgRef.current, ditherOptions, exportScale);
     const link = document.createElement("a");
     link.href = scaledCanvas.toDataURL("image/png");
@@ -488,7 +489,7 @@ export default function RetroRasterStudioPage() {
 
   const handleDownloadDitherSVG = async () => {
     if (!sourceImgRef.current) return;
-    await consumeFeatureCredit("ascii_generation");
+    if (!(await payForDownload("ascii_generation", [itemId("dither", imageName, ditherOptions)]))) return;
     const svgString = generateDitherSVG(sourceImgRef.current, ditherOptions);
     const blob = new Blob([svgString], { type: "image/svg+xml" });
     const url = URL.createObjectURL(blob);
@@ -502,6 +503,7 @@ export default function RetroRasterStudioPage() {
 
   const handleCopyDitherToClipboard = async () => {
     if (!sourceImgRef.current) return;
+    if (!(await payForDownload("ascii_generation", [itemId("dither", imageName, ditherOptions)]))) return;
     const canvas = processDitherCanvas(sourceImgRef.current, ditherOptions, 1);
     canvas.toBlob(async (blob) => {
       if (blob) {
@@ -516,13 +518,14 @@ export default function RetroRasterStudioPage() {
   };
 
   // --- Handlers: ASCII ---
-  const handleCopyAsciiText = () => {
+  const handleCopyAsciiText = async () => {
+    if (!(await payForDownload("ascii_generation", [itemId("ascii", asciiArt)]))) return;
     navigator.clipboard.writeText(asciiArt);
     showToast("ASCII text copied to clipboard!");
   };
 
   const handleDownloadAsciiTxt = async () => {
-    await consumeFeatureCredit("ascii_generation");
+    if (!(await payForDownload("ascii_generation", [itemId("ascii", asciiArt)]))) return;
     const blob = new Blob([asciiArt], { type: "text/plain" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -566,7 +569,7 @@ export default function RetroRasterStudioPage() {
 
   const handleDownloadAsciiPNG = async () => {
     if (!asciiReady) return;
-    await consumeFeatureCredit("ascii_generation");
+    if (!(await payForDownload("ascii_generation", [itemId("ascii", asciiArt)]))) return;
     const canvas = await getAsciiCanvas();
     if (!canvas) return;
     const link = document.createElement("a");
@@ -577,6 +580,7 @@ export default function RetroRasterStudioPage() {
   };
 
   const handleCopyAsciiPNG = async () => {
+    if (!(await payForDownload("ascii_generation", [itemId("ascii", asciiArt)]))) return;
     const canvas = await getAsciiCanvas();
     if (!canvas) return;
     canvas.toBlob(async (blob) => {

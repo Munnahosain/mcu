@@ -21,7 +21,7 @@ const sections = [
 const tools = [
   { icon: WandSparkles, title: "Generator", href: "/dashboard/generator", text: "Upload a batch, choose a model provider, and generate SEO titles, descriptions, categories, keywords, and prompt ideas." },
   { icon: Box, title: "3D Icon Studio", href: "/dashboard/3d-icon-studio", text: "Load an SVG, tune material, bevel, lighting, camera, and background, then export a polished 3D asset." },
-  { icon: Eraser, title: "BG Remover", href: "/dashboard/bg-remover", text: "Send image files through the remove.bg integration and download transparent PNG results." },
+  { icon: Eraser, title: "BG Remover", href: "/dashboard/bg-remover", text: "Remove backgrounds on your own device with a free model and download transparent PNG results." },
   { icon: Grid3X3, title: "Grid + Bento", href: "/dashboard/grid-generator", text: "Build structured compositions with grid presets, widgets, responsive sizing, and SVG export." },
   { icon: Palette, title: "Palette", href: "/dashboard/palette", text: "Extract colors from an image and copy CSS variables or download JSON and SVG swatches." },
   { icon: Type, title: "Typebox", href: "/dashboard/typebox", text: "Create kinetic typography and 3D text treatments with preset effects and vector export." },

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
-import { consumeFeatureCredit } from "@/lib/feature-credits";
+import { itemId, payForDownload } from "@/lib/feature-credits";
 import { type DetectOptions, type ParsedLogo, type RenderOptions, detectConstruction } from "@/lib/logo-construction/engine";
 import type { ParseStatus } from "@/lib/logo-construction/useParsedLogo";
 import { frameDataUrl, planReveal, revealFrame, REVEAL_PRESETS, type RevealPresetId } from "@/lib/grid-reveal";
@@ -67,7 +67,7 @@ export default function GridRevealView({ parsed, status, error, hasLogo, detect,
     if (!plan) return;
     setPlaying(false);
     try {
-      await consumeFeatureCredit("bento_generation");
+      if (!(await payForDownload("bento_generation", [itemId("grid-reveal", plan, preset)]))) return;
       const count = Math.max(2, Math.round(total * fps));
       const frames: Blob[] = [];
       const canvas = document.createElement("canvas");

@@ -48,6 +48,9 @@ const UserSchema = new Schema({
     default: null,
     index: true,
   },
+  referralCode: { type: String, unique: true, sparse: true },
+  referredBy: { type: Schema.Types.ObjectId, ref: 'User', default: null, index: true },
+  referralSignupRewardedAt: { type: Date, default: null },
   permissions: {
     type: [String],
     default: [],
@@ -78,7 +81,7 @@ const UserSchema = new Schema({
 UserSchema.index({ createdAt: -1 });
 
 // Refresh the cached development model after adding authorization fields.
-if (models.User && !models.User.schema.path('role')) {
+if (models.User && !models.User.schema.path('referralCode')) {
   deleteModel('User');
 }
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { DesignElement, PatternSettings } from '../types';
 import { drawTileToCanvas } from '../utils/exportUtils';
+import { payForPattern } from '../utils/charge';
 import {
   ZoomIn,
   ZoomOut,
@@ -255,7 +256,7 @@ export const TilingPreview: React.FC<TilingPreviewProps> = ({
           </div>
 
           <button
-            onClick={() => { void exportTiledFabric(elements, settings, repeatCount, repeatCount); }}
+            onClick={() => { void payForPattern(elements, settings).then((paid) => { if (paid) return exportTiledFabric(elements, settings, repeatCount, repeatCount); }); }}
             className="flex items-center gap-1.5 bg-[#18c98a] hover:bg-[#14b179] text-[#071b17] font-bold px-3 py-1.5 rounded-md text-xs shadow transition"
           >
             <Download className="w-3.5 h-3.5" />

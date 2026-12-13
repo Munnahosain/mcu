@@ -8,6 +8,7 @@ import { ensureAccessToken } from "@/lib/auth";
 import { getProviderModels, syncProviderKeys } from "@/lib/ai-settings";
 import { prepareImageForUpload } from "@/lib/client-image";
 import { downloadText } from "@/lib/downloadHelper";
+import { itemId, payForDownload } from "@/lib/feature-credits";
 import { usePersistentState } from "@/lib/usePersistentState";
 import Icon from "@/components/ui/Icon";
 
@@ -123,7 +124,7 @@ export default function PromptsPage() {
     setIsGenerating(false);
   };
 
-  const exportCSV = () => {
+  const exportCSV = async () => {
     const done = images.filter(i => i.status === 'done' && i.prompt);
     if (!done.length) {
       alert("No completed prompts to export yet.");
@@ -138,6 +139,9 @@ export default function PromptsPage() {
         esc(img.prompt ?? "")
       ].join(","))
     ];
+
+    // One credit for each prompt in the file.
+    if (!(await payForDownload("prompt_export", done.map((img) => itemId(img.file.name, img.prompt ?? ""))))) return;
 
     try {
       const csvContent = lines.join("\r\n");

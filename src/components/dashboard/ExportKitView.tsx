@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import JSZip from "jszip";
-import { consumeFeatureCredit } from "@/lib/feature-credits";
+import { itemId, payForDownload } from "@/lib/feature-credits";
 import type { BrandLogo, BrandTheme } from "./bentoLogo";
 import { CollapsibleSection, SidebarSwitch } from "./StudioControls";
 import StudioShell, { EmptyLogoPrompt, downloadHref } from "./StudioShell";
@@ -129,7 +129,7 @@ export default function ExportKitView({ logo, mark, theme, brandName, onUploadCl
     if (!logo || !chosen.length || !fileCount) return;
     setIsExporting(true);
     try {
-      await consumeFeatureCredit("bento_generation");
+      if (!(await payForDownload("bento_generation", [itemId("logo-kit", logo.src, mark?.src, brandName, darkBg)]))) return;
       const zip = new JSZip();
       const { jsPDF } = await import("jspdf");
       let done = 0;

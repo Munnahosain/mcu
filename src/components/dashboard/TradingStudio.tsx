@@ -28,7 +28,7 @@ import SegmentedToggle from "@/components/ui/SegmentedToggle";
 import Icon, { type IconName } from "@/components/ui/Icon";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import DataStudioSwitch from "@/components/dashboard/DataStudioSwitch";
-import { consumeFeatureCredit } from "@/lib/feature-credits";
+import { itemId, payForDownload } from "@/lib/feature-credits";
 import type { Candle, CandleInterval, ChartTemplate, ChartType, IndicatorKey, MarketSymbol, TickInterval } from "@/lib/trading/types";
 
 const chartWidth = 1000;
@@ -220,7 +220,7 @@ export default function TradingStudio({ active = true }: { active?: boolean }) {
 
   const copySvg = async () => {
     try {
-      await consumeFeatureCredit("trading_generation");
+      if (!(await payForDownload("trading_generation", [itemId(svgMarkup)]))) return;
       await navigator.clipboard.writeText(svgMarkup);
       notify("Vector SVG copied to clipboard");
     } catch {
@@ -229,7 +229,7 @@ export default function TradingStudio({ active = true }: { active?: boolean }) {
   };
 
   const exportSvg = async () => {
-    await consumeFeatureCredit("trading_generation");
+    if (!(await payForDownload("trading_generation", [itemId(svgMarkup)]))) return;
     downloadSvg(svgMarkup, `${symbol.toLowerCase().replace("/", "-")}-${template.id}.svg`);
     notify("SVG exported successfully");
   };

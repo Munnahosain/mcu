@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, Loader2, RotateCcw } from "@/components/ui/icon-compat";
+import { payForDownload, type FeatureCreditKey } from "@/lib/feature-credits";
 
 type Status =
   | { kind: "checking" }
@@ -39,6 +40,8 @@ type Props = {
   header?: ReactNode;
   /** Set to false for embedded apps that ship their own fixed theme and ignore the host theme. */
   syncTheme?: boolean;
+  /** Credit feature for downloads the embedded app asks to be charged. */
+  chargeFeature?: FeatureCreditKey;
 };
 
 const THEME_TOKENS = [
@@ -59,7 +62,7 @@ const THEME_TOKENS = [
   ["--mcu-on-primary", "--s-on-accent"],
 ] as const;
 
-export default function EmbeddedStudio({ title, url, icon, installHint, header, syncTheme = true }: Props) {
+export default function EmbeddedStudio({ title, url, icon, installHint, header, syncTheme = true, chargeFeature }: Props) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [status, setStatus] = useState<Status>({ kind: "checking" });
   const [attempt, setAttempt] = useState(0);
@@ -147,6 +150,20 @@ export default function EmbeddedStudio({ title, url, icon, installHint, header, 
     }
     frame.postMessage({ type: "mcustock:theme", mode }, editorUrl.origin);
   }, [url, syncTheme]);
+
+  useEffect(() => {
+    if (!chargeFeature) return;
+    const onCharge = async (event: MessageEvent) => {
+      const frame = iframeRef.current?.contentWindow;
+      if (!frame || event.source !== frame || event.data?.type !== "mcustock:charge") return;
+      const { requestId, items } = event.data;
+      if (!Array.isArray(items) || !items.every((item) => typeof item === "string")) return;
+      const ok = await payForDownload(chargeFeature, items);
+      frame.postMessage({ type: "mcustock:charge-result", requestId, ok }, event.origin);
+    };
+    window.addEventListener("message", onCharge);
+    return () => window.removeEventListener("message", onCharge);
+  }, [chargeFeature]);
 
   useEffect(() => {
     const sync = () => syncEditorTheme();

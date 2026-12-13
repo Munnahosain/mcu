@@ -26,6 +26,7 @@ interface IBillingData {
     name: string;
     slug: string;
     monthlyPrice?: number;
+    halfYearlyPrice?: number;
     yearlyPrice?: number;
     monthlyCredits?: number;
     creditRolloverEnabled?: boolean;
@@ -43,6 +44,7 @@ interface IBillingData {
     cancelledAt?: string | null;
   } | null;
   credits?: {
+    metadata?: { used: number; limit: number | null };
     balance?: number;
     remaining?: number;
     monthly?: number;
@@ -172,7 +174,7 @@ export default function BillingPage() {
   const isFree = (data.plan?.slug || "free") === "free";
   const isCancelled = Boolean(data.subscription?.cancelledAt);
   const remainingCredits = data.credits?.balance ?? data.credits?.remaining ?? 0;
-  const monthlyAllowance = data.credits?.monthlyAllowance ?? data.plan?.monthlyCredits ?? 100;
+  const monthlyAllowance = data.credits?.monthlyAllowance ?? data.plan?.monthlyCredits ?? 20;
   const usedCredits = data.credits?.usedThisCycle ?? data.credits?.used ?? 0;
   const usagePercent = data.credits?.usagePercent ?? (monthlyAllowance > 0 ? Math.min(100, Math.round((usedCredits / monthlyAllowance) * 100)) : 0);
   const isLowCredits = !isFree && remainingCredits < monthlyAllowance * 0.2;
@@ -230,8 +232,8 @@ export default function BillingPage() {
           <div className="flex items-center gap-3">
             <AlertTriangle className="h-5 w-5 text-red-400 shrink-0" />
             <div>
-              <p className="text-xs font-bold text-red-300">You&apos;ve used all available AI credits.</p>
-              <p className="text-[11px] text-red-200/70">Upgrade your plan to continue generating metadata and prompts.</p>
+              <p className="text-xs font-bold text-red-300">You&apos;ve used all your credits.</p>
+              <p className="text-[11px] text-red-200/70">Upgrade or buy credits to keep downloading. Creating and previewing still works.</p>
             </div>
           </div>
           <Link
@@ -246,7 +248,7 @@ export default function BillingPage() {
           <div className="flex items-center gap-3">
             <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0" />
             <div>
-              <p className="text-xs font-bold text-amber-300">You&apos;re running low on AI credits.</p>
+              <p className="text-xs font-bold text-amber-300">You&apos;re running low on credits.</p>
               <p className="text-[11px] text-amber-200/70">You have fewer than 20% of your credits remaining this cycle.</p>
             </div>
           </div>
@@ -283,11 +285,11 @@ export default function BillingPage() {
             <p className="text-xs text-foreground/60 mt-0.5">
               {isFree
                 ? "Forever Free Tier"
-                : `${data.subscription?.billingInterval === "year" ? "Yearly" : "Monthly"} Billing (৳${
-                    data.subscription?.billingInterval === "year"
-                      ? (data.plan?.yearlyPrice ?? 0).toLocaleString()
-                      : (data.plan?.monthlyPrice ?? 0).toLocaleString()
-                  })`}
+                : data.subscription?.billingInterval === "year"
+                  ? `12 month plan (৳${(data.plan?.yearlyPrice ?? 0).toLocaleString()})`
+                  : data.subscription?.billingInterval === "half_year"
+                  ? `6 month plan (৳${(data.plan?.halfYearlyPrice ?? 0).toLocaleString()})`
+                  : `Monthly plan (৳${(data.plan?.monthlyPrice ?? 0).toLocaleString()})`}
             </p>
           </div>
 
@@ -326,6 +328,12 @@ export default function BillingPage() {
               </span>
             </div>
             <p className="text-xs text-foreground/60 mt-0.5">Credits remaining this period</p>
+            {data.credits?.metadata && (
+              <p className="text-xs text-foreground/60 mt-1">
+                Metadata files this month: {data.credits.metadata.used.toLocaleString()}
+                {data.credits.metadata.limit ? ` of ${data.credits.metadata.limit.toLocaleString()}` : " (unlimited)"}
+              </p>
+            )}
           </div>
 
           {/* Progress Bar */}
@@ -411,7 +419,7 @@ export default function BillingPage() {
               <History className="h-5 w-5 text-primary" /> Credit History &amp; Ledger
             </h2>
             <p className="text-xs text-foreground/50">
-              Audit log of all AI credit grants, generations, refunds, and adjustments.
+              Audit log of credit grants, downloads and adjustments.
             </p>
           </div>
           <button

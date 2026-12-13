@@ -1,7 +1,8 @@
 import { GoogleGenAI, GenerateVideosOperation } from '@google/genai';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUserId } from '@/server/auth/request-auth';
-import { getOwnedVeoOperation, markVeoSucceeded, resolveVeoApiKey, settleVeoFailure } from '@/server/services/veo-operations';
+import { chargeDownloads, InsufficientCreditsError } from '@/server/services/credit-service';
+import { getOwnedVeoOperation, markVeoFinished, resolveVeoApiKey } from '@/server/services/veo-operations';
 
 export const maxDuration = 120;
 
@@ -24,9 +25,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Video not found.' }, { status: 404 });
     }
 
-    const apiKey = await resolveVeoApiKey(userId, record.usesOwnApiKey);
+    const apiKey = await resolveVeoApiKey(userId);
     if (!apiKey) {
-      return NextResponse.json({ error: 'Video generation is not configured.' }, { status: 503 });
+      return NextResponse.json({ error: 'Add your Google Gemini API key in Settings.' }, { status: 503 });
     }
 
     const ai = new GoogleGenAI({
@@ -50,7 +51,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (updated.error) {
-      await settleVeoFailure(operationName);
+      await markVeoFinished(operationName, 'failed');
       return NextResponse.json(
         { error: updated.error.message || 'Video generation reported an error.' },
         { status: 500 }
@@ -59,7 +60,7 @@ export async function POST(req: NextRequest) {
 
     const uri = updated.response?.generatedVideos?.[0]?.video?.uri;
     if (!uri) {
-      await settleVeoFailure(operationName);
+      await markVeoFinished(operationName, 'failed');
       return NextResponse.json(
         { error: 'Generated video download URI was not returned by model.' },
         { status: 404 }
@@ -83,7 +84,9 @@ export async function POST(req: NextRequest) {
     }
 
     const videoBlob = await videoRes.blob();
-    await markVeoSucceeded(operationName);
+    // Charged only once the file is in hand; downloading the same video again within a day is free.
+    await chargeDownloads(userId, 'veo_video', [operationName]);
+    await markVeoFinished(operationName, 'succeeded');
     return new NextResponse(videoBlob, {
       status: 200,
       headers: {
@@ -93,6 +96,9 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (err: unknown) {
+    if (err instanceof InsufficientCreditsError) {
+      return NextResponse.json({ error: err.message }, { status: 402 });
+    }
     console.error('Veo download error:', err);
     return NextResponse.json({ error: 'Failed to download video. Please try again.' }, { status: 500 });
   }
