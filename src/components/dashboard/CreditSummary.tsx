@@ -5,7 +5,7 @@ import { CalendarClock, Coins, Gauge } from "@/components/ui/icon-compat";
 import { ensureAccessToken } from "@/lib/auth";
 
 type CreditSummaryData = {
-  credits: { monthly: number; bonus: number; used: number; remaining: number; total: number };
+  credits: { monthly: number; bonus: number; used: number; remaining: number; total: number; metadata?: { used: number; limit: number | null } };
   subscription: { expiresAt?: string | null } | null;
 };
 
@@ -148,7 +148,7 @@ export default function CreditSummary({ compact = false }: CreditSummaryProps) {
       <div className="my-2 mx-1 rounded-xl border border-foreground/[0.08] bg-foreground/[0.035] px-2.5 py-2.5">
         <div className="flex items-center justify-between gap-3">
           <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-foreground/55 flex items-center gap-1">
-            <Coins className="h-3 w-3 text-primary" /> AI Credits
+            <Coins className="h-3 w-3 text-primary" /> Credits
           </span>
           <span className="text-xs font-black text-primary">{credits.remaining.toLocaleString()} left</span>
         </div>
@@ -194,6 +194,9 @@ export default function CreditSummary({ compact = false }: CreditSummaryProps) {
             <Gauge className="h-4 w-4 text-primary" />
             <span>Monthly {credits.monthly.toLocaleString()} / Bonus {credits.bonus.toLocaleString()}</span>
           </div>
+          {credits.metadata?.limit ? (
+            <span className="text-xs text-foreground/65">Metadata {credits.metadata.used.toLocaleString()} / {credits.metadata.limit.toLocaleString()}</span>
+          ) : null}
           <div className="flex items-center gap-2 text-xs text-foreground/65">
             <CalendarClock className="h-4 w-4 text-primary" />
             <span>{expiry}</span>

@@ -5,7 +5,7 @@ export type DetailLevel = "essential" | "balanced" | "full";
 export const DETAIL_PRESETS: Record<DetailLevel, { label: string; detect: DetectOptions; render: Partial<RenderOptions> }> = {
   essential: {
     label: "Essential",
-    detect: { circleTolerance: 20, maxCircles: 3, gridSensitivity: 2, maxDiagonals: 2 },
+    detect: { circleTolerance: 20, maxCircles: 3, gridSensitivity: 2, maxDiagonals: 2, maxGridLines: 2 },
     render: {
       layers: { gridlines: true, circles: true, diagonals: true, outlines: false, anchors: false, handles: false, clearspace: false },
       logoDisplay: "filled",
@@ -15,7 +15,7 @@ export const DETAIL_PRESETS: Record<DetailLevel, { label: string; detect: Detect
   },
   balanced: {
     label: "Balanced",
-    detect: { circleTolerance: 25, maxCircles: 6, gridSensitivity: 2, maxDiagonals: 6 },
+    detect: { circleTolerance: 25, maxCircles: 6, gridSensitivity: 2, maxDiagonals: 6, maxGridLines: 5 },
     render: {
       layers: { gridlines: true, circles: true, diagonals: true, outlines: true, anchors: true, handles: false, clearspace: false },
       logoDisplay: "faded",
@@ -24,7 +24,7 @@ export const DETAIL_PRESETS: Record<DetailLevel, { label: string; detect: Detect
   },
   full: {
     label: "Full",
-    detect: { ...DEFAULT_DETECT, maxDiagonals: 16 },
+    detect: { ...DEFAULT_DETECT, maxDiagonals: 16, maxGridLines: 24 },
     render: { layers: DEFAULT_RENDER.layers, logoDisplay: "faded", strokeWidth: 1 },
   },
 };

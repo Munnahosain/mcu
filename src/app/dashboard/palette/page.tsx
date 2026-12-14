@@ -5,7 +5,7 @@ import { useState, useRef, useEffect, useMemo } from "react";
 import StudioWorkspace from "@/components/studio/StudioWorkspace";
 import { downloadText, downloadJson } from "@/lib/downloadHelper";
 import { UploadCloud, X } from "@/components/ui/icon-compat";
-import { consumeFeatureCredit } from "@/lib/feature-credits";
+import { itemId, payForDownload } from "@/lib/feature-credits";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import { usePersistentState } from "@/lib/usePersistentState";
 
@@ -278,7 +278,7 @@ export default function ColorPalettePage() {
   };
 
   const exportAsCSS = async () => {
-    await consumeFeatureCredit("palette_generation");
+    if (!(await payForDownload("palette_generation", [itemId(palette.map((c) => c.hex))]))) return;
     const cssVars = palette.map((c, i) => `  --color-${i + 1}: ${c.hex};`).join("\n");
     const css = `:root {\n${cssVars}\n}`;
     navigator.clipboard.writeText(css);
@@ -286,19 +286,19 @@ export default function ColorPalettePage() {
   };
 
   const downloadCssFile = async () => {
-    await consumeFeatureCredit("palette_generation");
+    if (!(await payForDownload("palette_generation", [itemId(palette.map((c) => c.hex))]))) return;
     const cssVars = palette.map((c, i) => `  --color-${i + 1}: ${c.hex};`).join("\n");
     const css = `/* MCUSTOCK Color Palette */\n:root {\n${cssVars}\n}`;
     downloadText(css, `palette-${Date.now()}.css`, "text/css;charset=utf-8");
   };
 
   const downloadJsonFile = async () => {
-    await consumeFeatureCredit("palette_generation");
+    if (!(await payForDownload("palette_generation", [itemId(palette.map((c) => c.hex))]))) return;
     downloadJson({ palette, exportedAt: new Date().toISOString() }, `palette-${Date.now()}.json`);
   };
 
   const downloadSvgSwatches = async () => {
-    await consumeFeatureCredit("palette_generation");
+    if (!(await payForDownload("palette_generation", [itemId(palette.map((c) => c.hex))]))) return;
     const swatchWidth = 100;
     const swatchHeight = 120;
     const totalWidth = palette.length * swatchWidth;

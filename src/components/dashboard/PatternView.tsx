@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
-import { consumeFeatureCredit } from "@/lib/feature-credits";
+import { itemId, payForDownload } from "@/lib/feature-credits";
 import { luminance, type BrandLogo, type BrandTheme } from "./bentoLogo";
 import { CollapsibleSection, CompactSidebarSlider, SidebarSwitch } from "./StudioControls";
 import StudioShell, { EmptyLogoPrompt, downloadHref } from "./StudioShell";
@@ -77,7 +77,7 @@ export default function PatternView({ logo, theme, onUploadClick, modeSwitch, lo
   const exportAs = async (fmt: "svg" | "png") => {
     setIsExporting(true);
     try {
-      await consumeFeatureCredit("bento_generation");
+      if (!(await payForDownload("bento_generation", [itemId("pattern", svg)]))) return;
       const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
       if (fmt === "svg") {
         downloadHref(url, `logo-pattern-${layout}.svg`);

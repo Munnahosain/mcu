@@ -1,205 +1,308 @@
 import { connectToDatabase } from '@/server/db/mongodb';
-import { CreditLedger } from '@/server/models/CreditLedger';
-import { Subscription } from '@/server/models/Subscription';
-import { User } from '@/server/models/User';
-import { SystemSetting } from '@/server/models/SystemSetting';
 import { hasMongoDbConfig } from '@/server/db/database-config';
-import { findDevUserById, updateDevUserCredits, deductDevUserCredits } from '@/server/auth/dev-auth';
+import { findDevUserById } from '@/server/auth/dev-auth';
 import { inMemoryStore } from '@/server/db/in-memory-store';
-import { CreditCostKey, DEFAULT_CREDIT_COSTS } from '@/server/services/credit-costs';
+import { CreditLedger } from '@/server/models/CreditLedger';
+import { Payment } from '@/server/models/Payment';
+import { Plan, OFFICIAL_PLANS_SEED } from '@/server/models/Plan';
+import { Subscription } from '@/server/models/Subscription';
+import { SystemSetting } from '@/server/models/SystemSetting';
+import { User } from '@/server/models/User';
+import * as logic from '@/server/credits/wallet-logic';
+import type { CreditEvent, PlanSpec, Wallet } from '@/server/credits/wallet-logic';
+import { MemoryWalletStore, updateWallet } from '@/server/credits/wallet-store';
+import { mongoWalletStore } from '@/server/credits/wallet-mongo';
+import { INTERVALS, PLAN_DEFAULTS, type BillingInterval } from '@/server/credits/pricing';
+import { CREDIT_COSTS_SETTING, DEFAULT_CREDIT_COSTS, type CreditCostKey } from '@/server/services/credit-costs';
 
-type CreditOptions = { usesOwnApiKey?: boolean };
+export { InsufficientCreditsError, MetadataQuotaError } from '@/server/credits/wallet-logic';
 
-/** Exactly what a consumeCredits call took, so a refund can put it back in the same buckets. */
-export interface CreditReceipt {
-  monthlyDeducted: number;
-  bonusDeducted: number;
-  effectiveAmount: number;
-}
-
-const MONTH_MS = 30 * 24 * 60 * 60 * 1000;
+// Dev without a database: one store shared by every route bundle.
+const shared = globalThis as typeof globalThis & { devWalletStore?: MemoryWalletStore };
+const memoryStore = shared.devWalletStore ?? (shared.devWalletStore = new MemoryWalletStore());
+const PRICING_MARKER = 'plan_pricing_v2';
+let pricingReady = false;
 
 /**
- * Yearly plans pay once but get monthly credits: every 30 days since the last refill the monthly
- * bucket is reset to the plan's monthly credits. Bonus credits are not touched. Runs lazily (no cron)
- * and is safe to call concurrently — the subscription row is claimed atomically.
+ * Moves the four official plans to the new credit numbers, once per database.
+ * Later edits made in the admin panel are never overwritten.
  */
-export async function ensureMonthlyRefill(userId: string) {
-  if (!hasMongoDbConfig()) return;
-  try {
-    await connectToDatabase();
-    const now = new Date();
-    const due = new Date(now.getTime() - MONTH_MS);
-    const sub = await Subscription.findOne({
-      userId,
-      status: 'active',
-      billingInterval: 'year',
-      currentPeriodEnd: { $gt: now },
-      lastCreditRefillAt: { $lte: due },
-    }).lean() as { _id: unknown; lastCreditRefillAt?: Date; monthlyCredits?: number } | null;
-    if (!sub?.lastCreditRefillAt || !sub.monthlyCredits) return;
-
-    const last = new Date(sub.lastCreditRefillAt).getTime();
-    const periods = Math.floor((now.getTime() - last) / MONTH_MS);
-    const nextRefill = new Date(last + periods * MONTH_MS);
-    const claimed = await Subscription.findOneAndUpdate(
-      { _id: sub._id, lastCreditRefillAt: sub.lastCreditRefillAt },
-      { $set: { lastCreditRefillAt: nextRefill } },
-      { new: true },
-    ).lean();
-    if (!claimed) return; // another request refilled first
-
-    const before = await User.findByIdAndUpdate(
-      userId,
-      { $set: { 'credits.monthly': sub.monthlyCredits, updatedAt: now } },
-      { new: false },
-    ).select('credits').lean() as { credits?: { monthly?: number; bonus?: number } } | null;
-    const balanceBefore = Number(before?.credits?.monthly ?? 0) + Number(before?.credits?.bonus ?? 0);
-    await CreditLedger.create({
-      userId,
-      type: 'monthly_refill',
-      amount: sub.monthlyCredits,
-      reason: 'Monthly credits for yearly plan',
-      description: 'Monthly credits for yearly plan',
-      balanceBefore,
-      balanceAfter: sub.monthlyCredits + Number(before?.credits?.bonus ?? 0),
-    }).catch((error: unknown) => console.warn('[credits] refill ledger error:', error));
-  } catch (error) {
-    console.error('[credits] monthly refill failed:', error);
-  }
-}
-
-async function resolveCreditAmount(amount: number, costKey?: CreditCostKey, options: CreditOptions = {}) {
-  if (!costKey) return amount;
-  const costs = hasMongoDbConfig()
-    ? (await SystemSetting.findOne({ key: 'credit_costs' }).lean())?.value as Record<string, unknown> | undefined
-    : inMemoryStore.creditCosts;
-  const configured = Number(costs?.[costKey] ?? DEFAULT_CREDIT_COSTS[costKey]);
-  const unitCost = Number.isInteger(configured) && configured > 0 ? configured : DEFAULT_CREDIT_COSTS[costKey];
-  if (options.usesOwnApiKey) {
-    if (costs?.byo_api_mode === 'free') return 0;
-    if (costs?.byo_api_mode === 'reduced') return Math.max(1, Math.ceil(amount * unitCost * 0.5));
-  }
-  return amount * unitCost;
-}
-
-export class InsufficientCreditsError extends Error {
-  constructor() {
-    super('You do not have enough credits to use this feature.');
-    this.name = 'InsufficientCreditsError';
-  }
-}
-
-export async function consumeCredits(
-  userId: string,
-  amount = 1,
-  reason = 'Feature usage',
-  costKey?: CreditCostKey,
-  options: CreditOptions = {},
-) {
-  if (!Number.isInteger(amount) || amount <= 0) throw new Error('Credit amount must be a positive integer.');
-
-  const effectiveAmount = await resolveCreditAmount(amount, costKey, options);
-  if (effectiveAmount === 0) {
-    const receipt: CreditReceipt = { monthlyDeducted: 0, bonusDeducted: 0, effectiveAmount: 0 };
-    if (!hasMongoDbConfig()) {
-      const user = findDevUserById(userId);
-      if (!user) throw new InsufficientCreditsError();
-      return { _id: userId, credits: user.credits, receipt };
-    }
-    await connectToDatabase();
-    const user = await User.findById(userId).select('_id credits').lean();
-    if (!user) throw new InsufficientCreditsError();
-    return { ...user, receipt };
-  }
-
-  if (!hasMongoDbConfig()) {
-    const user = findDevUserById(userId);
-    const monthlyBefore = Number(user?.credits.monthly ?? 0);
-    const updated = deductDevUserCredits(userId, effectiveAmount);
-    if (!updated) throw new InsufficientCreditsError();
-    const monthlyDeducted = Math.min(monthlyBefore, effectiveAmount);
-    return {
-      _id: userId,
-      credits: updated.credits,
-      receipt: { monthlyDeducted, bonusDeducted: effectiveAmount - monthlyDeducted, effectiveAmount },
-    };
-  }
-
-  await ensureMonthlyRefill(userId);
+export async function ensurePlanPricing() {
+  if (pricingReady || !hasMongoDbConfig()) return;
   await connectToDatabase();
-  // new: false returns the balance before the update, so we know which buckets paid.
-  const before = await User.findOneAndUpdate(
-    {
-      _id: userId,
-      $expr: { $gte: [{ $add: ['$credits.monthly', '$credits.bonus'] }, effectiveAmount] },
-    },
-    [
-      {
-        $set: {
-          'credits.monthly': { $max: [0, { $subtract: ['$credits.monthly', effectiveAmount] }] },
-          'credits.bonus': {
-            $max: [0, { $subtract: ['$credits.bonus', { $max: [0, { $subtract: [effectiveAmount, '$credits.monthly'] }] }] }],
-          },
-          'credits.used': { $add: ['$credits.used', effectiveAmount] },
-          updatedAt: new Date(),
-        },
-      },
-    ],
-    { new: false, updatePipeline: true },
-  ).select('_id credits').lean() as { _id: unknown; credits?: { monthly?: number; bonus?: number; used?: number } } | null;
+  if (!(await SystemSetting.exists({ key: PRICING_MARKER }))) {
+    for (const seed of OFFICIAL_PLANS_SEED) {
+      const next = PLAN_DEFAULTS[seed.slug];
+      if (!next) continue;
+      // Missing plans are inserted whole; existing ones only get the new numbers and feature list.
+      const { monthlyCredits, maxRolloverCredits, metadataLimit, halfYearlyPrice, features, ...rest } = seed;
+      await Plan.updateOne(
+        { slug: seed.slug },
+        { $set: { monthlyCredits, maxRolloverCredits, metadataLimit, halfYearlyPrice, features }, $setOnInsert: rest },
+        { upsert: true },
+      );
+    }
+    await SystemSetting.updateOne({ key: PRICING_MARKER }, { $setOnInsert: { key: PRICING_MARKER, value: true } }, { upsert: true });
+  }
+  pricingReady = true;
+}
 
-  if (!before) throw new InsufficientCreditsError();
+type PlanDoc = {
+  _id?: unknown;
+  slug?: string;
+  monthlyCredits?: number;
+  creditRolloverEnabled?: boolean;
+  maxRolloverCredits?: number;
+  metadataLimit?: number;
+};
 
-  const monthlyBefore = Math.max(0, Number(before.credits?.monthly ?? 0));
-  const bonusBefore = Math.max(0, Number(before.credits?.bonus ?? 0));
-  const monthlyDeducted = Math.min(monthlyBefore, effectiveAmount);
-  const bonusDeducted = effectiveAmount - monthlyDeducted;
-
-  await CreditLedger.create({ userId, type: 'deduct', amount: effectiveAmount, reason });
+export function planSpec(plan: PlanDoc | null | undefined, monthlyCredits?: number): PlanSpec {
+  const slug = plan?.slug || 'free';
+  const fallback = PLAN_DEFAULTS[slug] ?? PLAN_DEFAULTS.free;
+  const credits = Number(monthlyCredits || plan?.monthlyCredits || fallback.monthlyCredits);
+  // A custom paid plan with no limit set is unlimited, not held to the free plan's limit.
+  const limit = Number(plan?.metadataLimit ?? PLAN_DEFAULTS[slug]?.metadataLimit ?? 0);
   return {
-    _id: before._id,
-    credits: {
-      monthly: monthlyBefore - monthlyDeducted,
-      bonus: bonusBefore - bonusDeducted,
-      used: Number(before.credits?.used ?? 0) + effectiveAmount,
-    },
-    receipt: { monthlyDeducted, bonusDeducted, effectiveAmount },
+    slug,
+    planId: plan?._id ? String(plan._id) : null,
+    monthlyCredits: credits,
+    rolloverCap: plan?.creditRolloverEnabled ? Number(plan.maxRolloverCredits || credits) : 0,
+    metadataLimit: limit > 0 ? limit : null,
   };
 }
 
-/**
- * Puts credits back. Pass the receipt returned by consumeCredits to refund exactly the buckets and
- * amount that were taken. (Passing a number still works for older callers; that path recomputes the
- * cost and returns it to the monthly bucket.)
- */
-export async function refundCredits(
-  userId: string,
-  amountOrReceipt: number | CreditReceipt = 1,
-  reason = 'Failed feature usage refund',
-  costKey?: CreditCostKey,
-  options: CreditOptions = {},
-) {
-  let receipt: CreditReceipt;
-  if (typeof amountOrReceipt === 'number') {
-    if (!Number.isInteger(amountOrReceipt) || amountOrReceipt <= 0) throw new Error('Credit amount must be a positive integer.');
-    const effectiveAmount = await resolveCreditAmount(amountOrReceipt, costKey, options);
-    receipt = { monthlyDeducted: effectiveAmount, bonusDeducted: 0, effectiveAmount };
-  } else {
-    receipt = amountOrReceipt;
-  }
-  const { monthlyDeducted, bonusDeducted, effectiveAmount } = receipt;
-  if (effectiveAmount <= 0) return;
+function seedPlan(slug: string) {
+  return OFFICIAL_PLANS_SEED.find((plan) => plan.slug === slug);
+}
 
+async function freeSpec(): Promise<PlanSpec> {
+  if (!hasMongoDbConfig()) return planSpec(seedPlan('free'));
+  const plan = await Plan.findOne({ slug: 'free' }).lean() as PlanDoc | null;
+  return planSpec(plan ?? seedPlan('free'));
+}
+
+/** First access for a user: build the wallet from the old balance and subscription. */
+async function walletFromLegacy(userId: string): Promise<Wallet> {
+  const now = Date.now();
   if (!hasMongoDbConfig()) {
-    updateDevUserCredits(userId, monthlyDeducted, bonusDeducted, -effectiveAmount);
+    const user = findDevUserById(userId);
+    if (!user) throw new Error('USER_NOT_FOUND');
+    return logic.createWallet({ userId, spec: await freeSpec(), paidUntil: null, legacy: user.credits }, now);
+  }
+
+  const user = await User.findById(userId).select('credits').lean() as { credits?: { monthly?: number; bonus?: number; used?: number } } | null;
+  if (!user) throw new Error('USER_NOT_FOUND');
+  const legacy = {
+    monthly: Number(user.credits?.monthly ?? 0),
+    bonus: Number(user.credits?.bonus ?? 0),
+    used: Number(user.credits?.used ?? 0),
+  };
+
+  const sub = await Subscription.findOne({ userId, status: { $in: ['active', 'trial'] } }).sort({ createdAt: -1 }).lean() as {
+    planId?: unknown; amount?: number; provider?: string; billingInterval?: string; monthlyCredits?: number;
+    currentPeriodEnd?: Date | null; expiresAt?: Date | null;
+  } | null;
+  const plan = sub?.planId ? await Plan.findById(sub.planId).lean() as PlanDoc | null : null;
+  const end = sub?.currentPeriodEnd ?? sub?.expiresAt;
+  const paidUntil = end ? new Date(end).getTime() : null;
+
+  if (!sub || !plan || plan.slug === 'free' || !paidUntil || paidUntil <= now) {
+    return logic.createWallet({ userId, spec: await freeSpec(), paidUntil: null, legacy }, now);
+  }
+
+  // Current subscribers keep the monthly credits they paid for until their period ends.
+  const bought = await Payment.findOne({ userId, status: 'approved', planId: sub.planId }).sort({ approvedAt: -1 }).lean() as { planSnapshot?: { credits?: number } } | null;
+  const monthlyCredits = Number(sub.monthlyCredits || bought?.planSnapshot?.credits || Math.max(legacy.monthly, Number(plan.monthlyCredits ?? 0)));
+  const cyclesLeft = sub.billingInterval === 'month' ? 0 : Math.max(0, Math.ceil((paidUntil - now) / logic.CYCLE_MS) - 1);
+  return logic.createWallet({ userId, spec: planSpec(plan, monthlyCredits), paidUntil, cyclesLeft, legacy }, now);
+}
+
+/** Keeps the old User fields in step so existing screens keep showing correct numbers. */
+async function mirrorUser(wallet: Wallet) {
+  const { monthly, bonus, used } = logic.balanceOf(wallet, Date.now());
+  if (!hasMongoDbConfig()) {
+    const user = findDevUserById(wallet.userId);
+    if (user) Object.assign(user, { credits: { monthly, bonus, used }, planId: wallet.plan.planId ?? wallet.plan.slug });
     return;
   }
+  await User.updateOne(
+    { _id: wallet.userId },
+    {
+      $set: {
+        'credits.monthly': monthly,
+        'credits.bonus': bonus,
+        'credits.used': used,
+        updatedAt: new Date(),
+        ...(wallet.plan.planId ? { planId: wallet.plan.planId } : {}),
+      },
+    },
+  );
+}
 
-  await connectToDatabase();
-  await User.findByIdAndUpdate(userId, {
-    $inc: { 'credits.monthly': monthlyDeducted, 'credits.bonus': bonusDeducted, 'credits.used': -effectiveAmount },
-    $set: { updatedAt: new Date() },
+async function writeLedger(userId: string, wallet: Wallet, events: CreditEvent[], extra: LedgerExtra) {
+  if (!hasMongoDbConfig() || !events.length) return;
+  const balanceAfter = logic.balanceOf(wallet, Date.now()).remaining;
+  await CreditLedger.create(
+    events.map((event) => ({ userId, ...extra, type: event.type, amount: event.amount, reason: event.reason, description: event.reason, balanceAfter })),
+    { ordered: true },
+  ).catch((error: unknown) => console.warn('[credits] ledger write failed:', error));
+}
+
+type LedgerExtra = { feature?: string; adminId?: string };
+
+async function change<T>(
+  userId: string,
+  apply: (wallet: Wallet, now: number) => { result: T; events: CreditEvent[] },
+  extra: LedgerExtra = {},
+) {
+  if (hasMongoDbConfig()) await ensurePlanPricing();
+  const free = await freeSpec();
+  const store = hasMongoDbConfig() ? mongoWalletStore : memoryStore;
+  const done = await updateWallet(store, userId, () => walletFromLegacy(userId), (wallet) => {
+    const now = Date.now();
+    const synced = logic.syncWallet(wallet, free, now);
+    const applied = apply(wallet, now);
+    return { result: applied.result, events: [...synced, ...applied.events] };
   });
-  await CreditLedger.create({ userId, type: 'refund', amount: effectiveAmount, reason });
+  await writeLedger(userId, done.wallet, done.events, extra);
+  await mirrorUser(done.wallet);
+  return done;
+}
+
+export function summarize(wallet: Wallet) {
+  const now = Date.now();
+  const balance = logic.balanceOf(wallet, now);
+  const { plan } = wallet;
+  return {
+    ...balance,
+    total: balance.remaining + balance.used,
+    queued: wallet.queue.map((entry) => entry.spec.slug),
+    plan: { slug: plan.slug, planId: plan.planId, paidUntil: plan.paidUntil ? new Date(plan.paidUntil).toISOString() : null, nextGrantAt: new Date(plan.nextGrantAt).toISOString() },
+    metadata: { used: wallet.metadataUsed, limit: plan.metadataLimit },
+    grants: wallet.grants.map((g) => ({ source: g.source, remaining: g.remaining, expiresAt: g.expiresAt ? new Date(g.expiresAt).toISOString() : null })),
+  };
+}
+
+export async function getCredits(userId: string) {
+  const { wallet } = await change(userId, () => ({ result: null, events: [] }));
+  return summarize(wallet);
+}
+
+async function unitCost(feature: CreditCostKey) {
+  const costs = hasMongoDbConfig()
+    ? (await SystemSetting.findOne({ key: CREDIT_COSTS_SETTING }).lean() as { value?: Record<string, unknown> } | null)?.value
+    : inMemoryStore.creditCosts;
+  const configured = Number(costs?.[feature] ?? DEFAULT_CREDIT_COSTS[feature]);
+  return Number.isInteger(configured) && configured >= 0 ? configured : DEFAULT_CREDIT_COSTS[feature];
+}
+
+/** Charges for downloading `itemIds`. Throws InsufficientCreditsError without charging anything. */
+export async function chargeDownloads(userId: string, feature: CreditCostKey, itemIds: string[]) {
+  if (hasMongoDbConfig()) await connectToDatabase();
+  const cost = await unitCost(feature);
+  const keys = itemIds.map((id) => `${feature}:${id}`);
+  const done = await change(
+    userId,
+    (wallet, now) => {
+      const { charged, events } = logic.chargeDownload(wallet, keys, cost, `Download: ${feature.replaceAll('_', ' ')} (${keys.length})`, now);
+      return { result: charged, events };
+    },
+    { feature },
+  );
+  if (done.result > 0) await rewardReferralFirstDownload(userId).catch((error) => console.warn('[referral] reward failed:', error));
+  return { charged: done.result, credits: summarize(done.wallet) };
+}
+
+export async function reserveMetadata(userId: string) {
+  await change(userId, (wallet, now) => {
+    logic.reserveMetadata(wallet, now);
+    return { result: null, events: [] };
+  });
+}
+
+export async function releaseMetadata(userId: string) {
+  await change(userId, (wallet) => {
+    logic.releaseMetadata(wallet);
+    return { result: null, events: [] };
+  });
+}
+
+export async function activatePlanForUser(
+  userId: string,
+  input: {
+    plan: PlanDoc; monthlyCredits?: number; interval: BillingInterval; sourceKey?: string; adminId?: string;
+    /** Admin changes replace the current plan now, even when the new one is cheaper. */
+    replace?: boolean;
+  },
+) {
+  const { months, days } = INTERVALS[input.interval];
+  const free = input.replace ? await freeSpec() : null;
+  const done = await change(
+    userId,
+    (wallet, now) => {
+      if (input.plan.slug === 'free') return { result: null, events: logic.switchToFree(wallet, planSpec(input.plan), now) };
+      const reset = free ? logic.switchToFree(wallet, free, now) : [];
+      const activated = logic.activatePlan(wallet, { spec: planSpec(input.plan, input.monthlyCredits), months, days, sourceKey: input.sourceKey }, now);
+      return { result: null, events: [...reset, ...activated] };
+    },
+    { adminId: input.adminId },
+  );
+  return summarize(done.wallet);
+}
+
+export async function grantToUser(
+  userId: string,
+  input: { source: 'topup' | 'bonus' | 'referral'; amount: number; reason: string; sourceKey?: string; adminId?: string },
+) {
+  const validMs = input.source === 'topup' ? logic.TOPUP_VALID_MS : logic.BONUS_VALID_MS;
+  const done = await change(
+    userId,
+    (wallet, now) => ({ result: null, events: logic.grantCredits(wallet, { ...input, validMs }, now) }),
+    { adminId: input.adminId },
+  );
+  return summarize(done.wallet);
+}
+
+export async function removeFromUser(userId: string, amount: number, adminId: string) {
+  const done = await change(userId, (wallet, now) => ({ result: null, events: logic.removeCredits(wallet, amount, 'Removed by admin', now) }), { adminId });
+  return summarize(done.wallet);
+}
+
+export async function resetUserCredits(userId: string, adminId: string) {
+  const done = await change(userId, (wallet, now) => ({ result: null, events: logic.resetCredits(wallet, now) }), { adminId });
+  return summarize(done.wallet);
+}
+
+export const REFERRAL = { signup: 10, purchaseReferrer: 100, purchaseReferee: 50, signupRewardsPerMonth: 10 } as const;
+
+type ReferredUser = { referredBy?: unknown; emailVerified?: boolean };
+
+/** Both sides get a bonus when a verified referred user downloads something for the first time. */
+async function rewardReferralFirstDownload(userId: string) {
+  if (!hasMongoDbConfig()) return;
+  const user = await User.findById(userId).select('referredBy emailVerified').lean() as ReferredUser | null;
+  if (!user?.referredBy || !user.emailVerified) return;
+  const referrerId = String(user.referredBy);
+  // The claim makes this run once per referred user and counts toward the referrer's monthly cap.
+  const claimed = await User.updateOne({ _id: userId, referralSignupRewardedAt: null }, { $set: { referralSignupRewardedAt: new Date() } });
+  if (!claimed.modifiedCount) return;
+  const sourceKey = `referral-signup:${userId}`;
+  await grantToUser(userId, { source: 'referral', amount: REFERRAL.signup, reason: 'Referral welcome bonus', sourceKey });
+  const recent = await User.countDocuments({ referredBy: referrerId, referralSignupRewardedAt: { $gt: new Date(Date.now() - logic.CYCLE_MS) } });
+  if (recent <= REFERRAL.signupRewardsPerMonth) {
+    await grantToUser(referrerId, { source: 'referral', amount: REFERRAL.signup, reason: 'A friend joined with your link', sourceKey });
+  }
+}
+
+/** Bonus for the referred user's first approved purchase. */
+export async function rewardReferralPurchase(userId: string, senderNumber: string) {
+  if (!hasMongoDbConfig()) return;
+  const user = await User.findById(userId).select('referredBy').lean() as ReferredUser | null;
+  if (!user?.referredBy) return;
+  const referrerId = String(user.referredBy);
+  // Same mobile wallet on both accounts means someone referred themselves.
+  if (await Payment.exists({ userId: referrerId, senderNumber })) return;
+  const sourceKey = `referral-purchase:${userId}`;
+  await grantToUser(userId, { source: 'referral', amount: REFERRAL.purchaseReferee, reason: 'Referral purchase bonus', sourceKey });
+  await grantToUser(referrerId, { source: 'referral', amount: REFERRAL.purchaseReferrer, reason: 'Your friend bought a plan', sourceKey });
 }

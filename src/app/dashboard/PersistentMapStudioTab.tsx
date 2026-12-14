@@ -28,6 +28,7 @@ export default function PersistentMapStudioTab({ active }: { active: boolean }) 
         url={STUDIO_URL}
         icon={<Layers className="h-5 w-5" />}
         syncTheme
+        chargeFeature="map_studio"
         installHint={
           <>
             Copy the Map Studio build (the <code>dist</code> folder, built with base path <code>/map-studio/</code>) into{" "}

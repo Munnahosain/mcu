@@ -8,7 +8,7 @@ import {
   prepareImage,
 } from '@/server/services/vision-service';
 import { incrementUsage } from '@/server/services/usage-service';
-import { consumeCredits, InsufficientCreditsError, refundCredits, type CreditReceipt } from '@/server/services/credit-service';
+import { MetadataQuotaError, releaseMetadata, reserveMetadata } from '@/server/services/credit-service';
 import { getFirstFeatureFlagDenial } from '@/server/services/feature-flag-service';
 import { getVectorFormat, prepareVectorPreview, VectorPreviewError } from '@/server/services/vector-preview';
 import { providerErrorResponse, unpackVectorUpload, validateImageUpload, withImageDecode } from '@/server/services/route-helpers';
@@ -96,14 +96,12 @@ export async function POST(req: Request) {
   const requestStartedAt = Date.now();
   const timings: Record<string, number> = {};
   const mark = (name: string, startedAt: number) => { timings[name] = Date.now() - startedAt; };
-  let creditReceipt: CreditReceipt | null = null;
   const deadlineAt = Date.now() + 52_000;
-  let creditReserved = false;
-  let authenticatedUserId: string | null = null;
+  /** Set once a file has been counted against the monthly quota, so a failure can give it back. */
+  let quotaUserId: string | null = null;
   try {
     let stageStartedAt = Date.now();
     const userId = await getAuthenticatedUserId(req);
-    authenticatedUserId = userId;
     if (!userId) {
       return NextResponse.json({ success: false, error: 'Authentication required to generate metadata.' }, { status: 401 });
     }
@@ -155,10 +153,9 @@ export async function POST(req: Request) {
     const { base64, dataUrl } = await withImageDecode(() => prepareImage(imageBuffer, 512, 65));
     mark('image', stageStartedAt);
     stageStartedAt = Date.now();
-    const creditsResult = await consumeCredits(userId, 1, 'AI metadata generation', 'metadata_generation', { usesOwnApiKey: true });
-    creditReceipt = creditsResult.receipt;
-    creditReserved = true;
-    mark('credits', stageStartedAt);
+    await reserveMetadata(userId);
+    quotaUserId = userId;
+    mark('quota', stageStartedAt);
 
     console.log(`[generate] provider=${providerHint}, model=${modelHint}, title=${titleLength}, description=${descriptionLength}, kw=${keywordsCount}, platform=${platform}`);
 
@@ -238,7 +235,6 @@ export async function POST(req: Request) {
     void Promise.all([
       incrementUsage(userId, 'metadataGenerated').catch((usageError) => console.error('[generate] usage metadata error:', usageError)),
       incrementUsage(userId, 'apiRequests').catch((usageError) => console.error('[generate] usage api error:', usageError)),
-      incrementUsage(userId, 'creditsUsed').catch((usageError) => console.error('[generate] usage credits error:', usageError)),
     ]);
 
     const response = NextResponse.json({
@@ -252,10 +248,10 @@ export async function POST(req: Request) {
     response.headers.set('Server-Timing', Object.entries(timings).map(([name, duration]) => `${name};dur=${duration}`).join(', '));
     return response;
   } catch (error) {
-    if (creditReserved && authenticatedUserId) {
-      await refundCredits(authenticatedUserId, creditReceipt ?? 1, 'Failed AI metadata generation refund', 'metadata_generation', { usesOwnApiKey: true }).catch((refundError) => console.error('[generate] credit refund error:', refundError));
+    if (quotaUserId) {
+      await releaseMetadata(quotaUserId).catch((releaseError) => console.error('[generate] quota release error:', releaseError));
     }
-    if (error instanceof InsufficientCreditsError) {
+    if (error instanceof MetadataQuotaError) {
       return NextResponse.json({ success: false, error: error.message }, { status: 402 });
     }
     if (error instanceof AllKeysExhaustedError) {

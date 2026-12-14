@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import * as htmlToImage from 'html-to-image';
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
-import { consumeFeatureCredit } from "@/lib/feature-credits";
+import { itemId, payForDownload } from "@/lib/feature-credits";
 import {
   type BrandLogo,
   type BrandTheme,
@@ -35,6 +35,7 @@ import ExportKitView from "./ExportKitView";
 import PatternView from "./PatternView";
 import GuidelinesView from "./GuidelinesView";
 import GridRevealView from "./GridRevealView";
+import InflateView from "./InflateView";
 import { useParsedLogo } from "@/lib/logo-construction/useParsedLogo";
 import { initialDetect, initialRender } from "@/lib/logo-construction/presets";
 import { analyzeParts, logoToDataUrl, type PartRole } from "@/lib/logo-construction/parts";
@@ -50,7 +51,7 @@ import {
 
 const STORAGE_KEY = "bento_layout_v6_pro";
 
-type StudioMode = "bento" | "grid" | "maker" | "icons" | "lockup" | "export" | "pattern" | "guide" | "reveal";
+type StudioMode = "bento" | "grid" | "maker" | "icons" | "lockup" | "export" | "pattern" | "guide" | "reveal" | "inflate";
 
 interface WidgetInstance {
   id: string;
@@ -499,7 +500,7 @@ export default function BentoBuilder({ active = true }: { active?: boolean }) {
 
   const exportLayout = async (format: 'png' | 'jpg' | 'svg') => {
     if (!gridRef.current) return;
-    await consumeFeatureCredit("bento_generation");
+    if (!(await payForDownload("bento_generation", [itemId("bento", generateCleanSvg())]))) return;
     setIsExporting(true);
     try {
       let dataUrl = '';
@@ -815,7 +816,7 @@ ${rectangles}
 
   const modeSwitch = (
     <SegmentedToggle<StudioMode>
-      options={[{ id: "bento", label: "Bento" }, { id: "grid", label: "Logo Grid" }, { id: "maker", label: "Grid Maker" }, { id: "icons", label: "Icon & Scale" }, { id: "lockup", label: "Lockup" }, { id: "pattern", label: "Pattern" }, { id: "reveal", label: "Grid Reveal" }, { id: "guide", label: "Guidelines" }, { id: "export", label: "Export Kit" }]}
+      options={[{ id: "bento", label: "Bento" }, { id: "grid", label: "Logo Grid" }, { id: "maker", label: "Grid Maker" }, { id: "icons", label: "Icon & Scale" }, { id: "lockup", label: "Lockup" }, { id: "pattern", label: "Pattern" }, { id: "reveal", label: "Grid Reveal" }, { id: "inflate", label: "3D Logo" }, { id: "guide", label: "Guidelines" }, { id: "export", label: "Export Kit" }]}
       value={mode}
       onChange={(v) => setMode(v)}
       columns={2}
@@ -849,6 +850,14 @@ ${rectangles}
             logoSection={logoSection}
           />
         )}
+      </StudioActiveContext.Provider>
+    );
+  }
+
+  if (mode === "inflate") {
+    return (
+      <StudioActiveContext.Provider value={active}>
+        <InflateView logo={markLogo} theme={theme} onUploadClick={() => logoInputRef.current?.click()} modeSwitch={modeSwitch} logoSection={logoSection} />
       </StudioActiveContext.Provider>
     );
   }
@@ -898,6 +907,12 @@ ${rectangles}
     return (
       <StudioActiveContext.Provider value={active}>
         <LogoGridView
+          fullParsed={parsedFull}
+          parts={parts}
+          onTogglePart={(id) => setPartOverrides((p) => {
+            const cur = parts?.components.find((c) => c.id === id)?.role ?? "mark";
+            return { ...p, [id]: cur === "mark" ? "text" : "mark" };
+          })}
           parsed={parsedLogo}
           status={parseStatus}
           error={parseError}

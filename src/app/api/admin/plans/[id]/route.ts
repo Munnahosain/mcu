@@ -25,6 +25,9 @@ export async function PATCH(req: Request, context: RouteContext) {
     if (body.yearlyPrice !== undefined && Number.isFinite(Number(body.yearlyPrice)) && Number(body.yearlyPrice) >= 0) {
       update.yearlyPrice = Number(body.yearlyPrice);
     }
+    for (const field of ['halfYearlyPrice', 'metadataLimit'] as const) {
+      if (body[field] !== undefined && Number.isFinite(Number(body[field])) && Number(body[field]) >= 0) update[field] = Number(body[field]);
+    }
     if (typeof body.currency === 'string') update.currency = body.currency;
     if (body.monthlyCredits !== undefined && Number.isFinite(Number(body.monthlyCredits)) && Number(body.monthlyCredits) >= 0) {
       update.monthlyCredits = Number(body.monthlyCredits);

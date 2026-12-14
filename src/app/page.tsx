@@ -5,6 +5,8 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Icon from "@/components/ui/Icon";
 import MarketingChrome from "@/components/MarketingChrome";
+import MarketingFooter from "@/components/MarketingFooter";
+import ReferralCard from "@/components/pricing/ReferralCard";
 
 const workflow = [
   { step: "01", title: "Connect your models", text: "Save Groq, Gemini, OpenAI, Mistral, or OpenRouter keys once in Settings and choose a provider per workflow." },
@@ -16,7 +18,7 @@ const tools = [
   { icon: "wand-sparkles", label: "01 / AI metadata", title: "Prepare stock-ready listings", text: "Generate titles, descriptions, categories, keywords, and prompts with your configured AI provider and batch workflow." },
   { icon: "box", label: "02 / 3D icon studio", title: "Turn SVGs into 3D assets", text: "Shape vector artwork with materials, lighting, and motion, then export supported image and 3D formats." },
   { icon: "film", label: "03 / SVG motion", title: "Animate vector artwork", text: "Work with SVG layers and a timeline to create motion graphics and export your result." },
-  { icon: "eraser", label: "04 / Background remover", title: "Create transparent cutouts", text: "Process images in a batch using the configured online service or the downloaded local model." },
+  { icon: "eraser", label: "04 / Background remover", title: "Create transparent cutouts", text: "Process images in a batch on your own device with a free downloaded model." },
   { icon: "grid3-x3", label: "05 / Grid + Bento", title: "Compose visual layouts", text: "Build grid and bento compositions with reusable controls and exportable artwork." },
   { icon: "palette", label: "06 / Palette studio", title: "Build a color palette", text: "Extract and refine colors, then export reusable palette data and swatches." },
   { icon: "bar-chart", label: "07 / Data studio", title: "Create data-led visuals", text: "Build market-chart visuals and vector maps, then export them from one workspace." },
@@ -104,7 +106,9 @@ export default function HomePage() {
 
       <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8"><div className="overflow-hidden border border-primary/25 bg-primary/[0.06] p-8 sm:p-14"><p className="text-sm font-semibold text-primary">MCUSTOCK for Windows</p><h2 className="mx-auto mt-3 max-w-3xl text-3xl font-black tracking-tight sm:text-5xl">One workspace for the work behind every asset.</h2><p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-foreground/70">Explore the Windows app, supported studios, and current installer details on the download page.</p><div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row"><Link href="/download" className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-7 py-3.5 text-sm font-bold text-white"><Icon name="download" className="h-4 w-4" /> Get Windows app <Icon name="arrow-right" className="h-4 w-4" /></Link><Link href="/pricing" className="inline-flex items-center justify-center gap-2 rounded-full border border-foreground/20 bg-background/50 px-7 py-3.5 text-sm font-bold hover:border-primary hover:text-primary">Compare plans</Link></div></div></section>
 
-      <footer className="border-t border-foreground/[0.08] px-4 py-10 sm:px-6 lg:px-8"><div className="mx-auto flex max-w-7xl flex-col gap-5 text-xs text-foreground/55 sm:flex-row sm:items-center sm:justify-between"><p>MCUSTOCK AI · Creative software for Windows.</p><div className="flex flex-wrap gap-4 font-bold"><Link href="/docs" className="hover:text-primary">Docs</Link><Link href="/pricing" className="hover:text-primary">Pricing</Link><Link href="/download" className="hover:text-primary">Windows app</Link></div></div></footer>
+      <ReferralCard marketing className="mx-auto w-full max-w-7xl px-4 pb-20 sm:px-6 lg:px-8" />
+
+      <MarketingFooter />
 +    </main>
   );
 }

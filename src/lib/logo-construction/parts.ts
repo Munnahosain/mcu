@@ -88,6 +88,24 @@ export function analyzeParts(parsed: ParsedLogo, overrides: Record<number, PartR
     const r = find(i);
     byRoot.set(r, [...(byRoot.get(r) ?? []), i]);
   }
+  // specks (tiny next to the whole logo) join the nearest component instead of becoming parts of their own
+  const wholeArea = whole.w * whole.h;
+  const groups = [...byRoot.values()];
+  const bigGroups = groups.filter((g) => g.map((i) => boxes[i]).reduce(union).w * g.map((i) => boxes[i]).reduce(union).h >= wholeArea * 0.003);
+  if (bigGroups.length) {
+    for (const g of groups) {
+      if (bigGroups.includes(g)) continue;
+      const gb = g.map((i) => boxes[i]).reduce(union);
+      let near = bigGroups[0], nd = Infinity;
+      for (const bgp of bigGroups) {
+        const d = gap(gb, bgp.map((i) => boxes[i]).reduce(union));
+        if (d < nd) { nd = d; near = bgp; }
+      }
+      near.push(...g);
+    }
+    byRoot.clear();
+    bigGroups.forEach((g, i) => byRoot.set(i, g));
+  }
   const comps = [...byRoot.values()].map((shapes, id) => {
     const box = shapes.map((i) => boxes[i]).reduce(union);
     return { id, shapes, box, area: box.w * box.h, role: "mark" as PartRole };

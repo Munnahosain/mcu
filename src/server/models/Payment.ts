@@ -6,7 +6,9 @@ export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 const PaymentSchema = new Schema({
   paymentId: { type: String, required: true, unique: true, index: true },
   userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-  planId: { type: Schema.Types.ObjectId, ref: 'Plan', required: true, index: true },
+  /** 'credits' = a custom credit purchase, which has no plan. */
+  kind: { type: String, enum: ['plan', 'credits'], default: 'plan' },
+  planId: { type: Schema.Types.ObjectId, ref: 'Plan', default: null, index: true, required: function (this: { kind?: string }) { return this.kind !== 'credits'; } },
   planNameSnapshot: { type: String, required: true },
   planSnapshot: {
     name: { type: String, required: true },
@@ -14,7 +16,7 @@ const PaymentSchema = new Schema({
     currency: { type: String, default: 'BDT' },
     credits: { type: Number, required: true, min: 0 },
     durationDays: { type: Number, required: true, min: 1 },
-    billingInterval: { type: String, enum: ['month', 'year'], default: 'month' },
+    billingInterval: { type: String, enum: ['month', 'half_year', 'year'], default: 'month' },
   },
   provider: { type: String, enum: ['bkash', 'nagad', 'rocket', 'upay'], required: true, default: 'bkash' },
   amount: { type: Number, required: true, min: 0 },

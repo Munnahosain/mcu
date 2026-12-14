@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireAuthenticatedUser, authorizationErrorResponse } from '@/server/auth/authorization';
 import { connectToDatabase } from '@/server/db/mongodb';
+import { getCredits } from '@/server/services/credit-service';
 import { Subscription } from '@/server/models/Subscription';
 import { Plan, OFFICIAL_PLANS_SEED } from '@/server/models/Plan';
 import { CreditLedger } from '@/server/models/CreditLedger';
@@ -19,7 +20,7 @@ export async function GET(req: Request) {
       const bonus = user.credits?.bonus ?? 500;
       const used = user.credits?.used ?? 0;
       const remaining = monthly + bonus;
-      const allowance = freePlan.monthlyCredits || 100;
+      const allowance = freePlan.monthlyCredits || 20;
       return NextResponse.json({
         success: true,
         user: {
@@ -70,6 +71,9 @@ export async function GET(req: Request) {
 
     await connectToDatabase();
 
+    // Brings expiry and monthly grants up to date before anything is shown.
+    const wallet = await getCredits(String(user._id));
+
     const [subscription, currentPlan, transactions] = await Promise.all([
       Subscription.findOne({
         userId: user._id,
@@ -78,18 +82,15 @@ export async function GET(req: Request) {
         .sort({ createdAt: -1 })
         .populate('planId')
         .lean(),
-      user.planId ? Plan.findById(user.planId).lean() : null,
+      wallet.plan.planId ? Plan.findById(wallet.plan.planId).lean() : null,
       CreditLedger.find({ userId: user._id })
         .sort({ createdAt: -1 })
         .limit(50)
         .lean(),
     ]);
 
-    const monthly = user.credits?.monthly || 0;
-    const bonus = user.credits?.bonus || 0;
-    const used = user.credits?.used || 0;
-    const remaining = monthly + bonus;
-    const allowance = currentPlan?.monthlyCredits || 100;
+    const { monthly, bonus, used, remaining } = wallet;
+    const allowance = currentPlan?.monthlyCredits || 20;
     const usagePercent = allowance > 0 ? Math.min(100, Math.round((used / (allowance + bonus)) * 100)) : 0;
 
     const planData = currentPlan
@@ -99,9 +100,10 @@ export async function GET(req: Request) {
           slug: currentPlan.slug,
           description: currentPlan.description,
           monthlyPrice: currentPlan.monthlyPrice ?? 0,
+          halfYearlyPrice: currentPlan.halfYearlyPrice ?? 0,
           yearlyPrice: currentPlan.yearlyPrice ?? 0,
           currency: currentPlan.currency || 'BDT',
-          monthlyCredits: currentPlan.monthlyCredits ?? 100,
+          monthlyCredits: currentPlan.monthlyCredits ?? 20,
           batchLimit: currentPlan.batchLimit ?? 5,
           bgRemovalLimit: currentPlan.bgRemovalLimit ?? 3,
           activeDeviceLimit: currentPlan.activeDeviceLimit ?? 1,
@@ -116,7 +118,7 @@ export async function GET(req: Request) {
           monthlyPrice: 0,
           yearlyPrice: 0,
           currency: 'BDT',
-          monthlyCredits: 100,
+          monthlyCredits: 20,
           batchLimit: 5,
           bgRemovalLimit: 3,
           activeDeviceLimit: 1,
@@ -124,14 +126,15 @@ export async function GET(req: Request) {
           maxRolloverCredits: 0,
         };
 
-    const subData = subscription
+    // A lapsed paid period leaves old records behind; the wallet decides what is active.
+    const subData = subscription && wallet.plan.paidUntil
       ? {
           id: String(subscription._id),
           status: subscription.status,
           startedAt: subscription.startedAt || subscription.createdAt,
           currentPeriodStart: subscription.currentPeriodStart || subscription.startedAt,
-          currentPeriodEnd: subscription.currentPeriodEnd || subscription.expiresAt,
-          expiresAt: subscription.expiresAt,
+          currentPeriodEnd: wallet.plan.paidUntil,
+          expiresAt: wallet.plan.paidUntil,
           billingInterval: subscription.billingInterval || 'month',
           cancelledAt: subscription.cancelledAt || null,
         }
@@ -166,6 +169,7 @@ export async function GET(req: Request) {
         rolloverCredits: bonus,
         usedThisCycle: used,
         usagePercent,
+        metadata: wallet.metadata,
       },
       transactions: transactions.map((t) => ({
         _id: String(t._id),

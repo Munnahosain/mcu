@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/server/db/mongodb';
 import { Plan, OFFICIAL_PLANS_SEED } from '@/server/models/Plan';
 import { hasMongoDbConfig } from '@/server/db/database-config';
+import { ensurePlanPricing } from '@/server/services/credit-service';
+import { planPrice, PLAN_DEFAULTS } from '@/server/credits/pricing';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -15,6 +17,8 @@ function formatSeedPlans() {
       _id: `seed-${idx}`,
       monthlyPrice: mPrice,
       yearlyPrice: yPrice,
+      halfYearlyPrice: planPrice(plan, 'half_year'),
+      metadataLimit: Number(plan.metadataLimit ?? PLAN_DEFAULTS[plan.slug]?.metadataLimit ?? 0),
       price: mPrice,
       currency: plan.currency || 'BDT',
       monthlyCredits: Number(plan.monthlyCredits ?? 100),
@@ -44,6 +48,8 @@ export async function GET() {
         plans: formatSeedPlans(),
       });
     }
+
+    await ensurePlanPricing();
 
     // Atomically seed plans if none exist with monthlyPrice - avoids race condition
     const seeded = await Plan.findOneAndUpdate(
@@ -78,6 +84,8 @@ export async function GET() {
           _id: String(plan._id),
           monthlyPrice: mPrice,
           yearlyPrice: yPrice,
+          halfYearlyPrice: planPrice(plan, 'half_year'),
+          metadataLimit: Number(plan.metadataLimit ?? PLAN_DEFAULTS[plan.slug]?.metadataLimit ?? 0),
           price: mPrice,
           currency: plan.currency || 'BDT',
           monthlyCredits: Number(plan.monthlyCredits ?? 100),

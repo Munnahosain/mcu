@@ -1,7 +1,7 @@
 import { GoogleGenAI, GenerateVideosOperation } from '@google/genai';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUserId } from '@/server/auth/request-auth';
-import { getOwnedVeoOperation, markVeoSucceeded, resolveVeoApiKey, settleVeoFailure } from '@/server/services/veo-operations';
+import { getOwnedVeoOperation, markVeoFinished, resolveVeoApiKey } from '@/server/services/veo-operations';
 
 export const maxDuration = 60;
 
@@ -24,9 +24,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Video not found.' }, { status: 404 });
     }
 
-    const apiKey = await resolveVeoApiKey(userId, record.usesOwnApiKey);
+    const apiKey = await resolveVeoApiKey(userId);
     if (!apiKey) {
-      return NextResponse.json({ error: 'Video generation is not configured.' }, { status: 503 });
+      return NextResponse.json({ error: 'Add your Google Gemini API key in Settings.' }, { status: 503 });
     }
 
     const ai = new GoogleGenAI({
@@ -44,8 +44,8 @@ export async function POST(req: NextRequest) {
 
     const hasVideo = Boolean(updated.response?.generatedVideos?.[0]?.video?.uri);
     if (updated.done) {
-      if (updated.error || !hasVideo) await settleVeoFailure(operationName);
-      else await markVeoSucceeded(operationName);
+      if (updated.error || !hasVideo) await markVeoFinished(operationName, 'failed');
+      else await markVeoFinished(operationName, 'succeeded');
     }
 
     return NextResponse.json({

@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/icon-compat";
 import Icon from "@/components/ui/Icon";
 import { downloadDataUrl, downloadText } from "@/lib/downloadHelper";
-import { consumeFeatureCredit } from "@/lib/feature-credits";
+import { itemId, payForDownload } from "@/lib/feature-credits";
 import { usePersistentState } from "@/lib/usePersistentState";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
 import LocalFontPicker from "@/components/ui/LocalFontPicker";
@@ -593,7 +593,7 @@ export default function TypeboxStudio() {
   const handleSavePng = async () => {
     setIsExporting(true);
     try {
-      await consumeFeatureCredit("typebox_generation");
+      if (!(await payForDownload("typebox_generation", [itemId({ ...state, exportScale: 0 })]))) return;
       const exportCanvas = document.createElement("canvas");
       await renderTypeboxToCanvas(exportCanvas, state, state.exportScale);
       const exportContext = exportCanvas.getContext("2d");
@@ -615,7 +615,7 @@ export default function TypeboxStudio() {
   // Save SVG Vector Export
   const handleSaveSvg = async () => {
     try {
-      await consumeFeatureCredit("typebox_generation");
+      if (!(await payForDownload("typebox_generation", [itemId({ ...state, exportScale: 0 })]))) return;
       const svgStr = generateSvgExport(state).replace("</svg>", `${vectorObjectsToSvg(vectorDocument.objects)}\n</svg>`);
       const filename = `typebox-${state.sourceMode === "svg" ? "vector" : state.activeEffect}.svg`;
       downloadText(svgStr, filename, "image/svg+xml;charset=utf-8");

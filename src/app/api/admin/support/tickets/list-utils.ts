@@ -1,12 +1,12 @@
-import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/server/db/mongodb';
 import { User } from '@/server/models/User';
 import { Payment } from '@/server/models/Payment';
 import { SupportTicket } from '@/server/models/SupportTicket';
 
 export interface TicketListFilters {
-  status?: 'open' | 'in_progress' | 'waiting_for_user' | 'waiting_for_support' | 'resolved' | 'closed';
-  priority?: 'low' | 'normal' | 'high' | 'urgent';
+  // Raw query-string values; they are checked against the allowed lists below.
+  status?: string | null;
+  priority?: string | null;
   search?: string;
 }
 
@@ -21,7 +21,6 @@ export interface TicketListResult {
 export async function getTicketList(filters: TicketListFilters, page = 1, limit = 20) {
   await connectToDatabase();
 
-  const urlParams = new URL((' ' + (filters.search || '')).split(' ').slice(1).join(' '));
   const search = filters.search || '';
 
   const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

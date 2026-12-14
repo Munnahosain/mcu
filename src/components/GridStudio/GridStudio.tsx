@@ -34,7 +34,7 @@ import SegmentedToggle from "@/components/ui/SegmentedToggle";
 import { GridConfig, GridType, BgMode, CompositionScores, LayoutGuideZone, ReferenceAnalysis } from "@/lib/grid/types";
 import { GRID_COLOR_PALETTES } from "@/lib/grid/presets";
 import { downloadText, downloadBlob } from "@/lib/downloadHelper";
-import { consumeFeatureCredit } from "@/lib/feature-credits";
+import { itemId, payForDownload } from "@/lib/feature-credits";
 import {
   createDefaultConfig,
   generateSeed,
@@ -477,7 +477,7 @@ export default function GridStudio() {
 
   // Export SVG vector file
   const handleExportSvg = async () => {
-    await consumeFeatureCredit("grid_generation");
+    if (!(await payForDownload("grid_generation", [itemId(config, width, height, showLayoutGuides, layoutIndex)]))) return;
     const fullSvg = buildGridSvg(config, width, height, {
       isExport: true,
       layoutGuides: showLayoutGuides ? getLayoutBlueprint(width, height, layoutIndex).zones : undefined,
@@ -490,6 +490,7 @@ export default function GridStudio() {
   // Copy SVG to clipboard
   const handleCopySvg = async () => {
     try {
+      if (!(await payForDownload("grid_generation", [itemId(config, width, height, showLayoutGuides, layoutIndex)]))) return;
       const fullSvg = buildGridSvg(config, width, height, {
         isExport: true,
         layoutGuides: showLayoutGuides ? getLayoutBlueprint(width, height, layoutIndex).zones : undefined,
@@ -504,7 +505,7 @@ export default function GridStudio() {
   // Export high-res PNG
   const handleExportPng = async () => {
     try {
-      await consumeFeatureCredit("grid_generation");
+      if (!(await payForDownload("grid_generation", [itemId(config, width, height, showLayoutGuides, layoutIndex)]))) return;
       const pngConfig = transparentPng ? { ...config, bgMode: "transparent" as const } : config;
       const fullSvg = buildGridSvg(pngConfig, width, height, {
         isExport: true,

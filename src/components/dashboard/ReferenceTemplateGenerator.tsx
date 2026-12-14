@@ -15,6 +15,7 @@ import {
   X,
 } from "@/components/ui/icon-compat";
 import { compressImageForUpload } from '@/lib/client-image';
+import { itemId, payForDownload } from '@/lib/feature-credits';
 
 type ElementAction = 'keep' | 'replace' | 'modify';
 type AnalysisElement = {
@@ -93,7 +94,8 @@ async function copyText(value: string) {
   await navigator.clipboard.writeText(value);
 }
 
-function exportPrompts(template: string, final: string, negative: string) {
+async function exportPrompts(template: string, final: string, negative: string) {
+  if (!(await payForDownload('prompt_export', [itemId('reference-template', template, final, negative)]))) return;
   const content = [
     'TEMPLATE PROMPT',
     template,

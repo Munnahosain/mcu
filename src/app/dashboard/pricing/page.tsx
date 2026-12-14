@@ -7,7 +7,6 @@ import {
   Crown,
   Sparkles,
   Star,
-  Zap,
   ArrowRight,
   Layers,
   CreditCard,
@@ -16,241 +15,21 @@ import {
   X,
   ShieldCheck,
 } from "@/components/ui/icon-compat";
-import { motion, AnimatePresence } from "framer-motion";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
-
-interface IPlanData {
-  _id?: string;
-  name: string;
-  slug: string;
-  description: string;
-  monthlyPrice: number;
-  yearlyPrice: number;
-  price?: number;
-  currency?: string;
-  monthlyCredits: number;
-  batchLimit?: number;
-  bgRemovalLimit?: number;
-  creditRolloverEnabled?: boolean;
-  maxRolloverCredits?: number;
-  activeDeviceLimit?: number;
-  badgeText?: string;
-  isPopular?: boolean;
-  ctaText?: string;
-  features: string[];
-}
-
-const FALLBACK_PLANS: IPlanData[] = [
-  {
-    slug: "free",
-    name: "Free",
-    monthlyPrice: 0,
-    yearlyPrice: 0,
-    currency: "BDT",
-    monthlyCredits: 100,
-    batchLimit: 5,
-    bgRemovalLimit: 3,
-    creditRolloverEnabled: false,
-    maxRolloverCredits: 0,
-    activeDeviceLimit: 1,
-    badgeText: "",
-    isPopular: false,
-    ctaText: "Get Started Free",
-    description: "Explore the MCUSTOCK workflow and start producing stock assets.",
-    features: [
-      "100 AI credits / month",
-      "5 files / batch limit",
-      "Limited Background Remover (3 / month)",
-      "AI Metadata Generator (Title, Desc, Keywords)",
-      "AI Prompt Studio",
-      "Basic 3D Icon Studio (Basic Materials & Lighting)",
-      "Vector Sheet Splitter",
-      "Smart Grid & Bento Lab",
-      "Color Palette Studio",
-      "ASCII Studio & Events Trends",
-      "Stock CSV Export",
-      "Multi-provider BYO API Keys",
-      "1 active device",
-    ],
-  },
-  {
-    slug: "creator",
-    name: "Creator",
-    monthlyPrice: 199,
-    yearlyPrice: 1990,
-    currency: "BDT",
-    monthlyCredits: 2000,
-    batchLimit: 25,
-    bgRemovalLimit: 50,
-    creditRolloverEnabled: true,
-    maxRolloverCredits: 2000,
-    activeDeviceLimit: 2,
-    badgeText: "",
-    isPopular: false,
-    ctaText: "Start Creating",
-    description: "For individual creators producing and submitting content regularly.",
-    features: [
-      "2,000 AI credits / month",
-      "25 files / batch limit",
-      "High-Res Background Remover (50 / month)",
-      "Batch Metadata Generation",
-      "Advanced Metadata & Keyword Controls",
-      "AI Prompt Studio with advanced controls",
-      "Advanced 3D Icon Studio (PBR & Studio Lighting)",
-      "GLTF 3D Export",
-      "Vector Sheet Splitter with 3D Handoff",
-      "TODOTOOL Typebox Studio",
-      "Smart Grid & Bento & Color Palette",
-      "Stock CSV, PNG, SVG & JSON Exports",
-      "Multi-provider BYO API Keys",
-      "Priority AI Processing",
-      "Credit Rollover (Up to 2,000)",
-      "2 active devices",
-    ],
-  },
-  {
-    slug: "pro",
-    name: "Pro",
-    monthlyPrice: 499,
-    yearlyPrice: 4990,
-    currency: "BDT",
-    monthlyCredits: 7500,
-    batchLimit: 100,
-    bgRemovalLimit: 200,
-    creditRolloverEnabled: true,
-    maxRolloverCredits: 7500,
-    activeDeviceLimit: 3,
-    badgeText: "MOST POPULAR",
-    isPopular: true,
-    ctaText: "Go Pro",
-    description: "For serious stock contributors who want a complete AI-powered production workflow.",
-    features: [
-      "7,500 AI credits / month",
-      "100 files / batch (Large Batch)",
-      "4K Clean Alpha BG Remover (200 / month)",
-      "Advanced Metadata & SEO Generator",
-      "Advanced Prompt Studio with Presets",
-      "3D Icon Studio PRO (Materials, Lighting, PMREM IBL)",
-      "GLTF, OBJ & MP4 3D Exports",
-      "Vector Sheet Splitter 1-Click 3D Handoff",
-      "TODOTOOL Typebox Studio (All 6 engines)",
-      "Smart Grid & Bento Grid Suite",
-      "Color Palette Studio",
-      "All Export Formats (CSV, PNG, SVG, JSON, 3D)",
-      "Multi-provider BYO API Keys",
-      "Priority Queue Processing",
-      "Credit Rollover (Up to 7,500)",
-      "3 active devices",
-    ],
-  },
-  {
-    slug: "studio",
-    name: "Studio",
-    monthlyPrice: 999,
-    yearlyPrice: 9990,
-    currency: "BDT",
-    monthlyCredits: 20000,
-    batchLimit: 250,
-    bgRemovalLimit: 500,
-    creditRolloverEnabled: true,
-    maxRolloverCredits: 20000,
-    activeDeviceLimit: 5,
-    badgeText: "",
-    isPopular: false,
-    ctaText: "Choose Studio",
-    description: "Maximum production throughput and dedicated capacity for high-volume creators.",
-    features: [
-      "20,000 AI credits / month",
-      "250 files / batch (Very Large Batch)",
-      "Ultra-HD BG Remover (500 / month)",
-      "Advanced Metadata & Bulk Stock Automation",
-      "Advanced Prompt Studio (Unlimited Presets)",
-      "Studio 3D Engine (Custom HDRI, Turntable MP4)",
-      "GLTF, OBJ & MP4 3D Exports",
-      "Vector Sheet Splitter Unlimited + 3D Sync",
-      "TODOTOOL Typebox Studio",
-      "Smart Grid & Bento & Color Palette",
-      "All Export Formats (CSV, PNG, SVG, JSON, 3D)",
-      "Multi-provider BYO API Keys",
-      "Maximum Generation Priority",
-      "Credit Rollover (Up to 20,000)",
-      "5 active devices",
-      "24/7 Dedicated VIP Priority Support",
-    ],
-  },
-];
-
-const COMPARISON_CATEGORIES = [
-  {
-    category: "AI Generation & Metadata",
-    items: [
-      { name: "AI Metadata Generator", free: "✓", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "AI Prompt Studio", free: "✓", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "Batch Metadata", free: "—", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "Advanced Metadata", free: "—", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "Priority Processing", free: "—", creator: "✓", pro: "✓", studio: "Maximum" },
-      { name: "Multi-provider BYO API Keys", free: "✓", creator: "✓", pro: "✓", studio: "✓" },
-    ],
-  },
-  {
-    category: "Creative Studios & 3D",
-    items: [
-      { name: "3D Icon Studio", free: "Basic", creator: "Advanced", pro: "Advanced", studio: "Advanced" },
-      { name: "3D Materials", free: "Basic", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "3D Lighting", free: "Basic", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "GLTF Export", free: "—", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "OBJ Export", free: "—", creator: "—", pro: "✓", studio: "✓" },
-      { name: "MP4 Export", free: "—", creator: "—", pro: "✓", studio: "✓" },
-      { name: "AI Background Remover", free: "Limited", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "Vector Sheet Splitter", free: "✓", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "3D Handoff", free: "—", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "Smart Grid & Bento", free: "✓", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "Color Palette", free: "✓", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "Typebox Studio", free: "—", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "ASCII Studio", free: "✓", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "Events Trends", free: "✓", creator: "✓", pro: "✓", studio: "✓" },
-    ],
-  },
-  {
-    category: "Export Formats",
-    items: [
-      { name: "Stock CSV Export", free: "✓", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "PNG Export", free: "—", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "SVG Export", free: "—", creator: "✓", pro: "✓", studio: "✓" },
-      { name: "JSON Export", free: "—", creator: "✓", pro: "✓", studio: "✓" },
-    ],
-  },
-  {
-    category: "Limits & Entitlements",
-    items: [
-      { name: "Monthly AI Credits", free: "100 / mo", creator: "2,000 / mo", pro: "7,500 / mo", studio: "20,000 / mo" },
-      { name: "Batch Limit", free: "5 files / batch", creator: "25 files / batch", pro: "100 files / batch", studio: "250 files / batch" },
-      { name: "BG Remover Quota", free: "3 / month", creator: "50 / month", pro: "200 / month", studio: "500 / month" },
-      { name: "Large Batch Support", free: "—", creator: "—", pro: "✓", studio: "✓" },
-      { name: "Very Large Batch Support", free: "—", creator: "—", pro: "—", studio: "✓" },
-      { name: "Credit Rollover", free: "—", creator: "✓ (Up to 2,000)", pro: "✓ (Up to 7,500)", studio: "✓ (Up to 20,000)" },
-      { name: "Active Devices", free: "1", creator: "2", pro: "3", studio: "5" },
-      { name: "Priority Support", free: "—", creator: "—", pro: "—", studio: "✓" },
-    ],
-  },
-];
+import PaymentCheckoutModal from "@/components/PaymentCheckoutModal";
+import BuyCreditsCard from "@/components/pricing/BuyCreditsCard";
+import ReferralCard from "@/components/pricing/ReferralCard";
+import { BILLING_OPTIONS, BILLING_SUFFIX, COMPARISON_CATEGORIES, FALLBACK_PLANS, type IPlanData } from "@/lib/pricing-plans";
+import { INTERVALS, planPrice, type BillingInterval } from "@/server/credits/pricing";
 
 export default function DashboardPricingPage() {
-  const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">("monthly");
+  const [billingCycle, setBillingCycle] = useState<BillingInterval>("month");
   const [plans, setPlans] = useState<IPlanData[]>(FALLBACK_PLANS);
   const [currentPlanSlug, setCurrentPlanSlug] = useState<string>("free");
   const [subscribingSlug, setSubscribingSlug] = useState<string | null>(null);
   const [feedbackMessage, setFeedbackMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  // Checkout Modal State
-  const [checkoutModalPlan, setCheckoutModalPlan] = useState<IPlanData | null>(null);
-  const [checkoutSession, setCheckoutSession] = useState<{ amount: number; planId: string } | null>(null);
-  const [paymentSettings, setPaymentSettings] = useState<{ enabled: boolean; accountNumber: string; accountType: string; instructions: string } | null>(null);
-  const [senderNumber, setSenderNumber] = useState("");
-  const [transactionId, setTransactionId] = useState("");
-  const [termsAccepted, setTermsAccepted] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [isProcessingPayment, setIsProcessingPayment] = useState<boolean>(false);
+  const [checkout, setCheckout] = useState<{ plan?: IPlanData; credits?: number } | null>(null);
 
   useEffect(() => {
     fetch("/api/plans")
@@ -267,9 +46,8 @@ export default function DashboardPricingPage() {
       .then((data) => {
         if (data.success && data.plan) {
           setCurrentPlanSlug(data.plan.slug || "free");
-          if (data.subscription?.billingInterval === "year" || data.subscription?.billingInterval === "yearly") {
-            setBillingCycle("yearly");
-          }
+          const interval = data.subscription?.billingInterval;
+          if (interval === "year" || interval === "half_year") setBillingCycle(interval);
         }
       })
       .catch(() => {});
@@ -302,59 +80,7 @@ export default function DashboardPricingPage() {
       return;
     }
 
-    // Paid plans use manual bKash verification; the server remains the source of truth.
-    setSubscribingSlug(plan.slug);
-    try {
-      const settingsRes = await fetch("/api/payments/settings");
-      const settingsData = await settingsRes.json();
-      if (!settingsRes.ok || !settingsData.success) throw new Error(settingsData.error || "Unable to load payment settings");
-      const amount = billingCycle === "yearly" ? Number(plan.yearlyPrice ?? plan.price ?? 0) : Number(plan.monthlyPrice ?? plan.price ?? 0);
-      setCheckoutSession({
-        planId: plan._id || "",
-        amount,
-      });
-      setPaymentSettings(settingsData.settings);
-      setSenderNumber("");
-      setTransactionId("");
-      setTermsAccepted(false);
-      setCheckoutModalPlan(plan);
-    } catch (err) {
-      setFeedbackMessage({ type: "error", text: err instanceof Error ? err.message : "Checkout initialization failed" });
-    } finally {
-      setSubscribingSlug(null);
-    }
-  };
-
-  const handleConfirmPayment = async () => {
-    if (!checkoutSession || !checkoutModalPlan || !termsAccepted) return;
-
-    setIsProcessingPayment(true);
-    try {
-      const res = await fetch("/api/payments", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          planId: checkoutSession.planId,
-          billingInterval: billingCycle === "yearly" ? "year" : "month",
-          senderNumber,
-          transactionId,
-          termsAccepted,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || "Payment submission failed");
-
-      setFeedbackMessage({
-        type: "success",
-        text: `Payment submitted. Payment ID: ${data.payment.paymentId}. It is waiting for admin verification.`,
-      });
-      setCheckoutModalPlan(null);
-      setCheckoutSession(null);
-    } catch (err) {
-      alert(err instanceof Error ? err.message : "Payment verification failed");
-    } finally {
-      setIsProcessingPayment(false);
-    }
+    setCheckout({ plan });
   };
 
   return (
@@ -388,20 +114,14 @@ export default function DashboardPricingPage() {
         {/* Monthly / Yearly Billing Toggle */}
         <div className="flex flex-col items-start gap-3 sm:items-end">
           <div className="flex items-center justify-center gap-3">
-            <SegmentedToggle<"monthly" | "yearly">
-              options={[
-                { id: "monthly", label: "Monthly" },
-                { id: "yearly", label: "Yearly" },
-              ]}
+            <SegmentedToggle<BillingInterval>
+              options={BILLING_OPTIONS}
               value={billingCycle}
               onChange={(val) => setBillingCycle(val)}
               size="md"
-              className="w-auto min-w-[240px]"
-              ariaLabel="Billing cycle selection"
+              className="w-auto min-w-[280px]"
+              ariaLabel="Billing period"
             />
-            <span className="inline-flex items-center rounded-full border border-primary/30 bg-primary/15 px-3 py-1 text-xs font-bold text-primary">
-              Save up to 17% with yearly
-            </span>
           </div>
 
           <Link
@@ -418,17 +138,14 @@ export default function DashboardPricingPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
         {plans.map((plan) => {
           const monthlyPrice = Number(plan.monthlyPrice ?? plan.price ?? 0);
-          const yearlyPrice = Number(plan.yearlyPrice ?? (monthlyPrice * 10));
           const isCurrent = plan.slug === currentPlanSlug;
           const isFree = monthlyPrice === 0;
-          const price = billingCycle === "yearly" ? yearlyPrice : monthlyPrice;
+          const price = planPrice(plan, billingCycle);
           const displayPrice = Number.isFinite(price) ? price : 0;
           const isPopular = plan.isPopular || plan.slug === "pro";
           const isSubmitting = subscribingSlug === plan.slug;
 
-          const monthlyEquivalent = monthlyPrice * 12;
-          const yearlySavings = monthlyEquivalent - yearlyPrice;
-          const savingsPercent = monthlyEquivalent > 0 ? Math.round((yearlySavings / monthlyEquivalent) * 100) : 0;
+          const savings = monthlyPrice * INTERVALS[billingCycle].months - price;
 
           return (
             <div
@@ -474,14 +191,12 @@ export default function DashboardPricingPage() {
                       {isFree ? "৳0" : `৳${displayPrice.toLocaleString()}`}
                     </span>
                     <span className="text-xs font-semibold text-foreground/50">
-                      {isFree ? "Forever" : (billingCycle === "yearly" ? "/ yr" : "/ mo")}
+                      {isFree ? "Forever" : BILLING_SUFFIX[billingCycle]}
                     </span>
                   </div>
 
-                  {billingCycle === "yearly" && !isFree && yearlySavings > 0 && (
-                    <p className="mt-1 text-xs font-bold text-primary flex items-center gap-1">
-                      <Zap className="h-3 w-3" /> Save ৳{(yearlySavings ?? 0).toLocaleString()} ({savingsPercent}% off)
-                    </p>
+                  {!isFree && savings > 0 && (
+                    <p className="mt-1 text-xs font-bold text-primary">Save ৳{savings.toLocaleString()}</p>
                   )}
 
                   <div className="mt-2.5 space-y-1">
@@ -491,17 +206,17 @@ export default function DashboardPricingPage() {
                     </div>
                     <div className="flex items-center justify-between text-[11px] text-foreground/60 px-1">
                       <span>Batch: <strong className="text-foreground">{plan.batchLimit || (isFree ? 5 : 25)} files</strong></span>
-                      <span>BG: <strong className="text-foreground">{plan.bgRemovalLimit || (isFree ? 3 : 50)}/mo</strong></span>
+                      <span>Metadata: <strong className="text-foreground">{plan.metadataLimit ? `${plan.metadataLimit}/mo` : "Unlimited"}</strong></span>
                     </div>
                   </div>
                 </div>
 
                 <button
                   type="button"
-                  disabled={isSubmitting || isCurrent}
+                  disabled={isSubmitting || (isCurrent && isFree)}
                   onClick={() => handleSelectPlan(plan)}
                   className={`w-full py-3 px-4 rounded-2xl text-xs font-bold tracking-wide transition-all flex items-center justify-center gap-2 ${
-                    isCurrent
+                    isCurrent && isFree
                       ? "bg-foreground/10 text-foreground/50 cursor-default"
                       : isPopular
                       ? "bg-primary text-background hover:bg-primary-hover shadow-lg shadow-primary/25 active:scale-[0.98]"
@@ -514,7 +229,7 @@ export default function DashboardPricingPage() {
                       <span>Processing...</span>
                     </>
                   ) : isCurrent ? (
-                    <span>Active Plan</span>
+                    <span>{isFree ? "Active Plan" : "Extend Plan"}</span>
                   ) : (
                     <>
                       <span>{isFree ? "Switch to Free" : `Upgrade to ${plan.name}`}</span>
@@ -550,13 +265,18 @@ export default function DashboardPricingPage() {
         })}
       </div>
 
+      <div className="grid gap-6 lg:grid-cols-2 items-start">
+        <BuyCreditsCard onBuy={(credits) => setCheckout({ credits })} />
+        <ReferralCard />
+      </div>
+
       {/* Feature Comparison Table */}
       <div className="rounded-3xl border border-foreground/10 bg-foreground/[0.02] p-6 sm:p-10 space-y-6 shadow-xl">
         <div className="text-center space-y-1">
           <h2 className="text-xl sm:text-2xl font-black text-foreground flex items-center justify-center gap-2">
             <Layers className="h-5 w-5 text-primary" /> Official Feature Matrix
           </h2>
-          <p className="text-xs text-foreground/50">Compare tools, limits, and capabilities across all plans.</p>
+          <p className="text-xs text-foreground/50">*Unlimited metadata has a fair-use limit of 2,000 files a day.</p>
         </div>
 
         <div className="overflow-x-auto custom-scrollbar">
@@ -602,88 +322,9 @@ export default function DashboardPricingPage() {
         </div>
       </div>
 
-      {/* Checkout Session Modal (bKash / Nagad / Card Gateway Flow) */}
-      <AnimatePresence>
-        {checkoutModalPlan && checkoutSession && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="relative w-full max-w-lg rounded-2xl border border-[var(--s-outline-variant)] bg-[var(--s-surface-low)] p-6 text-[var(--s-on-surface)] shadow-2xl sm:p-8"
-            >
-              <div className="flex items-center justify-between border-b border-[var(--s-outline-variant)] pb-4">
-                <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-xl bg-primary/10 text-primary">
-                    <CreditCard className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-black text-[var(--s-on-surface)]">Secure Checkout</h3>
-                    <p className="text-xs text-[var(--s-on-surface-variant)]">You are subscribing to the {checkoutModalPlan.name} plan for ৳{checkoutSession.amount.toLocaleString()}.</p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setCheckoutModalPlan(null)}
-                  className="studio-icon-btn"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-
-              {!paymentSettings?.enabled ? <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-xs text-amber-200">bKash payment is temporarily unavailable.</div> : null}
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="rounded-xl border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] p-4 space-y-3">
-                  <p className="text-xs font-black uppercase tracking-wider text-primary">1. Send Money</p>
-                  <p className="text-xs text-[var(--s-on-surface-variant)]">Provider <strong className="block text-[var(--s-on-surface)]">bKash ({paymentSettings?.accountType || "merchant"})</strong></p>
-                  <p className="text-xs text-[var(--s-on-surface-variant)]">Number <span className="flex items-center gap-2"><strong className="text-[var(--s-on-surface)]">{paymentSettings?.accountNumber || "Not configured"}</strong><button type="button" aria-label="Copy bKash number" onClick={() => { if (paymentSettings?.accountNumber) { void navigator.clipboard.writeText(paymentSettings.accountNumber); setCopied(true); setTimeout(() => setCopied(false), 1500); } }} className="rounded-lg border border-[var(--s-outline-variant)] px-2 py-1 text-[10px] text-primary">{copied ? "Copied" : "Copy"}</button></span></p>
-                  <p className="text-xs text-[var(--s-on-surface-variant)]">Amount <strong className="block text-lg text-[var(--s-on-surface)]">৳{checkoutSession.amount.toLocaleString()}</strong></p>
-                  {paymentSettings?.instructions ? <p className="whitespace-pre-line text-[11px] leading-relaxed text-[var(--s-on-surface-variant)]">{paymentSettings.instructions}</p> : null}
-                </div>
-                <div className="rounded-xl border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] p-4 space-y-3">
-                  <p className="text-xs font-black uppercase tracking-wider text-primary">2. Verify Payment</p>
-                  <label className="block text-xs font-semibold text-[var(--s-on-surface)]">Sender Number (Your Number)<input value={senderNumber} onChange={(event) => setSenderNumber(event.target.value)} placeholder="017XXXXXXXX" className="mt-2 w-full rounded-lg border border-[var(--s-outline-variant)] bg-[var(--s-surface-lowest)] px-3 py-2.5 text-sm text-[var(--s-on-surface)] outline-none focus:border-primary" /></label>
-                  <label className="block text-xs font-semibold text-[var(--s-on-surface)]">Transaction ID (TrxID)<input value={transactionId} onChange={(event) => setTransactionId(event.target.value)} placeholder="8A7B6C5D4E" className="mt-2 w-full rounded-lg border border-[var(--s-outline-variant)] bg-[var(--s-surface-lowest)] px-3 py-2.5 text-sm text-[var(--s-on-surface)] outline-none focus:border-primary" /></label>
-                </div>
-              </div>
-              <label className="flex items-start gap-2 text-xs text-[var(--s-on-surface-variant)]"><input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} className="mt-0.5 accent-primary" /> I accept the Terms and Conditions</label>
-
-              <div className="rounded-lg bg-[var(--s-surface-container)] p-3 text-[11px] text-[var(--s-on-surface-variant)] flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-primary shrink-0" />
-                <span>Your payment remains pending until an administrator verifies the transaction.</span>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex items-center gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setCheckoutModalPlan(null)}
-                  className="studio-hbtn flex-1 justify-center py-3"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={isProcessingPayment || !paymentSettings?.enabled || !termsAccepted || !senderNumber || !transactionId}
-                  onClick={handleConfirmPayment}
-                  className="studio-btn-primary flex-[2] justify-center py-3"
-                >
-                  {isProcessingPayment ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                        <span>Processing...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Confirm Payment</span>
-                      <ArrowRight className="h-4 w-4" />
-                    </>
-                  )}
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      {checkout ? (
+        <PaymentCheckoutModal plan={checkout.plan} billingInterval={billingCycle} credits={checkout.credits} onClose={() => setCheckout(null)} />
+      ) : null}
     </div>
   );
 }

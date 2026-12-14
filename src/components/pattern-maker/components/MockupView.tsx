@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { DesignElement, PatternSettings } from '../types';
 import { drawTileToCanvas } from '../utils/exportUtils';
+import { payForPattern } from '../utils/charge';
 import { Shirt, ShoppingBag, Bed, Sparkles, Layers, Sliders, Download, Loader2 } from "@/components/ui/icon-compat";
 
 interface MockupViewProps {
@@ -46,7 +47,8 @@ export const MockupView: React.FC<MockupViewProps> = ({
     { id: 'totebag', name: "Canvas Tote Bag", icon: ShoppingBag },
   ];
 
-  const handleExportMockup = () => {
+  const handleExportMockup = async () => {
+    if (!(await payForPattern(elements, settings, activeProduct))) return;
     if (!mockupContainerRef.current) return;
     setIsExporting(true);
     try {

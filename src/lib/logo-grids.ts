@@ -202,8 +202,10 @@ export function gridMarkup(id: GridId, o: GridOptions): string {
   const parts = build(id, S, o.lines, o.angle);
   if (id !== "italic" && id !== "wordmark" && o.sub) parts.push(...subdivide(S, o.lines, o.sub));
   const rot = id === "italic" ? 0 : o.angle;
-  return `<clipPath id="gm-clip"><rect width="${S}" height="${S}"/></clipPath>` +
-    `<g clip-path="url(#gm-clip)"><g fill="none" stroke="${o.color}" stroke-width="${o.stroke}" stroke-opacity="${o.opacity}" transform="rotate(${rot} ${S / 2} ${S / 2})">${parts.join("")}</g></g>`;
+  // unique per size/id: thumbnails and the main canvas share one document, and duplicate ids clip to the wrong box
+  const cid = `gm-clip-${id}-${Math.round(S)}`;
+  return `<clipPath id="${cid}"><rect width="${S}" height="${S}"/></clipPath>` +
+    `<g clip-path="url(#${cid})"><g fill="none" stroke="${o.color}" stroke-width="${o.stroke}" stroke-opacity="${o.opacity}" transform="rotate(${rot} ${S / 2} ${S / 2})">${parts.join("")}</g></g>`;
 }
 
 export function gridThumb(id: GridId): string {

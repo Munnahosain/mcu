@@ -43,6 +43,7 @@ import {
 import { exportRasterFile, exportSvgFile, exportVisibleCsv } from './utils/exportMap';
 import { DEFAULT_ADVANCED_OPTIONS, runAdvancedExport, type AdvancedExportOptions } from './utils/exportAdvanced';
 import { ExportDialog } from './components/ExportDialog';
+import { itemId, payForDownload } from './utils/credits';
 import { boundsOfCountries, groupsToDataLayer, requestMapConfig, requestMetadata } from './utils/aiAssist';
 import { loadLocalSearchIndex } from './utils/searchService';
 import {
@@ -282,6 +283,25 @@ export default function App() {
   viewportRef.current = viewport;
   const isPlayingRef = useRef(isPlaying);
   isPlayingRef.current = isPlaying;
+  const isExportingRef = useRef(isExportingVideo);
+  isExportingRef.current = isExportingVideo;
+
+  // While an animation drives the camera, keep the saved viewport still. Updating it on every
+  // frame re-rendered the whole studio and restarted the playback loop, which made it stutter.
+  const handleViewportSync = useCallback((next: MapViewport) => {
+    if (!isPlayingRef.current && !isExportingRef.current) setViewport(next);
+  }, []);
+
+  const wasAnimatingRef = useRef(false);
+  useEffect(() => {
+    const animating = isPlaying || isExportingVideo;
+    const map = mapInstanceRef.current;
+    if (wasAnimatingRef.current && !animating && map) {
+      const c = map.getCenter();
+      setViewport({ centerLon: c.lng, centerLat: c.lat, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() });
+    }
+    wasAnimatingRef.current = animating;
+  }, [isPlaying, isExportingVideo]);
 
   const readMapCamera = useCallback((): MapViewport => {
     const map = mapInstanceRef.current;
@@ -960,8 +980,14 @@ export default function App() {
     });
   };
 
+  /** What is on the poster, not the file format or size: the same design is charged once a day. */
+  const mapItem = (kind: string, artboard: string = ratio) =>
+    itemId(kind, artboard, locationSlug, viewport, colors, layerStyles, design, details, annotations, dataLayer);
+
   const handleAdvancedExport = async () => {
     setExportError(null);
+    const ratios = exportOptions.ratios.length > 0 ? exportOptions.ratios : [ratio];
+    if (!(await payForDownload(ratios.map((r) => mapItem('image', r))))) return;
     setExportBusy('Starting…');
     try {
       const name = await runAdvancedExport(exportOptions, {
@@ -983,6 +1009,7 @@ export default function App() {
   const handleExportVideo = async () => {
     const map = mapInstanceRef.current;
     if (!map || isExportingVideo) return;
+    if (!(await payForDownload([itemId(mapItem('video'), animation)]))) return;
     setIsPlaying(false);
     setIsExportingVideo(true);
     setVideoProgressLabel('Preparing video...');
@@ -1051,23 +1078,23 @@ export default function App() {
           setExportError(null);
           setExportDialogOpen(true);
         }}
-        onExportPng={() => {
+        onExportPng={async () => {
           const ctx = getExportCtx();
-          if (ctx) {
+          if (ctx && (await payForDownload([mapItem('image')]))) {
             exportRasterFile(ctx, 'png', locationSlug);
             showNotice('PNG exported');
           }
         }}
-        onExportJpg={() => {
+        onExportJpg={async () => {
           const ctx = getExportCtx();
-          if (ctx) {
+          if (ctx && (await payForDownload([mapItem('image')]))) {
             exportRasterFile(ctx, 'jpg', locationSlug);
             showNotice('JPG exported');
           }
         }}
-        onExportSvg={() => {
+        onExportSvg={async () => {
           const ctx = getExportCtx();
-          if (ctx) {
+          if (ctx && (await payForDownload([mapItem('image')]))) {
             const bytes = exportSvgFile(ctx, locationSlug);
             const kb = bytes / 1024;
             const formatted =
@@ -1075,9 +1102,9 @@ export default function App() {
             showNotice(`SVG saved · ${formatted}`);
           }
         }}
-        onExportCsv={() => {
+        onExportCsv={async () => {
           const ctx = getExportCtx();
-          if (ctx) {
+          if (ctx && (await payForDownload([mapItem('data')]))) {
             exportVisibleCsv(ctx, locationSlug);
             showNotice('CSV exported');
           }
@@ -1093,7 +1120,7 @@ export default function App() {
             mode={mode}
             onToggleMode={() => setMode((m) => (m === '2d' ? '3d' : '2d'))}
             viewport={viewport}
-            onViewportSync={setViewport}
+            onViewportSync={handleViewportSync}
             onFlyToWorld={handleFlyToWorld}
             onResetView={handleResetView}
             colors={colors}
