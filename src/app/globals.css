@@ -7844,6 +7844,13 @@ html[data-icon-set="sharp"] svg[data-icon] path[data-tone="detail"] { display: n
 .landing-editorial-nav .nav-item, .landing-editorial-nav .liquid-nav-link, .landing-editorial-nav .liquid-brand .liquid-wordmark { color: var(--foreground); }
 .landing-editorial-nav .liquid-button-primary { border: 0; border-radius: 4px; background: var(--primary); box-shadow: none; }
 .landing-editorial-nav .liquid-icon-shell { border-radius: 50%; }
+/* Legacy nav rules force white labels with !important; these must out-rank them in both themes. */
+html body .landing-editorial-nav .liquid-nav-shell .liquid-nav-link,
+html body .landing-editorial-nav .liquid-nav-shell .liquid-nav-link .nav-label { color: var(--foreground) !important; }
+html body .landing-editorial-nav .liquid-nav-shell .liquid-nav-link.is-active,
+html body .landing-editorial-nav .liquid-nav-shell .liquid-nav-link.is-active .nav-label { color: var(--foreground) !important; }
+html body .landing-editorial-nav .desktop-nav .nav-item .nav-label { max-width: 120px; opacity: 1; transform: none; }
+.landing-editorial-nav .nav-item { border-radius: 4px; box-shadow: none; }
 
 /* Event planner: compact calendar canvas with a dedicated upcoming-events rail. */
 .event-planner-page {
