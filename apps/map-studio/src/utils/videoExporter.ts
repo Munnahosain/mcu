@@ -15,6 +15,15 @@ import type {
 import { drawDataLayer } from './dataLayer';
 import { cameraAtTime, drawAnimationOverlay, hasCameraMotion } from './animationEngine';
 import {
+  BufferTarget,
+  CanvasSource,
+  Mp4OutputFormat,
+  Output,
+  WebMOutputFormat,
+  getFirstEncodableVideoCodec,
+} from 'mediabunny';
+import { triggerDownload } from './exportMap';
+import {
   draw3DPinCanvas,
   drawArrowCanvas,
   drawFlatGroundShapeCanvas,
@@ -336,27 +345,41 @@ export function renderCompositeArtboard(
   }
 }
 
-function pickVideoMimeType(): string {
-  const candidates = [
-    'video/mp4;codecs=avc1.42E01E',
-    'video/mp4',
-    'video/webm;codecs=vp9',
-    'video/webm;codecs=vp8',
-    'video/webm',
-  ];
-  for (const m of candidates) {
-    if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m)) return m;
-  }
-  return 'video/webm';
+/** Repaints the map and resolves once that frame, including its tiles, is on the canvas. */
+function renderMapFrame(map: MapLibreMap): Promise<void> {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      window.clearTimeout(timer);
+      map.off('idle', finish);
+      resolve();
+    };
+    const timer = window.setTimeout(finish, 5000);
+    map.once('render', () => {
+      if (map.areTilesLoaded()) finish();
+      else map.once('idle', finish);
+    });
+    map.triggerRepaint();
+  });
 }
 
-function pickAlphaMimeType(): string {
-  for (const m of ['video/webm;codecs=vp9', 'video/webm;codecs=vp8']) {
-    if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m)) return m;
+async function pickFormat(width: number, height: number, transparent: boolean, bitrate: number) {
+  const size = { width, height, bitrate };
+  if (!transparent) {
+    const h264 = await getFirstEncodableVideoCodec(['avc'], size);
+    if (h264) return { codec: h264, format: new Mp4OutputFormat({ fastStart: 'in-memory' }), ext: 'mp4', mime: 'video/mp4' };
   }
-  throw new Error('This browser cannot record transparent WebM. Use Chrome or Edge.');
+  const codec = await getFirstEncodableVideoCodec(['vp9', 'vp8'], size);
+  if (!codec) throw new Error('This browser cannot encode video at this size. Use Chrome or Edge, or choose a lower quality.');
+  return { codec, format: new WebMOutputFormat(), ext: 'webm', mime: 'video/webm' };
 }
 
+/**
+ * Renders the animation one frame at a time rather than recording it live, so a slow computer
+ * takes longer to export but never drops or stretches frames.
+ */
 export async function exportMapAnimationVideo(
   ctx: VideoExportContext,
   fileSlug: string,
@@ -365,16 +388,16 @@ export async function exportMapAnimationVideo(
   options?: { transparent?: boolean }
 ): Promise<boolean> {
   const transparent = !!options?.transparent;
+  if (typeof VideoEncoder === 'undefined') {
+    throw new Error('This browser cannot export video. Use Chrome or Edge.');
+  }
   const dims = ARTBOARD_DIMENSIONS[ctx.ratio];
-  const maxEdge =
-    ctx.animation.videoQuality === '4k'
-      ? 3840
-      : ctx.animation.videoQuality === '720p'
-        ? 1280
-        : 1920;
-  const scale = Math.min(1, maxEdge / Math.max(dims.exportW, dims.exportH));
-  const outW = Math.round(dims.exportW * scale);
-  const outH = Math.round(dims.exportH * scale);
+  const quality = ctx.animation.videoQuality;
+  const maxEdge = quality === '4k' ? 3840 : quality === '720p' ? 1280 : 1920;
+  const scale = maxEdge / Math.max(dims.exportW, dims.exportH);
+  // H.264 needs even dimensions.
+  const outW = 2 * Math.round((dims.exportW * scale) / 2);
+  const outH = 2 * Math.round((dims.exportH * scale) / 2);
 
   const canvas = document.createElement('canvas');
   canvas.width = outW;
@@ -385,77 +408,38 @@ export async function exportMapAnimationVideo(
   const fps = ctx.animation.fps || 30;
   const duration = Math.max(1, ctx.animation.duration || 10);
   const totalFrames = Math.ceil(duration * fps);
-  const mimeType = transparent ? pickAlphaMimeType() : pickVideoMimeType();
-  const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+  const bitrate = quality === '4k' ? 45_000_000 : quality === '720p' ? 10_000_000 : 20_000_000;
+  const { codec, format, ext, mime } = await pickFormat(outW, outH, transparent, bitrate);
 
-  // Warm vector tiles at each camera keyframe / sample point first
-  if (!transparent && hasCameraMotion(ctx.animation)) {
-    const step = Math.max(0.4, duration / 12);
-    for (let t = 0; t <= duration; t += step) {
-      if (signal?.aborted) return false;
-      const cam = cameraAtTime(ctx.animation, t, ctx.viewport);
-      ctx.map.jumpTo({
-        center: [cam.centerLon, cam.centerLat],
-        zoom: cam.zoom,
-        pitch: cam.pitch,
-        bearing: cam.bearing,
-      });
-      onProgress?.(2, 'Caching map tiles...');
-      await new Promise<void>((resolve) => {
-        if (ctx.map.areTilesLoaded()) return resolve();
-        const tid = window.setTimeout(resolve, 1200);
-        ctx.map.once('idle', () => {
-          window.clearTimeout(tid);
-          resolve();
-        });
-      });
-    }
-  }
-
-  const stream = canvas.captureStream(fps);
-  const recorder = new MediaRecorder(stream, {
-    mimeType,
-    videoBitsPerSecond: 12_000_000,
+  const output = new Output({ format, target: new BufferTarget() });
+  const source = new CanvasSource(canvas, {
+    codec,
+    bitrate,
+    keyFrameInterval: 2,
+    alpha: transparent ? 'keep' : 'discard',
   });
+  output.addVideoTrack(source, { frameRate: fps });
+  await output.start();
 
-  const chunks: BlobPart[] = [];
-  recorder.ondataavailable = (e) => {
-    if (e.data && e.data.size > 0) chunks.push(e.data);
-  };
+  // The preview map is only as large as the artboard on screen. Stretching that to the video
+  // size blurs streets and labels, so draw it at the video's own resolution while exporting.
+  const originalPixelRatio = ctx.map.getPixelRatio();
+  const mapCanvas = ctx.map.getCanvas();
+  const cssEdge = Math.max(1, mapCanvas.clientWidth, mapCanvas.clientHeight);
+  const wanted = outW / Math.max(1, mapCanvas.clientWidth);
+  const moving = hasCameraMotion(ctx.animation);
 
-  const donePromise = new Promise<Blob>((resolve) => {
-    recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType }));
-  });
+  try {
+    if (!transparent) ctx.map.setPixelRatio(Math.min(wanted, 4096 / cssEdge));
 
-  const startCam = cameraAtTime(ctx.animation, 0, ctx.viewport);
-  if (hasCameraMotion(ctx.animation)) {
-    ctx.map.jumpTo({
-      center: [startCam.centerLon, startCam.centerLat],
-      zoom: startCam.zoom,
-      pitch: startCam.pitch,
-      bearing: startCam.bearing,
-    });
-  }
-  renderCompositeArtboard(c2d, ctx, outW, outH, 0, startCam, { transparent });
-  recorder.start(250);
-
-  const frameMs = 1000 / fps;
-  let frame = 0;
-  const t0 = performance.now();
-
-  await new Promise<void>((resolve) => {
-    const tick = () => {
-      if (signal?.aborted) return resolve();
-      const targetWall = t0 + frame * frameMs;
-      const now = performance.now();
-      if (now < targetWall - 1) {
-        window.setTimeout(tick, Math.max(0, targetWall - now - 1));
-        return;
+    for (let frame = 0; frame < totalFrames; frame++) {
+      if (signal?.aborted) {
+        await output.cancel();
+        return false;
       }
-
-      const simTime = Math.min(duration, frame / fps);
-      const cam = cameraAtTime(ctx.animation, simTime, ctx.viewport);
-      if (hasCameraMotion(ctx.animation)) {
+      const time = frame / fps;
+      const cam = cameraAtTime(ctx.animation, time, ctx.viewport);
+      if (moving) {
         ctx.map.jumpTo({
           center: [cam.centerLon, cam.centerLat],
           zoom: cam.zoom,
@@ -463,33 +447,23 @@ export async function exportMapAnimationVideo(
           bearing: cam.bearing,
         });
       }
-      renderCompositeArtboard(c2d, ctx, outW, outH, simTime, cam, { transparent });
-      const pct = Math.min(100, Math.round((frame / totalFrames) * 100));
-      onProgress?.(pct, `Rendering ${frame} / ${totalFrames}`);
+      if (moving || frame === 0) await renderMapFrame(ctx.map);
+      renderCompositeArtboard(c2d, ctx, outW, outH, time, cam, { transparent });
+      await source.add(time, 1 / fps);
+      onProgress?.(Math.round(((frame + 1) / totalFrames) * 100), `Rendering ${frame + 1} / ${totalFrames}`);
+      // Let the progress text and the Cancel button update.
+      if (frame % 3 === 2) await new Promise((r) => window.setTimeout(r, 0));
+    }
+    await output.finalize();
+  } catch (error) {
+    await output.cancel().catch(() => {});
+    throw error;
+  } finally {
+    ctx.map.setPixelRatio(originalPixelRatio);
+  }
 
-      frame++;
-      if (frame <= totalFrames) {
-        window.setTimeout(tick, Math.max(1, frameMs * 0.45));
-      } else {
-        window.setTimeout(resolve, 180);
-      }
-    };
-    tick();
-  });
-
-  if (recorder.state !== 'inactive') recorder.stop();
-  stream.getTracks().forEach((tr) => tr.stop());
-
-  if (signal?.aborted) return false;
-
-  const blob = await donePromise;
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${fileSlug}-animation${transparent ? '-transparent' : ''}.${ext}`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+  const buffer = output.target.buffer;
+  if (!buffer) throw new Error('The video could not be written.');
+  triggerDownload(new Blob([buffer], { type: mime }), `${fileSlug}-animation${transparent ? '-transparent' : ''}.${ext}`);
   return true;
 }

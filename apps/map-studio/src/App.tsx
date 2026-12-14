@@ -283,6 +283,25 @@ export default function App() {
   viewportRef.current = viewport;
   const isPlayingRef = useRef(isPlaying);
   isPlayingRef.current = isPlaying;
+  const isExportingRef = useRef(isExportingVideo);
+  isExportingRef.current = isExportingVideo;
+
+  // While an animation drives the camera, keep the saved viewport still. Updating it on every
+  // frame re-rendered the whole studio and restarted the playback loop, which made it stutter.
+  const handleViewportSync = useCallback((next: MapViewport) => {
+    if (!isPlayingRef.current && !isExportingRef.current) setViewport(next);
+  }, []);
+
+  const wasAnimatingRef = useRef(false);
+  useEffect(() => {
+    const animating = isPlaying || isExportingVideo;
+    const map = mapInstanceRef.current;
+    if (wasAnimatingRef.current && !animating && map) {
+      const c = map.getCenter();
+      setViewport({ centerLon: c.lng, centerLat: c.lat, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() });
+    }
+    wasAnimatingRef.current = animating;
+  }, [isPlaying, isExportingVideo]);
 
   const readMapCamera = useCallback((): MapViewport => {
     const map = mapInstanceRef.current;
@@ -1101,7 +1120,7 @@ export default function App() {
             mode={mode}
             onToggleMode={() => setMode((m) => (m === '2d' ? '3d' : '2d'))}
             viewport={viewport}
-            onViewportSync={setViewport}
+            onViewportSync={handleViewportSync}
             onFlyToWorld={handleFlyToWorld}
             onResetView={handleResetView}
             colors={colors}
