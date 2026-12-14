@@ -19,6 +19,7 @@ export default function VectorObjectLayer({ width, height, zoom, objects, select
   const dragRef = useRef<{ id: string; x: number; y: number; left: number; top: number; width: number; height: number; rotation: number; startAngle: number; mode: "move" | "resize" | "rotate"; before: VectorObject[] } | null>(null);
   const backgroundDragRef = useRef<{ x: number; y: number } | null>(null);
   const [draft, setDraft] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
+  const [cursor, setCursor] = useState("default");
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -46,11 +47,29 @@ export default function VectorObjectLayer({ width, height, zoom, objects, select
     const rect = event.currentTarget.getBoundingClientRect();
     return { x: (event.clientX - rect.left) / zoom, y: (event.clientY - rect.top) / zoom };
   };
+  const getCursor = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (tool !== "select") return "crosshair";
+    const p = point(event);
+    const selected = objects.find((object) => object.id === selectedId && !object.hidden);
+    if (selected) {
+      const dx = p.x - (selected.x + selected.width / 2); const dy = p.y - (selected.y + selected.height / 2); const angle = selected.rotation * Math.PI / 180;
+      const x = dx * Math.cos(angle) + dy * Math.sin(angle); const y = -dx * Math.sin(angle) + dy * Math.cos(angle);
+      if (Math.abs(x) < 14 / zoom && Math.abs(y + selected.height / 2 + 18 / zoom) < 14 / zoom) return "grab";
+      if (Math.abs(x - selected.width / 2) < 14 / zoom && Math.abs(y - selected.height / 2) < 14 / zoom) return "nwse-resize";
+    }
+    const hit = [...objects].reverse().some((object) => {
+      if (object.hidden) return false;
+      const dx = p.x - (object.x + object.width / 2); const dy = p.y - (object.y + object.height / 2); const angle = object.rotation * Math.PI / 180;
+      const x = dx * Math.cos(angle) + dy * Math.sin(angle); const y = -dx * Math.sin(angle) + dy * Math.cos(angle);
+      return Math.abs(x) <= Math.abs(object.width / 2) && Math.abs(y) <= Math.abs(object.height / 2);
+    });
+    return hit ? "grab" : "default";
+  };
   const pointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
     if (event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     const p = point(event);
-    if (tool !== "select") { setDraft({ x: p.x, y: p.y, width: 0, height: 0 }); return; }
+    if (tool !== "select") { setCursor("crosshair"); setDraft({ x: p.x, y: p.y, width: 0, height: 0 }); return; }
     const target = [...objects].reverse().find((o) => {
       if (o.hidden) return false;
       if (o.id === selectedId) {
@@ -75,6 +94,7 @@ export default function VectorObjectLayer({ width, height, zoom, objects, select
   };
   const pointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const p = point(event);
+    if (!dragRef.current && !backgroundDragRef.current && !draft) setCursor(getCursor(event));
     if (draft) setDraft((d) => d ? { ...d, width: p.x - d.x, height: p.y - d.y } : null);
     if (backgroundDragRef.current && tool === "select") onLegacyDragMove(p.x - backgroundDragRef.current.x, p.y - backgroundDragRef.current.y);
     const drag = dragRef.current;
@@ -95,6 +115,7 @@ export default function VectorObjectLayer({ width, height, zoom, objects, select
     if (dragRef.current) onCommit(dragRef.current.before);
     dragRef.current = null;
     backgroundDragRef.current = null;
+    setCursor(tool === "select" ? "default" : "crosshair");
   };
-  return <canvas ref={canvasRef} aria-label="Vector object canvas" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} className={`absolute inset-0 touch-none ${tool === "select" ? "cursor-default" : "cursor-crosshair"}`} style={{ width: width * zoom, height: height * zoom, pointerEvents: tool !== "select" || objects.length > 0 ? "auto" : "none" }} />;
+  return <canvas ref={canvasRef} aria-label="Vector object canvas" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onPointerLeave={() => { if (!dragRef.current) setCursor(tool === "select" ? "default" : "crosshair"); }} className="absolute inset-0 touch-none" style={{ width: width * zoom, height: height * zoom, cursor, pointerEvents: tool !== "select" || objects.length > 0 ? "auto" : "none" }} />;
 }

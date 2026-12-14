@@ -28,6 +28,7 @@ import { usePersistentState } from "@/lib/usePersistentState";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
 import LocalFontPicker from "@/components/ui/LocalFontPicker";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import { MousePointer2, Square, Circle, Triangle, Star, Minus } from "lucide-react";
 import {
   TypeboxState,
   SourceMode,
@@ -49,6 +50,7 @@ import {
   generateSvgExport,
 } from "@/lib/typebox/engine";
 import VectorObjectLayer from "@/components/dashboard/VectorObjectLayer";
+import VectorObjectsPanel from "@/components/dashboard/VectorObjectsPanel";
 import { createVectorObject, drawVectorObjects, isVectorDocumentV1, vectorObjectsToSvg, type VectorDocumentV1, type VectorObject, type VectorShapeKind } from "@/lib/typebox/document";
 
 const TYPEBOX_COLOR_PRESETS = [
@@ -66,6 +68,14 @@ const TYPEBOX_COLOR_PRESETS = [
   { name: "Pastel Lavender", textColor: "#e0e7ff", bgColor: "#1e1b4b" },
 ];
 const TYPEBOX_SETTINGS_KEY = "mcustock_typebox_settings";
+const VECTOR_TOOL_ITEMS = [
+  { tool: "select", label: "Selection Tool", Icon: MousePointer2 },
+  { tool: "rectangle", label: "Rectangle Tool", Icon: Square },
+  { tool: "ellipse", label: "Ellipse Tool", Icon: Circle },
+  { tool: "triangle", label: "Triangle Tool", Icon: Triangle },
+  { tool: "star", label: "Star Tool", Icon: Star },
+  { tool: "line", label: "Line Tool", Icon: Minus },
+] as const;
 
 type TypeboxUploadedAssets = {
   svgContent: string | null;
@@ -248,6 +258,20 @@ export default function TypeboxStudio() {
     setObjectRedo([]);
   }, []);
   const updateVectorObjects = useCallback((objects: VectorObject[]) => setVectorDocument((doc) => ({ ...doc, objects })), []);
+  const undoObjectChange = useCallback(() => {
+    const previous = objectHistory[objectHistory.length - 1];
+    if (!previous) return;
+    setObjectHistory(objectHistory.slice(0, -1));
+    setObjectRedo([...objectRedo, vectorDocument.objects]);
+    updateVectorObjects(previous);
+  }, [objectHistory, objectRedo, updateVectorObjects, vectorDocument.objects]);
+  const redoObjectChange = useCallback(() => {
+    const next = objectRedo[objectRedo.length - 1];
+    if (!next) return;
+    setObjectRedo(objectRedo.slice(0, -1));
+    setObjectHistory([...objectHistory, vectorDocument.objects]);
+    updateVectorObjects(next);
+  }, [objectHistory, objectRedo, updateVectorObjects, vectorDocument.objects]);
   const addVectorObject = useCallback((type: VectorShapeKind, x?: number, y?: number, width?: number, height?: number) => {
     const object = createVectorObject(type, x ?? state.artboardWidth / 2 - 90, y ?? state.artboardHeight / 2 - 60, width, height);
     commitObjectHistory(vectorDocument.objects);
@@ -413,7 +437,7 @@ export default function TypeboxStudio() {
     const { clientWidth, clientHeight } = previewBoxRef.current;
     if (clientWidth > 0 && clientHeight > 0) {
       const padding = 60;
-      const availableW = clientWidth - padding;
+      const availableW = clientWidth - padding - 52;
       const availableH = clientHeight - padding;
       const scaleX = availableW / state.artboardWidth;
       const scaleY = availableH / state.artboardHeight;
@@ -685,16 +709,8 @@ export default function TypeboxStudio() {
       ]}
       exportDisabled={isExporting}
       isExporting={isExporting}
-      previewFrame
+      canvasClassName="typebox-vector-workspace"
       canvasRef={previewBoxRef}
-      canvasStyle={{
-        backgroundColor: state.color.transparent ? "#14171d" : undefined,
-        backgroundImage: state.color.transparent
-          ? "linear-gradient(45deg, rgba(255,255,255,0.06) 25%, transparent 25%), linear-gradient(-45deg, rgba(255,255,255,0.06) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(255,255,255,0.06) 75%), linear-gradient(-45deg, transparent 75%, rgba(255,255,255,0.06) 75%)"
-          : undefined,
-        backgroundPosition: "0 0, 0 12px, 12px -12px, -12px 0px",
-        backgroundSize: "24px 24px",
-      }}
       hudLeft={
         <>
           <span className="studio-hud-label">Live Preview</span>
@@ -713,6 +729,17 @@ export default function TypeboxStudio() {
       inspectorChip="Typebox"
       inspector={
         <div className="studio-legacy">
+          <VectorObjectsPanel
+            objects={vectorDocument.objects}
+            selectedId={selectedObjectId}
+            canUndo={objectHistory.length > 0}
+            canRedo={objectRedo.length > 0}
+            onSelect={(id) => { setSelectedObjectId(id); setShapeTool("select"); }}
+            onChange={updateVectorObjects}
+            onCommit={commitObjectHistory}
+            onUndo={undoObjectChange}
+            onRedo={redoObjectChange}
+          />
           {/* SECTION 1: SOURCE */}
           <section className="rounded-[24px] border border-[var(--card-border)] bg-[var(--card-bg)] p-5 space-y-4 shadow-xl">
             <div className="flex items-center justify-between">
@@ -1425,15 +1452,17 @@ export default function TypeboxStudio() {
         </div>
       }
       canvas={
-        <div className="flex flex-col items-center gap-3" style={{ visibility: settingsHydrated && vectorDocumentHydrated ? "visible" : "hidden" }}>
-          <div className="flex max-w-full flex-wrap items-center justify-center gap-1 rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] p-1">
-            {(["select", "rectangle", "ellipse", "triangle", "star", "line"] as const).map((tool) => (
-              <button key={tool} type="button" onClick={() => setShapeTool(tool)} aria-pressed={shapeTool === tool} className="studio-hbtn !px-2 !py-1.5 capitalize" data-active={shapeTool === tool}>{tool === "select" ? "Select" : `＋ ${tool}`}</button>
+        <div className="flex w-full items-start justify-center gap-3 p-4" style={{ visibility: settingsHydrated && vectorDocumentHydrated ? "visible" : "hidden" }}>
+          <div role="toolbar" aria-label="Vector shape tools" className="sticky top-3 z-10 flex shrink-0 flex-col gap-1 rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] p-1 shadow-sm">
+            {VECTOR_TOOL_ITEMS.map(({ tool, label, Icon: ToolIcon }) => (
+              <button key={tool} type="button" onClick={() => setShapeTool(tool)} aria-label={label} title={label} aria-pressed={shapeTool === tool} className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${shapeTool === tool ? "bg-primary text-[var(--s-on-accent)]" : "text-[var(--text-secondary)] hover:bg-[var(--input-bg)] hover:text-foreground"}`}>
+                <ToolIcon className="h-4 w-4" strokeWidth={1.8} />
+              </button>
             ))}
-            <button type="button" onClick={() => addVectorObject("rectangle")} className="studio-hbtn !px-2 !py-1.5">Add shape</button>
           </div>
+          <div className="flex min-w-0 flex-1 flex-col items-center gap-2">
             <div
-              className={`transition-shadow duration-150 relative overflow-hidden flex items-center justify-center rounded-xl shadow-2xl ${
+              className={`transition-shadow duration-150 relative overflow-hidden flex items-center justify-center rounded-xl shadow-2xl cursor-grab ${
                 isDragging ? "cursor-grabbing ring-2 ring-primary" : "cursor-grab hover:ring-1 hover:ring-primary/40"
               }`}
               style={{
@@ -1458,27 +1487,8 @@ export default function TypeboxStudio() {
               />
               <VectorObjectLayer width={state.artboardWidth} height={state.artboardHeight} zoom={zoom} objects={vectorDocument.objects} selectedId={selectedObjectId} tool={shapeTool} onSelect={setSelectedObjectId} onChange={updateVectorObjects} onCommit={commitObjectHistory} onLegacyDragStart={() => { overlayBackgroundStartRef.current = { x: state.transform.x, y: state.transform.y }; }} onLegacyDragMove={(deltaX, deltaY) => setState((current) => ({ ...current, transform: { ...current.transform, x: Math.round(overlayBackgroundStartRef.current.x + deltaX), y: Math.round(overlayBackgroundStartRef.current.y + deltaY) } }))} onCreate={addVectorObject} />
             </div>
-            {vectorDocument.objects.length > 0 && <section className="w-full max-w-3xl rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] p-3" aria-label="Vector objects">
-              <div className="mb-2 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]"><span>Objects · {vectorDocument.objects.length}</span><div className="flex gap-1">
-                <button type="button" className="studio-hbtn !px-2 !py-1" onClick={() => { const previous = objectHistory.at(-1); if (previous) { setObjectHistory(objectHistory.slice(0, -1)); setObjectRedo([...objectRedo, vectorDocument.objects]); updateVectorObjects(previous); } }}>Undo</button>
-                <button type="button" className="studio-hbtn !px-2 !py-1" onClick={() => { const next = objectRedo.at(-1); if (next) { setObjectRedo(objectRedo.slice(0, -1)); setObjectHistory([...objectHistory, vectorDocument.objects]); updateVectorObjects(next); } }}>Redo</button>
-              </div></div>
-              <div className="space-y-1">{[...vectorDocument.objects].map((object, objectIndex) => <div key={object.id} className={`flex items-center gap-2 rounded-lg px-2 py-1 ${selectedObjectId === object.id ? "bg-primary/10" : ""}`}>
-                <button type="button" className="min-w-0 flex-1 truncate text-left text-xs text-foreground" onClick={() => { setSelectedObjectId(object.id); setShapeTool("select"); }}>{object.hidden ? "◌" : "◆"} {object.name}</button>
-                <button type="button" className="studio-hbtn !px-1.5 !py-1" aria-label={`Move ${object.name} forward`} disabled={objectIndex === vectorDocument.objects.length - 1} onClick={() => { const next = [...vectorDocument.objects]; [next[objectIndex], next[objectIndex + 1]] = [next[objectIndex + 1], next[objectIndex]]; commitObjectHistory(vectorDocument.objects); updateVectorObjects(next); }}>↑</button>
-                <button type="button" className="studio-hbtn !px-1.5 !py-1" aria-label={`Move ${object.name} backward`} disabled={objectIndex === 0} onClick={() => { const next = [...vectorDocument.objects]; [next[objectIndex], next[objectIndex - 1]] = [next[objectIndex - 1], next[objectIndex]]; commitObjectHistory(vectorDocument.objects); updateVectorObjects(next); }}>↓</button>
-                <button type="button" className="studio-hbtn !px-1.5 !py-1" onClick={() => { commitObjectHistory(vectorDocument.objects); updateVectorObjects(vectorDocument.objects.map((item) => item.id === object.id ? { ...item, hidden: !item.hidden } : item)); }}>{object.hidden ? "Show" : "Hide"}</button>
-                <button type="button" className="studio-hbtn !px-1.5 !py-1" onClick={() => { commitObjectHistory(vectorDocument.objects); updateVectorObjects(vectorDocument.objects.map((item) => item.id === object.id ? { ...item, locked: !item.locked } : item)); }}>{object.locked ? "Unlock" : "Lock"}</button>
-                <button type="button" className="studio-hbtn !px-1.5 !py-1" onClick={() => { commitObjectHistory(vectorDocument.objects); updateVectorObjects(vectorDocument.objects.filter((item) => item.id !== object.id)); if (selectedObjectId === object.id) setSelectedObjectId(null); }}>Delete</button>
-              </div>)}</div>
-              {vectorDocument.objects.some((object) => object.id === selectedObjectId) && (() => { const selected = vectorDocument.objects.find((object) => object.id === selectedObjectId)!; return <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-[var(--card-border)] pt-3 text-xs">
-                <label className="flex items-center gap-2">Fill <input type="color" value={selected.fill} disabled={selected.type === "line"} onPointerDown={() => commitObjectHistory(vectorDocument.objects)} onChange={(event) => updateVectorObjects(vectorDocument.objects.map((object) => object.id === selected.id ? { ...object, fill: event.target.value } : object))} /></label>
-                <label className="flex items-center gap-2">Stroke <input type="color" value={selected.stroke} onPointerDown={() => commitObjectHistory(vectorDocument.objects)} onChange={(event) => updateVectorObjects(vectorDocument.objects.map((object) => object.id === selected.id ? { ...object, stroke: event.target.value } : object))} /></label>
-                <label className="flex items-center gap-2">Opacity <input type="range" min="0" max="1" step="0.05" value={selected.opacity} onPointerDown={() => commitObjectHistory(vectorDocument.objects)} onChange={(event) => updateVectorObjects(vectorDocument.objects.map((object) => object.id === selected.id ? { ...object, opacity: Number(event.target.value) } : object))} /></label>
-                <button type="button" className="studio-hbtn !px-2 !py-1" onClick={() => { const copy = { ...selected, id: `shape-${Date.now()}`, name: `${selected.name} copy`, x: selected.x + 16, y: selected.y + 16 }; commitObjectHistory(vectorDocument.objects); updateVectorObjects([...vectorDocument.objects, copy]); setSelectedObjectId(copy.id); }}>Duplicate</button>
-              </div>; })()}
-            </section>}
           <span className="studio-mono text-[12px] text-[var(--s-on-surface-variant)]">Artboard: {state.artboardWidth} × {state.artboardHeight} px ({state.exportScale}× Output: {state.artboardWidth * state.exportScale} × {state.artboardHeight * state.exportScale} px)</span>
+          </div>
         </div>
       }
     />
