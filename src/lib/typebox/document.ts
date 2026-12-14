@@ -1,0 +1,96 @@
+export type VectorShapeKind = "rectangle" | "ellipse" | "triangle" | "star" | "line";
+
+export interface VectorObject {
+  id: string;
+  name: string;
+  type: VectorShapeKind;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: number;
+  fill: string;
+  stroke: string;
+  strokeWidth: number;
+  opacity: number;
+  hidden: boolean;
+  locked: boolean;
+}
+
+export interface VectorDocumentV1 {
+  version: 1;
+  objects: VectorObject[];
+}
+
+export const EMPTY_VECTOR_DOCUMENT: VectorDocumentV1 = { version: 1, objects: [] };
+
+export function isVectorDocumentV1(value: unknown): value is VectorDocumentV1 {
+  if (!value || typeof value !== "object") return false;
+  const doc = value as Partial<VectorDocumentV1>;
+  return doc.version === 1 && Array.isArray(doc.objects) && doc.objects.every((item) => {
+    if (!item || typeof item !== "object") return false;
+    const object = item as Partial<VectorObject>;
+    return typeof object.id === "string" && typeof object.name === "string"
+      && ["rectangle", "ellipse", "triangle", "star", "line"].includes(object.type ?? "")
+      && [object.x, object.y, object.width, object.height, object.rotation, object.strokeWidth, object.opacity].every((number) => typeof number === "number" && Number.isFinite(number))
+      && typeof object.fill === "string" && typeof object.stroke === "string"
+      && typeof object.hidden === "boolean" && typeof object.locked === "boolean";
+  });
+}
+
+export function createVectorObject(type: VectorShapeKind, x: number, y: number, width = 180, height = 120): VectorObject {
+  const id = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `shape-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return { id, name: `${type[0].toUpperCase()}${type.slice(1)} ${id.slice(-4)}`, type, x, y, width, height, rotation: 0, fill: "#16c784", stroke: "#0b0d12", strokeWidth: 2, opacity: 1, hidden: false, locked: false };
+}
+
+export function drawVectorObjects(ctx: CanvasRenderingContext2D, objects: VectorObject[], scale = 1) {
+  for (const object of objects) {
+    if (object.hidden) continue;
+    const { x, y, width, height } = object;
+    ctx.save();
+    ctx.globalAlpha = object.opacity;
+    ctx.translate((x + width / 2) * scale, (y + height / 2) * scale);
+    ctx.rotate((object.rotation * Math.PI) / 180);
+    ctx.scale(scale, scale);
+    ctx.beginPath();
+    if (object.type === "rectangle") ctx.rect(-width / 2, -height / 2, width, height);
+    else if (object.type === "ellipse") ctx.ellipse(0, 0, Math.abs(width / 2), Math.abs(height / 2), 0, 0, Math.PI * 2);
+    else if (object.type === "line") { ctx.moveTo(-width / 2, -height / 2); ctx.lineTo(width / 2, height / 2); }
+    else {
+      const sides = object.type === "triangle" ? 3 : 10;
+      const points = object.type === "star" ? 10 : sides;
+      for (let i = 0; i < points; i++) {
+        const angle = -Math.PI / 2 + (i * Math.PI * 2) / points;
+        const radius = object.type === "star" && i % 2 ? 0.42 : 1;
+        const px = Math.cos(angle) * width * 0.48 * radius;
+        const py = Math.sin(angle) * height * 0.48 * radius;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    }
+    if (object.type !== "line") { ctx.fillStyle = object.fill; ctx.fill(); }
+    if (object.strokeWidth > 0) { ctx.strokeStyle = object.stroke; ctx.lineWidth = object.strokeWidth; ctx.stroke(); }
+    ctx.restore();
+  }
+}
+
+export function vectorObjectsToSvg(objects: VectorObject[]) {
+  const escapeAttribute = (value: string) => value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&apos;" })[character]!);
+  return objects.filter((object) => !object.hidden).map((o) => {
+    const common = `transform="rotate(${o.rotation} ${o.x + o.width / 2} ${o.y + o.height / 2})" opacity="${o.opacity}" fill="${o.type === "line" ? "none" : escapeAttribute(o.fill)}" stroke="${escapeAttribute(o.stroke)}" stroke-width="${o.strokeWidth}"`;
+    let shape = "";
+    if (o.type === "rectangle") shape = `<rect x="${o.x}" y="${o.y}" width="${o.width}" height="${o.height}" rx="0" ${common}/>`;
+    else if (o.type === "ellipse") shape = `<ellipse cx="${o.x + o.width / 2}" cy="${o.y + o.height / 2}" rx="${Math.abs(o.width / 2)}" ry="${Math.abs(o.height / 2)}" ${common}/>`;
+    else if (o.type === "line") shape = `<line x1="${o.x}" y1="${o.y}" x2="${o.x + o.width}" y2="${o.y + o.height}" ${common}/>`;
+    else {
+      const points = o.type === "triangle" ? 3 : 10;
+      const coords = Array.from({ length: points }, (_, i) => {
+        const angle = -Math.PI / 2 + (i * Math.PI * 2) / points;
+        const radius = o.type === "star" && i % 2 ? 0.42 : 1;
+        return `${o.x + o.width / 2 + Math.cos(angle) * o.width * 0.48 * radius},${o.y + o.height / 2 + Math.sin(angle) * o.height * 0.48 * radius}`;
+      }).join(" ");
+      shape = `<polygon points="${coords}" ${common}/>`;
+    }
+    return `<g id="${escapeAttribute(o.id)}" data-name="${escapeAttribute(o.name)}">${shape}</g>`;
+  }).join("\n");
+}

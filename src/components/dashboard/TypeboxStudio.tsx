@@ -48,6 +48,8 @@ import {
   renderTypeboxToCanvas,
   generateSvgExport,
 } from "@/lib/typebox/engine";
+import VectorObjectLayer from "@/components/dashboard/VectorObjectLayer";
+import { createVectorObject, drawVectorObjects, isVectorDocumentV1, vectorObjectsToSvg, type VectorDocumentV1, type VectorObject, type VectorShapeKind } from "@/lib/typebox/document";
 
 const TYPEBOX_COLOR_PRESETS = [
   { name: "Neon Emerald", textColor: "#16c784", bgColor: "#051610" },
@@ -158,6 +160,12 @@ export default function TypeboxStudio() {
   const [copiedNotification, setCopiedNotification] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [fontStylesVersion, setFontStylesVersion] = useState(0);
+  const [vectorDocument, setVectorDocument] = useState<VectorDocumentV1>({ version: 1, objects: [] });
+  const [vectorDocumentHydrated, setVectorDocumentHydrated] = useState(false);
+  const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
+  const [shapeTool, setShapeTool] = useState<"select" | VectorShapeKind>("select");
+  const [objectHistory, setObjectHistory] = useState<VectorObject[][]>([]);
+  const [objectRedo, setObjectRedo] = useState<VectorObject[][]>([]);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const previewBoxRef = useRef<HTMLDivElement | null>(null);
@@ -215,6 +223,70 @@ export default function TypeboxStudio() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("mcustock_typebox_document_v1");
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+        if (isVectorDocumentV1(parsed)) setVectorDocument(parsed);
+      }
+    } catch {
+      // Ignore malformed optional document data and keep the legacy Typebox settings.
+    } finally {
+      setVectorDocumentHydrated(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!vectorDocumentHydrated) return;
+    try { localStorage.setItem("mcustock_typebox_document_v1", JSON.stringify(vectorDocument)); } catch { /* storage can be full */ }
+  }, [vectorDocument, vectorDocumentHydrated]);
+
+  const commitObjectHistory = useCallback((before: VectorObject[]) => {
+    setObjectHistory((history) => [...history.slice(-49), before]);
+    setObjectRedo([]);
+  }, []);
+  const updateVectorObjects = useCallback((objects: VectorObject[]) => setVectorDocument((doc) => ({ ...doc, objects })), []);
+  const addVectorObject = useCallback((type: VectorShapeKind, x?: number, y?: number, width?: number, height?: number) => {
+    const object = createVectorObject(type, x ?? state.artboardWidth / 2 - 90, y ?? state.artboardHeight / 2 - 60, width, height);
+    commitObjectHistory(vectorDocument.objects);
+    setVectorDocument((doc) => ({ ...doc, objects: [...doc.objects, object] }));
+    setSelectedObjectId(object.id);
+    setShapeTool("select");
+  }, [commitObjectHistory, state.artboardHeight, state.artboardWidth, vectorDocument.objects]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.matches("input, textarea, select, [contenteditable='true']")) return;
+      const selected = vectorDocument.objects.find((object) => object.id === selectedObjectId);
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+        const source = event.shiftKey ? objectRedo : objectHistory;
+        const snapshot = source[source.length - 1];
+        if (snapshot) {
+          if (event.shiftKey) setObjectRedo(source.slice(0, -1)); else setObjectHistory(source.slice(0, -1));
+          if (event.shiftKey) setObjectHistory((history) => [...history, vectorDocument.objects]); else setObjectRedo((history) => [...history, vectorDocument.objects]);
+          updateVectorObjects(snapshot);
+        }
+        event.preventDefault(); return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "d" && selected) {
+        event.preventDefault();
+        const duplicate = { ...selected, id: `shape-${Date.now()}-${Math.random().toString(36).slice(2)}`, name: `${selected.name} copy`, x: selected.x + 16, y: selected.y + 16 };
+        commitObjectHistory(vectorDocument.objects); updateVectorObjects([...vectorDocument.objects, duplicate]); setSelectedObjectId(duplicate.id); return;
+      }
+      if ((event.key === "Delete" || event.key === "Backspace") && selected) {
+        commitObjectHistory(vectorDocument.objects); updateVectorObjects(vectorDocument.objects.filter((object) => object.id !== selected.id)); setSelectedObjectId(null); event.preventDefault(); return;
+      }
+      if (selected && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key) && !selected.locked) {
+        const delta = event.shiftKey ? 10 : 1; const dx = event.key === "ArrowLeft" ? -delta : event.key === "ArrowRight" ? delta : 0; const dy = event.key === "ArrowUp" ? -delta : event.key === "ArrowDown" ? delta : 0;
+        commitObjectHistory(vectorDocument.objects); updateVectorObjects(vectorDocument.objects.map((object) => object.id === selected.id ? { ...object, x: object.x + dx, y: object.y + dy } : object)); event.preventDefault();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [commitObjectHistory, objectHistory, objectRedo, selectedObjectId, updateVectorObjects, vectorDocument.objects]);
 
   useEffect(() => {
     try {
@@ -293,6 +365,7 @@ export default function TypeboxStudio() {
     initialX: 0,
     initialY: 0,
   });
+  const overlayBackgroundStartRef = useRef({ x: 0, y: 0 });
 
   // State Updaters
   const updateState = useCallback(<K extends keyof TypeboxState>(key: K, value: TypeboxState[K]) => {
@@ -523,6 +596,8 @@ export default function TypeboxStudio() {
       await consumeFeatureCredit("typebox_generation");
       const exportCanvas = document.createElement("canvas");
       await renderTypeboxToCanvas(exportCanvas, state, state.exportScale);
+      const exportContext = exportCanvas.getContext("2d");
+      if (exportContext) drawVectorObjects(exportContext, vectorDocument.objects, state.exportScale);
 
       const dataUrl = exportCanvas.toDataURL("image/png");
       const filename = `typebox-${state.activeEffect}-${state.artboardWidth}x${state.artboardHeight}@${state.exportScale}x.png`;
@@ -541,7 +616,7 @@ export default function TypeboxStudio() {
   const handleSaveSvg = async () => {
     try {
       await consumeFeatureCredit("typebox_generation");
-      const svgStr = generateSvgExport(state);
+      const svgStr = generateSvgExport(state).replace("</svg>", `${vectorObjectsToSvg(vectorDocument.objects)}\n</svg>`);
       const filename = `typebox-${state.sourceMode === "svg" ? "vector" : state.activeEffect}.svg`;
       downloadText(svgStr, filename, "image/svg+xml;charset=utf-8");
 
@@ -1350,7 +1425,13 @@ export default function TypeboxStudio() {
         </div>
       }
       canvas={
-        <div className="flex flex-col items-center gap-3" style={{ visibility: settingsHydrated ? "visible" : "hidden" }}>
+        <div className="flex flex-col items-center gap-3" style={{ visibility: settingsHydrated && vectorDocumentHydrated ? "visible" : "hidden" }}>
+          <div className="flex max-w-full flex-wrap items-center justify-center gap-1 rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] p-1">
+            {(["select", "rectangle", "ellipse", "triangle", "star", "line"] as const).map((tool) => (
+              <button key={tool} type="button" onClick={() => setShapeTool(tool)} aria-pressed={shapeTool === tool} className="studio-hbtn !px-2 !py-1.5 capitalize" data-active={shapeTool === tool}>{tool === "select" ? "Select" : `＋ ${tool}`}</button>
+            ))}
+            <button type="button" onClick={() => addVectorObject("rectangle")} className="studio-hbtn !px-2 !py-1.5">Add shape</button>
+          </div>
             <div
               className={`transition-shadow duration-150 relative overflow-hidden flex items-center justify-center rounded-xl shadow-2xl ${
                 isDragging ? "cursor-grabbing ring-2 ring-primary" : "cursor-grab hover:ring-1 hover:ring-primary/40"
@@ -1375,7 +1456,28 @@ export default function TypeboxStudio() {
                 }}
                 className="block select-none"
               />
+              <VectorObjectLayer width={state.artboardWidth} height={state.artboardHeight} zoom={zoom} objects={vectorDocument.objects} selectedId={selectedObjectId} tool={shapeTool} onSelect={setSelectedObjectId} onChange={updateVectorObjects} onCommit={commitObjectHistory} onLegacyDragStart={() => { overlayBackgroundStartRef.current = { x: state.transform.x, y: state.transform.y }; }} onLegacyDragMove={(deltaX, deltaY) => setState((current) => ({ ...current, transform: { ...current.transform, x: Math.round(overlayBackgroundStartRef.current.x + deltaX), y: Math.round(overlayBackgroundStartRef.current.y + deltaY) } }))} onCreate={addVectorObject} />
             </div>
+            {vectorDocument.objects.length > 0 && <section className="w-full max-w-3xl rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] p-3" aria-label="Vector objects">
+              <div className="mb-2 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]"><span>Objects · {vectorDocument.objects.length}</span><div className="flex gap-1">
+                <button type="button" className="studio-hbtn !px-2 !py-1" onClick={() => { const previous = objectHistory.at(-1); if (previous) { setObjectHistory(objectHistory.slice(0, -1)); setObjectRedo([...objectRedo, vectorDocument.objects]); updateVectorObjects(previous); } }}>Undo</button>
+                <button type="button" className="studio-hbtn !px-2 !py-1" onClick={() => { const next = objectRedo.at(-1); if (next) { setObjectRedo(objectRedo.slice(0, -1)); setObjectHistory([...objectHistory, vectorDocument.objects]); updateVectorObjects(next); } }}>Redo</button>
+              </div></div>
+              <div className="space-y-1">{[...vectorDocument.objects].map((object, objectIndex) => <div key={object.id} className={`flex items-center gap-2 rounded-lg px-2 py-1 ${selectedObjectId === object.id ? "bg-primary/10" : ""}`}>
+                <button type="button" className="min-w-0 flex-1 truncate text-left text-xs text-foreground" onClick={() => { setSelectedObjectId(object.id); setShapeTool("select"); }}>{object.hidden ? "◌" : "◆"} {object.name}</button>
+                <button type="button" className="studio-hbtn !px-1.5 !py-1" aria-label={`Move ${object.name} forward`} disabled={objectIndex === vectorDocument.objects.length - 1} onClick={() => { const next = [...vectorDocument.objects]; [next[objectIndex], next[objectIndex + 1]] = [next[objectIndex + 1], next[objectIndex]]; commitObjectHistory(vectorDocument.objects); updateVectorObjects(next); }}>↑</button>
+                <button type="button" className="studio-hbtn !px-1.5 !py-1" aria-label={`Move ${object.name} backward`} disabled={objectIndex === 0} onClick={() => { const next = [...vectorDocument.objects]; [next[objectIndex], next[objectIndex - 1]] = [next[objectIndex - 1], next[objectIndex]]; commitObjectHistory(vectorDocument.objects); updateVectorObjects(next); }}>↓</button>
+                <button type="button" className="studio-hbtn !px-1.5 !py-1" onClick={() => { commitObjectHistory(vectorDocument.objects); updateVectorObjects(vectorDocument.objects.map((item) => item.id === object.id ? { ...item, hidden: !item.hidden } : item)); }}>{object.hidden ? "Show" : "Hide"}</button>
+                <button type="button" className="studio-hbtn !px-1.5 !py-1" onClick={() => { commitObjectHistory(vectorDocument.objects); updateVectorObjects(vectorDocument.objects.map((item) => item.id === object.id ? { ...item, locked: !item.locked } : item)); }}>{object.locked ? "Unlock" : "Lock"}</button>
+                <button type="button" className="studio-hbtn !px-1.5 !py-1" onClick={() => { commitObjectHistory(vectorDocument.objects); updateVectorObjects(vectorDocument.objects.filter((item) => item.id !== object.id)); if (selectedObjectId === object.id) setSelectedObjectId(null); }}>Delete</button>
+              </div>)}</div>
+              {vectorDocument.objects.some((object) => object.id === selectedObjectId) && (() => { const selected = vectorDocument.objects.find((object) => object.id === selectedObjectId)!; return <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-[var(--card-border)] pt-3 text-xs">
+                <label className="flex items-center gap-2">Fill <input type="color" value={selected.fill} disabled={selected.type === "line"} onPointerDown={() => commitObjectHistory(vectorDocument.objects)} onChange={(event) => updateVectorObjects(vectorDocument.objects.map((object) => object.id === selected.id ? { ...object, fill: event.target.value } : object))} /></label>
+                <label className="flex items-center gap-2">Stroke <input type="color" value={selected.stroke} onPointerDown={() => commitObjectHistory(vectorDocument.objects)} onChange={(event) => updateVectorObjects(vectorDocument.objects.map((object) => object.id === selected.id ? { ...object, stroke: event.target.value } : object))} /></label>
+                <label className="flex items-center gap-2">Opacity <input type="range" min="0" max="1" step="0.05" value={selected.opacity} onPointerDown={() => commitObjectHistory(vectorDocument.objects)} onChange={(event) => updateVectorObjects(vectorDocument.objects.map((object) => object.id === selected.id ? { ...object, opacity: Number(event.target.value) } : object))} /></label>
+                <button type="button" className="studio-hbtn !px-2 !py-1" onClick={() => { const copy = { ...selected, id: `shape-${Date.now()}`, name: `${selected.name} copy`, x: selected.x + 16, y: selected.y + 16 }; commitObjectHistory(vectorDocument.objects); updateVectorObjects([...vectorDocument.objects, copy]); setSelectedObjectId(copy.id); }}>Duplicate</button>
+              </div>; })()}
+            </section>}
           <span className="studio-mono text-[12px] text-[var(--s-on-surface-variant)]">Artboard: {state.artboardWidth} × {state.artboardHeight} px ({state.exportScale}× Output: {state.artboardWidth * state.exportScale} × {state.artboardHeight * state.exportScale} px)</span>
         </div>
       }
