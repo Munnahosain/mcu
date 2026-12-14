@@ -149,8 +149,8 @@ export type StudioControls = {
   // Animations & Video
   animation: AnimationKind;
   animSpeed: number;
-  /** Also animate Base layers. Off keeps the base still while the icon layers move. */
-  animateBase: boolean;
+  /** Base and icon layers move together as one object. Off keeps the Base still while the other layers animate. */
+  moveBase: boolean;
   videoDuration: number; // 5 to 60 seconds
   videoResolution: VideoResolution;
   videoFps: VideoFPS;
@@ -399,7 +399,7 @@ const defaultControls: StudioControls = {
   exportQuality: "smooth",
   animation: "none",
   animSpeed: 1,
-  animateBase: false,
+  moveBase: true,
   videoDuration: 10,
   videoResolution: "1080p",
   videoFps: 30,
@@ -1126,11 +1126,6 @@ async function createSceneGroup(
   return parent;
 }
 
-function getAnimationTargets(group: THREE.Group, animateBase = false): THREE.Object3D[] {
-  if (animateBase) return group.children;
-  return group.userData.animationTargets as THREE.Object3D[] | undefined ?? group.children;
-}
-
 function applyAnimationPose(
   target: THREE.Object3D,
   animation: AnimationKind,
@@ -1175,6 +1170,45 @@ function applyAnimationPose(
     target.position.y += Math.sin(phase * 2.6) * 0.28;
     target.rotation.y += Math.sin(phase * 2.6) * 0.06;
   }
+}
+
+/**
+ * Poses every layer for one moment of the animation. With a Base that moves, the whole scene turns
+ * around one shared centre, so the icon never swings through its Base. Otherwise the foreground
+ * layers animate on their own and the Base holds its place.
+ */
+function poseScene(
+  group: THREE.Group,
+  moveBase: boolean,
+  animation: AnimationKind,
+  elapsed: number,
+  speed: number,
+  turntableAngle?: number
+) {
+  const layers = group.children;
+  const hasBase = layers.some((layer) => layer.userData.assetRole === "template");
+  if (!moveBase || !hasBase) {
+    const targets = (group.userData.animationTargets as THREE.Object3D[] | undefined) ?? layers;
+    layers.forEach((layer) => {
+      applyAnimationPose(layer, targets.includes(layer) ? animation : "none", elapsed, speed, turntableAngle);
+    });
+    return;
+  }
+
+  const pivot = new THREE.Vector3();
+  layers.forEach((layer) => pivot.add(layer.userData.animationBase.position));
+  pivot.divideScalar(layers.length);
+
+  const rig = new THREE.Object3D();
+  rig.userData.animationBase = { position: pivot, rotation: new THREE.Euler(), scale: new THREE.Vector3(1, 1, 1) };
+  applyAnimationPose(rig, animation, elapsed, speed, turntableAngle);
+
+  layers.forEach((layer) => {
+    const base = layer.userData.animationBase as { position: THREE.Vector3; rotation: THREE.Euler; scale: THREE.Vector3 };
+    layer.position.copy(base.position).sub(pivot).multiply(rig.scale).applyQuaternion(rig.quaternion).add(rig.position);
+    layer.quaternion.setFromEuler(base.rotation).premultiply(rig.quaternion);
+    layer.scale.copy(base.scale).multiply(rig.scale);
+  });
 }
 
 function applyLightingPreset(
@@ -1931,9 +1965,7 @@ const IconPreview = forwardRef<
       const speed = c.animSpeed || 1;
 
       if (iconRef.current) {
-        getAnimationTargets(iconRef.current, c.animateBase).forEach((target) => {
-          applyAnimationPose(target, c.animation, elapsed, speed);
-        });
+        poseScene(iconRef.current, c.moveBase, c.animation, elapsed, speed);
         if (anchorHelpersRef.current) {
           anchorHelpersRef.current.children.forEach((marker) => {
             const target = marker.userData.anchorTarget as THREE.Object3D | undefined;
@@ -2557,15 +2589,14 @@ const IconPreview = forwardRef<
             const frameProgress = i / totalFrames;
             const animTime = frameProgress * duration;
 
-            getAnimationTargets(exportGroup, controls.animateBase).forEach((target) => {
-              applyAnimationPose(
-                target,
-                videoAnimation,
-                animTime,
-                speed,
-                videoAnimation === "turntable" ? frameProgress * Math.PI * 2 : undefined
-              );
-            });
+            poseScene(
+              exportGroup,
+              controls.moveBase,
+              videoAnimation,
+              animTime,
+              speed,
+              videoAnimation === "turntable" ? frameProgress * Math.PI * 2 : undefined
+            );
 
             offRenderer.render(offScene, offCamera);
             videoTrack?.requestFrame();
@@ -4243,15 +4274,15 @@ export default function IconStudio() {
                 <label className="flex items-center gap-2 text-xs font-bold text-[var(--text-secondary)] cursor-pointer">
                   <input
                     type="checkbox"
-                    checked={controls.animateBase}
-                    onChange={(event) => updateControl("animateBase", event.target.checked)}
+                    checked={controls.moveBase}
+                    onChange={(event) => updateControl("moveBase", event.target.checked)}
                     className="accent-primary cursor-pointer h-3.5 w-3.5 rounded"
                   />
-                  <span>Animate Base layer too</span>
+                  <span>Move Base with the icon</span>
                 </label>
-                {!controls.animateBase ? (
+                {!controls.moveBase ? (
                   <p className="text-[10px] leading-snug text-[var(--text-secondary)]">
-                    The Base stays still while the other layers animate. Turn this on to move the Base with them.
+                    The Base stays still while the other layers animate. Turn this on to move them together.
                   </p>
                 ) : null}
               </div>
