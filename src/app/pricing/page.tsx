@@ -2,13 +2,14 @@
 
 import { useState, useEffect, Fragment } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, Minus, Sparkles, Star, Layers, HelpCircle, ChevronDown, ShieldCheck } from "@/components/ui/icon-compat";
+import { ArrowRight, Check, Minus, ChevronDown } from "@/components/ui/icon-compat";
 import { motion, AnimatePresence } from "framer-motion";
 import MarketingChrome from "../../components/MarketingChrome";
 import MarketingFooter from "../../components/MarketingFooter";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
 import { ensureAccessToken, getAuthUser } from "@/lib/auth";
 import PaymentCheckoutModal from "@/components/PaymentCheckoutModal";
+import ReferralCard from "@/components/pricing/ReferralCard";
 import { BILLING_OPTIONS, BILLING_SUFFIX, COMPARISON_CATEGORIES, FALLBACK_PLANS, type IPlanData } from "@/lib/pricing-plans";
 import { INTERVALS, planPrice, type BillingInterval } from "@/server/credits/pricing";
 
@@ -72,42 +73,31 @@ export default function PricingPage() {
   };
 
   return (
-    <div className="liquid-page-shell min-h-screen pt-24 bg-background text-foreground">
+    <div className="min-h-screen bg-background pt-24 text-foreground">
       <MarketingChrome activePath="/pricing" />
 
-      <main className="mx-auto max-w-7xl space-y-20 px-4 pb-24 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-7xl space-y-16 px-4 sm:px-6 lg:px-8">
         {/* Header Section */}
-        <div className="mx-auto max-w-3xl space-y-5 text-center pt-8">
-          <div className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-4 py-1.5 text-xs font-semibold text-primary">
-            <Sparkles className="h-3.5 w-3.5" />
-            Transparent Bangladeshi Taka (৳ BDT) Pricing
+        <div className="flex flex-col gap-6 pt-10 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-2xl">
+            <p className="text-sm font-semibold text-primary">Pricing in Bangladeshi Taka</p>
+            <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-5xl">Simple pricing for serious stock creators.</h1>
+            <p className="mt-4 text-sm leading-relaxed text-foreground/65">
+              Start free and upgrade when you need more. Creating is free; a credit is used only when you download.
+            </p>
           </div>
-
-          <h1 className="liquid-title text-4xl font-extrabold tracking-tight md:text-6xl text-foreground">
-            Simple pricing for serious stock creators.
-          </h1>
-
-          <p className="liquid-copy text-base md:text-lg text-foreground/70 max-w-2xl mx-auto leading-relaxed">
-            Start free, upgrade when you need more AI power. Choose the plan that fits your workflow and scale your content production without unnecessary complexity.
-          </p>
-
-          {/* Billing Cycle Toggle */}
-          <div className="pt-4 flex flex-col items-center justify-center gap-3">
-            <div className="flex items-center justify-center gap-3">
-              <SegmentedToggle<BillingInterval>
-                options={BILLING_OPTIONS}
-                value={billingCycle}
-                onChange={(val) => setBillingCycle(val)}
-                size="md"
-                className="w-auto min-w-[280px]"
-                ariaLabel="Billing period"
-              />
-            </div>
-          </div>
+          <SegmentedToggle<BillingInterval>
+            options={BILLING_OPTIONS}
+            value={billingCycle}
+            onChange={(val) => setBillingCycle(val)}
+            size="md"
+            className="w-full min-w-[280px] sm:w-auto"
+            ariaLabel="Billing period"
+          />
         </div>
 
         {/* Pricing Cards Grid (4 Plans) */}
-        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 items-stretch">
+        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 items-stretch">
           {plans.map((plan) => {
             const monthlyPrice = Number(plan.monthlyPrice ?? plan.price ?? 0);
             const isFree = monthlyPrice === 0;
@@ -123,15 +113,14 @@ export default function PricingPage() {
             return (
               <div
                 key={plan.slug || plan.name}
-                className={`relative flex flex-col justify-between rounded-3xl border p-7 transition-all duration-300 ${
+                className={`relative flex flex-col justify-between border p-6 transition-colors ${
                   isPopular
-                    ? "z-10 border-primary bg-primary/[0.04] shadow-[0_0_40px_rgba(22,199,132,0.18)] ring-2 ring-primary/60 lg:-translate-y-2"
-                    : "border-foreground/10 bg-foreground/[0.02] hover:border-primary/40 hover:bg-foreground/[0.04] shadow-lg"
+                    ? "border-primary bg-primary/[0.05]"
+                    : "border-foreground/[0.1] bg-background/60 hover:border-primary/40"
                 }`}
               >
                 {isPopular && (
-                  <div className="absolute left-1/2 -top-3.5 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-primary px-4 py-1 text-[11px] font-black uppercase tracking-wider text-background shadow-md">
-                    <Star className="h-3.5 w-3.5 fill-current" />
+                  <div className="absolute -top-px left-6 -translate-y-1/2 whitespace-nowrap bg-primary px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-white">
                     {plan.badgeText || "MOST POPULAR"}
                   </div>
                 )}
@@ -142,7 +131,7 @@ export default function PricingPage() {
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="text-2xl font-black text-foreground tracking-tight">{plan.name}</h3>
                       {plan.activeDeviceLimit && (
-                        <span className="text-[10px] font-semibold text-foreground/50 border border-foreground/10 px-2 py-0.5 rounded-full">
+                        <span className="text-[11px] font-semibold text-foreground/50 whitespace-nowrap">
                           {plan.activeDeviceLimit} {plan.activeDeviceLimit > 1 ? "devices" : "device"}
                         </span>
                       )}
@@ -171,11 +160,10 @@ export default function PricingPage() {
 
                     {/* Credits Allocation & Quotas */}
                     <div className="mt-3 space-y-1.5">
-                      <div className="inline-flex items-center gap-1.5 rounded-xl border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
-                        <Sparkles className="h-3.5 w-3.5" />
+                      <div className="text-sm font-bold text-primary">
                         {plan.monthlyCredits.toLocaleString()} Credits / mo
                       </div>
-                      <div className="flex items-center justify-between text-[11px] text-foreground/60 px-1">
+                      <div className="flex flex-col gap-0.5 text-xs text-foreground/60">
                         <span>Batch: <strong className="text-foreground">{plan.batchLimit || (isFree ? 5 : 25)} files</strong></span>
                         <span>Metadata: <strong className="text-foreground">{plan.metadataLimit ? `${plan.metadataLimit}/mo` : "Unlimited"}</strong></span>
                       </div>
@@ -185,10 +173,10 @@ export default function PricingPage() {
                   {/* CTA Button */}
                   {isFree || !isLoggedIn ? <Link
                     href={ctaHref}
-                    className={`mt-4 flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-xs font-bold transition-all ${
+                    className={`mt-4 flex w-full items-center justify-center gap-2 rounded-full px-4 py-3 text-xs font-bold transition-colors ${
                       isPopular
-                        ? "bg-primary text-background shadow-lg shadow-primary/30 hover:bg-primary-hover active:scale-[0.98]"
-                        : "border border-primary/30 text-primary hover:bg-primary/10 active:scale-[0.98]"
+                        ? "bg-primary text-white hover:bg-primary/90"
+                        : "border border-primary/30 text-primary hover:bg-primary/10"
                     }`}
                   >
                     <span>{plan.ctaText || (isFree ? "Get Started Free" : "Start Creating")}</span>
@@ -196,7 +184,7 @@ export default function PricingPage() {
                   </Link> : <button
                     type="button"
                     onClick={() => { setPaymentMessage(""); setCheckoutPlan(plan); }}
-                    className={`mt-4 flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-xs font-bold transition-all ${isPopular ? "bg-primary text-background shadow-lg shadow-primary/30 hover:bg-primary-hover active:scale-[0.98]" : "border border-primary/30 text-primary hover:bg-primary/10 active:scale-[0.98]"}`}
+                    className={`mt-4 flex w-full items-center justify-center gap-2 rounded-full px-4 py-3 text-xs font-bold transition-colors ${isPopular ? "bg-primary text-white hover:bg-primary/90" : "!border !border-primary/30 text-primary hover:bg-primary/10"}`}
                   >
                     <span>{plan.ctaText || "Start Creating"}</span><ArrowRight className="h-4 w-4" />
                   </button>}
@@ -228,32 +216,27 @@ export default function PricingPage() {
           })}
         </div>
 
-        {paymentMessage ? <div className="rounded-2xl border border-primary/30 bg-primary/10 p-4 text-center text-sm font-bold text-primary">Payment submitted successfully. Payment ID: {paymentMessage}. Verification is pending.</div> : null}
+        {paymentMessage ? <div className="border border-primary/30 bg-primary/10 p-4 text-center text-sm font-bold text-primary">Payment submitted successfully. Payment ID: {paymentMessage}. Verification is pending.</div> : null}
 
         {checkoutPlan ? <PaymentCheckoutModal plan={checkoutPlan} billingInterval={billingCycle} onClose={() => setCheckoutPlan(null)} onSubmitted={(paymentId) => { setPaymentMessage(paymentId); }} /> : null}
 
+        <ReferralCard marketing />
+
         {/* Feature Comparison Section */}
-        <div className="mx-auto max-w-6xl rounded-3xl border border-foreground/10 bg-foreground/[0.02] p-6 sm:p-10 space-y-8 shadow-xl">
-          <div className="text-center space-y-2">
-            <div className="inline-flex items-center gap-2 rounded-full bg-foreground/5 px-3 py-1 text-xs font-semibold text-foreground/70">
-              <Layers className="h-4 w-4 text-primary" /> Official Feature Matrix
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-black text-foreground">
-              Compare plans
-            </h2>
-            <p className="text-xs sm:text-sm text-foreground/60 max-w-xl mx-auto">
-              *Unlimited metadata has a fair-use limit of 2,000 files a day.
-            </p>
+        <div className="space-y-6">
+          <div>
+            <h2 className="text-2xl font-black tracking-tight sm:text-4xl">Compare plans</h2>
+            <p className="mt-3 text-sm text-foreground/65">*Unlimited metadata has a fair-use limit of 2,000 files a day.</p>
           </div>
 
-          <div className="overflow-x-auto custom-scrollbar">
+          <div className="custom-scrollbar overflow-x-auto border border-foreground/[0.1] bg-background/60">
             <table className="w-full text-left text-xs border-collapse min-w-[640px]">
               <thead>
                 <tr className="border-b border-foreground/10 text-foreground/70 font-semibold text-[11px]">
                   <th className="py-3 px-4 w-2/5">Feature / Capability</th>
                   <th className="py-3 px-4 text-center">Free</th>
                   <th className="py-3 px-4 text-center">Creator</th>
-                  <th className="py-3 px-4 text-center text-primary font-black bg-primary/5 rounded-t-xl">Pro</th>
+                  <th className="py-3 px-4 text-center text-primary font-black bg-primary/5">Pro</th>
                   <th className="py-3 px-4 text-center">Studio</th>
                 </tr>
               </thead>
@@ -290,25 +273,23 @@ export default function PricingPage() {
         </div>
 
         {/* Pricing FAQ Section */}
-        <div className="mx-auto max-w-4xl rounded-3xl border border-foreground/10 bg-foreground/[0.02] p-6 sm:p-10 space-y-6 shadow-xl">
-          <div className="text-center space-y-2">
-            <h2 className="text-2xl sm:text-3xl font-black text-foreground flex items-center justify-center gap-2">
-              <HelpCircle className="h-6 w-6 text-primary" /> Frequently Asked Questions
-            </h2>
-            <p className="text-xs sm:text-sm text-foreground/60">Everything you need to know about credits, renewals, and features.</p>
+        <div className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:items-start">
+          <div>
+            <h2 className="text-2xl font-black tracking-tight sm:text-4xl">Frequently asked questions</h2>
+            <p className="mt-3 text-sm text-foreground/65">Credits, renewals and features.</p>
           </div>
 
-          <div className="space-y-3 max-w-3xl mx-auto pt-2">
+          <div className="border-t border-foreground/[0.1]">
             {FAQS.map((faq, idx) => {
               const isOpen = openFaqIndex === idx;
               return (
                 <div
                   key={idx}
-                  className="rounded-2xl border border-foreground/10 bg-foreground/[0.02] overflow-hidden transition-colors"
+                  className="overflow-hidden border-b border-foreground/[0.1]"
                 >
                   <button
                     onClick={() => toggleFaq(idx)}
-                    className="w-full p-4 text-left font-bold text-xs sm:text-sm flex items-center justify-between gap-4 text-foreground hover:text-primary transition-colors"
+                    className="w-full py-4 text-left font-bold text-xs sm:text-sm flex items-center justify-between gap-4 text-foreground hover:text-primary transition-colors"
                   >
                     <span>{faq.q}</span>
                     <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${isOpen ? "rotate-180 text-primary" : "text-foreground/40"}`} />
@@ -320,7 +301,7 @@ export default function PricingPage() {
                         animate={{ height: "auto", opacity: 1 }}
                         exit={{ height: 0, opacity: 0 }}
                         transition={{ duration: 0.2 }}
-                        className="px-4 pb-4 text-xs sm:text-sm text-foreground/70 leading-relaxed border-t border-foreground/5 pt-3"
+                        className="pb-4 text-xs sm:text-sm text-foreground/70 leading-relaxed"
                       >
                         {faq.a}
                       </motion.div>
@@ -333,39 +314,21 @@ export default function PricingPage() {
         </div>
 
         {/* Bottom CTA Banner */}
-        <div className="mx-auto max-w-5xl rounded-3xl border border-primary/30 bg-gradient-to-br from-primary/15 via-background to-primary/5 p-8 sm:p-12 text-center space-y-6 shadow-2xl relative overflow-hidden">
-          <div className="absolute -top-16 -right-16 w-64 h-64 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-16 -left-16 w-64 h-64 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
-
-          <div className="relative z-10 space-y-3 max-w-2xl mx-auto">
-            <h2 className="text-3xl sm:text-4xl font-black tracking-tight text-foreground">
-              Ready to build faster?
-            </h2>
-            <p className="text-sm sm:text-base text-foreground/70 leading-relaxed">
-              Turn your stock workflow into a streamlined AI-powered production system.
-            </p>
-          </div>
-
-          <div className="relative z-10 flex flex-wrap items-center justify-center gap-4 pt-2">
-            <Link
-              href={isLoggedIn ? "/dashboard" : "/signup"}
-              className="inline-flex items-center gap-2 rounded-2xl bg-primary px-6 py-3.5 text-xs sm:text-sm font-bold text-background shadow-lg shadow-primary/25 hover:bg-primary-hover active:scale-[0.98] transition-all"
-            >
-              <Sparkles className="h-4 w-4" />
-              <span>Start Creating Free</span>
+        <div className="border border-primary/25 bg-primary/[0.06] p-8 sm:p-14">
+          <h2 className="text-3xl font-black tracking-tight sm:text-4xl">Ready to build faster?</h2>
+          <p className="mt-3 text-sm leading-relaxed text-foreground/70">Start with the free plan and upgrade when your work needs more.</p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link href={isLoggedIn ? "/dashboard" : "/signup"} className="inline-flex items-center gap-2 rounded-full bg-primary px-7 py-3.5 text-sm font-bold text-white hover:bg-primary/90">
+              Start Creating Free <ArrowRight className="h-4 w-4" />
             </Link>
-
-            <Link
-              href="/dashboard"
-              className="inline-flex items-center gap-2 rounded-2xl border border-foreground/15 bg-foreground/5 px-6 py-3.5 text-xs sm:text-sm font-bold text-foreground hover:bg-foreground/10 active:scale-[0.98] transition-all"
-            >
-              <ShieldCheck className="h-4 w-4 text-primary" />
-              <span>Explore Platform</span>
+            <Link href="/dashboard" className="inline-flex items-center gap-2 rounded-full border border-foreground/20 bg-background/50 px-7 py-3.5 text-sm font-bold hover:border-primary hover:text-primary">
+              Explore Platform
             </Link>
           </div>
         </div>
       </main>
 
+      <div className="h-20" />
       <MarketingFooter />
     </div>
   );

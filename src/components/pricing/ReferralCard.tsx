@@ -1,28 +1,39 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ensureAccessToken } from "@/lib/auth";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { ensureAccessToken, getAuthUser } from "@/lib/auth";
 
 type Referral = { code: string; invited: number; earned: number; rewards: { signup: number; purchaseReferrer: number; purchaseReferee: number } };
 
-export default function ReferralCard() {
+function subscribeToAuth(callback: () => void) {
+  window.addEventListener("mcustock-auth-changed", callback);
+  window.addEventListener("storage", callback);
+  return () => {
+    window.removeEventListener("mcustock-auth-changed", callback);
+    window.removeEventListener("storage", callback);
+  };
+}
+
+export default function ReferralCard({ marketing = false, className }: { marketing?: boolean; className?: string }) {
+  const userId = useSyncExternalStore(subscribeToAuth, () => getAuthUser()?.email ?? "", () => "");
   const [referral, setReferral] = useState<Referral | null>(null);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
+    if (!userId) return;
     void ensureAccessToken()
       .then((token) => fetch("/api/account/referral", { headers: token ? { Authorization: `Bearer ${token}` } : {}, credentials: "include" }))
       .then((response) => response.json())
       .then((data) => setReferral(data.success ? data.referral : null))
       .catch(() => {});
-  }, []);
+  }, [userId]);
 
-  if (!referral) return null;
+  if (!userId || !referral) return null;
   const link = `${window.location.origin}/signup?ref=${referral.code}`;
   const { signup, purchaseReferrer, purchaseReferee } = referral.rewards;
 
-  return (
-    <section className="rounded-3xl border border-foreground/10 bg-foreground/[0.02] p-6 space-y-4">
+  const card = (
+    <section className={`${marketing ? "border border-primary/25 bg-primary/[0.06] p-6 sm:p-8" : "rounded-3xl border border-foreground/10 bg-foreground/[0.02] p-6"} space-y-4`}>
       <div>
         <h2 className="text-lg font-black text-foreground">Invite friends</h2>
         <p className="mt-1 text-xs text-foreground/60">
@@ -36,4 +47,6 @@ export default function ReferralCard() {
       <p className="text-xs text-foreground/60">{referral.invited} joined · {referral.earned} credits earned</p>
     </section>
   );
+
+  return className ? <div className={className}>{card}</div> : card;
 }
