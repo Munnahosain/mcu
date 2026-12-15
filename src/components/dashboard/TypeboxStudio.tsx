@@ -50,7 +50,7 @@ import {
 import { randomDesign } from "@/lib/typebox/random";
 import { sceneToEps, sceneToPdf } from "@/lib/typebox/vector-files";
 import StudioSlider from "@/components/dashboard/TypeboxSlider";
-import { PatternControls, PatternSection, TextPathControls, RandomDesignSection, ShapeAndDepthSections, STYLE_OPTIONS } from "@/components/dashboard/TypeboxDesignPanel";
+import { PatternControls, PixelControls, PatternSection, TextPathControls, RandomDesignSection, ShapeAndDepthSections, STYLE_OPTIONS } from "@/components/dashboard/TypeboxDesignPanel";
 import JSZip from "jszip";
 import TypeboxRulers, { RULER_THICKNESS } from "@/components/dashboard/TypeboxRulers";
 import type { Guide } from "@/lib/typebox/snap";
@@ -343,6 +343,7 @@ export default function TypeboxStudio() {
         restored.slice = { ...DEFAULT_TYPEBOX_STATE.slice, ...restored.slice };
         restored.boom = { ...DEFAULT_TYPEBOX_STATE.boom, ...restored.boom };
         restored.crack = { ...DEFAULT_TYPEBOX_STATE.crack, ...restored.crack };
+        restored.pixel = { ...DEFAULT_TYPEBOX_STATE.pixel, ...restored.pixel };
         restored.warp = { ...DEFAULT_TYPEBOX_STATE.warp, ...restored.warp };
         restored.pattern = { ...DEFAULT_TYPEBOX_STATE.pattern, ...restored.pattern };
         restored.depth = { ...DEFAULT_TYPEBOX_STATE.depth, ...restored.depth };
@@ -1564,6 +1565,10 @@ export default function TypeboxStudio() {
                     />
                   </div>
                 </div>
+              )}
+
+              {state.activeEffect === "pixel" && (
+                <PixelControls value={state.pixel} onChange={(patch) => setState((prev) => ({ ...prev, pixel: { ...prev.pixel, ...patch } }))} />
               )}
             </div>
           </section>

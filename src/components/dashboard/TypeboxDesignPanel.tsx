@@ -3,14 +3,14 @@
 import React, { useState } from "react";
 import StudioSlider from "@/components/dashboard/TypeboxSlider";
 import ThemedSelect from "@/components/ui/ThemedSelect";
-import type { TileLayout, BackdropType, DepthType, EffectType, PaintMode, TypeboxState, WarpType } from "@/lib/typebox/types";
+import type { PixelSettings, TileLayout, BackdropType, DepthType, EffectType, PaintMode, TypeboxState, WarpType } from "@/lib/typebox/types";
 
 const options = <T extends string>(entries: [T, string][]) => entries.map(([value, label]) => ({ value, label }));
 
 export const STYLE_OPTIONS = options<EffectType>([
   ["type", "Solid"], ["dither", "Halftone"], ["line", "Lines"], ["waves", "Wavy lines"], ["crosshatch", "Crosshatch"],
   ["rings", "Concentric rings"], ["rays", "Rays"], ["mosaic", "Mosaic"], ["lowpoly", "Low poly"], ["truchet", "Maze tiles"],
-  ["confetti", "Confetti fill"], ["slice", "Glitch slice"], ["boom", "Shard boom"], ["crack", "Shatter"],
+  ["confetti", "Confetti fill"], ["slice", "Glitch slice"], ["boom", "Shard boom"], ["crack", "Shatter"], ["pixel", "Pixel split"],
 ]);
 const WARP_OPTIONS = options<WarpType>([
   ["none", "None"], ["wave", "Wave"], ["flag", "Flag"], ["arch", "Arch"], ["bulge", "Bulge"], ["pinch", "Pinch"],
@@ -236,5 +236,38 @@ export function PatternSection({
         </>
       )}
     </section>
+  );
+}
+
+
+const NUMBER_INPUT = "w-full bg-[var(--input-bg)] border border-[var(--card-border)] rounded-xl px-3 py-2 text-xs font-bold text-foreground font-mono";
+
+/** Cell size plus how far the cells drift apart. Equal width and height stay linked. */
+export function PixelControls({ value, onChange }: { value: PixelSettings; onChange: (patch: Partial<PixelSettings>) => void }) {
+  const linked = value.cellW === value.cellH;
+  const size = (key: "cellW" | "cellH") => (event: React.ChangeEvent<HTMLInputElement>) => {
+    const next = Math.min(400, Math.max(2, parseInt(event.target.value) || 2));
+    onChange(linked ? { cellW: next, cellH: next } : { [key]: next });
+  };
+  return (
+    <div className="space-y-3">
+      <div className="flex justify-end">
+        <button onClick={() => onChange({ seed: Math.random() * 1000 })} className="text-xs font-bold text-primary hover:underline">Shuffle</button>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Cell width (px)">
+          <input type="number" value={value.cellW} onChange={size("cellW")} className={NUMBER_INPUT} />
+        </Field>
+        <Field label="Cell height (px)">
+          <input type="number" value={value.cellH} onChange={size("cellH")} className={NUMBER_INPUT} />
+        </Field>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <StudioSlider label="Gap" value={value.gap} min={0} max={40} step={0.5} suffix="px" onChange={(gap) => onChange({ gap })} />
+        <StudioSlider label="Shift" value={value.shift} min={0} max={80} step={1} suffix="px" onChange={(shift) => onChange({ shift })} />
+        <StudioSlider label="Turn" value={value.rotate} min={0} max={45} step={1} suffix="°" onChange={(rotate) => onChange({ rotate })} />
+        <StudioSlider label="Fade" value={value.fade} min={0} max={80} step={1} suffix="%" onChange={(fade) => onChange({ fade })} />
+      </div>
+    </div>
   );
 }

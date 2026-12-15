@@ -7,7 +7,7 @@ export type FontFamily = string;
 export type FontWeight = "100" | "300" | "400" | "500" | "600" | "700" | "900";
 
 export type EffectType =
-  | "type" | "dither" | "line" | "slice" | "boom" | "crack"
+  | "type" | "dither" | "line" | "slice" | "boom" | "crack" | "pixel"
   | "waves" | "crosshatch" | "rings" | "rays" | "mosaic" | "lowpoly" | "truchet" | "confetti";
 
 export type DitherShape = "dot" | "square" | "diamond" | "triangle" | "hexagon" | "star" | "cross" | "ring";
@@ -151,6 +151,17 @@ export interface CrackSettings {
   seed: number;
 }
 
+/** Cuts the artwork into square cells that keep their own piece of the picture. */
+export interface PixelSettings {
+  cellW: number; // 2 to 400
+  cellH: number; // 2 to 400
+  gap: number; // 0 to 40
+  shift: number; // 0 to 80, random move of every cell
+  rotate: number; // 0 to 45, random turn in degrees
+  fade: number; // 0 to 80, random transparency in percent
+  seed: number;
+}
+
 export interface ArtboardPreset {
   id: string;
   label: string;
@@ -192,6 +203,7 @@ export interface TypeboxState {
   slice: SliceSettings;
   boom: BoomSettings;
   crack: CrackSettings;
+  pixel: PixelSettings;
   warp: WarpSettings;
   pattern: PatternSettings;
   depth: DepthSettings;

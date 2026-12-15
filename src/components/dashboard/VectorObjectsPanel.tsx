@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Eye, EyeOff, Layers, Lock, Redo2, Trash2, Unlock, Undo2, ArrowUp, ArrowDown } from "lucide-react";
 import type { VectorObject } from "@/lib/typebox/document";
+import { PixelControls } from "@/components/dashboard/TypeboxDesignPanel";
 import { alignObjects, booleanObjects, distributeObjects, groupObjects, moveObjectsTo, reorderObjects, toPathObject, ungroupObjects, type AlignMode, type BooleanOp } from "@/lib/typebox/paths";
 
 type Props = {
@@ -130,6 +131,10 @@ export default function VectorObjectsPanel({ objects, selectedId, selectedIds, a
             <label className="flex items-center gap-2">Angle <input type="range" min="0" max="360" step="1" value={selected.gradientAngle ?? 90} onPointerDown={() => onCommit(objects)} onChange={(event) => onChange(objects.map((object) => object.id === selected.id ? { ...object, gradientAngle: Number(event.target.value) } : object))} /></label>
           </>}
         </>}
+        {selected.type !== "line" && selected.fill !== "none" && <div className="w-full space-y-2">
+          <label className="flex items-center gap-2"><input type="checkbox" checked={!!selected.split} onChange={(event) => { onCommit(objects); onChange(objects.map((object) => object.id === selected.id ? { ...object, split: event.target.checked ? { cellW: 20, cellH: 20, gap: 0, shift: 0, rotate: 0, fade: 0, seed: 1 } : undefined } : object)); }} className="accent-[var(--primary)]" /> Pixel split</label>
+          {selected.split && <PixelControls value={selected.split} onChange={(patch) => onChange(objects.map((object) => object.id === selected.id && object.split ? { ...object, split: { ...object.split, ...patch } } : object))} />}
+        </div>}
         <label className="flex items-center gap-2">Stroke <input type="color" value={selected.stroke} onPointerDown={() => onCommit(objects)} onChange={(event) => onChange(objects.map((object) => object.id === selected.id ? { ...object, stroke: event.target.value } : object))} /></label>
         <label className="flex items-center gap-2"><input type="checkbox" checked={selected.fill === "none"} onChange={(event) => { onCommit(objects); onChange(objects.map((object) => object.id === selected.id ? { ...object, fill: event.target.checked ? "none" : "#16c784" } : object)); }} className="accent-[var(--primary)]" /> No fill</label>
         <label className="flex items-center gap-2">Stroke width <input type="range" min="0" max="40" step="1" value={selected.strokeWidth} onPointerDown={() => onCommit(objects)} onChange={(event) => onChange(objects.map((object) => object.id === selected.id ? { ...object, strokeWidth: Number(event.target.value) } : object))} /></label>

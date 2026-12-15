@@ -22,7 +22,7 @@ const PALETTES: [string, string, string, string][] = [
 ];
 
 // Maze tiles and rays stay manual: they hide thin lettering.
-const STYLES: EffectType[] = ["type", "dither", "line", "slice", "boom", "crack", "waves", "crosshatch", "rings", "mosaic", "lowpoly", "confetti"];
+const STYLES: EffectType[] = ["type", "dither", "line", "slice", "boom", "crack", "waves", "crosshatch", "rings", "mosaic", "lowpoly", "confetti", "pixel"];
 const WARPS: WarpType[] = ["none", "none", "none", "wave", "flag", "arch", "bulge", "pinch", "twist", "ripple", "melt", "rough"];
 const DEPTHS: DepthType[] = ["none", "none", "shadow", "extrude", "echo", "outline"];
 const BACKDROPS: BackdropType[] = ["none", "none", "none", "sunburst", "rings", "dots", "confetti", "blobs"];
@@ -61,6 +61,8 @@ export function randomDesign(state: TypeboxState, seed: number, keepColors: bool
   const fontSize = state.sourceMode === "text" ? Math.max(state.fontSize, Math.round(state.artboardWidth / 6)) : state.fontSize;
   const fontWeight = state.sourceMode === "text" && Number(state.fontWeight) < 700 ? "900" : state.fontWeight;
 
+  const pixelCell = between(unit * 0.8, unit * 1.8);
+
   return {
     ...state,
     fontSize,
@@ -85,6 +87,7 @@ export function randomDesign(state: TypeboxState, seed: number, keepColors: bool
       seed: between(0, 999),
     },
     crack: { pieces: between(14, 60), gap: between(3, 9), scatter: between(0, 22), spread: between(5, 45), seed: between(0, 999) },
+    pixel: { cellW: pixelCell, cellH: pixelCell, gap: between(0, 3), shift: between(0, 8), rotate: between(0, 12), fade: between(0, 30), seed: between(0, 999) },
     pattern: {
       size: between(unit * 1.1, unit * 2.2),
       weight: between(45, 80) / 100,

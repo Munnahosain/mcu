@@ -1,5 +1,5 @@
 import { objectToShapes } from "./paths.ts";
-import { pathData, shapeFill, shapesToSvg } from "./vector.ts";
+import { pathData, shapeFill, shapesToSvg, type PixelSplitOptions } from "./vector.ts";
 
 export type VectorShapeKind = "rectangle" | "ellipse" | "triangle" | "star" | "line";
 
@@ -15,6 +15,8 @@ export interface VectorObject {
   /** Second colour: with it the fill is a linear gradient at `gradientAngle` degrees. */
   fillB?: string;
   gradientAngle?: number;
+  /** Cuts the object into square cells (see `pixelSplit`). */
+  split?: PixelSplitOptions;
   /** Objects with the same id move and select together. */
   groupId?: string;
   /** Only for `type: "path"`. */
@@ -47,7 +49,7 @@ export function isVectorDocumentV1(value: unknown): value is VectorDocumentV1 {
     const object = item as Partial<VectorObject>;
     return typeof object.id === "string" && typeof object.name === "string"
       && ["rectangle", "ellipse", "triangle", "star", "line", "path"].includes(object.type ?? "")
-      && (object.type !== "path" || (Array.isArray(object.subpaths) && object.subpaths.every((sub) => Array.isArray(sub?.nodes) && sub.nodes.every((n) => [n.x, n.y, n.ix, n.iy, n.ox, n.oy].every((v) => Number.isFinite(v))))))
+      && (object.split === undefined || (!!object.split && typeof object.split === "object" && Object.values(object.split).every((v) => typeof v === "number" && Number.isFinite(v)))) && (object.type !== "path" || (Array.isArray(object.subpaths) && object.subpaths.every((sub) => Array.isArray(sub?.nodes) && sub.nodes.every((n) => [n.x, n.y, n.ix, n.iy, n.ox, n.oy].every((v) => Number.isFinite(v))))))
       && [object.x, object.y, object.width, object.height, object.rotation, object.strokeWidth, object.opacity].every((number) => typeof number === "number" && Number.isFinite(number))
       && typeof object.fill === "string" && typeof object.stroke === "string"
       && typeof object.hidden === "boolean" && typeof object.locked === "boolean";
@@ -62,7 +64,7 @@ export function createVectorObject(type: VectorShapeKind, x: number, y: number, 
 export function drawVectorObjects(ctx: CanvasRenderingContext2D, objects: VectorObject[], scale = 1) {
   for (const object of objects) {
     if (object.hidden) continue;
-    if (object.type === "path" || (object.fillB && object.fill !== "none")) {
+    if (object.type === "path" || object.split || (object.fillB && object.fill !== "none")) {
       ctx.save();
       ctx.scale(scale, scale);
       ctx.globalAlpha = object.opacity;
@@ -107,7 +109,7 @@ export function drawVectorObjects(ctx: CanvasRenderingContext2D, objects: Vector
 export function vectorObjectsToSvg(objects: VectorObject[]) {
   const escapeAttribute = (value: string) => value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&apos;" })[character]!);
   return objects.filter((object) => !object.hidden).map((o) => {
-    if (o.type === "path" || (o.fillB && o.fill !== "none")) {
+    if (o.type === "path" || o.split || (o.fillB && o.fill !== "none")) {
       const { defs, body } = shapesToSvg(objectToShapes(o), `${o.id.replace(/[^a-z0-9]/gi, "")}-`);
       return `<g id="${escapeAttribute(o.id)}" data-name="${escapeAttribute(o.name)}" opacity="${o.opacity}">${defs ? `<defs>${defs}</defs>` : ""}${body}</g>`;
     }

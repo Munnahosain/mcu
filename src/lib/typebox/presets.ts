@@ -89,6 +89,8 @@ export const DEFAULT_TYPEBOX_STATE: TypeboxState = {
     seed: 1,
   },
 
+  pixel: { cellW: 20, cellH: 20, gap: 0, shift: 0, rotate: 0, fade: 0, seed: 1 },
+
   warp: { type: "none", amount: 50, frequency: 1 },
   pattern: { size: 14, weight: 0.6, angle: 30, variation: 40, seed: 7 },
   depth: { type: "none", distance: 24, angle: 45, copies: 3, color: "#0f5132" },

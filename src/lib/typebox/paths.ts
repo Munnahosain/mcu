@@ -4,7 +4,7 @@
  */
 import polygonClipping from "polygon-clipping";
 import type { PathNode, SubPath, VectorObject } from "./document.ts";
-import { circle, flatten, mapContour, polygon, type Contour, type Cubic, type Pt, type Shape } from "./vector.ts";
+import { circle, flatten, mapContour, pixelSplit, polygon, type Contour, type Cubic, type Pt, type Shape } from "./vector.ts";
 
 /** Anchor and its two handles, in artboard coordinates. */
 export interface WorldNode { p: Pt; i: Pt; o: Pt }
@@ -114,7 +114,7 @@ export function objectToShapes(o: VectorObject): Shape[] {
   for (const s of subs.filter((x) => !x.closed && x.nodes.length > 1)) {
     out.push({ contours: [subToContour(s)], open: true, fill: "none", opacity, stroke: o.stroke, strokeWidth: Math.max(o.strokeWidth, 1) });
   }
-  return out;
+  return o.split && o.type !== "line" ? pixelSplit(out, o.split) : out;
 }
 
 /* ------------------------------------------------------------- editing */

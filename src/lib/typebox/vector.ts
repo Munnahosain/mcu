@@ -247,6 +247,98 @@ function safeStep(pieces: Piece[], wanted: number) {
   return Math.max(wanted, Math.sqrt(area / MAX_ELEMENTS), 3);
 }
 
+/* ------------------------------------------------------------ pixel split */
+
+export interface PixelSplitOptions {
+  cellW: number;
+  cellH: number;
+  gap: number;
+  shift: number;
+  rotate: number;
+  fade: number;
+  seed: number;
+}
+
+function mixHex(a: string, b: string, t: number): string {
+  const pa = /^#([0-9a-f]{6})$/i.exec(a), pb = /^#([0-9a-f]{6})$/i.exec(b);
+  if (!pa || !pb) return a;
+  const x = parseInt(pa[1], 16), y = parseInt(pb[1], 16);
+  const k = Math.max(0, Math.min(1, t));
+  const mix = (sh: number) => Math.round(((x >> sh) & 255) * (1 - k) + ((y >> sh) & 255) * k);
+  return `#${[16, 8, 0].map((sh) => mix(sh).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/**
+ * Cuts every filled shape along a square grid. Each cell keeps the exact piece of the artwork
+ * that lies inside it (colours, curves, holes, gradient), so with no gap, shift or turn the
+ * picture looks unchanged. Gap, shift, turn and fade then move the cells apart.
+ */
+export function pixelSplit(shapes: Shape[], o: PixelSplitOptions): Shape[] {
+  const closed = shapes.filter((s) => !s.open);
+  const lines = shapes.filter((s) => s.open);
+  const box = bounds(closed);
+  if (!box.w || !box.h) return shapes;
+
+  let cw = Math.max(2, o.cellW), ch = Math.max(2, o.cellH);
+  // Keep the number of cells under the element budget by growing the cells when needed.
+  const covered = closed.reduce((sum, s) => { const b = bounds([s]); return sum + b.w * b.h; }, 0);
+  const grow = Math.sqrt(covered / (cw * ch) / MAX_ELEMENTS);
+  if (grow > 1) { cw *= grow; ch *= grow; }
+
+  const gap = Math.max(0, Math.min(o.gap, Math.min(cw, ch) * 0.8));
+  // Without a gap the cells overlap a hair so no thin seams show between them.
+  const inset = gap > 0 ? gap / 2 : -0.35;
+  const out: Shape[] = [];
+
+  for (const shape of closed) {
+    const sb = bounds([shape]);
+    const polys = shape.contours.map(flatten);
+    const grad = shape.gradient ? gradientEnds(shape) : null;
+    const c0 = Math.floor((sb.minX - box.minX) / cw), c1 = Math.max(c0, Math.ceil((sb.maxX - box.minX) / cw - 1e-6) - 1);
+    const r0 = Math.floor((sb.minY - box.minY) / ch), r1 = Math.max(r0, Math.ceil((sb.maxY - box.minY) / ch - 1e-6) - 1);
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+      const x0 = box.minX + c * cw, x1 = x0 + cw, y0 = box.minY + r * ch, y1 = y0 + ch;
+      const planes = [
+        { nx: -1, ny: 0, d: -(x0 + inset) }, { nx: 1, ny: 0, d: x1 - inset },
+        { nx: 0, ny: -1, d: -(y0 + inset) }, { nx: 0, ny: 1, d: y1 - inset },
+      ];
+      const clipped = polys.map((pts) => clipPolygon(pts, planes)).filter((pts) => pts.length >= 3);
+      if (!clipped.length) continue;
+
+      const key = Math.abs((c * 73856093) ^ (r * 19349663)) % 100003;
+      const rand = random(o.seed + key / 7);
+      const dx = (rand() * 2 - 1) * o.shift, dy = (rand() * 2 - 1) * o.shift;
+      const turn = ((rand() * 2 - 1) * o.rotate * Math.PI) / 180;
+      const fade = rand() * (o.fade / 100);
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+      const cos = Math.cos(turn), sin = Math.sin(turn);
+      const move = ([x, y]: Pt): Pt => (turn || dx || dy
+        ? [cx + (x - cx) * cos - (y - cy) * sin + dx, cy + (x - cx) * sin + (y - cy) * cos + dy]
+        : [x, y]);
+
+      const piece: Shape = { contours: clipped.map((pts) => polygon(pts.map(move))), fill: shape.fill };
+      if (shape.gradient && grad) {
+        // Give the cell the slice of the gradient that lies under it, so the blend stays smooth.
+        const pb = bounds([{ contours: clipped.map((pts) => polygon(pts)) }]);
+        const a = (shape.gradient.angle * Math.PI) / 180;
+        const dirX = Math.cos(a), dirY = Math.sin(a);
+        const half = (Math.abs(dirX) * pb.w + Math.abs(dirY) * pb.h) / 2;
+        const len = Math.hypot(grad.x2 - grad.x1, grad.y2 - grad.y1) || 1;
+        const at = (px: number, py: number) => ((px - grad.x1) * dirX + (py - grad.y1) * dirY) / len;
+        piece.gradient = {
+          a: mixHex(shape.gradient.a, shape.gradient.b, at(pb.cx - dirX * half, pb.cy - dirY * half)),
+          b: mixHex(shape.gradient.a, shape.gradient.b, at(pb.cx + dirX * half, pb.cy + dirY * half)),
+          angle: shape.gradient.angle,
+        };
+      }
+      const opacity = (shape.opacity ?? 1) * (1 - fade);
+      if (opacity < 1) piece.opacity = opacity;
+      out.push(piece);
+    }
+  }
+  return [...out, ...lines];
+}
+
 /* ------------------------------------------------------------------ clipping */
 
 type HalfPlane = { nx: number; ny: number; d: number }; // keeps nx*x + ny*y <= d
@@ -621,6 +713,8 @@ export function applyStyle(pieces: Piece[], { state, shard }: StyleContext): Sha
         });
       });
     }
+    case "pixel":
+      return pixelSplit(solid(), state.pixel);
     case "crack": {
       const c = state.crack;
       const rand = random(c.seed);
