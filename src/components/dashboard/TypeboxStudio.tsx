@@ -22,7 +22,8 @@ import { usePersistentState } from "@/lib/usePersistentState";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
 import LocalFontPicker from "@/components/ui/LocalFontPicker";
 import ThemedSelect from "@/components/ui/ThemedSelect";
-import { MousePointer2, Square, Circle, Triangle, Star, Minus } from "lucide-react";
+import { MousePointer2, Square, Circle, Triangle, Star, Minus, PenTool, Spline } from "lucide-react";
+import { withSubs, type WorldSub } from "@/lib/typebox/paths";
 import {
   TypeboxState,
   SourceMode,
@@ -47,7 +48,7 @@ import {
 } from "@/lib/typebox/engine";
 import { randomDesign } from "@/lib/typebox/random";
 import StudioSlider from "@/components/dashboard/TypeboxSlider";
-import { PatternControls, RandomDesignSection, ShapeAndDepthSections, STYLE_OPTIONS } from "@/components/dashboard/TypeboxDesignPanel";
+import { PatternControls, PatternSection, RandomDesignSection, ShapeAndDepthSections, STYLE_OPTIONS } from "@/components/dashboard/TypeboxDesignPanel";
 import JSZip from "jszip";
 import VectorObjectLayer from "@/components/dashboard/VectorObjectLayer";
 import VectorObjectsPanel from "@/components/dashboard/VectorObjectsPanel";
@@ -67,6 +68,7 @@ const TYPEBOX_COLOR_PRESETS = [
   { name: "Fire Coral", textColor: "#ff4757", bgColor: "#1f0507" },
   { name: "Pastel Lavender", textColor: "#e0e7ff", bgColor: "#1e1b4b" },
 ];
+const NO_OBJECTS: VectorObject[] = [];
 const TYPEBOX_SETTINGS_KEY = "mcustock_typebox_settings";
 const VECTOR_TOOL_ITEMS = [
   { tool: "select", label: "Selection Tool", Icon: MousePointer2 },
@@ -75,6 +77,8 @@ const VECTOR_TOOL_ITEMS = [
   { tool: "triangle", label: "Triangle Tool", Icon: Triangle },
   { tool: "star", label: "Star Tool", Icon: Star },
   { tool: "line", label: "Line Tool", Icon: Minus },
+  { tool: "pen", label: "Pen Tool", Icon: PenTool },
+  { tool: "node", label: "Edit Points Tool", Icon: Spline },
 ] as const;
 
 type TypeboxUploadedAssets = {
@@ -117,7 +121,7 @@ export default function TypeboxStudio() {
   const [vectorDocument, setVectorDocument] = useState<VectorDocumentV1>({ version: 1, objects: [] });
   const [vectorDocumentHydrated, setVectorDocumentHydrated] = useState(false);
   const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
-  const [shapeTool, setShapeTool] = useState<"select" | VectorShapeKind>("select");
+  const [shapeTool, setShapeTool] = useState<"select" | "pen" | "node" | VectorShapeKind>("select");
   const [objectHistory, setObjectHistory] = useState<VectorObject[][]>([]);
   const [objectRedo, setObjectRedo] = useState<VectorObject[][]>([]);
 
@@ -228,6 +232,16 @@ export default function TypeboxStudio() {
     setShapeTool("select");
   }, [commitObjectHistory, state.artboardHeight, state.artboardWidth, vectorDocument.objects]);
 
+  const addPath = useCallback((subs: WorldSub[]) => {
+    const base = createVectorObject("rectangle", 0, 0);
+    const open = subs.every((sub) => !sub.closed);
+    const object = withSubs({ ...base, name: `Path ${base.id.slice(-4)}`, type: "path", fill: open ? "none" : base.fill, strokeWidth: open ? 4 : 2 }, subs);
+    commitObjectHistory(vectorDocument.objects);
+    setVectorDocument((doc) => ({ ...doc, objects: [...doc.objects, object] }));
+    setSelectedObjectId(object.id);
+    setShapeTool("node");
+  }, [commitObjectHistory, vectorDocument.objects]);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -278,6 +292,7 @@ export default function TypeboxStudio() {
         restored.backdrop = { ...DEFAULT_TYPEBOX_STATE.backdrop, ...restored.backdrop };
         restored.paint = { ...DEFAULT_TYPEBOX_STATE.paint, ...restored.paint };
         restored.trace = { ...DEFAULT_TYPEBOX_STATE.trace, ...restored.trace };
+        restored.tile = { ...DEFAULT_TYPEBOX_STATE.tile, ...restored.tile };
         restored.imageContent = null;
         restored.imageFileName = null;
         restored.svgContent = null;
@@ -378,13 +393,16 @@ export default function TypeboxStudio() {
     if (svgInputRef.current) svgInputRef.current.value = "";
   };
 
+  // Shapes join the artwork only while the pattern repeats it.
+  const sceneObjects = state.tile.enabled ? vectorDocument.objects : NO_OBJECTS;
+
   // Real-time canvas render. A newer change cancels the drawing of an older one.
   useEffect(() => {
     let active = true;
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    createScene(state)
+    createScene(state, sceneObjects)
       .then((scene) => {
         if (!active) return;
         drawScene(canvas, scene);
@@ -399,7 +417,7 @@ export default function TypeboxStudio() {
     return () => {
       active = false;
     };
-  }, [state, fontStylesVersion]);
+  }, [state, sceneObjects, fontStylesVersion]);
 
   // Fit canvas to preview box
   const handleFitToScreen = useCallback(() => {
@@ -593,7 +611,7 @@ export default function TypeboxStudio() {
         setBatchProgress(`Creating ${i + 1} of ${count}…`);
         const design = randomDesign(state, base + i * 7919, keepColors);
         ids.push(itemId({ ...design, exportScale: 0 }));
-        zip.file(`design-${String(i + 1).padStart(2, "0")}-${design.activeEffect}.svg`, await generateSvgExport(design, extra));
+        zip.file(`design-${String(i + 1).padStart(2, "0")}-${design.activeEffect}.svg`, await generateSvgExport(design, extra, vectorDocument.objects));
         await new Promise((resolve) => setTimeout(resolve));
       }
       setBatchProgress("Zipping…");
@@ -652,9 +670,9 @@ export default function TypeboxStudio() {
     try {
       if (!(await payForDownload("typebox_generation", [itemId({ ...state, exportScale: 0 })]))) return;
       const exportCanvas = document.createElement("canvas");
-      drawScene(exportCanvas, await createScene(state), state.exportScale);
+      drawScene(exportCanvas, await createScene(state, sceneObjects), state.exportScale);
       const exportContext = exportCanvas.getContext("2d");
-      if (exportContext) drawVectorObjects(exportContext, vectorDocument.objects, state.exportScale);
+      if (exportContext && !state.tile.enabled) drawVectorObjects(exportContext, vectorDocument.objects, state.exportScale);
 
       const dataUrl = exportCanvas.toDataURL("image/png");
       const filename = `typebox-${state.activeEffect}-${state.artboardWidth}x${state.artboardHeight}@${state.exportScale}x.png`;
@@ -669,11 +687,22 @@ export default function TypeboxStudio() {
     }
   };
 
+  // One repeat of the pattern that joins up on all four sides.
+  const handleSaveTile = async () => {
+    try {
+      const svg = await generateSvgExport(state, "", vectorDocument.objects, true);
+      if (!(await payForDownload("typebox_generation", [itemId({ ...state, exportScale: 0, seamless: true, objects: vectorDocument.objects })]))) return;
+      downloadText(svg, `typebox-seamless-${state.tile.layout}.svg`, "image/svg+xml;charset=utf-8");
+    } catch (err) {
+      alert("Seamless tile failed: " + (err instanceof Error ? err.message : "Unknown error"));
+    }
+  };
+
   // Save SVG Vector Export
   const handleSaveSvg = async () => {
     try {
       if (!(await payForDownload("typebox_generation", [itemId({ ...state, exportScale: 0 })]))) return;
-      const svgStr = await generateSvgExport(state, vectorObjectsToSvg(vectorDocument.objects));
+      const svgStr = await generateSvgExport(state, vectorObjectsToSvg(vectorDocument.objects), vectorDocument.objects);
       const filename = `typebox-${state.sourceMode === "svg" ? "vector" : state.activeEffect}.svg`;
       downloadText(svgStr, filename, "image/svg+xml;charset=utf-8");
 
@@ -1455,6 +1484,7 @@ export default function TypeboxStudio() {
           </section>
 
           <ShapeAndDepthSections state={state} update={patchSettings} />
+          <PatternSection state={state} update={(patch) => setState((prev) => ({ ...prev, tile: { ...prev.tile, ...patch } }))} onSeamless={handleSaveTile} />
 
           {/* SECTION 5: ARTBOARD PRESETS & RESOLUTION */}
           <section className="rounded-[24px] border border-[var(--card-border)] bg-[var(--card-bg)] p-5 space-y-4 shadow-xl">
@@ -1551,8 +1581,10 @@ export default function TypeboxStudio() {
                 }}
                 className="block select-none"
               />
-              <VectorObjectLayer width={state.artboardWidth} height={state.artboardHeight} zoom={zoom} objects={vectorDocument.objects} selectedId={selectedObjectId} tool={shapeTool} onSelect={setSelectedObjectId} onChange={updateVectorObjects} onCommit={commitObjectHistory} onLegacyDragStart={() => { overlayBackgroundStartRef.current = { x: state.transform.x, y: state.transform.y }; }} onLegacyDragMove={(deltaX, deltaY) => setState((current) => ({ ...current, transform: { ...current.transform, x: Math.round(overlayBackgroundStartRef.current.x + deltaX), y: Math.round(overlayBackgroundStartRef.current.y + deltaY) } }))} onCreate={addVectorObject} />
+              <VectorObjectLayer width={state.artboardWidth} height={state.artboardHeight} zoom={zoom} objects={state.tile.enabled ? NO_OBJECTS : vectorDocument.objects} selectedId={selectedObjectId} tool={shapeTool} onSelect={setSelectedObjectId} onChange={updateVectorObjects} onCommit={commitObjectHistory} onLegacyDragStart={() => { overlayBackgroundStartRef.current = { x: state.transform.x, y: state.transform.y }; }} onLegacyDragMove={(deltaX, deltaY) => setState((current) => ({ ...current, transform: { ...current.transform, x: Math.round(overlayBackgroundStartRef.current.x + deltaX), y: Math.round(overlayBackgroundStartRef.current.y + deltaY) } }))} onCreate={addVectorObject} onCreatePath={addPath} />
             </div>
+          {shapeTool === "pen" && <span className="text-[12px] text-[var(--text-secondary)]">Click to add a point, drag to curve it, click the first point to close. Enter finishes an open line, Esc cancels.</span>}
+          {shapeTool === "node" && <span className="text-[12px] text-[var(--text-secondary)]">Select a path, drag its points or handles. Double click a point to switch corner and smooth. Alt keeps handles independent.</span>}
           {renderNote && <span role="alert" className="text-[12px] text-[var(--error,#ef4444)]">{renderNote}</span>}
           <span className="studio-mono text-[12px] text-[var(--s-on-surface-variant)]">Artboard: {state.artboardWidth} × {state.artboardHeight} px ({state.exportScale}× Output: {state.artboardWidth * state.exportScale} × {state.artboardHeight * state.exportScale} px)</span>
           </div>

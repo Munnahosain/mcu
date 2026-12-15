@@ -2,6 +2,7 @@
 
 import { Eye, EyeOff, Layers, Lock, Redo2, Trash2, Unlock, Undo2, ArrowUp, ArrowDown } from "lucide-react";
 import type { VectorObject } from "@/lib/typebox/document";
+import { booleanObjects, toPathObject, type BooleanOp } from "@/lib/typebox/paths";
 
 type Props = {
   objects: VectorObject[];
@@ -25,6 +26,17 @@ export default function VectorObjectsPanel({ objects, selectedId, canUndo, canRe
     [next[index], next[target]] = [next[target], next[index]];
     change(next);
   };
+
+  const selectedIndex = objects.findIndex((object) => object.id === selectedId);
+  const below = selectedIndex > 0 ? objects[selectedIndex - 1] : undefined;
+  const combine = (op: BooleanOp) => {
+    if (!selected || !below) return;
+    const result = booleanObjects(op, selected, below);
+    if (!result) { window.alert("These shapes do not overlap in a way that leaves anything."); return; }
+    change(objects.filter((object) => object.id !== selected.id && object.id !== below.id).concat(result));
+    onSelect(result.id);
+  };
+  const BOOLEANS: [BooleanOp, string][] = [["union", "Union"], ["subtract", "Subtract"], ["intersect", "Intersect"], ["exclude", "Exclude"]];
 
   return (
     <section className="rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-3" aria-label="Layers and objects">
@@ -58,9 +70,18 @@ export default function VectorObjectsPanel({ objects, selectedId, canUndo, canRe
       )}
 
       {selected && <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-[var(--card-border)] pt-3 text-xs">
-        <label className="flex items-center gap-2">Fill <input type="color" value={selected.fill} disabled={selected.type === "line"} onPointerDown={() => onCommit(objects)} onChange={(event) => onChange(objects.map((object) => object.id === selected.id ? { ...object, fill: event.target.value } : object))} /></label>
+        <label className="flex items-center gap-2">Fill <input type="color" value={selected.fill === "none" ? "#16c784" : selected.fill} disabled={selected.type === "line"} onPointerDown={() => onCommit(objects)} onChange={(event) => onChange(objects.map((object) => object.id === selected.id ? { ...object, fill: event.target.value } : object))} /></label>
         <label className="flex items-center gap-2">Stroke <input type="color" value={selected.stroke} onPointerDown={() => onCommit(objects)} onChange={(event) => onChange(objects.map((object) => object.id === selected.id ? { ...object, stroke: event.target.value } : object))} /></label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={selected.fill === "none"} onChange={(event) => { onCommit(objects); onChange(objects.map((object) => object.id === selected.id ? { ...object, fill: event.target.checked ? "none" : "#16c784" } : object)); }} className="accent-[var(--primary)]" /> No fill</label>
+        <label className="flex items-center gap-2">Stroke width <input type="range" min="0" max="40" step="1" value={selected.strokeWidth} onPointerDown={() => onCommit(objects)} onChange={(event) => onChange(objects.map((object) => object.id === selected.id ? { ...object, strokeWidth: Number(event.target.value) } : object))} /></label>
         <label className="flex items-center gap-2">Opacity <input type="range" min="0" max="1" step="0.05" value={selected.opacity} onPointerDown={() => onCommit(objects)} onChange={(event) => onChange(objects.map((object) => object.id === selected.id ? { ...object, opacity: Number(event.target.value) } : object))} /></label>
+        {selected.type !== "path" && <button type="button" className="studio-hbtn" onClick={() => change(objects.map((object) => object.id === selected.id ? toPathObject(object) : object))}>Convert to editable path</button>}
+        <div className="w-full space-y-1.5">
+          <span className="text-[11px] text-[var(--text-secondary)]">Combine with the layer below{below ? ` (${below.name})` : ""}</span>
+          <div className="grid grid-cols-4 gap-1.5">
+            {BOOLEANS.map(([op, label]) => <button key={op} type="button" className="studio-hbtn justify-center !px-1" disabled={!below} onClick={() => combine(op)}>{label}</button>)}
+          </div>
+        </div>
       </div>}
     </section>
   );

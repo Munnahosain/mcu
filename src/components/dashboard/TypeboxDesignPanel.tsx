@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import StudioSlider from "@/components/dashboard/TypeboxSlider";
 import ThemedSelect from "@/components/ui/ThemedSelect";
-import type { BackdropType, DepthType, EffectType, PaintMode, TypeboxState, WarpType } from "@/lib/typebox/types";
+import type { TileLayout, BackdropType, DepthType, EffectType, PaintMode, TypeboxState, WarpType } from "@/lib/typebox/types";
 
 const options = <T extends string>(entries: [T, string][]) => entries.map(([value, label]) => ({ value, label }));
 
@@ -158,5 +158,47 @@ export function ShapeAndDepthSections({ state, update }: { state: TypeboxState; 
         )}
       </section>
     </>
+  );
+}
+
+const LAYOUT_OPTIONS = options<TileLayout>([["grid", "Grid"], ["halfdrop", "Half drop"], ["brick", "Brick"], ["mirror", "Mirror"], ["scatter", "Scatter"]]);
+
+/** Repeats the whole design (text, image, effects and shapes) as a pattern. */
+export function PatternSection({
+  state,
+  update,
+  onSeamless,
+}: {
+  state: TypeboxState;
+  update: (patch: Partial<TypeboxState["tile"]>) => void;
+  onSeamless: () => void;
+}) {
+  const t = state.tile;
+  return (
+    <section className={SECTION}>
+      <label className="flex items-center justify-between">
+        <h2 className="text-base font-extrabold">Pattern maker</h2>
+        <input type="checkbox" checked={t.enabled} onChange={(e) => update({ enabled: e.target.checked })} className="accent-[var(--primary)]" aria-label="Repeat design as pattern" />
+      </label>
+      <p className="text-[11px] text-[var(--text-muted)]">Repeats everything on the artboard, shapes and pen paths included. Turn it off to edit shapes.</p>
+      {t.enabled && (
+        <>
+          <Field label="Layout">
+            <ThemedSelect value={t.layout} options={LAYOUT_OPTIONS} onChange={(layout) => update({ layout: layout as TileLayout })} ariaLabel="Pattern layout" />
+          </Field>
+          <StudioSlider label="Size" value={t.scale} min={0.2} max={2} step={0.05} suffix="x" onChange={(scale) => update({ scale })} />
+          <div className="grid grid-cols-2 gap-3">
+            <StudioSlider label="Gap X" value={t.gapX} min={0} max={200} step={1} suffix="px" onChange={(gapX) => update({ gapX })} />
+            <StudioSlider label="Gap Y" value={t.gapY} min={0} max={200} step={1} suffix="px" onChange={(gapY) => update({ gapY })} />
+          </div>
+          <StudioSlider label="Random rotation" value={t.rotateVar} min={0} max={180} step={1} suffix="°" onChange={(rotateVar) => update({ rotateVar })} />
+          <StudioSlider label="Random size" value={t.scaleVar} min={0} max={80} step={1} suffix="%" onChange={(scaleVar) => update({ scaleVar })} />
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" className="studio-hbtn justify-center" onClick={() => update({ seed: Math.floor(Math.random() * 1000) })}>Shuffle</button>
+            <button type="button" className="studio-hbtn justify-center" onClick={onSeamless} disabled={t.layout === "scatter"}>Seamless tile SVG</button>
+          </div>
+        </>
+      )}
+    </section>
   );
 }

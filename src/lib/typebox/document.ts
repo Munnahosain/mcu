@@ -1,9 +1,19 @@
+import { objectToShapes } from "./paths.ts";
+import { pathData } from "./vector.ts";
+
 export type VectorShapeKind = "rectangle" | "ellipse" | "triangle" | "star" | "line";
+
+/** Anchor and handles as fractions of the object's box (0 to 1). */
+export interface PathNode { x: number; y: number; ix: number; iy: number; ox: number; oy: number }
+export interface SubPath { nodes: PathNode[]; closed: boolean }
+
 
 export interface VectorObject {
   id: string;
   name: string;
-  type: VectorShapeKind;
+  type: VectorShapeKind | "path";
+  /** Only for `type: "path"`. */
+  subpaths?: SubPath[];
   x: number;
   y: number;
   width: number;
@@ -31,7 +41,8 @@ export function isVectorDocumentV1(value: unknown): value is VectorDocumentV1 {
     if (!item || typeof item !== "object") return false;
     const object = item as Partial<VectorObject>;
     return typeof object.id === "string" && typeof object.name === "string"
-      && ["rectangle", "ellipse", "triangle", "star", "line"].includes(object.type ?? "")
+      && ["rectangle", "ellipse", "triangle", "star", "line", "path"].includes(object.type ?? "")
+      && (object.type !== "path" || (Array.isArray(object.subpaths) && object.subpaths.every((sub) => Array.isArray(sub?.nodes) && sub.nodes.every((n) => [n.x, n.y, n.ix, n.iy, n.ox, n.oy].every((v) => Number.isFinite(v))))))
       && [object.x, object.y, object.width, object.height, object.rotation, object.strokeWidth, object.opacity].every((number) => typeof number === "number" && Number.isFinite(number))
       && typeof object.fill === "string" && typeof object.stroke === "string"
       && typeof object.hidden === "boolean" && typeof object.locked === "boolean";
@@ -46,6 +57,20 @@ export function createVectorObject(type: VectorShapeKind, x: number, y: number, 
 export function drawVectorObjects(ctx: CanvasRenderingContext2D, objects: VectorObject[], scale = 1) {
   for (const object of objects) {
     if (object.hidden) continue;
+    if (object.type === "path") {
+      ctx.save();
+      ctx.scale(scale, scale);
+      ctx.globalAlpha = object.opacity;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      for (const shape of objectToShapes(object)) {
+        const path = new Path2D(pathData(shape.contours, shape.open));
+        if (!shape.open && shape.fill !== "none") { ctx.fillStyle = shape.fill; ctx.fill(path, "evenodd"); }
+        if (shape.stroke) { ctx.strokeStyle = shape.stroke; ctx.lineWidth = shape.strokeWidth ?? 1; ctx.stroke(path); }
+      }
+      ctx.restore();
+      continue;
+    }
     const { x, y, width, height } = object;
     ctx.save();
     ctx.globalAlpha = object.opacity;
@@ -68,7 +93,7 @@ export function drawVectorObjects(ctx: CanvasRenderingContext2D, objects: Vector
       }
       ctx.closePath();
     }
-    if (object.type !== "line") { ctx.fillStyle = object.fill; ctx.fill(); }
+    if (object.type !== "line" && object.fill !== "none") { ctx.fillStyle = object.fill; ctx.fill(); }
     if (object.strokeWidth > 0) { ctx.strokeStyle = object.stroke; ctx.lineWidth = object.strokeWidth; ctx.stroke(); }
     ctx.restore();
   }
@@ -77,6 +102,10 @@ export function drawVectorObjects(ctx: CanvasRenderingContext2D, objects: Vector
 export function vectorObjectsToSvg(objects: VectorObject[]) {
   const escapeAttribute = (value: string) => value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&apos;" })[character]!);
   return objects.filter((object) => !object.hidden).map((o) => {
+    if (o.type === "path") {
+      const body = objectToShapes(o).map((shape) => `<path d="${pathData(shape.contours, shape.open)}" fill="${shape.open ? "none" : escapeAttribute(shape.fill)}" fill-rule="evenodd"${shape.stroke ? ` stroke="${escapeAttribute(shape.stroke)}" stroke-width="${shape.strokeWidth ?? 1}" stroke-linejoin="round" stroke-linecap="round"` : ""} opacity="${o.opacity}"/>`).join("");
+      return `<g id="${escapeAttribute(o.id)}" data-name="${escapeAttribute(o.name)}">${body}</g>`;
+    }
     const common = `transform="rotate(${o.rotation} ${o.x + o.width / 2} ${o.y + o.height / 2})" opacity="${o.opacity}" fill="${o.type === "line" ? "none" : escapeAttribute(o.fill)}" stroke="${escapeAttribute(o.stroke)}" stroke-width="${o.strokeWidth}"`;
     let shape = "";
     if (o.type === "rectangle") shape = `<rect x="${o.x}" y="${o.y}" width="${o.width}" height="${o.height}" rx="0" ${common}/>`;

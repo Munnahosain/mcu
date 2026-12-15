@@ -1,5 +1,7 @@
 import type { TypeboxState } from "./types";
-import { buildScene, mapContour, mapPieces, bounds, pathData, sceneToSvg, GRADIENT_FILL, type Contour, type Cubic, type Piece, type Pt, type Scene } from "./vector";
+import { buildScene, mapContour, mapPieces, bounds, pathData, sceneToSvg, tileScene, GRADIENT_FILL, type Contour, type Cubic, type Piece, type Pt, type Scene, type Shape } from "./vector";
+import { objectToShapes } from "./paths";
+import type { VectorObject } from "./document";
 import { vectorizeRaster, type TraceOptions } from "@/services/imageVectorizer";
 import type { RawPathSegment } from "@/services/epsParser";
 
@@ -255,13 +257,42 @@ function loadShard(svg: string): Promise<Contour[]> {
   });
 }
 
-export async function createScene(state: TypeboxState): Promise<Scene> {
+/**
+ * `objects` (shapes, pen paths) are only part of the scene when the pattern is
+ * on, because the whole design is then repeated together. Otherwise they are
+ * drawn on top by the editing layer.
+ */
+export async function createScene(state: TypeboxState, objects: VectorObject[] = [], seamless = false): Promise<Scene> {
   const pieces = await loadSourcePieces(state);
   const { shape, shardSvgContent } = state.boom;
   const shard = state.activeEffect === "boom" && shape === "svg" && shardSvgContent
     ? await loadShard(shardSvgContent).catch(() => null)
     : null;
-  return buildScene(pieces, state, shard?.length ? shard : null);
+  const tiled = state.tile.enabled || seamless;
+  const scene = buildScene(pieces, tiled ? { ...state, backdrop: { ...state.backdrop, type: "none" } } : state, shard?.length ? shard : null);
+  if (!tiled) return scene;
+  scene.shapes.push(...objects.flatMap(objectToShapes));
+  return tileScene(scene, state.tile, seamless);
+}
+
+function drawShapes(ctx: CanvasRenderingContext2D, shapes: Shape[], gradient: CanvasGradient | null) {
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  for (const shape of shapes) {
+    const path = new Path2D(pathData(shape.contours, shape.open));
+    ctx.globalAlpha = shape.opacity ?? 1;
+    if (!shape.open && shape.fill !== "none") {
+      ctx.fillStyle = shape.fill === GRADIENT_FILL && gradient ? gradient : shape.fill;
+      ctx.fill(path, "evenodd");
+    }
+    if (shape.stroke) {
+      ctx.strokeStyle = shape.stroke === GRADIENT_FILL && gradient ? gradient : shape.stroke;
+      ctx.lineWidth = shape.strokeWidth ?? 1;
+      // Same order as SVG: fill first, stroke on top.
+      ctx.stroke(path);
+    }
+  }
+  ctx.globalAlpha = 1;
 }
 
 /** Paints a scene on a canvas, at any scale, straight from the vector outlines. */
@@ -270,10 +301,11 @@ export function drawScene(canvas: HTMLCanvasElement, scene: Scene, scale = 1) {
   canvas.height = Math.round(scene.height * scale);
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  const [ox, oy] = scene.origin ?? [0, 0];
+  ctx.setTransform(scale, 0, 0, scale, -ox * scale, -oy * scale);
   if (scene.background) {
     ctx.fillStyle = scene.background;
-    ctx.fillRect(0, 0, scene.width, scene.height);
+    ctx.fillRect(ox, oy, scene.width, scene.height);
   }
   let gradient: CanvasGradient | null = null;
   if (scene.gradient) {
@@ -281,25 +313,20 @@ export function drawScene(canvas: HTMLCanvasElement, scene: Scene, scale = 1) {
     gradient = ctx.createLinearGradient(g.x1, g.y1, g.x2, g.y2);
     g.stops.forEach((color, i) => gradient!.addColorStop(i / (g.stops.length - 1), color));
   }
-  ctx.lineJoin = "round";
-  for (const shape of scene.shapes) {
-    const path = new Path2D(pathData(shape.contours));
-    ctx.globalAlpha = shape.opacity ?? 1;
-    ctx.fillStyle = shape.fill === GRADIENT_FILL && gradient ? gradient : shape.fill;
-    if (shape.stroke) {
-      ctx.strokeStyle = shape.stroke === GRADIENT_FILL && gradient ? gradient : shape.stroke;
-      ctx.lineWidth = shape.strokeWidth ?? 1;
-      // Same order as SVG: fill first, stroke on top.
-      ctx.fill(path, "evenodd");
-      ctx.stroke(path);
-    } else {
-      ctx.fill(path, "evenodd");
-    }
+  if (!scene.tile) return drawShapes(ctx, scene.shapes, gradient);
+  for (const t of scene.tile) {
+    ctx.save();
+    ctx.translate(t.x, t.y);
+    ctx.rotate((t.rotate * Math.PI) / 180);
+    ctx.scale(t.scale * (t.flipX ? -1 : 1), t.scale * (t.flipY ? -1 : 1));
+    drawShapes(ctx, scene.shapes, gradient);
+    ctx.restore();
   }
-  ctx.globalAlpha = 1;
 }
 
 /** Standalone SVG: outlines only, no fonts or raster images inside. */
-export async function generateSvgExport(state: TypeboxState, extra = ""): Promise<string> {
-  return sceneToSvg(await createScene(state), extra);
+export async function generateSvgExport(state: TypeboxState, extra = "", objects: VectorObject[] = [], seamless = false): Promise<string> {
+  // With the pattern on, the objects are already inside the repeated artwork.
+  const scene = await createScene(state, objects, seamless);
+  return sceneToSvg(scene, scene.tile ? "" : extra);
 }

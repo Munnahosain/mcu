@@ -54,6 +54,19 @@ export interface PaintSettings {
   angle: number;
 }
 
+export type TileLayout = "grid" | "halfdrop" | "brick" | "mirror" | "scatter";
+
+export interface TileSettings {
+  enabled: boolean;
+  layout: TileLayout;
+  scale: number; // 0.2 to 2
+  gapX: number; // px between copies
+  gapY: number;
+  rotateVar: number; // degrees of random rotation
+  scaleVar: number; // percent of random size change
+  seed: number;
+}
+
 export interface TraceSettings {
   colors: number; // 2 to 12, used when the original colours are kept
   smoothness: number;
@@ -177,6 +190,7 @@ export interface TypeboxState {
   backdrop: BackdropSettings;
   paint: PaintSettings;
   trace: TraceSettings;
+  tile: TileSettings;
 
   // Artboard
   artboardWidth: number;

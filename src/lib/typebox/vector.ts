@@ -21,6 +21,8 @@ export interface Piece {
 
 export interface Shape {
   contours: Contour[];
+  /** Open lines: no closing segment and no fill. */
+  open?: boolean;
   fill: string;
   stroke?: string;
   strokeWidth?: number;
@@ -35,7 +37,20 @@ export interface Gradient {
   stops: string[];
 }
 
+export interface TileInstance {
+  x: number;
+  y: number;
+  rotate: number;
+  scale: number;
+  flipX: boolean;
+  flipY: boolean;
+}
+
 export interface Scene {
+  /** When set, `shapes` are drawn once for every instance instead of once. */
+  tile?: TileInstance[];
+  /** Top-left corner of the visible area; the default is 0,0. */
+  origin?: [number, number];
   width: number;
   height: number;
   background: string | null;
@@ -830,7 +845,7 @@ export function buildScene(source: Piece[], state: TypeboxState, shard: Contour[
 
 const num = (v: number) => (Math.round(v * 100) / 100).toString();
 
-export function pathData(contours: Contour[]): string {
+export function pathData(contours: Contour[], open = false): string {
   let d = "";
   for (const c of contours) {
     if (!c.length) continue;
@@ -842,27 +857,135 @@ export function pathData(contours: Contour[]): string {
         ? `L${num(f[0])} ${num(f[1])}`
         : `C${num(b[0])} ${num(b[1])} ${num(e[0])} ${num(e[1])} ${num(f[0])} ${num(f[1])}`;
     }
-    d += "Z";
+    if (!open) d += "Z";
   }
   return d;
 }
 
 const escapeAttr = (v: string) => v.replace(/[<>"&]/g, "");
 
+function shapeToSvg(s: Shape): string {
+  const stroke = s.stroke ? ` stroke="${escapeAttr(s.stroke)}" stroke-width="${num(s.strokeWidth ?? 1)}" stroke-linejoin="round" stroke-linecap="round"` : "";
+  const opacity = s.opacity !== undefined && s.opacity < 1 ? ` opacity="${num(s.opacity)}"` : "";
+  return `<path d="${pathData(s.contours, s.open)}" fill="${s.open ? "none" : escapeAttr(s.fill)}" fill-rule="evenodd"${stroke}${opacity}/>`;
+}
+
+export function instanceTransform(t: TileInstance): string {
+  const sx = t.scale * (t.flipX ? -1 : 1), sy = t.scale * (t.flipY ? -1 : 1);
+  return `translate(${num(t.x)} ${num(t.y)})${t.rotate ? ` rotate(${num(t.rotate)})` : ""} scale(${num(sx)} ${num(sy)})`;
+}
+
 export function sceneToSvg(scene: Scene, extra = ""): string {
   const { width, height, background, gradient } = scene;
-  const defs = gradient
-    ? `<defs><linearGradient id="tb-gradient" gradientUnits="userSpaceOnUse" x1="${num(gradient.x1)}" y1="${num(gradient.y1)}" x2="${num(gradient.x2)}" y2="${num(gradient.y2)}">${gradient.stops
+  const [ox, oy] = scene.origin ?? [0, 0];
+  const gradientDef = gradient
+    ? `<linearGradient id="tb-gradient" gradientUnits="userSpaceOnUse" x1="${num(gradient.x1)}" y1="${num(gradient.y1)}" x2="${num(gradient.x2)}" y2="${num(gradient.y2)}">${gradient.stops
         .map((color, i) => `<stop offset="${num(i / (gradient.stops.length - 1))}" stop-color="${escapeAttr(color)}"/>`)
-        .join("")}</linearGradient></defs>\n`
+        .join("")}</linearGradient>`
     : "";
-  const body = scene.shapes
-    .map((s) => {
-      const stroke = s.stroke ? ` stroke="${escapeAttr(s.stroke)}" stroke-width="${num(s.strokeWidth ?? 1)}" stroke-linejoin="round"` : "";
-      const opacity = s.opacity !== undefined && s.opacity < 1 ? ` opacity="${num(s.opacity)}"` : "";
-      return `<path d="${pathData(s.contours)}" fill="${escapeAttr(s.fill)}" fill-rule="evenodd"${stroke}${opacity}/>`;
-    })
-    .join("\n");
-  const bg = background ? `<rect width="${width}" height="${height}" fill="${escapeAttr(background)}"/>\n` : "";
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n${defs}${bg}${body}\n${extra}</svg>`;
+  const shapes = scene.shapes.map(shapeToSvg).join("\n");
+  const defs = gradientDef || scene.tile ? `<defs>${gradientDef}${scene.tile ? `<g id="tb-tile">\n${shapes}\n</g>` : ""}</defs>\n` : "";
+  const body = scene.tile
+    ? scene.tile.map((t) => `<use xlink:href="#tb-tile" href="#tb-tile" transform="${instanceTransform(t)}"/>`).join("\n")
+    : shapes;
+  const bg = background ? `<rect x="${num(ox)}" y="${num(oy)}" width="${width}" height="${height}" fill="${escapeAttr(background)}"/>\n` : "";
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}" height="${height}" viewBox="${num(ox)} ${num(oy)} ${width} ${height}">\n${defs}${bg}${body}\n${extra}</svg>`;
+}
+
+/* ------------------------------------------------------------------ tiling */
+
+export interface TileOptions {
+  layout: "grid" | "halfdrop" | "brick" | "mirror" | "scatter";
+  scale: number;
+  gapX: number;
+  gapY: number;
+  rotateVar: number;
+  scaleVar: number;
+  seed: number;
+}
+
+/** Cells per repeat for layouts that can be tiled without a visible seam. */
+export function tilePeriod(layout: TileOptions["layout"]): [number, number] | null {
+  switch (layout) {
+    case "grid": return [1, 1];
+    case "halfdrop": return [2, 1];
+    case "brick": return [1, 2];
+    case "mirror": return [2, 2];
+    default: return null;
+  }
+}
+
+const mod = (n: number, m: number) => ((n % m) + m) % m;
+
+/**
+ * Copies that cover `region`. With `period` the random variation repeats every
+ * period, so the result can be used as a seamless tile.
+ */
+export function tileInstances(
+  t: TileOptions,
+  cellW: number,
+  cellH: number,
+  region: { x0: number; y0: number; x1: number; y1: number },
+  origin: Pt,
+  period: [number, number] | null
+): TileInstance[] {
+  const out: TileInstance[] = [];
+  const c0 = Math.floor((region.x0 - origin[0]) / cellW) - 1, c1 = Math.ceil((region.x1 - origin[0]) / cellW) + 1;
+  const r0 = Math.floor((region.y0 - origin[1]) / cellH) - 1, r1 = Math.ceil((region.y1 - origin[1]) / cellH) + 1;
+  for (let row = r0; row <= r1; row++) {
+    for (let col = c0; col <= c1; col++) {
+      const kc = period ? mod(col, period[0]) : col, kr = period ? mod(row, period[1]) : row;
+      const rand = random(t.seed + kc * 997 + kr * 31 + 1);
+      const [a, b, c] = [rand(), rand(), rand()];
+      let x = col * cellW, y = row * cellH;
+      if (t.layout === "halfdrop" && mod(col, 2) === 1) y += cellH / 2;
+      if (t.layout === "brick" && mod(row, 2) === 1) x += cellW / 2;
+      let rotate = (b - 0.5) * 2 * t.rotateVar;
+      if (t.layout === "scatter") {
+        x += (a - 0.5) * cellW * 0.7;
+        y += (c - 0.5) * cellH * 0.7;
+        rotate += (a - 0.5) * 60;
+      }
+      out.push({
+        x: origin[0] + x,
+        y: origin[1] + y,
+        rotate,
+        scale: t.scale * (1 + (c - 0.5) * 2 * (t.scaleVar / 100)),
+        flipX: t.layout === "mirror" && mod(col, 2) === 1,
+        flipY: t.layout === "mirror" && mod(row, 2) === 1,
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Repeats the whole artwork as a pattern. `seamless` returns one repeat of it,
+ * sized so that copies placed side by side join without a seam.
+ */
+export function tileScene(scene: Scene, t: TileOptions, seamless = false): Scene {
+  const box = bounds(scene.shapes);
+  if (!box.w || !box.h) return scene;
+  const move = ([x, y]: Pt): Pt => [x - box.cx, y - box.cy];
+  const shapes = scene.shapes.map((s) => ({ ...s, contours: s.contours.map((c) => mapContour(c, move)) }));
+  const gradient = scene.gradient
+    ? { ...scene.gradient, x1: scene.gradient.x1 - box.cx, y1: scene.gradient.y1 - box.cy, x2: scene.gradient.x2 - box.cx, y2: scene.gradient.y2 - box.cy }
+    : null;
+  // At most about fifty copies across, so a tiny motif cannot freeze the page.
+  const cellW = Math.max(box.w * t.scale + t.gapX, scene.width / 50, 4);
+  const cellH = Math.max(box.h * t.scale + t.gapY, scene.height / 50, 4);
+
+  if (seamless) {
+    const period = tilePeriod(t.layout);
+    if (!period) throw new Error("Scatter cannot make a seamless tile. Choose Grid, Half drop, Brick or Mirror.");
+    const w = cellW * period[0], h = cellH * period[1];
+    const origin: Pt = [0, 0];
+    return {
+      ...scene, shapes, gradient, width: Math.round(w * 100) / 100, height: Math.round(h * 100) / 100,
+      origin: [-cellW / 2, -cellH / 2],
+      tile: tileInstances(t, cellW, cellH, { x0: -cellW / 2, y0: -cellH / 2, x1: w - cellW / 2, y1: h - cellH / 2 }, origin, period),
+    };
+  }
+  const region = { x0: 0, y0: 0, x1: scene.width, y1: scene.height };
+  return { ...scene, shapes, gradient, tile: tileInstances(t, cellW, cellH, region, [scene.width / 2, scene.height / 2], null) };
 }
