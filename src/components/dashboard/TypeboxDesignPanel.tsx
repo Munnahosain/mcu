@@ -161,6 +161,42 @@ export function ShapeAndDepthSections({ state, update }: { state: TypeboxState; 
   );
 }
 
+/** Text that follows a selected shape or pen path. */
+export function TextPathControls({
+  state,
+  update,
+  selectedId,
+  selectedName,
+}: {
+  state: TypeboxState;
+  update: (patch: Partial<TypeboxState["textPath"]>) => void;
+  selectedId: string | null;
+  selectedName: string | null;
+}) {
+  const t = state.textPath;
+  return (
+    <div className="space-y-3 rounded-2xl border border-[var(--card-border)] bg-[var(--input-bg)] p-3">
+      <label className="flex items-center justify-between">
+        <span className={LABEL}>Text on path</span>
+        <input type="checkbox" checked={t.enabled} onChange={(e) => update({ enabled: e.target.checked })} className="accent-[var(--primary)]" aria-label="Text on path" />
+      </label>
+      {t.enabled && (
+        <>
+          <button type="button" className="studio-hbtn w-full justify-center" disabled={!selectedId} onClick={() => update({ objectId: selectedId })}>
+            {selectedId ? `Use ${selectedName ?? "selected shape"}` : "Select a shape or pen path first"}
+          </button>
+          <p className="text-[11px] text-[var(--text-muted)]">{t.objectId ? "Following the chosen path." : "Draw a pen path or shape, select it, then press the button."}</p>
+          <StudioSlider label="Position" value={t.offset} min={0} max={100} step={1} suffix="%" onChange={(offset) => update({ offset })} />
+          <label className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
+            <span>Flip side</span>
+            <input type="checkbox" checked={t.flip} onChange={(e) => update({ flip: e.target.checked })} className="accent-[var(--primary)]" />
+          </label>
+        </>
+      )}
+    </div>
+  );
+}
+
 const LAYOUT_OPTIONS = options<TileLayout>([["grid", "Grid"], ["halfdrop", "Half drop"], ["brick", "Brick"], ["mirror", "Mirror"], ["scatter", "Scatter"]]);
 
 /** Repeats the whole design (text, image, effects and shapes) as a pattern. */

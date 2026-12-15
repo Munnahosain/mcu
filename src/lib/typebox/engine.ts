@@ -1,6 +1,6 @@
 import type { TypeboxState } from "./types";
-import { buildScene, mapContour, mapPieces, bounds, pathData, sceneToSvg, tileScene, GRADIENT_FILL, type Contour, type Cubic, type Piece, type Pt, type Scene, type Shape } from "./vector";
-import { objectToShapes } from "./paths";
+import { flatten, shapeFill, buildScene, mapContour, mapPieces, bounds, pathData, sceneToSvg, tileScene, GRADIENT_FILL, type Contour, type Cubic, type Piece, type Pt, type Scene, type Shape } from "./vector";
+import { objectToShapes, objectSubs, subToContour } from "./paths";
 import type { VectorObject } from "./document";
 import { vectorizeRaster, type TraceOptions } from "@/services/imageVectorizer";
 import type { RawPathSegment } from "@/services/epsParser";
@@ -124,7 +124,66 @@ function createRaster(state: TypeboxState) {
   return { canvas, ctx, toArtboard };
 }
 
-function drawText(ctx: CanvasRenderingContext2D, state: TypeboxState, font: string) {
+/** Points of the shape the text follows, in artboard coordinates. */
+export function textGuide(state: TypeboxState, objects: VectorObject[]): Pt[] | null {
+  if (state.sourceMode !== "text" || !state.textPath.enabled) return null;
+  const target = objects.find((o) => o.id === state.textPath.objectId);
+  if (!target) return null;
+  const sub = objectSubs(target).find((s) => s.nodes.length > 1);
+  if (!sub) return null;
+  const pts = flatten(subToContour(sub));
+  if (sub.closed) pts.push(pts[0]);
+  return state.textPath.flip ? pts.reverse() : pts;
+}
+
+/** Position and direction after `distance` along the polyline. */
+function alongPath(pts: Pt[], lengths: number[], distance: number): { x: number; y: number; angle: number } {
+  let i = 1;
+  while (i < pts.length - 1 && lengths[i] < distance) i++;
+  const a = pts[i - 1], b = pts[i];
+  const span = lengths[i] - lengths[i - 1] || 1;
+  const t = (distance - lengths[i - 1]) / span;
+  return { x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t, angle: Math.atan2(b[1] - a[1], b[0] - a[0]) };
+}
+
+function drawTextOnPath(ctx: CanvasRenderingContext2D, state: TypeboxState, guide: Pt[]) {
+  const pts = guide.map(([x, y]): Pt => [x - state.artboardWidth / 2, y - state.artboardHeight / 2]);
+  const lengths = [0];
+  for (let i = 1; i < pts.length; i++) lengths.push(lengths[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const total = lengths[lengths.length - 1];
+  if (!total) return;
+  ctx.fillStyle = "#000000";
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  const lines = state.text.split("\n");
+  const lineHeight = state.fontSize * state.lineHeight;
+  const anchor = (total * state.textPath.offset) / 100;
+  lines.forEach((text, row) => {
+    const chars = Array.from(text);
+    const widths = chars.map((c) => ctx.measureText(c).width);
+    const length = widths.reduce((a, b) => a + b, 0) + Math.max(0, chars.length - 1) * state.letterSpacing;
+    let d = state.textAlign === "left" ? anchor : state.textAlign === "right" ? anchor - length : anchor - length / 2;
+    const lift = (row - (lines.length - 1) / 2) * lineHeight;
+    chars.forEach((char, k) => {
+      const centre = d + widths[k] / 2;
+      if (centre >= 0 && centre <= total) {
+        const at = alongPath(pts, lengths, centre);
+        ctx.save();
+        ctx.translate(at.x, at.y);
+        ctx.rotate(at.angle);
+        ctx.fillText(char, -widths[k] / 2, lift);
+        ctx.restore();
+      }
+      d += widths[k] + state.letterSpacing;
+    });
+  });
+}
+
+function drawText(ctx: CanvasRenderingContext2D, state: TypeboxState, font: string, guide: Pt[] | null = null) {
+  if (guide) {
+    ctx.font = font;
+    return drawTextOnPath(ctx, state, guide);
+  }
   const width = state.artboardWidth;
   ctx.fillStyle = "#000000";
   ctx.font = font;
@@ -181,7 +240,7 @@ function drawArtwork(ctx: CanvasRenderingContext2D, img: HTMLImageElement, state
   ctx.drawImage(temp, -w / 2, -h / 2, w, h);
 }
 
-async function traceSource(state: TypeboxState): Promise<Piece[]> {
+async function traceSource(state: TypeboxState, guide: Pt[] | null): Promise<Piece[]> {
   const raster = createRaster(state);
   const { smoothness, corners, colors } = state.trace;
   const keepColors = state.sourceMode !== "text" && state.paint.mode === "source";
@@ -190,7 +249,7 @@ async function traceSource(state: TypeboxState): Promise<Piece[]> {
     if (!state.text.trim()) return [];
     const font = `${state.fontWeight} ${state.fontSize}px ${getFontFamilyCSS(state.fontFamily, state.customFontName)}`;
     await document.fonts.load(font, state.text).catch(() => undefined);
-    drawText(raster.ctx, state, font);
+    drawText(raster.ctx, state, font, guide);
   } else {
     const content = state.sourceMode === "svg" ? state.svgContent : state.imageContent;
     if (!content) return [];
@@ -223,12 +282,12 @@ function remember<T>(cache: Map<string, Promise<T>>, key: string, load: () => Pr
 }
 
 /** Outlines of the artwork. Tracing is cached, so changing effects is instant. */
-export function loadSourcePieces(state: TypeboxState): Promise<Piece[]> {
+export function loadSourcePieces(state: TypeboxState, guide: Pt[] | null = null): Promise<Piece[]> {
   const content = state.sourceMode === "text"
     ? [state.text, state.textAlign, state.fontFamily, state.customFontName, state.fontWeight, state.fontSize, state.letterSpacing, state.lineHeight]
     : [state.sourceMode === "svg" ? state.svgContent : state.imageContent, state.svgScale, state.paint.mode === "source", state.trace];
-  const key = JSON.stringify([state.sourceMode, state.artboardWidth, state.artboardHeight, content]);
-  return remember(sourceCache, key, () => traceSource(state));
+  const key = JSON.stringify([state.sourceMode, state.artboardWidth, state.artboardHeight, content, guide ? [state.textPath.offset, guide.map((p) => [Math.round(p[0]), Math.round(p[1])])] : null]);
+  return remember(sourceCache, key, () => traceSource(state, guide));
 }
 
 const shardCache = new Map<string, Promise<Contour[]>>();
@@ -262,17 +321,16 @@ function loadShard(svg: string): Promise<Contour[]> {
  * on, because the whole design is then repeated together. Otherwise they are
  * drawn on top by the editing layer.
  */
-export async function createScene(state: TypeboxState, objects: VectorObject[] = [], seamless = false): Promise<Scene> {
-  const pieces = await loadSourcePieces(state);
+export async function createScene(state: TypeboxState, objects: VectorObject[] = [], seamless = false, includeObjects = false): Promise<Scene> {
+  const pieces = await loadSourcePieces(state, textGuide(state, objects));
   const { shape, shardSvgContent } = state.boom;
   const shard = state.activeEffect === "boom" && shape === "svg" && shardSvgContent
     ? await loadShard(shardSvgContent).catch(() => null)
     : null;
   const tiled = state.tile.enabled || seamless;
   const scene = buildScene(pieces, tiled ? { ...state, backdrop: { ...state.backdrop, type: "none" } } : state, shard?.length ? shard : null);
-  if (!tiled) return scene;
-  scene.shapes.push(...objects.flatMap(objectToShapes));
-  return tileScene(scene, state.tile, seamless);
+  if (tiled || includeObjects) scene.shapes.push(...objects.flatMap(objectToShapes));
+  return tiled ? tileScene(scene, state.tile, seamless) : scene;
 }
 
 function drawShapes(ctx: CanvasRenderingContext2D, shapes: Shape[], gradient: CanvasGradient | null) {
@@ -282,7 +340,7 @@ function drawShapes(ctx: CanvasRenderingContext2D, shapes: Shape[], gradient: Ca
     const path = new Path2D(pathData(shape.contours, shape.open));
     ctx.globalAlpha = shape.opacity ?? 1;
     if (!shape.open && shape.fill !== "none") {
-      ctx.fillStyle = shape.fill === GRADIENT_FILL && gradient ? gradient : shape.fill;
+      ctx.fillStyle = shapeFill(ctx, shape, shape.fill === GRADIENT_FILL && gradient ? gradient : shape.fill);
       ctx.fill(path, "evenodd");
     }
     if (shape.stroke) {

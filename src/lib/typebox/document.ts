@@ -1,5 +1,5 @@
 import { objectToShapes } from "./paths.ts";
-import { pathData } from "./vector.ts";
+import { pathData, shapeFill, shapesToSvg } from "./vector.ts";
 
 export type VectorShapeKind = "rectangle" | "ellipse" | "triangle" | "star" | "line";
 
@@ -12,6 +12,11 @@ export interface VectorObject {
   id: string;
   name: string;
   type: VectorShapeKind | "path";
+  /** Second colour: with it the fill is a linear gradient at `gradientAngle` degrees. */
+  fillB?: string;
+  gradientAngle?: number;
+  /** Objects with the same id move and select together. */
+  groupId?: string;
   /** Only for `type: "path"`. */
   subpaths?: SubPath[];
   x: number;
@@ -57,7 +62,7 @@ export function createVectorObject(type: VectorShapeKind, x: number, y: number, 
 export function drawVectorObjects(ctx: CanvasRenderingContext2D, objects: VectorObject[], scale = 1) {
   for (const object of objects) {
     if (object.hidden) continue;
-    if (object.type === "path") {
+    if (object.type === "path" || (object.fillB && object.fill !== "none")) {
       ctx.save();
       ctx.scale(scale, scale);
       ctx.globalAlpha = object.opacity;
@@ -65,7 +70,7 @@ export function drawVectorObjects(ctx: CanvasRenderingContext2D, objects: Vector
       ctx.lineCap = "round";
       for (const shape of objectToShapes(object)) {
         const path = new Path2D(pathData(shape.contours, shape.open));
-        if (!shape.open && shape.fill !== "none") { ctx.fillStyle = shape.fill; ctx.fill(path, "evenodd"); }
+        if (!shape.open && shape.fill !== "none") { ctx.fillStyle = shapeFill(ctx, shape, shape.fill); ctx.fill(path, "evenodd"); }
         if (shape.stroke) { ctx.strokeStyle = shape.stroke; ctx.lineWidth = shape.strokeWidth ?? 1; ctx.stroke(path); }
       }
       ctx.restore();
@@ -102,9 +107,9 @@ export function drawVectorObjects(ctx: CanvasRenderingContext2D, objects: Vector
 export function vectorObjectsToSvg(objects: VectorObject[]) {
   const escapeAttribute = (value: string) => value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&apos;" })[character]!);
   return objects.filter((object) => !object.hidden).map((o) => {
-    if (o.type === "path") {
-      const body = objectToShapes(o).map((shape) => `<path d="${pathData(shape.contours, shape.open)}" fill="${shape.open ? "none" : escapeAttribute(shape.fill)}" fill-rule="evenodd"${shape.stroke ? ` stroke="${escapeAttribute(shape.stroke)}" stroke-width="${shape.strokeWidth ?? 1}" stroke-linejoin="round" stroke-linecap="round"` : ""} opacity="${o.opacity}"/>`).join("");
-      return `<g id="${escapeAttribute(o.id)}" data-name="${escapeAttribute(o.name)}">${body}</g>`;
+    if (o.type === "path" || (o.fillB && o.fill !== "none")) {
+      const { defs, body } = shapesToSvg(objectToShapes(o), `${o.id.replace(/[^a-z0-9]/gi, "")}-`);
+      return `<g id="${escapeAttribute(o.id)}" data-name="${escapeAttribute(o.name)}" opacity="${o.opacity}">${defs ? `<defs>${defs}</defs>` : ""}${body}</g>`;
     }
     const common = `transform="rotate(${o.rotation} ${o.x + o.width / 2} ${o.y + o.height / 2})" opacity="${o.opacity}" fill="${o.type === "line" ? "none" : escapeAttribute(o.fill)}" stroke="${escapeAttribute(o.stroke)}" stroke-width="${o.strokeWidth}"`;
     let shape = "";

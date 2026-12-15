@@ -2,21 +2,23 @@
 
 import { Eye, EyeOff, Layers, Lock, Redo2, Trash2, Unlock, Undo2, ArrowUp, ArrowDown } from "lucide-react";
 import type { VectorObject } from "@/lib/typebox/document";
-import { booleanObjects, toPathObject, type BooleanOp } from "@/lib/typebox/paths";
+import { alignObjects, booleanObjects, distributeObjects, toPathObject, type AlignMode, type BooleanOp } from "@/lib/typebox/paths";
 
 type Props = {
   objects: VectorObject[];
   selectedId: string | null;
+  selectedIds: string[];
+  artboard: { width: number; height: number };
   canUndo: boolean;
   canRedo: boolean;
-  onSelect: (id: string) => void;
+  onSelect: (id: string, additive?: boolean) => void;
   onChange: (objects: VectorObject[]) => void;
   onCommit: (before: VectorObject[]) => void;
   onUndo: () => void;
   onRedo: () => void;
 };
 
-export default function VectorObjectsPanel({ objects, selectedId, canUndo, canRedo, onSelect, onChange, onCommit, onUndo, onRedo }: Props) {
+export default function VectorObjectsPanel({ objects, selectedId, selectedIds, artboard, canUndo, canRedo, onSelect, onChange, onCommit, onUndo, onRedo }: Props) {
   const selected = objects.find((object) => object.id === selectedId);
   const change = (next: VectorObject[]) => { onCommit(objects); onChange(next); };
   const move = (index: number, delta: -1 | 1) => {
@@ -36,6 +38,11 @@ export default function VectorObjectsPanel({ objects, selectedId, canUndo, canRe
     change(objects.filter((object) => object.id !== selected.id && object.id !== below.id).concat(result));
     onSelect(result.id);
   };
+  const align = (mode: AlignMode) => change(alignObjects(objects, selectedIds, mode, artboard));
+  const distribute = (axis: "x" | "y") => change(distributeObjects(objects, selectedIds, axis));
+  const group = () => { const id = `group-${Date.now()}`; change(objects.map((o) => selectedIds.includes(o.id) ? { ...o, groupId: id } : o)); };
+  const ungroup = () => change(objects.map((o) => selectedIds.includes(o.id) ? { ...o, groupId: undefined } : o));
+  const ALIGNS: [AlignMode, string][] = [["left", "Left"], ["centerX", "Centre"], ["right", "Right"], ["top", "Top"], ["centerY", "Middle"], ["bottom", "Bottom"]];
   const BOOLEANS: [BooleanOp, string][] = [["union", "Union"], ["subtract", "Subtract"], ["intersect", "Intersect"], ["exclude", "Exclude"]];
 
   return (
@@ -57,8 +64,8 @@ export default function VectorObjectsPanel({ objects, selectedId, canUndo, canRe
       ) : (
         <div className="max-h-64 space-y-1 overflow-y-auto">
           {[...objects].map((object, index) => (
-            <div key={object.id} className={`flex min-w-0 items-center gap-1 rounded-lg px-1 py-1 ${selectedId === object.id ? "bg-primary/10 ring-1 ring-primary/30" : "hover:bg-[var(--input-bg)]"}`}>
-              <button type="button" onClick={() => onSelect(object.id)} className="min-w-0 flex-1 truncate px-1 text-left text-xs text-foreground" aria-pressed={selectedId === object.id}>{object.name}</button>
+            <div key={object.id} className={`flex min-w-0 items-center gap-1 rounded-lg px-1 py-1 ${selectedIds.includes(object.id) ? "bg-primary/10 ring-1 ring-primary/30" : "hover:bg-[var(--input-bg)]"}`}>
+              <button type="button" onClick={(event) => onSelect(object.id, event.shiftKey || event.ctrlKey || event.metaKey)} className="min-w-0 flex-1 truncate px-1 text-left text-xs text-foreground" aria-pressed={selectedIds.includes(object.id)}>{object.name}{object.groupId ? " (grouped)" : ""}</button>
               <button type="button" title="Move forward" aria-label={`Move ${object.name} forward`} disabled={index === objects.length - 1} onClick={() => move(index, 1)} className="studio-hbtn !px-1 !py-1 disabled:opacity-30"><ArrowUp className="h-3 w-3" /></button>
               <button type="button" title="Move backward" aria-label={`Move ${object.name} backward`} disabled={index === 0} onClick={() => move(index, -1)} className="studio-hbtn !px-1 !py-1 disabled:opacity-30"><ArrowDown className="h-3 w-3" /></button>
               <button type="button" title={object.hidden ? "Show object" : "Hide object"} aria-label={`${object.hidden ? "Show" : "Hide"} ${object.name}`} onClick={() => change(objects.map((item) => item.id === object.id ? { ...item, hidden: !item.hidden } : item))} className="studio-hbtn !px-1 !py-1">{object.hidden ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}</button>
@@ -69,8 +76,25 @@ export default function VectorObjectsPanel({ objects, selectedId, canUndo, canRe
         </div>
       )}
 
+      {selectedIds.length > 0 && <div className="mt-3 space-y-1.5 border-t border-[var(--card-border)] pt-3">
+        <span className="text-[11px] text-[var(--text-secondary)]">{selectedIds.length > 1 ? `Align ${selectedIds.length} selected` : "Align to artboard"} (Shift-click to select more)</span>
+        <div className="grid grid-cols-6 gap-1">{ALIGNS.map(([mode, label]) => <button key={mode} type="button" className="studio-hbtn justify-center !px-0.5 !text-[10px]" onClick={() => align(mode)}>{label}</button>)}</div>
+        {selectedIds.length > 1 && <div className="grid grid-cols-4 gap-1">
+          <button type="button" className="studio-hbtn justify-center !px-1" disabled={selectedIds.length < 3} onClick={() => distribute("x")}>Space across</button>
+          <button type="button" className="studio-hbtn justify-center !px-1" disabled={selectedIds.length < 3} onClick={() => distribute("y")}>Space down</button>
+          <button type="button" className="studio-hbtn justify-center !px-1" onClick={group}>Group</button>
+          <button type="button" className="studio-hbtn justify-center !px-1" onClick={ungroup}>Ungroup</button>
+        </div>}
+      </div>}
       {selected && <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-[var(--card-border)] pt-3 text-xs">
         <label className="flex items-center gap-2">Fill <input type="color" value={selected.fill === "none" ? "#16c784" : selected.fill} disabled={selected.type === "line"} onPointerDown={() => onCommit(objects)} onChange={(event) => onChange(objects.map((object) => object.id === selected.id ? { ...object, fill: event.target.value } : object))} /></label>
+        {selected.type !== "line" && selected.fill !== "none" && <>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={!!selected.fillB} onChange={(event) => { onCommit(objects); onChange(objects.map((object) => object.id === selected.id ? { ...object, fillB: event.target.checked ? "#3b82f6" : undefined, gradientAngle: object.gradientAngle ?? 90 } : object)); }} className="accent-[var(--primary)]" /> Gradient</label>
+          {selected.fillB && <>
+            <label className="flex items-center gap-2">To <input type="color" value={selected.fillB} onPointerDown={() => onCommit(objects)} onChange={(event) => onChange(objects.map((object) => object.id === selected.id ? { ...object, fillB: event.target.value } : object))} /></label>
+            <label className="flex items-center gap-2">Angle <input type="range" min="0" max="360" step="1" value={selected.gradientAngle ?? 90} onPointerDown={() => onCommit(objects)} onChange={(event) => onChange(objects.map((object) => object.id === selected.id ? { ...object, gradientAngle: Number(event.target.value) } : object))} /></label>
+          </>}
+        </>}
         <label className="flex items-center gap-2">Stroke <input type="color" value={selected.stroke} onPointerDown={() => onCommit(objects)} onChange={(event) => onChange(objects.map((object) => object.id === selected.id ? { ...object, stroke: event.target.value } : object))} /></label>
         <label className="flex items-center gap-2"><input type="checkbox" checked={selected.fill === "none"} onChange={(event) => { onCommit(objects); onChange(objects.map((object) => object.id === selected.id ? { ...object, fill: event.target.checked ? "none" : "#16c784" } : object)); }} className="accent-[var(--primary)]" /> No fill</label>
         <label className="flex items-center gap-2">Stroke width <input type="range" min="0" max="40" step="1" value={selected.strokeWidth} onPointerDown={() => onCommit(objects)} onChange={(event) => onChange(objects.map((object) => object.id === selected.id ? { ...object, strokeWidth: Number(event.target.value) } : object))} /></label>

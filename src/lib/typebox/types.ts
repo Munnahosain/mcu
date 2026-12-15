@@ -67,6 +67,14 @@ export interface TileSettings {
   seed: number;
 }
 
+export interface TextPathSettings {
+  enabled: boolean;
+  /** Shape or pen path the text follows. */
+  objectId: string | null;
+  offset: number; // 0 to 100, % along the path
+  flip: boolean;
+}
+
 export interface TraceSettings {
   colors: number; // 2 to 12, used when the original colours are kept
   smoothness: number;
@@ -191,6 +199,7 @@ export interface TypeboxState {
   paint: PaintSettings;
   trace: TraceSettings;
   tile: TileSettings;
+  textPath: TextPathSettings;
 
   // Artboard
   artboardWidth: number;

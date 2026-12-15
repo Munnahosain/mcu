@@ -94,3 +94,50 @@ test("random variation repeats with the period, so the tile joins up", () => {
   assert.ok(byCell.size >= 4);
   void key;
 });
+
+import { alignObjects, distributeObjects, expandSelection, insertNode, nearestOnSub, objectBounds, removeNode } from "./paths.ts";
+
+test("align and distribute use the real outline", () => {
+  const a = rect("a", 0, 0, 10, 10), b = rect("b", 100, 40, 30, 10), c = rect("c", 400, 90, 20, 10);
+  const left = alignObjects([a, b, c], ["a", "b", "c"], "left", { width: 1000, height: 1000 });
+  assert.deepEqual(left.map((o) => o.x), [0, 0, 0]);
+  const one = alignObjects([rect("s", 10, 10, 100, 100)], ["s"], "centerX", { width: 1000, height: 1000 });
+  assert.equal(one[0].x, 450);
+  const spread = distributeObjects([a, b, c], ["a", "b", "c"], "x");
+  const boxes = spread.map(objectBounds);
+  assert.ok(Math.abs((boxes[1].minX - boxes[0].maxX) - (boxes[2].minX - boxes[1].maxX)) < 1e-6);
+});
+
+test("clicking one member selects its whole group, shift adds and removes", () => {
+  const objects = [rect("a", 0, 0, 1, 1, { groupId: "g" }), rect("b", 0, 0, 1, 1, { groupId: "g" }), rect("c", 0, 0, 1, 1)];
+  assert.deepEqual(expandSelection(objects, [], "a", false), ["a", "b"]);
+  assert.deepEqual(expandSelection(objects, ["a", "b"], "c", true), ["a", "b", "c"]);
+  assert.deepEqual(expandSelection(objects, ["a", "b", "c"], "a", true), ["c"]);
+});
+
+test("adding a point keeps the curve and removing one keeps the minimum", () => {
+  const sub = worldSubs(toPathObject(rect("r", 0, 0, 100, 100)))[0];
+  const hit = nearestOnSub(sub, [50, 1]);
+  assert.ok(hit.dist < 2 && hit.seg === 0);
+  const more = insertNode(sub, hit.seg, hit.t);
+  assert.equal(more.nodes.length, 5);
+  assert.ok(Math.abs(more.nodes[1].p[0] - 50) < 1 && Math.abs(more.nodes[1].p[1]) < 1);
+  assert.equal(removeNode(more, 1).nodes.length, 4);
+  assert.equal(removeNode(sub, 0).nodes.length, 3);
+  const triangle = { closed: true, nodes: sub.nodes.slice(0, 3) };
+  assert.equal(removeNode(triangle, 0).nodes.length, 3);
+});
+
+import { snapBox, snapPoint, snapTargets } from "./snap.ts";
+
+test("a box snaps its edge or centre to a nearby target and ignores far ones", () => {
+  const s = { on: true, grid: 0, guides: [{ axis: "x", pos: 300 }], artboard: { width: 1000, height: 1000 } };
+  const t = snapTargets([rect("other", 600, 100, 100, 100)], [], s);
+  const near = snapBox({ minX: 296, maxX: 346, minY: 405, maxY: 455 }, t, 0, 6);
+  assert.equal(near.dx, 4);
+  assert.deepEqual(near.lines, [{ axis: "x", pos: 300 }]);
+  const far = snapBox({ minX: 150, maxX: 190, minY: 405, maxY: 455 }, t, 0, 6);
+  assert.deepEqual([far.dx, far.dy, far.lines.length], [0, 0, 0]);
+  assert.equal(snapBox({ minX: 23, maxX: 63, minY: 0, maxY: 0 }, { x: [], y: [] }, 20, 6).dx, -3);
+  assert.deepEqual(snapPoint({ x: 497, y: 503 }, t, 0, 6), { x: 500, y: 500 });
+});

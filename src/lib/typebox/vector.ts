@@ -23,6 +23,8 @@ export interface Shape {
   contours: Contour[];
   /** Open lines: no closing segment and no fill. */
   open?: boolean;
+  /** Two-colour linear gradient over the shape's own box, replacing `fill`. */
+  gradient?: { a: string; b: string; angle: number };
   fill: string;
   stroke?: string;
   strokeWidth?: number;
@@ -864,6 +866,35 @@ export function pathData(contours: Contour[], open = false): string {
 
 const escapeAttr = (v: string) => v.replace(/[<>"&]/g, "");
 
+export function gradientEnds(shape: Shape) {
+  const box = bounds([shape]);
+  const a = ((shape.gradient?.angle ?? 0) * Math.PI) / 180;
+  const half = (Math.abs(Math.cos(a)) * box.w + Math.abs(Math.sin(a)) * box.h) / 2 || 1;
+  return { x1: box.cx - Math.cos(a) * half, y1: box.cy - Math.sin(a) * half, x2: box.cx + Math.cos(a) * half, y2: box.cy + Math.sin(a) * half };
+}
+
+/** Canvas fill for a shape: its own gradient, or the colour. */
+export function shapeFill(ctx: CanvasRenderingContext2D, shape: Shape, fallback: string | CanvasGradient): string | CanvasGradient {
+  if (!shape.gradient) return fallback;
+  const e = gradientEnds(shape);
+  const g = ctx.createLinearGradient(e.x1, e.y1, e.x2, e.y2);
+  g.addColorStop(0, shape.gradient.a);
+  g.addColorStop(1, shape.gradient.b);
+  return g;
+}
+
+/** SVG for shapes; gradients go to `defs` with ids that start with `idPrefix`. */
+export function shapesToSvg(shapes: Shape[], idPrefix: string): { defs: string; body: string } {
+  let defs = "";
+  const body = shapes.map((s, i) => {
+    if (!s.gradient || s.open) return shapeToSvg(s);
+    const e = gradientEnds(s), id = `${idPrefix}${i}`;
+    defs += `<linearGradient id="${escapeAttr(id)}" gradientUnits="userSpaceOnUse" x1="${num(e.x1)}" y1="${num(e.y1)}" x2="${num(e.x2)}" y2="${num(e.y2)}"><stop offset="0" stop-color="${escapeAttr(s.gradient.a)}"/><stop offset="1" stop-color="${escapeAttr(s.gradient.b)}"/></linearGradient>`;
+    return shapeToSvg({ ...s, fill: `url(#${id})` });
+  }).join("\n");
+  return { defs, body };
+}
+
 function shapeToSvg(s: Shape): string {
   const stroke = s.stroke ? ` stroke="${escapeAttr(s.stroke)}" stroke-width="${num(s.strokeWidth ?? 1)}" stroke-linejoin="round" stroke-linecap="round"` : "";
   const opacity = s.opacity !== undefined && s.opacity < 1 ? ` opacity="${num(s.opacity)}"` : "";
@@ -883,8 +914,8 @@ export function sceneToSvg(scene: Scene, extra = ""): string {
         .map((color, i) => `<stop offset="${num(i / (gradient.stops.length - 1))}" stop-color="${escapeAttr(color)}"/>`)
         .join("")}</linearGradient>`
     : "";
-  const shapes = scene.shapes.map(shapeToSvg).join("\n");
-  const defs = gradientDef || scene.tile ? `<defs>${gradientDef}${scene.tile ? `<g id="tb-tile">\n${shapes}\n</g>` : ""}</defs>\n` : "";
+  const { defs: shapeDefs, body: shapes } = shapesToSvg(scene.shapes, "tb-g");
+  const defs = gradientDef || shapeDefs || scene.tile ? `<defs>${gradientDef}${shapeDefs}${scene.tile ? `<g id="tb-tile">\n${shapes}\n</g>` : ""}</defs>\n` : "";
   const body = scene.tile
     ? scene.tile.map((t) => `<use xlink:href="#tb-tile" href="#tb-tile" transform="${instanceTransform(t)}"/>`).join("\n")
     : shapes;

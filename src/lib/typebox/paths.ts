@@ -109,7 +109,7 @@ export function objectToShapes(o: VectorObject): Shape[] {
   const closed = subs.filter((s) => s.closed && s.nodes.length > 1).map(subToContour);
   const out: Shape[] = [];
   if (closed.length) {
-    out.push({ contours: closed, fill: o.fill, opacity, ...(o.strokeWidth > 0 ? { stroke: o.stroke, strokeWidth: o.strokeWidth } : {}) });
+    out.push({ contours: closed, fill: o.fill, opacity, ...(o.fillB && o.fill !== "none" ? { gradient: { a: o.fill, b: o.fillB, angle: o.gradientAngle ?? 90 } } : {}), ...(o.strokeWidth > 0 ? { stroke: o.stroke, strokeWidth: o.strokeWidth } : {}) });
   }
   for (const s of subs.filter((x) => !x.closed && x.nodes.length > 1)) {
     out.push({ contours: [subToContour(s)], open: true, fill: "none", opacity, stroke: o.stroke, strokeWidth: Math.max(o.strokeWidth, 1) });
@@ -167,4 +167,101 @@ export function booleanObjects(op: BooleanOp, top: VectorObject, below: VectorOb
   );
   if (!subs.length) return null;
   return withSubs({ ...below, name: "Combined", type: "path" }, subs);
+}
+
+/* --------------------------------------------- selection, align, distribute */
+
+export interface Box { minX: number; minY: number; maxX: number; maxY: number }
+
+export function objectBounds(o: VectorObject): Box {
+  const pts = objectSubs(o).flatMap((s) => flatten(subToContour(s)));
+  if (!pts.length) return { minX: o.x, minY: o.y, maxX: o.x + o.width, maxY: o.y + o.height };
+  return {
+    minX: Math.min(...pts.map((p) => p[0])), maxX: Math.max(...pts.map((p) => p[0])),
+    minY: Math.min(...pts.map((p) => p[1])), maxY: Math.max(...pts.map((p) => p[1])),
+  };
+}
+
+/** Ids to select when `id` is clicked: its whole group, and with `additive` the current selection too. */
+export function expandSelection(objects: VectorObject[], current: string[], id: string, additive: boolean): string[] {
+  const target = objects.find((o) => o.id === id);
+  const ids = target?.groupId ? objects.filter((o) => o.groupId === target.groupId).map((o) => o.id) : [id];
+  if (!additive) return ids;
+  const all = ids.every((x) => current.includes(x));
+  return all ? current.filter((x) => !ids.includes(x)) : [...current.filter((x) => !ids.includes(x)), ...ids];
+}
+
+export type AlignMode = "left" | "centerX" | "right" | "top" | "centerY" | "bottom";
+
+/** One object aligns to the artboard, several align to each other. */
+export function alignObjects(objects: VectorObject[], ids: string[], mode: AlignMode, artboard: { width: number; height: number }): VectorObject[] {
+  const chosen = objects.filter((o) => ids.includes(o.id) && !o.locked);
+  if (!chosen.length) return objects;
+  const boxes = new Map(chosen.map((o) => [o.id, objectBounds(o)]));
+  const all = [...boxes.values()];
+  const target: Box = chosen.length === 1
+    ? { minX: 0, minY: 0, maxX: artboard.width, maxY: artboard.height }
+    : { minX: Math.min(...all.map((b) => b.minX)), minY: Math.min(...all.map((b) => b.minY)), maxX: Math.max(...all.map((b) => b.maxX)), maxY: Math.max(...all.map((b) => b.maxY)) };
+  return objects.map((o) => {
+    const b = boxes.get(o.id);
+    if (!b) return o;
+    const dx = mode === "left" ? target.minX - b.minX : mode === "right" ? target.maxX - b.maxX : mode === "centerX" ? (target.minX + target.maxX) / 2 - (b.minX + b.maxX) / 2 : 0;
+    const dy = mode === "top" ? target.minY - b.minY : mode === "bottom" ? target.maxY - b.maxY : mode === "centerY" ? (target.minY + target.maxY) / 2 - (b.minY + b.maxY) / 2 : 0;
+    return { ...o, x: o.x + dx, y: o.y + dy };
+  });
+}
+
+/** Equal gaps between three or more objects along one axis. */
+export function distributeObjects(objects: VectorObject[], ids: string[], axis: "x" | "y"): VectorObject[] {
+  const chosen = objects.filter((o) => ids.includes(o.id) && !o.locked);
+  if (chosen.length < 3) return objects;
+  const lo = axis === "x" ? "minX" : "minY", hi = axis === "x" ? "maxX" : "maxY";
+  const items = chosen.map((o) => ({ o, b: objectBounds(o) })).sort((a, b) => a.b[lo] - b.b[lo]);
+  const span = items[items.length - 1].b[hi] - items[0].b[lo];
+  const gap = (span - items.reduce((sum, i) => sum + (i.b[hi] - i.b[lo]), 0)) / (items.length - 1);
+  const shift = new Map<string, number>();
+  let cursor = items[0].b[lo];
+  for (const { o, b } of items) {
+    shift.set(o.id, cursor - b[lo]);
+    cursor += b[hi] - b[lo] + gap;
+  }
+  return objects.map((o) => shift.has(o.id) ? { ...o, [axis]: o[axis] + shift.get(o.id)! } : o);
+}
+
+/* ------------------------------------------------- add and remove points */
+
+const mix = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+
+/** Closest place on the outline to `p`: which segment and how far along it. */
+export function nearestOnSub(sub: WorldSub, p: Pt): { seg: number; t: number; dist: number } | null {
+  let best: { seg: number; t: number; dist: number } | null = null;
+  subToContour(sub).forEach(([a, b, c, d], seg) => {
+    for (let i = 0; i <= 32; i++) {
+      const t = i / 32, u = 1 - t;
+      const x = u * u * u * a[0] + 3 * u * u * t * b[0] + 3 * u * t * t * c[0] + t * t * t * d[0];
+      const y = u * u * u * a[1] + 3 * u * u * t * b[1] + 3 * u * t * t * c[1] + t * t * t * d[1];
+      const dist = Math.hypot(x - p[0], y - p[1]);
+      if (!best || dist < best.dist) best = { seg, t, dist };
+    }
+  });
+  return best;
+}
+
+/** Adds a point on a segment without changing the shape of the curve. */
+export function insertNode(sub: WorldSub, seg: number, t: number): WorldSub {
+  const a = sub.nodes[seg], b = sub.nodes[(seg + 1) % sub.nodes.length];
+  const ab = mix(a.p, a.o, t), bc = mix(a.o, b.i, t), cd = mix(b.i, b.p, t);
+  const abc = mix(ab, bc, t), bcd = mix(bc, cd, t);
+  const m = mix(abc, bcd, t);
+  const nodes = sub.nodes.map((n) => ({ ...n }));
+  nodes[seg] = { ...a, o: ab };
+  nodes[(seg + 1) % nodes.length] = { ...b, i: cd };
+  nodes.splice(seg + 1, 0, { p: m, i: abc, o: bcd });
+  return { ...sub, nodes };
+}
+
+export function removeNode(sub: WorldSub, index: number): WorldSub {
+  const minimum = sub.closed ? 3 : 2;
+  if (sub.nodes.length <= minimum) return sub;
+  return { ...sub, nodes: sub.nodes.filter((_, i) => i !== index) };
 }

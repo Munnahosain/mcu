@@ -1,31 +1,39 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { isCorner, smoothNode, subToContour, withSubs, worldSubs, type WorldNode, type WorldSub } from "@/lib/typebox/paths";
+import { insertNode, isCorner, nearestOnSub, removeNode, smoothNode, subToContour, withSubs, worldSubs, type WorldNode, type WorldSub } from "@/lib/typebox/paths";
 import { pathData } from "@/lib/typebox/vector";
+import { snapBox, snapPoint, snapTargets, type Guide, type SnapLine, type SnapSettings } from "@/lib/typebox/snap";
+import { objectBounds, type Box } from "@/lib/typebox/paths";
 import { drawVectorObjects, type VectorObject, type VectorShapeKind } from "@/lib/typebox/document";
 
 type Props = {
-  width: number; height: number; zoom: number; objects: VectorObject[]; selectedId: string | null;
+  width: number; height: number; zoom: number; objects: VectorObject[]; selectedId: string | null; selectedIds: string[];
   tool: "select" | "pen" | "node" | VectorShapeKind;
-  onSelect: (id: string | null) => void;
+  onSelect: (id: string | null, additive?: boolean) => void;
   onChange: (objects: VectorObject[]) => void;
   onCommit: (objectsBefore: VectorObject[]) => void;
   onLegacyDragStart: () => void;
   onLegacyDragMove: (deltaX: number, deltaY: number) => void;
   onCreate: (type: VectorShapeKind, x: number, y: number, width: number, height: number) => void;
   onCreatePath: (subs: WorldSub[]) => void;
+  snap: SnapSettings;
+  onGuides: (guides: Guide[]) => void;
 };
 
-export default function VectorObjectLayer({ width, height, zoom, objects, selectedId, tool, onSelect, onChange, onCommit, onLegacyDragStart, onLegacyDragMove, onCreate, onCreatePath }: Props) {
+export default function VectorObjectLayer({ width, height, zoom, objects, selectedId, selectedIds, tool, onSelect, onChange, onCommit, onLegacyDragStart, onLegacyDragMove, onCreate, onCreatePath, snap, onGuides }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const dragRef = useRef<{ id: string; x: number; y: number; left: number; top: number; width: number; height: number; rotation: number; startAngle: number; mode: "move" | "resize" | "rotate"; before: VectorObject[] } | null>(null);
+  const dragRef = useRef<{ id: string; x: number; y: number; left: number; top: number; width: number; height: number; rotation: number; startAngle: number; mode: "move" | "resize" | "rotate"; before: VectorObject[]; others: Map<string, { x: number; y: number }>; box: Box } | null>(null);
   const backgroundDragRef = useRef<{ x: number; y: number } | null>(null);
   const [draft, setDraft] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
   const [cursor, setCursor] = useState("default");
   const [penNodes, setPenNodes] = useState<WorldNode[]>([]);
   const [hover, setHover] = useState<{ x: number; y: number } | null>(null);
   const penDragRef = useRef<number | null>(null);
+  const guideDragRef = useRef<number | null>(null);
+  const [snapLines, setSnapLines] = useState<SnapLine[]>([]);
+  const targetsFor = (exclude: string[]) => snapTargets(objects, exclude, snap);
+  const snapped = (p: { x: number; y: number }) => snap.on ? snapPoint(p, targetsFor([]), snap.grid, 6 / zoom) : p;
   const nodeDragRef = useRef<{ subs: WorldSub[]; sub: number; index: number; part: "p" | "i" | "o"; before: VectorObject[]; id: string; moved: boolean } | null>(null);
   const idle = tool === "select" || tool === "node" ? "default" : "crosshair";
   const editable = tool === "node" ? objects.find((object) => object.id === selectedId && object.type === "path" && !object.hidden && !object.locked) : undefined;
@@ -55,6 +63,12 @@ export default function VectorObjectLayer({ width, height, zoom, objects, select
     canvas.height = height;
     ctx.clearRect(0, 0, width, height);
     drawVectorObjects(ctx, objects);
+    for (const object of objects) {
+      if (object.id === selectedId || !selectedIds.includes(object.id) || object.hidden) continue;
+      ctx.save(); ctx.translate(object.x + object.width / 2, object.y + object.height / 2); ctx.rotate(object.rotation * Math.PI / 180);
+      ctx.strokeStyle = "#16c784"; ctx.lineWidth = 1 / zoom; ctx.setLineDash([3 / zoom, 3 / zoom]);
+      ctx.strokeRect(-object.width / 2, -object.height / 2, object.width, object.height); ctx.restore();
+    }
     const selected = objects.find((object) => object.id === selectedId && !object.hidden);
     if (selected) {
       ctx.save(); ctx.translate(selected.x + selected.width / 2, selected.y + selected.height / 2); ctx.rotate(selected.rotation * Math.PI / 180);
@@ -88,8 +102,17 @@ export default function VectorObjectLayer({ width, height, zoom, objects, select
       ctx.restore();
       marks([{ nodes: penNodes, closed: false }], true);
     }
+    ctx.save(); ctx.lineWidth = 1 / zoom;
+    for (const g of snap.guides) { ctx.strokeStyle = "#06b6d4"; ctx.beginPath(); if (g.axis === "x") { ctx.moveTo(g.pos, 0); ctx.lineTo(g.pos, height); } else { ctx.moveTo(0, g.pos); ctx.lineTo(width, g.pos); } ctx.stroke(); }
+    ctx.setLineDash([4 / zoom, 3 / zoom]); ctx.strokeStyle = "#ec4899";
+    for (const g of snapLines) { ctx.beginPath(); if (g.axis === "x") { ctx.moveTo(g.pos, 0); ctx.lineTo(g.pos, height); } else { ctx.moveTo(0, g.pos); ctx.lineTo(width, g.pos); } ctx.stroke(); }
+    if (snap.on && snap.grid > 0 && snap.grid * zoom >= 8) {
+      ctx.setLineDash([]); ctx.fillStyle = "rgba(148,163,184,0.45)";
+      for (let gx = 0; gx <= width; gx += snap.grid) for (let gy = 0; gy <= height; gy += snap.grid) ctx.fillRect(gx - 0.5 / zoom, gy - 0.5 / zoom, 1.5 / zoom, 1.5 / zoom);
+    }
+    ctx.restore();
     if (draft) { ctx.save(); ctx.strokeStyle = "#16c784"; ctx.lineWidth = 1 / zoom; ctx.setLineDash([4 / zoom, 3 / zoom]); ctx.strokeRect(draft.x, draft.y, draft.width, draft.height); ctx.restore(); }
-  }, [width, height, objects, selectedId, zoom, draft, editable, tool, penNodes, hover]);
+  }, [width, height, snap, snapLines, objects, selectedId, selectedIds, zoom, draft, editable, tool, penNodes, hover]);
 
   const point = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -116,7 +139,12 @@ export default function VectorObjectLayer({ width, height, zoom, objects, select
   const pointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
     if (event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    const p = point(event);
+    const raw = point(event);
+    const p = tool === "select" || tool === "node" ? raw : snapped(raw);
+    if (tool !== "pen" && (tool === "select" || tool === "node")) {
+      const gi = snap.guides.findIndex((g) => Math.abs((g.axis === "x" ? raw.x : raw.y) - g.pos) < 5 / zoom);
+      if (gi >= 0) { guideDragRef.current = gi; return; }
+    }
     if (tool === "pen") {
       if (event.detail >= 2) { finishPen(false); return; }
       const first = penNodes[0];
@@ -132,6 +160,13 @@ export default function VectorObjectLayer({ width, height, zoom, objects, select
         const n = subs[si].nodes[ni];
         const part = near(n.p) ? "p" : !isCorner(n) && near(n.o) ? "o" : !isCorner(n) && near(n.i) ? "i" : null;
         if (!part) continue;
+        if (part === "p" && event.altKey) {
+          // Alt click removes the point.
+          subs[si] = removeNode(subs[si], ni);
+          onCommit(objects);
+          onChange(objects.map((o) => o.id === editable.id ? withSubs(o, subs) : o));
+          return;
+        }
         if (part === "p" && event.detail >= 2) {
           // Double click: switch between a corner and a smooth point.
           const toggled = isCorner(n) ? smoothNode(subs[si], ni) : { p: n.p, i: n.p, o: n.p };
@@ -142,6 +177,19 @@ export default function VectorObjectLayer({ width, height, zoom, objects, select
         }
         nodeDragRef.current = { subs, sub: si, index: ni, part, before: objects, id: editable.id, moved: false };
         return;
+      }
+    }
+    if (editable) {
+      // A click on the outline adds a point there.
+      const subs = worldSubs(editable);
+      for (let si = 0; si < subs.length; si++) {
+        const hit = nearestOnSub(subs[si], [p.x, p.y]);
+        if (hit && hit.dist < 7 / zoom && hit.t > 0.02 && hit.t < 0.98) {
+          subs[si] = insertNode(subs[si], hit.seg, hit.t);
+          onCommit(objects);
+          onChange(objects.map((o) => o.id === editable.id ? withSubs(o, subs) : o));
+          return;
+        }
       }
     }
     if (tool !== "select" && tool !== "node") { setCursor("crosshair"); setDraft({ x: p.x, y: p.y, width: 0, height: 0 }); return; }
@@ -156,7 +204,10 @@ export default function VectorObjectLayer({ width, height, zoom, objects, select
       const localX = dx * Math.cos(angle) + dy * Math.sin(angle); const localY = -dx * Math.sin(angle) + dy * Math.cos(angle);
       return Math.abs(localX) <= Math.abs(o.width / 2) && Math.abs(localY) <= Math.abs(o.height / 2);
     });
-    onSelect(target?.id ?? null);
+    const additive = event.shiftKey || event.ctrlKey || event.metaKey;
+    // Clicking something already selected keeps the selection so all of it can be dragged.
+    if (!(target && selectedIds.length > 1 && selectedIds.includes(target.id) && !additive)) onSelect(target?.id ?? null, additive);
+    if (additive) return;
     if (!target) { backgroundDragRef.current = p; onLegacyDragStart(); return; }
     if (!target || target.locked) return;
     const cx = target.x + target.width / 2; const cy = target.y + target.height / 2;
@@ -165,10 +216,16 @@ export default function VectorObjectLayer({ width, height, zoom, objects, select
     const near = (a: number, b: number) => Math.abs(a - b) < 14 / zoom;
     const mode = target.id === selectedId && near(localX, 0) && near(localY, -target.height / 2 - 18 / zoom) ? "rotate"
       : target.id === selectedId && near(localX, target.width / 2) && near(localY, target.height / 2) ? "resize" : "move";
-    dragRef.current = { id: target.id, x: p.x, y: p.y, left: target.x, top: target.y, width: target.width, height: target.height, rotation: target.rotation, startAngle: Math.atan2(p.y - cy, p.x - cx), mode, before: objects };
+    dragRef.current = { id: target.id, x: p.x, y: p.y, left: target.x, top: target.y, width: target.width, height: target.height, rotation: target.rotation, startAngle: Math.atan2(p.y - cy, p.x - cx), mode, box: objectBounds(target), before: objects, others: new Map(selectedIds.length > 1 && selectedIds.includes(target.id) && mode === "move" ? objects.filter((o) => selectedIds.includes(o.id) && o.id !== target.id && !o.locked).map((o) => [o.id, { x: o.x, y: o.y }]) : []) };
   };
   const pointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
-    const p = point(event);
+    const raw = point(event);
+    const p = tool === "select" || tool === "node" ? raw : snapped(raw);
+    if (guideDragRef.current !== null) {
+      const gi = guideDragRef.current;
+      onGuides(snap.guides.map((g, k) => k === gi ? { ...g, pos: g.axis === "x" ? raw.x : raw.y } : g));
+      return;
+    }
     if (tool === "pen") {
       setHover({ x: p.x, y: p.y });
       const index = penDragRef.current;
@@ -201,18 +258,35 @@ export default function VectorObjectLayer({ width, height, zoom, objects, select
     if (backgroundDragRef.current && tool === "select") onLegacyDragMove(p.x - backgroundDragRef.current.x, p.y - backgroundDragRef.current.y);
     const drag = dragRef.current;
     if (!drag) return;
+    let ddx = p.x - drag.x, ddy = p.y - drag.y;
+    if (drag.mode === "move" && snap.on) {
+      const b = drag.box;
+      const r = snapBox({ minX: b.minX + ddx, maxX: b.maxX + ddx, minY: b.minY + ddy, maxY: b.maxY + ddy }, targetsFor([drag.id, ...drag.others.keys()]), snap.grid, 6 / zoom);
+      ddx += r.dx; ddy += r.dy;
+      setSnapLines(r.lines);
+    }
     onChange(objects.map((o) => {
+      const other = drag.others.get(o.id);
+      if (other) return { ...o, x: other.x + ddx, y: other.y + ddy };
       if (o.id !== drag.id) return o;
       if (drag.mode === "rotate") return { ...o, rotation: drag.rotation + (Math.atan2(p.y - (drag.top + drag.height / 2), p.x - (drag.left + drag.width / 2)) - drag.startAngle) * 180 / Math.PI };
       if (drag.mode === "resize") return { ...o, width: Math.max(8, drag.width + p.x - drag.x), height: Math.max(8, drag.height + p.y - drag.y) };
-      return { ...o, x: drag.left + p.x - drag.x, y: drag.top + p.y - drag.y };
+      return { ...o, x: drag.left + ddx, y: drag.top + ddy };
     }));
   };
   const pointerUp = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (guideDragRef.current !== null) {
+      const gi = guideDragRef.current;
+      const g = snap.guides[gi];
+      // Dropped outside the artboard: the guide is removed.
+      if (g && (g.pos < 0 || g.pos > (g.axis === "x" ? width : height))) onGuides(snap.guides.filter((_, k) => k !== gi));
+      guideDragRef.current = null;
+    }
+    setSnapLines([]);
     penDragRef.current = null;
     nodeDragRef.current = null;
     if (draft && tool !== "select") {
-      const p = point(event); const x = Math.min(draft.x, p.x); const y = Math.min(draft.y, p.y);
+      const p = snapped(point(event)); const x = Math.min(draft.x, p.x); const y = Math.min(draft.y, p.y);
       const w = Math.abs(p.x - draft.x) || 1; const h = Math.abs(p.y - draft.y) || 1;
       if (tool !== "pen" && tool !== "node") onCreate(tool, x, y, w, h);
       setDraft(null);

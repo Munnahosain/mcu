@@ -95,6 +95,7 @@ export const DEFAULT_TYPEBOX_STATE: TypeboxState = {
   backdrop: { type: "none", color: "#1c2030", density: 4, seed: 3 },
   paint: { mode: "solid", colorB: "#3b82f6", colorC: "#ec4899", angle: 0 },
   trace: { colors: 6, smoothness: 35, corners: 65 },
+  textPath: { enabled: false, objectId: null, offset: 50, flip: false },
   tile: { enabled: false, layout: "grid", scale: 1, gapX: 20, gapY: 20, rotateVar: 0, scaleVar: 0, seed: 5 },
 
   artboardWidth: 1080,
