@@ -265,3 +265,67 @@ export function removeNode(sub: WorldSub, index: number): WorldSub {
   if (sub.nodes.length <= minimum) return sub;
   return { ...sub, nodes: sub.nodes.filter((_, i) => i !== index) };
 }
+
+/* ------------------------------------------- layer order, groups, copies */
+
+/** `objects` is ordered from back to front. */
+export function reorderObjects(objects: VectorObject[], ids: string[], mode: "front" | "back" | "forward" | "backward"): VectorObject[] {
+  const chosen = new Set(ids);
+  if (mode === "front") return [...objects.filter((o) => !chosen.has(o.id)), ...objects.filter((o) => chosen.has(o.id))];
+  if (mode === "back") return [...objects.filter((o) => chosen.has(o.id)), ...objects.filter((o) => !chosen.has(o.id))];
+  const out = [...objects];
+  if (mode === "forward") {
+    for (let i = out.length - 2; i >= 0; i--) if (chosen.has(out[i].id) && !chosen.has(out[i + 1].id)) [out[i], out[i + 1]] = [out[i + 1], out[i]];
+  } else {
+    for (let i = 1; i < out.length; i++) if (chosen.has(out[i].id) && !chosen.has(out[i - 1].id)) [out[i], out[i - 1]] = [out[i - 1], out[i]];
+  }
+  return out;
+}
+
+/** Drag and drop in the layers list: puts `ids` just above (`after`) or below `targetId`. */
+export function moveObjectsTo(objects: VectorObject[], ids: string[], targetId: string, after: boolean): VectorObject[] {
+  if (ids.includes(targetId)) return objects;
+  const moving = objects.filter((o) => ids.includes(o.id));
+  const rest = objects.filter((o) => !ids.includes(o.id));
+  const at = rest.findIndex((o) => o.id === targetId);
+  if (at < 0) return objects;
+  rest.splice(at + (after ? 1 : 0), 0, ...moving);
+  return rest;
+}
+
+/** The whole group of every id. */
+export function expandGroups(objects: VectorObject[], ids: string[]): string[] {
+  const groups = new Set(objects.filter((o) => ids.includes(o.id) && o.groupId).map((o) => o.groupId));
+  return objects.filter((o) => ids.includes(o.id) || (o.groupId && groups.has(o.groupId))).map((o) => o.id);
+}
+
+export const groupObjects = (objects: VectorObject[], ids: string[], groupId: string): VectorObject[] =>
+  ids.length < 2 ? objects : objects.map((o) => ids.includes(o.id) ? { ...o, groupId } : o);
+
+export const ungroupObjects = (objects: VectorObject[], ids: string[]): VectorObject[] => {
+  const groups = new Set(objects.filter((o) => ids.includes(o.id) && o.groupId).map((o) => o.groupId));
+  return objects.map((o) => o.groupId && groups.has(o.groupId) ? { ...o, groupId: undefined } : o);
+};
+
+/** Copies placed in front, offset a little; groups stay groups with new ids. */
+export function duplicateObjects(objects: VectorObject[], ids: string[], offset = 16, stamp = Date.now()): { objects: VectorObject[]; ids: string[] } {
+  const groupIds = new Map<string, string>();
+  const copies = objects.filter((o) => ids.includes(o.id)).map((o, i) => {
+    let groupId = o.groupId;
+    if (groupId) {
+      if (!groupIds.has(groupId)) groupIds.set(groupId, `group-${stamp}-${groupIds.size}`);
+      groupId = groupIds.get(groupId);
+    }
+    return { ...o, id: `shape-${stamp}-${i}-${Math.random().toString(36).slice(2, 7)}`, name: `${o.name} copy`, x: o.x + offset, y: o.y + offset, groupId };
+  });
+  return { objects: [...objects, ...copies], ids: copies.map((c) => c.id) };
+}
+
+/** Objects touched by a rectangle, for drag selection. */
+export function objectsInRect(objects: VectorObject[], r: Box): string[] {
+  return objects.filter((o) => {
+    if (o.hidden || o.locked) return false;
+    const b = objectBounds(o);
+    return b.maxX >= r.minX && b.minX <= r.maxX && b.maxY >= r.minY && b.minY <= r.maxY;
+  }).map((o) => o.id);
+}

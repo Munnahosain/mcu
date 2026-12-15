@@ -141,3 +141,37 @@ test("a box snaps its edge or centre to a nearby target and ignores far ones", (
   assert.equal(snapBox({ minX: 23, maxX: 63, minY: 0, maxY: 0 }, { x: [], y: [] }, 20, 6).dx, -3);
   assert.deepEqual(snapPoint({ x: 497, y: 503 }, t, 0, 6), { x: 500, y: 500 });
 });
+
+import { duplicateObjects, expandGroups, groupObjects, moveObjectsTo, objectsInRect, reorderObjects, ungroupObjects } from "./paths.ts";
+
+const ids = (list) => list.map((o) => o.id).join("");
+const abcd = () => ["a", "b", "c", "d"].map((id, i) => rect(id, i * 100, 0, 50, 50));
+
+test("layers move to front, back, forward and backward together", () => {
+  assert.equal(ids(reorderObjects(abcd(), ["b"], "front")), "acdb");
+  assert.equal(ids(reorderObjects(abcd(), ["c"], "back")), "cabd");
+  assert.equal(ids(reorderObjects(abcd(), ["a", "b"], "forward")), "cabd");
+  assert.equal(ids(reorderObjects(abcd(), ["c", "d"], "backward")), "acdb");
+  assert.equal(ids(reorderObjects(abcd(), ["d"], "forward")), "abcd");
+});
+
+test("dropping in the list puts layers where they are dropped", () => {
+  assert.equal(ids(moveObjectsTo(abcd(), ["a"], "c", true)), "bcad");
+  assert.equal(ids(moveObjectsTo(abcd(), ["d"], "b", false)), "adbc");
+  assert.equal(ids(moveObjectsTo(abcd(), ["a", "b"], "d", true)), "cdab");
+  assert.equal(ids(moveObjectsTo(abcd(), ["a"], "a", true)), "abcd");
+});
+
+test("group, ungroup, copy and rectangle selection", () => {
+  const grouped = groupObjects(abcd(), ["a", "b"], "g1");
+  assert.deepEqual(expandGroups(grouped, ["a"]), ["a", "b"]);
+  assert.equal(groupObjects(abcd(), ["a"], "g").some((o) => o.groupId), false);
+  assert.equal(ungroupObjects(grouped, ["b"]).some((o) => o.groupId), false);
+  const copy = duplicateObjects(grouped, ["a", "b"], 16, 5);
+  assert.equal(copy.objects.length, 6);
+  const [x, y] = copy.objects.slice(4);
+  assert.ok(x.groupId && x.groupId === y.groupId && x.groupId !== "g1");
+  assert.equal(x.x, 16);
+  assert.deepEqual(objectsInRect(abcd(), { minX: 90, minY: 10, maxX: 210, maxY: 20 }), ["b", "c"]);
+  assert.deepEqual(objectsInRect([rect("l", 0, 0, 10, 10, { locked: true })], { minX: 0, minY: 0, maxX: 5, maxY: 5 }), []);
+});

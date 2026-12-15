@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { insertNode, isCorner, nearestOnSub, removeNode, smoothNode, subToContour, withSubs, worldSubs, type WorldNode, type WorldSub } from "@/lib/typebox/paths";
 import { pathData } from "@/lib/typebox/vector";
 import { snapBox, snapPoint, snapTargets, type Guide, type SnapLine, type SnapSettings } from "@/lib/typebox/snap";
-import { objectBounds, type Box } from "@/lib/typebox/paths";
+import { expandGroups, objectBounds, objectsInRect, type Box } from "@/lib/typebox/paths";
 import { drawVectorObjects, type VectorObject, type VectorShapeKind } from "@/lib/typebox/document";
 
 type Props = {
@@ -17,11 +17,12 @@ type Props = {
   onLegacyDragMove: (deltaX: number, deltaY: number) => void;
   onCreate: (type: VectorShapeKind, x: number, y: number, width: number, height: number) => void;
   onCreatePath: (subs: WorldSub[]) => void;
+  onSelectIds: (ids: string[]) => void;
   snap: SnapSettings;
   onGuides: (guides: Guide[]) => void;
 };
 
-export default function VectorObjectLayer({ width, height, zoom, objects, selectedId, selectedIds, tool, onSelect, onChange, onCommit, onLegacyDragStart, onLegacyDragMove, onCreate, onCreatePath, snap, onGuides }: Props) {
+export default function VectorObjectLayer({ width, height, zoom, objects, selectedId, selectedIds, tool, onSelect, onChange, onCommit, onLegacyDragStart, onLegacyDragMove, onCreate, onCreatePath, onSelectIds, snap, onGuides }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragRef = useRef<{ id: string; x: number; y: number; left: number; top: number; width: number; height: number; rotation: number; startAngle: number; mode: "move" | "resize" | "rotate"; before: VectorObject[]; others: Map<string, { x: number; y: number }>; box: Box } | null>(null);
   const backgroundDragRef = useRef<{ x: number; y: number } | null>(null);
@@ -31,6 +32,8 @@ export default function VectorObjectLayer({ width, height, zoom, objects, select
   const [hover, setHover] = useState<{ x: number; y: number } | null>(null);
   const penDragRef = useRef<number | null>(null);
   const guideDragRef = useRef<number | null>(null);
+  const marqueeRef = useRef<{ x0: number; y0: number; base: string[] } | null>(null);
+  const [marquee, setMarquee] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   const [snapLines, setSnapLines] = useState<SnapLine[]>([]);
   const targetsFor = (exclude: string[]) => snapTargets(objects, exclude, snap);
   const snapped = (p: { x: number; y: number }) => snap.on ? snapPoint(p, targetsFor([]), snap.grid, 6 / zoom) : p;
@@ -102,6 +105,12 @@ export default function VectorObjectLayer({ width, height, zoom, objects, select
       ctx.restore();
       marks([{ nodes: penNodes, closed: false }], true);
     }
+    if (marquee) {
+      ctx.save(); ctx.fillStyle = "rgba(22,199,132,0.10)"; ctx.strokeStyle = "#16c784"; ctx.lineWidth = 1 / zoom; ctx.setLineDash([4 / zoom, 3 / zoom]);
+      ctx.fillRect(Math.min(marquee.x0, marquee.x1), Math.min(marquee.y0, marquee.y1), Math.abs(marquee.x1 - marquee.x0), Math.abs(marquee.y1 - marquee.y0));
+      ctx.strokeRect(Math.min(marquee.x0, marquee.x1), Math.min(marquee.y0, marquee.y1), Math.abs(marquee.x1 - marquee.x0), Math.abs(marquee.y1 - marquee.y0));
+      ctx.restore();
+    }
     ctx.save(); ctx.lineWidth = 1 / zoom;
     for (const g of snap.guides) { ctx.strokeStyle = "#06b6d4"; ctx.beginPath(); if (g.axis === "x") { ctx.moveTo(g.pos, 0); ctx.lineTo(g.pos, height); } else { ctx.moveTo(0, g.pos); ctx.lineTo(width, g.pos); } ctx.stroke(); }
     ctx.setLineDash([4 / zoom, 3 / zoom]); ctx.strokeStyle = "#ec4899";
@@ -112,7 +121,7 @@ export default function VectorObjectLayer({ width, height, zoom, objects, select
     }
     ctx.restore();
     if (draft) { ctx.save(); ctx.strokeStyle = "#16c784"; ctx.lineWidth = 1 / zoom; ctx.setLineDash([4 / zoom, 3 / zoom]); ctx.strokeRect(draft.x, draft.y, draft.width, draft.height); ctx.restore(); }
-  }, [width, height, snap, snapLines, objects, selectedId, selectedIds, zoom, draft, editable, tool, penNodes, hover]);
+  }, [width, height, marquee, snap, snapLines, objects, selectedId, selectedIds, zoom, draft, editable, tool, penNodes, hover]);
 
   const point = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -205,10 +214,17 @@ export default function VectorObjectLayer({ width, height, zoom, objects, select
       return Math.abs(localX) <= Math.abs(o.width / 2) && Math.abs(localY) <= Math.abs(o.height / 2);
     });
     const additive = event.shiftKey || event.ctrlKey || event.metaKey;
+    if (!target) {
+      // Empty space: drag a selection box. Alt drags the artwork underneath instead.
+      if (event.altKey) { onSelect(null); backgroundDragRef.current = p; onLegacyDragStart(); return; }
+      marqueeRef.current = { x0: p.x, y0: p.y, base: additive ? selectedIds : [] };
+      if (!additive) onSelect(null);
+      setMarquee({ x0: p.x, y0: p.y, x1: p.x, y1: p.y });
+      return;
+    }
     // Clicking something already selected keeps the selection so all of it can be dragged.
     if (!(target && selectedIds.length > 1 && selectedIds.includes(target.id) && !additive)) onSelect(target?.id ?? null, additive);
     if (additive) return;
-    if (!target) { backgroundDragRef.current = p; onLegacyDragStart(); return; }
     if (!target || target.locked) return;
     const cx = target.x + target.width / 2; const cy = target.y + target.height / 2;
     const angle = target.rotation * Math.PI / 180; const dx = p.x - cx; const dy = p.y - cy;
@@ -224,6 +240,10 @@ export default function VectorObjectLayer({ width, height, zoom, objects, select
     if (guideDragRef.current !== null) {
       const gi = guideDragRef.current;
       onGuides(snap.guides.map((g, k) => k === gi ? { ...g, pos: g.axis === "x" ? raw.x : raw.y } : g));
+      return;
+    }
+    if (marqueeRef.current) {
+      setMarquee((m) => m ? { ...m, x1: raw.x, y1: raw.y } : m);
       return;
     }
     if (tool === "pen") {
@@ -281,6 +301,18 @@ export default function VectorObjectLayer({ width, height, zoom, objects, select
       // Dropped outside the artboard: the guide is removed.
       if (g && (g.pos < 0 || g.pos > (g.axis === "x" ? width : height))) onGuides(snap.guides.filter((_, k) => k !== gi));
       guideDragRef.current = null;
+    }
+    const m = marqueeRef.current;
+    if (m) {
+      const end = point(event);
+      const inside = objectsInRect(objects, { minX: Math.min(m.x0, end.x), maxX: Math.max(m.x0, end.x), minY: Math.min(m.y0, end.y), maxY: Math.max(m.y0, end.y) });
+      // A plain click (no real drag) only clears the selection.
+      if (Math.hypot(end.x - m.x0, end.y - m.y0) > 3 / zoom) {
+        const ids = expandGroups(objects, inside);
+        onSelectIds(m.base.length ? [...m.base.filter((id) => !ids.includes(id)), ...ids] : ids);
+      }
+      marqueeRef.current = null;
+      setMarquee(null);
     }
     setSnapLines([]);
     penDragRef.current = null;

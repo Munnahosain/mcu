@@ -23,7 +23,7 @@ import SegmentedToggle from "@/components/ui/SegmentedToggle";
 import LocalFontPicker from "@/components/ui/LocalFontPicker";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import { MousePointer2, Square, Circle, Triangle, Star, Minus, PenTool, Spline } from "lucide-react";
-import { expandSelection, withSubs, type WorldSub } from "@/lib/typebox/paths";
+import { duplicateObjects, expandGroups, expandSelection, groupObjects, reorderObjects, ungroupObjects, withSubs, type WorldSub } from "@/lib/typebox/paths";
 import {
   TypeboxState,
   SourceMode,
@@ -253,37 +253,83 @@ export default function TypeboxStudio() {
     setShapeTool("node");
   }, [commitObjectHistory, vectorDocument.objects]);
 
+  const clipboardRef = useRef<VectorObject[]>([]);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.matches("input, textarea, select, [contenteditable='true']")) return;
-      const selected = vectorDocument.objects.find((object) => object.id === selectedObjectId);
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
-        const source = event.shiftKey ? objectRedo : objectHistory;
+      const objects = vectorDocument.objects;
+      const chosen = objects.filter((object) => selectedIds.includes(object.id));
+      const mod = event.ctrlKey || event.metaKey;
+      const key = event.key.toLowerCase();
+      const apply = (next: VectorObject[], ids: string[] = selectedIds) => { commitObjectHistory(objects); updateVectorObjects(next); setSelectedIds(ids); };
+
+      if (mod && (key === "z" || key === "y")) {
+        const redo = key === "y" || event.shiftKey;
+        const source = redo ? objectRedo : objectHistory;
         const snapshot = source[source.length - 1];
         if (snapshot) {
-          if (event.shiftKey) setObjectRedo(source.slice(0, -1)); else setObjectHistory(source.slice(0, -1));
-          if (event.shiftKey) setObjectHistory((history) => [...history, vectorDocument.objects]); else setObjectRedo((history) => [...history, vectorDocument.objects]);
+          if (redo) setObjectRedo(source.slice(0, -1)); else setObjectHistory(source.slice(0, -1));
+          if (redo) setObjectHistory((history) => [...history, objects]); else setObjectRedo((history) => [...history, objects]);
           updateVectorObjects(snapshot);
         }
         event.preventDefault(); return;
       }
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "d" && selected) {
+      if (mod && key === "a" && objects.length) { event.preventDefault(); setSelectedIds(objects.filter((o) => !o.hidden && !o.locked).map((o) => o.id)); return; }
+      if (mod && key === "g" && chosen.length) {
         event.preventDefault();
-        const duplicate = { ...selected, id: `shape-${Date.now()}-${Math.random().toString(36).slice(2)}`, name: `${selected.name} copy`, x: selected.x + 16, y: selected.y + 16 };
-        commitObjectHistory(vectorDocument.objects); updateVectorObjects([...vectorDocument.objects, duplicate]); setSelectedObjectId(duplicate.id); return;
+        apply(event.shiftKey ? ungroupObjects(objects, selectedIds) : groupObjects(objects, selectedIds, `group-${Date.now()}`));
+        return;
       }
-      if ((event.key === "Delete" || event.key === "Backspace") && selected) {
-        commitObjectHistory(vectorDocument.objects); updateVectorObjects(vectorDocument.objects.filter((object) => !selectedIds.includes(object.id) && object.id !== selected.id)); setSelectedObjectId(null); event.preventDefault(); return;
+      if (mod && (event.key === "]" || event.key === "[" || event.key === "}" || event.key === "{") && chosen.length) {
+        event.preventDefault();
+        const front = event.key === "]" || event.key === "}";
+        apply(reorderObjects(objects, selectedIds, event.shiftKey ? (front ? "front" : "back") : (front ? "forward" : "backward")));
+        return;
       }
-      if (selected && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key) && !selected.locked) {
-        const delta = event.shiftKey ? 10 : 1; const dx = event.key === "ArrowLeft" ? -delta : event.key === "ArrowRight" ? delta : 0; const dy = event.key === "ArrowUp" ? -delta : event.key === "ArrowDown" ? delta : 0;
-        commitObjectHistory(vectorDocument.objects); updateVectorObjects(vectorDocument.objects.map((object) => object.id === selected.id ? { ...object, x: object.x + dx, y: object.y + dy } : object)); event.preventDefault();
+      if (mod && (key === "c" || key === "x") && chosen.length) {
+        event.preventDefault();
+        clipboardRef.current = chosen;
+        if (key === "x") { apply(objects.filter((o) => !selectedIds.includes(o.id)), []); }
+        return;
+      }
+      if (mod && key === "v" && clipboardRef.current.length) {
+        event.preventDefault();
+        const pasted = duplicateObjects(clipboardRef.current, clipboardRef.current.map((o) => o.id), 16);
+        apply([...objects, ...pasted.objects.slice(clipboardRef.current.length)], pasted.ids);
+        // Pasting again moves the next copy a little further.
+        clipboardRef.current = pasted.objects.slice(clipboardRef.current.length);
+        return;
+      }
+      if (mod && key === "d" && chosen.length) {
+        event.preventDefault();
+        const copy = duplicateObjects(objects, selectedIds, 16);
+        apply(copy.objects, copy.ids);
+        return;
+      }
+      if ((event.key === "Delete" || event.key === "Backspace") && chosen.length) {
+        event.preventDefault();
+        apply(objects.filter((o) => !selectedIds.includes(o.id)), []);
+        return;
+      }
+      if (event.key === "Escape") { setSelectedIds([]); return; }
+      if (chosen.length && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
+        const delta = event.shiftKey ? 10 : 1;
+        const dx = event.key === "ArrowLeft" ? -delta : event.key === "ArrowRight" ? delta : 0;
+        const dy = event.key === "ArrowUp" ? -delta : event.key === "ArrowDown" ? delta : 0;
+        apply(objects.map((o) => selectedIds.includes(o.id) && !o.locked ? { ...o, x: o.x + dx, y: o.y + dy } : o));
+        event.preventDefault();
+        return;
+      }
+      if (!mod && !event.altKey) {
+        const tools: Record<string, typeof shapeTool> = { v: "select", a: "node", p: "pen", r: "rectangle", e: "ellipse", y: "triangle", s: "star", l: "line" };
+        if (tools[key]) setShapeTool(tools[key]);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [commitObjectHistory, objectHistory, objectRedo, selectedIds, selectedObjectId, setSelectedObjectId, updateVectorObjects, vectorDocument.objects]);
+  }, [commitObjectHistory, objectHistory, objectRedo, selectedIds, updateVectorObjects, vectorDocument.objects]);
 
   useEffect(() => {
     try {
@@ -1623,7 +1669,7 @@ export default function TypeboxStudio() {
                 }}
                 className="block select-none"
               />
-              <VectorObjectLayer width={state.artboardWidth} height={state.artboardHeight} zoom={zoom} objects={state.tile.enabled ? NO_OBJECTS : vectorDocument.objects} selectedId={selectedObjectId} selectedIds={selectedIds} tool={shapeTool} onSelect={(id, additive) => setSelectedIds((current) => id ? expandSelection(vectorDocument.objects, current, id, !!additive) : [])} onChange={updateVectorObjects} onCommit={commitObjectHistory} onLegacyDragStart={() => { overlayBackgroundStartRef.current = { x: state.transform.x, y: state.transform.y }; }} onLegacyDragMove={(deltaX, deltaY) => setState((current) => ({ ...current, transform: { ...current.transform, x: Math.round(overlayBackgroundStartRef.current.x + deltaX), y: Math.round(overlayBackgroundStartRef.current.y + deltaY) } }))} onCreate={addVectorObject} onCreatePath={addPath} snap={{ on: snapOn, grid: gridSize, guides, artboard: { width: state.artboardWidth, height: state.artboardHeight } }} onGuides={setGuides} />
+              <VectorObjectLayer width={state.artboardWidth} height={state.artboardHeight} zoom={zoom} objects={state.tile.enabled ? NO_OBJECTS : vectorDocument.objects} selectedId={selectedObjectId} selectedIds={selectedIds} tool={shapeTool} onSelect={(id, additive) => setSelectedIds((current) => id ? expandSelection(vectorDocument.objects, current, id, !!additive) : [])} onChange={updateVectorObjects} onCommit={commitObjectHistory} onLegacyDragStart={() => { overlayBackgroundStartRef.current = { x: state.transform.x, y: state.transform.y }; }} onLegacyDragMove={(deltaX, deltaY) => setState((current) => ({ ...current, transform: { ...current.transform, x: Math.round(overlayBackgroundStartRef.current.x + deltaX), y: Math.round(overlayBackgroundStartRef.current.y + deltaY) } }))} onCreate={addVectorObject} onCreatePath={addPath} snap={{ on: snapOn, grid: gridSize, guides, artboard: { width: state.artboardWidth, height: state.artboardHeight } }} onGuides={setGuides} onSelectIds={(ids) => setSelectedIds(expandGroups(vectorDocument.objects, ids))} />
             </div>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-3 text-[12px] text-[var(--text-secondary)]">

@@ -1,8 +1,9 @@
 "use client";
 
+import { useRef, useState } from "react";
 import { Eye, EyeOff, Layers, Lock, Redo2, Trash2, Unlock, Undo2, ArrowUp, ArrowDown } from "lucide-react";
 import type { VectorObject } from "@/lib/typebox/document";
-import { alignObjects, booleanObjects, distributeObjects, toPathObject, type AlignMode, type BooleanOp } from "@/lib/typebox/paths";
+import { alignObjects, booleanObjects, distributeObjects, groupObjects, moveObjectsTo, reorderObjects, toPathObject, ungroupObjects, type AlignMode, type BooleanOp } from "@/lib/typebox/paths";
 
 type Props = {
   objects: VectorObject[];
@@ -40,8 +41,13 @@ export default function VectorObjectsPanel({ objects, selectedId, selectedIds, a
   };
   const align = (mode: AlignMode) => change(alignObjects(objects, selectedIds, mode, artboard));
   const distribute = (axis: "x" | "y") => change(distributeObjects(objects, selectedIds, axis));
-  const group = () => { const id = `group-${Date.now()}`; change(objects.map((o) => selectedIds.includes(o.id) ? { ...o, groupId: id } : o)); };
-  const ungroup = () => change(objects.map((o) => selectedIds.includes(o.id) ? { ...o, groupId: undefined } : o));
+  const group = () => change(groupObjects(objects, selectedIds, `group-${Date.now()}`));
+  const ungroup = () => change(ungroupObjects(objects, selectedIds));
+  const anyGrouped = objects.some((o) => selectedIds.includes(o.id) && o.groupId);
+  const order = (mode: "front" | "back" | "forward" | "backward") => change(reorderObjects(objects, selectedIds, mode));
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [dragOver, setDragOver] = useState<{ id: string; after: boolean } | null>(null);
+  const dragId = useRef<string | null>(null);
   const ALIGNS: [AlignMode, string][] = [["left", "Left"], ["centerX", "Centre"], ["right", "Right"], ["top", "Top"], ["centerY", "Middle"], ["bottom", "Bottom"]];
   const BOOLEANS: [BooleanOp, string][] = [["union", "Union"], ["subtract", "Subtract"], ["intersect", "Intersect"], ["exclude", "Exclude"]];
 
@@ -63,9 +69,30 @@ export default function VectorObjectsPanel({ objects, selectedId, selectedIds, a
         <p className="px-2 py-3 text-xs leading-relaxed text-[var(--text-secondary)]">No shapes yet. Choose a tool and drag on the artboard.</p>
       ) : (
         <div className="max-h-64 space-y-1 overflow-y-auto">
-          {[...objects].map((object, index) => (
-            <div key={object.id} className={`flex min-w-0 items-center gap-1 rounded-lg px-1 py-1 ${selectedIds.includes(object.id) ? "bg-primary/10 ring-1 ring-primary/30" : "hover:bg-[var(--input-bg)]"}`}>
-              <button type="button" onClick={(event) => onSelect(object.id, event.shiftKey || event.ctrlKey || event.metaKey)} className="min-w-0 flex-1 truncate px-1 text-left text-xs text-foreground" aria-pressed={selectedIds.includes(object.id)}>{object.name}{object.groupId ? " (grouped)" : ""}</button>
+          {objects.map((object, index) => ({ object, index })).reverse().map(({ object, index }) => (
+            <div
+              key={object.id}
+              draggable={renaming !== object.id}
+              onDragStart={(event) => { dragId.current = object.id; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", object.id); }}
+              onDragOver={(event) => { event.preventDefault(); const r = event.currentTarget.getBoundingClientRect(); setDragOver({ id: object.id, after: event.clientY < r.top + r.height / 2 }); }}
+              onDragLeave={() => setDragOver((d) => d?.id === object.id ? null : d)}
+              onDrop={(event) => {
+                event.preventDefault();
+                const id = dragId.current;
+                const r = event.currentTarget.getBoundingClientRect();
+                // The list shows the front layer first, so the upper half means in front of this one.
+                if (id) change(moveObjectsTo(objects, selectedIds.includes(id) ? selectedIds : [id], object.id, event.clientY < r.top + r.height / 2));
+                dragId.current = null; setDragOver(null);
+              }}
+              onDragEnd={() => { dragId.current = null; setDragOver(null); }}
+              className={`flex min-w-0 items-center gap-1 rounded-lg px-1 py-1 ${dragOver?.id === object.id ? (dragOver.after ? "border-t-2 border-primary" : "border-b-2 border-primary") : ""} ${selectedIds.includes(object.id) ? "bg-primary/10 ring-1 ring-primary/30" : "hover:bg-[var(--input-bg)]"}`}>
+              {renaming === object.id ? (
+                <input autoFocus onFocus={(event) => event.target.select()} defaultValue={object.name} aria-label="Layer name" className="min-w-0 flex-1 rounded bg-[var(--input-bg)] px-1 text-xs text-foreground"
+                  onBlur={(event) => { const name = event.target.value.trim(); if (name) change(objects.map((o) => o.id === object.id ? { ...o, name } : o)); setRenaming(null); }}
+                  onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") { event.currentTarget.value = object.name; event.currentTarget.blur(); } }} />
+              ) : (
+                <button type="button" title="Double click to rename" onClick={(event) => onSelect(object.id, event.shiftKey || event.ctrlKey || event.metaKey)} onDoubleClick={() => setRenaming(object.id)} className="min-w-0 flex-1 truncate px-1 text-left text-xs text-foreground" aria-pressed={selectedIds.includes(object.id)}>{object.name}{object.groupId ? " (grouped)" : ""}</button>
+              )}
               <button type="button" title="Move forward" aria-label={`Move ${object.name} forward`} disabled={index === objects.length - 1} onClick={() => move(index, 1)} className="studio-hbtn !px-1 !py-1 disabled:opacity-30"><ArrowUp className="h-3 w-3" /></button>
               <button type="button" title="Move backward" aria-label={`Move ${object.name} backward`} disabled={index === 0} onClick={() => move(index, -1)} className="studio-hbtn !px-1 !py-1 disabled:opacity-30"><ArrowDown className="h-3 w-3" /></button>
               <button type="button" title={object.hidden ? "Show object" : "Hide object"} aria-label={`${object.hidden ? "Show" : "Hide"} ${object.name}`} onClick={() => change(objects.map((item) => item.id === object.id ? { ...item, hidden: !item.hidden } : item))} className="studio-hbtn !px-1 !py-1">{object.hidden ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}</button>
@@ -79,11 +106,19 @@ export default function VectorObjectsPanel({ objects, selectedId, selectedIds, a
       {selectedIds.length > 0 && <div className="mt-3 space-y-1.5 border-t border-[var(--card-border)] pt-3">
         <span className="text-[11px] text-[var(--text-secondary)]">{selectedIds.length > 1 ? `Align ${selectedIds.length} selected` : "Align to artboard"} (Shift-click to select more)</span>
         <div className="grid grid-cols-6 gap-1">{ALIGNS.map(([mode, label]) => <button key={mode} type="button" className="studio-hbtn justify-center !px-0.5 !text-[10px]" onClick={() => align(mode)}>{label}</button>)}</div>
-        {selectedIds.length > 1 && <div className="grid grid-cols-4 gap-1">
+        <div className="grid grid-cols-4 gap-1">
+          <button type="button" className="studio-hbtn justify-center !px-1" onClick={() => order("front")}>To front</button>
+          <button type="button" className="studio-hbtn justify-center !px-1" onClick={() => order("forward")}>Forward</button>
+          <button type="button" className="studio-hbtn justify-center !px-1" onClick={() => order("backward")}>Backward</button>
+          <button type="button" className="studio-hbtn justify-center !px-1" onClick={() => order("back")}>To back</button>
+        </div>
+        <div className="grid grid-cols-2 gap-1">
+          <button type="button" className="studio-hbtn justify-center !px-1" disabled={selectedIds.length < 2} onClick={group}>Group</button>
+          <button type="button" className="studio-hbtn justify-center !px-1" disabled={!anyGrouped} onClick={ungroup}>Ungroup</button>
+        </div>
+        {selectedIds.length > 1 && <div className="grid grid-cols-2 gap-1">
           <button type="button" className="studio-hbtn justify-center !px-1" disabled={selectedIds.length < 3} onClick={() => distribute("x")}>Space across</button>
           <button type="button" className="studio-hbtn justify-center !px-1" disabled={selectedIds.length < 3} onClick={() => distribute("y")}>Space down</button>
-          <button type="button" className="studio-hbtn justify-center !px-1" onClick={group}>Group</button>
-          <button type="button" className="studio-hbtn justify-center !px-1" onClick={ungroup}>Ungroup</button>
         </div>}
       </div>}
       {selected && <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-[var(--card-border)] pt-3 text-xs">
@@ -107,6 +142,18 @@ export default function VectorObjectsPanel({ objects, selectedId, selectedIds, a
           </div>
         </div>
       </div>}
+      <details className="mt-3 border-t border-[var(--card-border)] pt-2 text-[11px] text-[var(--text-secondary)]">
+        <summary className="cursor-pointer font-semibold">Keyboard shortcuts</summary>
+        <ul className="mt-1.5 space-y-0.5">
+          <li>V select · A edit points · P pen · R rectangle · E ellipse · Y triangle · S star · L line</li>
+          <li>Ctrl+A select all · Esc deselect · Shift-click add</li>
+          <li>Ctrl+G group · Ctrl+Shift+G ungroup</li>
+          <li>Ctrl+] forward · Ctrl+[ backward · add Shift for front / back</li>
+          <li>Ctrl+C copy · Ctrl+X cut · Ctrl+V paste · Ctrl+D duplicate</li>
+          <li>Arrows move 1 px · Shift+arrows 10 px · Delete removes</li>
+          <li>Ctrl+Z undo · Ctrl+Shift+Z or Ctrl+Y redo · Alt-drag moves the artwork</li>
+        </ul>
+      </details>
     </section>
   );
 }
