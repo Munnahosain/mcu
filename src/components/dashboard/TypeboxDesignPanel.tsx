@@ -1,0 +1,162 @@
+"use client";
+
+import React, { useState } from "react";
+import StudioSlider from "@/components/dashboard/TypeboxSlider";
+import ThemedSelect from "@/components/ui/ThemedSelect";
+import type { BackdropType, DepthType, EffectType, PaintMode, TypeboxState, WarpType } from "@/lib/typebox/types";
+
+const options = <T extends string>(entries: [T, string][]) => entries.map(([value, label]) => ({ value, label }));
+
+export const STYLE_OPTIONS = options<EffectType>([
+  ["type", "Solid"], ["dither", "Halftone"], ["line", "Lines"], ["waves", "Wavy lines"], ["crosshatch", "Crosshatch"],
+  ["rings", "Concentric rings"], ["rays", "Rays"], ["mosaic", "Mosaic"], ["lowpoly", "Low poly"], ["truchet", "Maze tiles"],
+  ["confetti", "Confetti fill"], ["slice", "Glitch slice"], ["boom", "Shard boom"], ["crack", "Shatter"],
+]);
+const WARP_OPTIONS = options<WarpType>([
+  ["none", "None"], ["wave", "Wave"], ["flag", "Flag"], ["arch", "Arch"], ["bulge", "Bulge"], ["pinch", "Pinch"],
+  ["twist", "Twist"], ["ripple", "Ripple"], ["melt", "Melt"], ["rough", "Rough edge"],
+]);
+const DEPTH_OPTIONS = options<DepthType>([["none", "None"], ["shadow", "Shadow"], ["extrude", "3D extrude"], ["echo", "Echo"], ["outline", "Outline rings"]]);
+const BACKDROP_OPTIONS = options<BackdropType>([["none", "None"], ["sunburst", "Sunburst"], ["rings", "Rings"], ["dots", "Dot grid"], ["confetti", "Confetti"], ["blobs", "Blobs"]]);
+const PAINT_OPTIONS = options<PaintMode>([["solid", "One colour"], ["gradient", "Gradient"], ["palette", "Three colours"], ["source", "Original colours"]]);
+
+const SECTION = "rounded-[24px] border border-[var(--card-border)] bg-[var(--card-bg)] p-5 space-y-4 shadow-xl";
+const LABEL = "text-xs font-bold uppercase tracking-[0.14em] text-[var(--text-secondary)]";
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <span className={LABEL}>{label}</span>
+      {children}
+    </div>
+  );
+}
+
+function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  return (
+    <label className="flex items-center justify-between gap-2">
+      <span className={LABEL}>{label}</span>
+      <input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="h-9 w-12 cursor-pointer rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] p-1" />
+    </label>
+  );
+}
+
+type Update = <K extends "warp" | "pattern" | "depth" | "backdrop" | "paint">(key: K, patch: Partial<TypeboxState[K]>) => void;
+
+/** One click designs and batch download. */
+export function RandomDesignSection({
+  onSurprise,
+  onBack,
+  canBack,
+  onBatch,
+  busy,
+}: {
+  onSurprise: (keepColors: boolean) => void;
+  onBack: () => void;
+  canBack: boolean;
+  onBatch: (count: number, keepColors: boolean) => void;
+  busy: string | null;
+}) {
+  const [keepColors, setKeepColors] = useState(false);
+  const [count, setCount] = useState(10);
+
+  return (
+    <section className={SECTION}>
+      <h2 className="text-base font-extrabold">Unique design</h2>
+      <div className="flex gap-2">
+        <button type="button" className="studio-hbtn flex-1 justify-center !bg-[var(--primary)] !text-[var(--s-on-accent)]" onClick={() => onSurprise(keepColors)}>
+          New random design
+        </button>
+        <button type="button" className="studio-hbtn" onClick={onBack} disabled={!canBack}>Previous</button>
+      </div>
+      <label className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
+        <span>Keep my colours</span>
+        <input type="checkbox" checked={keepColors} onChange={(e) => setKeepColors(e.target.checked)} className="accent-[var(--primary)]" />
+      </label>
+      <div className="space-y-2 border-t border-[var(--card-border)] pt-3">
+        <StudioSlider label="Variations" value={count} min={2} max={50} step={1} onChange={(value) => setCount(Math.round(value))} />
+        <button type="button" className="studio-hbtn w-full justify-center" onClick={() => onBatch(count, keepColors)} disabled={busy !== null}>
+          {busy ?? `Download ${count} SVG designs (ZIP)`}
+        </button>
+        <p className="text-[11px] text-[var(--text-muted)]">1 credit per design. Every file is different.</p>
+      </div>
+    </section>
+  );
+}
+
+/** Settings for the fills added by the vector engine. */
+export function PatternControls({ state, update }: { state: TypeboxState; update: Update }) {
+  const p = state.pattern;
+  const effect = state.activeEffect;
+  const usesAngle = ["waves", "crosshatch", "rays", "mosaic", "confetti"].includes(effect);
+  const usesVariation = ["waves", "rings", "rays", "mosaic", "lowpoly", "confetti"].includes(effect);
+  return (
+    <div className="space-y-3">
+      <StudioSlider label="Size" value={p.size} min={4} max={60} step={1} suffix="px" onChange={(size) => update("pattern", { size })} />
+      <StudioSlider label="Weight" value={p.weight} min={0.15} max={1} step={0.05} onChange={(weight) => update("pattern", { weight })} />
+      {usesAngle && <StudioSlider label="Angle" value={p.angle} min={0} max={180} step={1} suffix="°" onChange={(angle) => update("pattern", { angle })} />}
+      {usesVariation && <StudioSlider label="Variation" value={p.variation} min={0} max={100} step={1} onChange={(variation) => update("pattern", { variation })} />}
+      <button type="button" className="studio-hbtn w-full justify-center" onClick={() => update("pattern", { seed: Math.floor(Math.random() * 1000) })}>Shuffle pattern</button>
+    </div>
+  );
+}
+
+/** Distortion, depth, colouring and backdrop. */
+export function ShapeAndDepthSections({ state, update }: { state: TypeboxState; update: Update }) {
+  const { warp, depth, backdrop, paint } = state;
+  return (
+    <>
+      <section className={SECTION}>
+        <h2 className="text-base font-extrabold">Shape distortion</h2>
+        <ThemedSelect value={warp.type} options={WARP_OPTIONS} onChange={(type) => update("warp", { type: type as WarpType })} ariaLabel="Distortion" />
+        {warp.type !== "none" && (
+          <>
+            <StudioSlider label="Amount" value={warp.amount} min={-100} max={100} step={1} onChange={(amount) => update("warp", { amount })} />
+            <StudioSlider label="Frequency" value={warp.frequency} min={0.5} max={4} step={0.1} onChange={(frequency) => update("warp", { frequency })} />
+          </>
+        )}
+      </section>
+
+      <section className={SECTION}>
+        <h2 className="text-base font-extrabold">Depth and outline</h2>
+        <ThemedSelect value={depth.type} options={DEPTH_OPTIONS} onChange={(type) => update("depth", { type: type as DepthType })} ariaLabel="Depth" />
+        {depth.type !== "none" && (
+          <>
+            <StudioSlider label="Distance" value={depth.distance} min={2} max={80} step={1} suffix="px" onChange={(distance) => update("depth", { distance })} />
+            {depth.type !== "outline" && <StudioSlider label="Direction" value={depth.angle} min={0} max={360} step={1} suffix="°" onChange={(angle) => update("depth", { angle })} />}
+            {(depth.type === "echo" || depth.type === "outline") && <StudioSlider label="Copies" value={depth.copies} min={1} max={8} step={1} onChange={(copies) => update("depth", { copies })} />}
+            <ColorField label="Depth colour" value={depth.color} onChange={(color) => update("depth", { color })} />
+          </>
+        )}
+      </section>
+
+      <section className={SECTION}>
+        <h2 className="text-base font-extrabold">Colouring and backdrop</h2>
+        <Field label="Colouring">
+          <ThemedSelect
+            value={paint.mode}
+            options={state.sourceMode === "text" ? PAINT_OPTIONS.filter((o) => o.value !== "source") : PAINT_OPTIONS}
+            onChange={(mode) => update("paint", { mode: mode as PaintMode })}
+            ariaLabel="Colouring"
+          />
+        </Field>
+        {(paint.mode === "gradient" || paint.mode === "palette") && (
+          <>
+            <ColorField label="Colour 2" value={paint.colorB} onChange={(colorB) => update("paint", { colorB })} />
+            <ColorField label="Colour 3" value={paint.colorC} onChange={(colorC) => update("paint", { colorC })} />
+          </>
+        )}
+        {paint.mode === "gradient" && <StudioSlider label="Gradient angle" value={paint.angle} min={0} max={360} step={1} suffix="°" onChange={(angle) => update("paint", { angle })} />}
+        <Field label="Backdrop">
+          <ThemedSelect value={backdrop.type} options={BACKDROP_OPTIONS} onChange={(type) => update("backdrop", { type: type as BackdropType })} ariaLabel="Backdrop" />
+        </Field>
+        {backdrop.type !== "none" && (
+          <>
+            <StudioSlider label="Density" value={backdrop.density} min={1} max={10} step={1} onChange={(density) => update("backdrop", { density })} />
+            <ColorField label="Backdrop colour" value={backdrop.color} onChange={(color) => update("backdrop", { color })} />
+          </>
+        )}
+      </section>
+    </>
+  );
+}

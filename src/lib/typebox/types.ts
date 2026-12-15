@@ -1,4 +1,4 @@
-export type SourceMode = "text" | "svg";
+export type SourceMode = "text" | "svg" | "image";
 
 export type TextAlign = "left" | "center" | "right";
 
@@ -6,9 +6,59 @@ export type FontFamily = string;
 
 export type FontWeight = "100" | "300" | "400" | "500" | "600" | "700" | "900";
 
-export type EffectType = "type" | "dither" | "line" | "slice" | "boom" | "crack";
+export type EffectType =
+  | "type" | "dither" | "line" | "slice" | "boom" | "crack"
+  | "waves" | "crosshatch" | "rings" | "rays" | "mosaic" | "lowpoly" | "truchet" | "confetti";
 
-export type DitherShape = "dot" | "square";
+export type DitherShape = "dot" | "square" | "diamond" | "triangle" | "hexagon" | "star" | "cross" | "ring";
+
+export type WarpType = "none" | "wave" | "flag" | "arch" | "bulge" | "pinch" | "twist" | "ripple" | "melt" | "rough";
+export type DepthType = "none" | "shadow" | "extrude" | "echo" | "outline";
+export type BackdropType = "none" | "sunburst" | "rings" | "dots" | "confetti" | "blobs";
+export type PaintMode = "solid" | "gradient" | "palette" | "source";
+
+export interface WarpSettings {
+  type: WarpType;
+  amount: number; // -100 to 100
+  frequency: number; // 0.5 to 4
+}
+
+/** Shared by the pattern fills added in the vector engine. */
+export interface PatternSettings {
+  size: number; // 4 to 60
+  weight: number; // 0.15 to 1
+  angle: number; // 0 to 180
+  variation: number; // 0 to 100
+  seed: number;
+}
+
+export interface DepthSettings {
+  type: DepthType;
+  distance: number;
+  angle: number;
+  copies: number;
+  color: string;
+}
+
+export interface BackdropSettings {
+  type: BackdropType;
+  color: string;
+  density: number; // 1 to 10
+  seed: number;
+}
+
+export interface PaintSettings {
+  mode: PaintMode;
+  colorB: string;
+  colorC: string;
+  angle: number;
+}
+
+export interface TraceSettings {
+  colors: number; // 2 to 12, used when the original colours are kept
+  smoothness: number;
+  corners: number;
+}
 
 export type SliceMode = "alternate" | "random";
 
@@ -96,6 +146,8 @@ export interface TypeboxState {
   svgContent: string | null;
   svgFileName: string | null;
   svgScale: number; // 0.1 to 3.0
+  imageContent: string | null; // data URL
+  imageFileName: string | null;
 
   // Font
   fontFamily: FontFamily;
@@ -119,6 +171,12 @@ export interface TypeboxState {
   slice: SliceSettings;
   boom: BoomSettings;
   crack: CrackSettings;
+  warp: WarpSettings;
+  pattern: PatternSettings;
+  depth: DepthSettings;
+  backdrop: BackdropSettings;
+  paint: PaintSettings;
+  trace: TraceSettings;
 
   // Artboard
   artboardWidth: number;

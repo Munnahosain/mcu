@@ -1,0 +1,868 @@
+/**
+ * Vector design engine for Typebox.
+ *
+ * Everything (text, SVG, traced image) becomes cubic Bézier outlines, and every
+ * effect produces more outlines. The canvas preview, the PNG and the SVG file are
+ * all painted from the same `Scene`, so what you see is what you download.
+ *
+ * This file has no DOM dependencies so it can be tested with `node --test`.
+ */
+import type { TypeboxState } from "./types";
+
+export type Pt = [number, number];
+export type Cubic = [Pt, Pt, Pt, Pt];
+/** A closed outline. */
+export type Contour = Cubic[];
+/** One connected piece of the source artwork (a letter, a logo part) with its holes. */
+export interface Piece {
+  contours: Contour[];
+  color: string;
+}
+
+export interface Shape {
+  contours: Contour[];
+  fill: string;
+  stroke?: string;
+  strokeWidth?: number;
+  opacity?: number;
+}
+
+export interface Gradient {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  stops: string[];
+}
+
+export interface Scene {
+  width: number;
+  height: number;
+  background: string | null;
+  gradient: Gradient | null;
+  shapes: Shape[];
+}
+
+export const GRADIENT_FILL = "url(#tb-gradient)";
+/** Upper bound for repeated elements so a tiny cell size cannot freeze the page. */
+const MAX_ELEMENTS = 9000;
+
+/* ------------------------------------------------------------------ basics */
+
+export function random(seed: number) {
+  let a = Math.floor(seed * 1000) >>> 0 || 1;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const lerp = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+export const line = (a: Pt, b: Pt): Cubic => [a, lerp(a, b, 1 / 3), lerp(a, b, 2 / 3), b];
+
+export function polygon(points: Pt[]): Contour {
+  return points.map((p, i) => line(p, points[(i + 1) % points.length]));
+}
+
+function regular(cx: number, cy: number, r: number, sides: number, rotation = 0, innerRatio = 1): Contour {
+  const count = innerRatio === 1 ? sides : sides * 2;
+  return polygon(
+    Array.from({ length: count }, (_, i): Pt => {
+      const radius = innerRatio !== 1 && i % 2 ? r * innerRatio : r;
+      const a = rotation + (i / count) * Math.PI * 2 - Math.PI / 2;
+      return [cx + Math.cos(a) * radius, cy + Math.sin(a) * radius];
+    })
+  );
+}
+
+export function circle(cx: number, cy: number, r: number): Contour {
+  const k = 0.5522847498 * r;
+  return [
+    [[cx + r, cy], [cx + r, cy + k], [cx + k, cy + r], [cx, cy + r]],
+    [[cx, cy + r], [cx - k, cy + r], [cx - r, cy + k], [cx - r, cy]],
+    [[cx - r, cy], [cx - r, cy - k], [cx - k, cy - r], [cx, cy - r]],
+    [[cx, cy - r], [cx + k, cy - r], [cx + r, cy - k], [cx + r, cy]],
+  ];
+}
+
+export const mapContour = (c: Contour, f: (p: Pt) => Pt): Contour =>
+  c.map(([a, b, d, e]) => [f(a), f(b), f(d), f(e)] as Cubic);
+
+export const mapPieces = (pieces: Piece[], f: (p: Pt) => Pt): Piece[] =>
+  pieces.map((piece) => ({ ...piece, contours: piece.contours.map((c) => mapContour(c, f)) }));
+
+export function bounds(pieces: { contours: Contour[] }[]) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const piece of pieces) for (const c of piece.contours) for (const seg of c) for (const [x, y] of seg) {
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+  }
+  if (!Number.isFinite(minX)) return { minX: 0, minY: 0, maxX: 0, maxY: 0, w: 0, h: 0, cx: 0, cy: 0 };
+  return { minX, minY, maxX, maxY, w: maxX - minX, h: maxY - minY, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 };
+}
+
+function cubicAt([a, b, c, d]: Cubic, t: number): Pt {
+  const u = 1 - t;
+  return [
+    u * u * u * a[0] + 3 * u * u * t * b[0] + 3 * u * t * t * c[0] + t * t * t * d[0],
+    u * u * u * a[1] + 3 * u * u * t * b[1] + 3 * u * t * t * c[1] + t * t * t * d[1],
+  ];
+}
+
+function split(seg: Cubic, t: number): [Cubic, Cubic] {
+  const [a, b, c, d] = seg;
+  const ab = lerp(a, b, t), bc = lerp(b, c, t), cd = lerp(c, d, t);
+  const abc = lerp(ab, bc, t), bcd = lerp(bc, cd, t);
+  const m = lerp(abc, bcd, t);
+  return [[a, ab, abc, m], [m, bcd, cd, d]];
+}
+
+const hullLength = ([a, b, c, d]: Cubic) =>
+  Math.hypot(b[0] - a[0], b[1] - a[1]) + Math.hypot(c[0] - b[0], c[1] - b[1]) + Math.hypot(d[0] - c[0], d[1] - c[1]);
+
+/** Cuts long segments so a warp can bend them. */
+export function subdivide(c: Contour, maxLength: number): Contour {
+  const out: Contour = [];
+  for (let seg of c) {
+    const n = Math.min(32, Math.max(1, Math.ceil(hullLength(seg) / maxLength)));
+    for (let i = n; i > 1; i--) {
+      const [head, tail] = split(seg, 1 / i);
+      out.push(head);
+      seg = tail;
+    }
+    out.push(seg);
+  }
+  return out;
+}
+
+export function flatten(c: Contour): Pt[] {
+  const out: Pt[] = [];
+  for (const seg of c) {
+    const n = Math.min(16, Math.max(1, Math.ceil(hullLength(seg) / 6)));
+    const straight = isStraight(seg);
+    for (let i = 0; i < (straight ? 1 : n); i++) out.push(i === 0 ? seg[0] : cubicAt(seg, i / n));
+  }
+  return out;
+}
+
+function isStraight([a, b, c, d]: Cubic) {
+  const len = Math.hypot(d[0] - a[0], d[1] - a[1]) || 1;
+  const off = (p: Pt) => Math.abs((d[0] - a[0]) * (p[1] - a[1]) - (d[1] - a[1]) * (p[0] - a[0])) / len;
+  return off(b) < 0.3 && off(c) < 0.3;
+}
+
+/* ------------------------------------------------------------- inside tests */
+
+type Edge = [number, number, number, number];
+
+/** Even-odd inside tests against one piece, bucketed by row so dense patterns stay fast. */
+function makeSampler(piece: Piece) {
+  const box = bounds([piece]);
+  const rows = 64;
+  const rowHeight = box.h / rows || 1;
+  const buckets: Edge[][] = Array.from({ length: rows }, () => []);
+  for (const contour of piece.contours) {
+    const pts = flatten(contour);
+    for (let i = 0; i < pts.length; i++) {
+      const [x1, y1] = pts[i];
+      const [x2, y2] = pts[(i + 1) % pts.length];
+      if (y1 === y2) continue;
+      const from = Math.max(0, Math.floor((Math.min(y1, y2) - box.minY) / rowHeight));
+      const to = Math.min(rows - 1, Math.floor((Math.max(y1, y2) - box.minY) / rowHeight));
+      for (let r = from; r <= to; r++) buckets[r].push([x1, y1, x2, y2]);
+    }
+  }
+  const crossings = (y: number): number[] => {
+    if (y < box.minY || y > box.maxY) return [];
+    const row = buckets[Math.min(rows - 1, Math.max(0, Math.floor((y - box.minY) / rowHeight)))];
+    const xs: number[] = [];
+    for (const [x1, y1, x2, y2] of row) {
+      if (y1 <= y !== y2 <= y) xs.push(x1 + ((y - y1) / (y2 - y1)) * (x2 - x1));
+    }
+    return xs.sort((a, b) => a - b);
+  };
+  const inside = (x: number, y: number) => {
+    let n = 0;
+    for (const cx of crossings(y)) {
+      if (cx > x) break;
+      n++;
+    }
+    return n % 2 === 1;
+  };
+  return { box, crossings, inside };
+}
+
+type Sampler = ReturnType<typeof makeSampler>;
+
+/** Share of a square cell that lies inside the piece, 0..1. */
+function coverage(s: Sampler, x: number, y: number, size: number) {
+  let hit = 0;
+  for (const dx of [-0.3, 0, 0.3]) for (const dy of [-0.3, 0, 0.3]) if (s.inside(x + dx * size, y + dy * size)) hit++;
+  return hit / 9;
+}
+
+/** Grid positions (rotated by `angle`) that fall near the piece. */
+function grid(box: ReturnType<typeof bounds>, step: number, angle: number): Pt[] {
+  const half = Math.hypot(box.w, box.h) / 2 + step;
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  const points: Pt[] = [];
+  for (let v = -half; v <= half; v += step) {
+    for (let u = -half; u <= half; u += step) {
+      const x = box.cx + u * cos - v * sin;
+      const y = box.cy + u * sin + v * cos;
+      if (x >= box.minX - step && x <= box.maxX + step && y >= box.minY - step && y <= box.maxY + step) points.push([x, y]);
+    }
+  }
+  return points;
+}
+
+/** Grows the requested cell size until the whole artwork stays under the element budget. */
+function safeStep(pieces: Piece[], wanted: number) {
+  const area = pieces.reduce((sum, p) => {
+    const b = bounds([p]);
+    return sum + b.w * b.h;
+  }, 0);
+  return Math.max(wanted, Math.sqrt(area / MAX_ELEMENTS), 3);
+}
+
+/* ------------------------------------------------------------------ clipping */
+
+type HalfPlane = { nx: number; ny: number; d: number }; // keeps nx*x + ny*y <= d
+
+export function clipPolygon(points: Pt[], planes: HalfPlane[]): Pt[] {
+  let poly = points;
+  for (const { nx, ny, d } of planes) {
+    const next: Pt[] = [];
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length];
+      const da = nx * a[0] + ny * a[1] - d, db = nx * b[0] + ny * b[1] - d;
+      if (da <= 0) next.push(a);
+      if (da <= 0 !== db <= 0) next.push(lerp(a, b, da / (da - db)));
+    }
+    poly = next;
+    if (poly.length < 3) return [];
+  }
+  return poly;
+}
+
+/* ------------------------------------------------------------- distortions */
+
+export function warpPieces(pieces: Piece[], warp: TypeboxState["warp"]): Piece[] {
+  if (warp.type === "none" || !warp.amount) return pieces;
+  const box = bounds(pieces);
+  if (!box.w || !box.h) return pieces;
+  const k = warp.amount / 100;
+  const f = Math.max(0.25, warp.frequency);
+  const radius = Math.hypot(box.w, box.h) / 2;
+  const unit = Math.min(box.w, box.h);
+
+  const map = ([x, y]: Pt): Pt => {
+    const u = (x - box.cx) / (box.w / 2); // -1..1
+    const v = (y - box.cy) / (box.h / 2);
+    const r = Math.hypot(x - box.cx, y - box.cy) / radius;
+    switch (warp.type) {
+      case "wave":
+        return [x, y + Math.sin(u * Math.PI * f) * unit * 0.22 * k];
+      case "flag":
+        return [x + Math.sin(v * Math.PI * f) * unit * 0.05 * k, y + Math.sin(u * Math.PI * f) * unit * 0.2 * k * ((u + 1) / 2)];
+      case "arch":
+        return [x, y - (1 - u * u) * box.w * 0.22 * k];
+      case "bulge": {
+        const s = 1 + k * Math.max(0, 1 - r * r) * 0.8;
+        return [box.cx + (x - box.cx) * s, box.cy + (y - box.cy) * s];
+      }
+      case "twist": {
+        const a = k * Math.PI * 0.6 * Math.max(0, 1 - r) * f * 0.5;
+        const dx = x - box.cx, dy = y - box.cy;
+        return [box.cx + dx * Math.cos(a) - dy * Math.sin(a), box.cy + dx * Math.sin(a) + dy * Math.cos(a)];
+      }
+      case "ripple": {
+        const s = 1 + Math.sin(r * Math.PI * 2 * f) * 0.12 * k;
+        return [box.cx + (x - box.cx) * s, box.cy + (y - box.cy) * s];
+      }
+      case "melt":
+        return [x, y + Math.max(0, v) * unit * 0.35 * k * Math.pow(Math.abs(Math.sin(u * Math.PI * f * 2.3) * Math.cos(u * 5.1 * f)), 2)];
+      case "rough": {
+        const scale = (f * 8) / unit;
+        return [
+          x + Math.sin(y * scale * 2.1 + Math.sin(x * scale * 1.3) * 2) * unit * 0.03 * k,
+          y + Math.sin(x * scale * 1.7 + Math.sin(y * scale * 1.1) * 2) * unit * 0.03 * k,
+        ];
+      }
+      case "pinch": {
+        const s = 1 - k * 0.6 * (1 - Math.abs(u));
+        return [x, box.cy + (y - box.cy) * s];
+      }
+      default:
+        return [x, y];
+    }
+  };
+
+  const maxLength = Math.max(6, unit / (12 * Math.min(4, f)));
+  return pieces.map((piece) => ({ ...piece, contours: piece.contours.map((c) => mapContour(subdivide(c, maxLength), map)) }));
+}
+
+/* ------------------------------------------------------------------ styles */
+
+export interface StyleContext {
+  state: TypeboxState;
+  /** Outline of the custom shard SVG, centred on 0,0 with size 1. */
+  shard: Contour[] | null;
+}
+
+function dotShape(kind: string, x: number, y: number, r: number): Contour[] {
+  switch (kind) {
+    case "square": return [polygon([[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r]])];
+    case "diamond": return [regular(x, y, r * 1.25, 4)];
+    case "triangle": return [regular(x, y, r * 1.3, 3)];
+    case "hexagon": return [regular(x, y, r * 1.1, 6)];
+    case "star": return [regular(x, y, r * 1.45, 5, 0, 0.45)];
+    case "cross": {
+      const t = r * 0.38;
+      return [polygon([[x - t, y - r], [x + t, y - r], [x + t, y - t], [x + r, y - t], [x + r, y + t], [x + t, y + t], [x + t, y + r], [x - t, y + r], [x - t, y + t], [x - r, y + t], [x - r, y - t], [x - t, y - t]])];
+    }
+    case "ring": return [circle(x, y, r), circle(x, y, r * 0.55)];
+    default: return [circle(x, y, r)];
+  }
+}
+
+function halftone(piece: Piece, s: Sampler, step: number, kind: string, scale: number, angle: number): Shape[] {
+  const out: Shape[] = [];
+  for (const [x, y] of grid(s.box, step, angle)) {
+    const c = coverage(s, x, y, step);
+    const r = (step / 2) * c * scale;
+    if (r > 0.6) out.push({ contours: dotShape(kind, x, y, r), fill: piece.color });
+  }
+  return out;
+}
+
+/**
+ * Parallel bands (straight or wavy) clipped to the piece, each returned as one
+ * filled outline.
+ */
+function bands(piece: Piece, thickness: number, period: number, angle: number, offset: number, wave: number, waveLength: number): Shape[] {
+  const center = bounds([piece]);
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  const displace = (x: number) => (wave ? Math.sin((x / waveLength) * Math.PI * 2) * wave : 0);
+  // Work in a frame where the bands are horizontal.
+  const toFrame = ([x, y]: Pt): Pt => {
+    const dx = x - center.cx, dy = y - center.cy;
+    const fx = dx * cos + dy * sin;
+    return [fx, -dx * sin + dy * cos - displace(fx)];
+  };
+  const fromFrame = ([x, y]: Pt): Pt => {
+    const yy = y + displace(x);
+    return [center.cx + x * cos - yy * sin, center.cy + x * sin + yy * cos];
+  };
+  const flat: Piece = { color: piece.color, contours: piece.contours.map((c) => polygon(flatten(c).map(toFrame))) };
+  const s = makeSampler(flat);
+  const out: Shape[] = [];
+  const start = s.box.minY - period + (((offset % period) + period) % period);
+  const step = wave ? Math.max(3, waveLength / 18) : Infinity;
+
+  for (let y = start; y <= s.box.maxY + period && out.length < MAX_ELEMENTS; y += period) {
+    const top = s.crossings(y - thickness / 3);
+    const mid = s.crossings(y);
+    const bottom = s.crossings(y + thickness / 3);
+    for (let i = 0; i + 1 < mid.length; i += 2) {
+      const x1 = mid[i], x2 = mid[i + 1];
+      if (x2 - x1 < 1) continue;
+      // Slant the two ends to follow the letter edge when the edge is continuous.
+      const edge = (list: number[], index: number, fallback: number) =>
+        list.length === mid.length && Math.abs(list[index] - fallback) < thickness * 2 ? list[index] : fallback;
+      const tl = edge(top, i, x1), tr = edge(top, i + 1, x2);
+      const bl = edge(bottom, i, x1), br = edge(bottom, i + 1, x2);
+      const n = Number.isFinite(step) ? Math.max(1, Math.ceil((x2 - x1) / step)) : 1;
+      const upper = Array.from({ length: n + 1 }, (_, j): Pt => [tl + ((tr - tl) * j) / n, y - thickness / 2]);
+      const lower = Array.from({ length: n + 1 }, (_, j): Pt => [br + ((bl - br) * j) / n, y + thickness / 2]);
+      out.push({ contours: [polygon([...upper, ...lower].map(fromFrame))], fill: piece.color });
+    }
+  }
+  return out;
+}
+
+/** Runs of points that lie inside the piece, turned into ribbons of the given width. */
+function ribbons(piece: Piece, s: Sampler, path: Pt[], width: number): Shape[] {
+  const out: Shape[] = [];
+  let run: Pt[] = [];
+  const flush = () => {
+    if (run.length > 1) {
+      const left: Pt[] = [], right: Pt[] = [];
+      for (let i = 0; i < run.length; i++) {
+        const a = run[Math.max(0, i - 1)], b = run[Math.min(run.length - 1, i + 1)];
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        const nx = (-(b[1] - a[1]) / len) * (width / 2), ny = ((b[0] - a[0]) / len) * (width / 2);
+        left.push([run[i][0] + nx, run[i][1] + ny]);
+        right.push([run[i][0] - nx, run[i][1] - ny]);
+      }
+      out.push({ contours: [polygon([...left, ...right.reverse()])], fill: piece.color });
+    }
+    run = [];
+  };
+  for (const p of path) {
+    if (s.inside(p[0], p[1])) run.push(p);
+    else flush();
+  }
+  flush();
+  return out;
+}
+
+function voronoi(box: ReturnType<typeof bounds>, count: number, rand: () => number) {
+  const cols = Math.max(1, Math.round(Math.sqrt(count * (box.w / (box.h || 1)))));
+  const rows = Math.max(1, Math.round(count / cols));
+  const seeds: Pt[] = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    seeds.push([box.minX + ((c + 0.1 + rand() * 0.8) / cols) * box.w, box.minY + ((r + 0.1 + rand() * 0.8) / rows) * box.h]);
+  }
+  return seeds.map((seed) => {
+    const planes: HalfPlane[] = [];
+    for (const other of seeds) {
+      if (other === seed) continue;
+      const dx = other[0] - seed[0], dy = other[1] - seed[1];
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = dx / len, ny = dy / len;
+      planes.push({ nx, ny, d: nx * ((seed[0] + other[0]) / 2) + ny * ((seed[1] + other[1]) / 2) });
+    }
+    return { seed, planes };
+  });
+}
+
+export function applyStyle(pieces: Piece[], { state, shard }: StyleContext): Shape[] {
+  const effect = state.activeEffect;
+  const p = state.pattern;
+  const box = bounds(pieces);
+  const angle = (p.angle * Math.PI) / 180;
+  const solid = (): Shape[] => pieces.map((piece) => ({ contours: piece.contours, fill: piece.color }));
+  if (!box.w || !box.h || effect === "type") return solid();
+
+  switch (effect) {
+    case "dither": {
+      const d = state.dither;
+      const step = safeStep(pieces, d.cellSize);
+      return pieces.flatMap((piece) => halftone(piece, makeSampler(piece), step, d.shape, d.dotSize, (d.angle * Math.PI) / 180));
+    }
+    case "line": {
+      const l = state.line;
+      const period = Math.max(3, l.thickness + l.gap);
+      return pieces.flatMap((piece) => bands(piece, l.thickness, period, (l.angle * Math.PI) / 180, l.offset + l.seed * 7, 0, 1));
+    }
+    case "waves": {
+      const size = Math.max(3, p.size);
+      return pieces.flatMap((piece) =>
+        bands(piece, size * p.weight, size, angle, p.seed, size * (0.3 + p.variation / 60), size * 8)
+      );
+    }
+    case "crosshatch": {
+      const size = Math.max(4, p.size);
+      return pieces.flatMap((piece) => [
+        ...bands(piece, size * p.weight * 0.45, size, angle, 0, 0, 1),
+        ...bands(piece, size * p.weight * 0.45, size, angle + Math.PI / 2, 0, 0, 1),
+      ]);
+    }
+    case "rings": {
+      const size = safeStep(pieces, p.size);
+      const rand = random(p.seed);
+      const spread = p.variation / 100;
+      const cx = box.cx + (rand() - 0.5) * box.w * spread, cy = box.cy + (rand() - 0.5) * box.h * spread;
+      const max = Math.hypot(box.w, box.h);
+      return pieces.flatMap((piece) => {
+        const s = makeSampler(piece);
+        const out: Shape[] = [];
+        for (let r = size; r < max && out.length < MAX_ELEMENTS; r += size) {
+          const n = Math.max(24, Math.min(720, Math.ceil((Math.PI * 2 * r) / 4)));
+          const path = Array.from({ length: n + 1 }, (_, i): Pt => [cx + Math.cos((i / n) * Math.PI * 2) * r, cy + Math.sin((i / n) * Math.PI * 2) * r]);
+          out.push(...ribbons(piece, s, path, size * p.weight));
+        }
+        return out;
+      });
+    }
+    case "rays": {
+      const count = Math.max(12, Math.min(240, Math.round(1600 / Math.max(4, p.size))));
+      const max = Math.hypot(box.w, box.h);
+      const cx = box.cx, cy = box.cy + (box.h * (p.variation - 30)) / 100;
+      return pieces.flatMap((piece) => {
+        const s = makeSampler(piece);
+        const out: Shape[] = [];
+        for (let i = 0; i < count; i++) {
+          const a = (i / count) * Math.PI * 2 + angle;
+          const half = (Math.PI / count) * p.weight;
+          // A wedge: find the inside runs along the ray and give each the local wedge width.
+          let start = -1;
+          for (let r = 0; r <= max * 1.5; r += 3) {
+            const inside = s.inside(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+            if (inside && start < 0) start = r;
+            if (!inside && start >= 0) {
+              out.push({ fill: piece.color, contours: [polygon([
+                [cx + Math.cos(a - half) * start, cy + Math.sin(a - half) * start],
+                [cx + Math.cos(a - half) * r, cy + Math.sin(a - half) * r],
+                [cx + Math.cos(a + half) * r, cy + Math.sin(a + half) * r],
+                [cx + Math.cos(a + half) * start, cy + Math.sin(a + half) * start],
+              ])] });
+              start = -1;
+            }
+          }
+        }
+        return out;
+      });
+    }
+    case "mosaic": {
+      const step = safeStep(pieces, p.size);
+      const rand = random(p.seed);
+      return pieces.flatMap((piece) => {
+        const s = makeSampler(piece);
+        return grid(s.box, step, angle).flatMap(([x, y]): Shape[] => {
+          if (coverage(s, x, y, step) < 0.5) return [];
+          const r = (step / 2) * p.weight * 1.3 * (1 - (rand() * p.variation) / 160);
+          const turn = ((rand() - 0.5) * p.variation * Math.PI) / 200 + angle;
+          return [{ contours: [regular(x, y, r * 1.3, 4, turn + Math.PI / 4)], fill: piece.color }];
+        });
+      });
+    }
+    case "lowpoly": {
+      const step = safeStep(pieces, p.size * 1.6);
+      const rand = random(p.seed);
+      return pieces.flatMap((piece) => {
+        const s = makeSampler(piece);
+        const cols = Math.ceil(s.box.w / step) + 1, rows = Math.ceil(s.box.h / step) + 1;
+        const nodes = Array.from({ length: rows + 1 }, (_, r) =>
+          Array.from({ length: cols + 1 }, (_, c): Pt => [
+            s.box.minX + (c - 0.5) * step + (rand() - 0.5) * step * (p.variation / 100) + (r % 2 ? step / 2 : 0),
+            s.box.minY + (r - 0.5) * step + (rand() - 0.5) * step * (p.variation / 100),
+          ])
+        );
+        const out: Shape[] = [];
+        const shrink = 1 - (1 - p.weight) * 0.5;
+        for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+          const a = nodes[r][c], b = nodes[r][c + 1], d = nodes[r + 1][c], e = nodes[r + 1][c + 1];
+          for (const tri of [[a, b, d], [b, e, d]] as Pt[][]) {
+            const mx = (tri[0][0] + tri[1][0] + tri[2][0]) / 3, my = (tri[0][1] + tri[1][1] + tri[2][1]) / 3;
+            const opacity = 0.55 + rand() * 0.45;
+            if (!s.inside(mx, my)) continue;
+            out.push({ contours: [polygon(tri.map(([x, y]): Pt => [mx + (x - mx) * shrink, my + (y - my) * shrink]))], fill: piece.color, opacity });
+          }
+        }
+        return out;
+      });
+    }
+    case "truchet": {
+      const step = safeStep(pieces, p.size * 1.5);
+      const rand = random(p.seed);
+      return pieces.flatMap((piece) => {
+        const s = makeSampler(piece);
+        return grid(s.box, step, 0).flatMap(([x, y]) => {
+          const flip = rand() > 0.5 ? 1 : -1;
+          return [-1, 1].flatMap((side) => {
+            const cornerX = x + (side * step) / 2, cornerY = y + (side * flip * step) / 2;
+            const from = Math.atan2(y - cornerY, x - cornerX) - Math.PI / 4;
+            const arc = Array.from({ length: 13 }, (_, i): Pt => {
+              const a = from + (i / 12) * (Math.PI / 2);
+              return [cornerX + (Math.cos(a) * step) / 2, cornerY + (Math.sin(a) * step) / 2];
+            });
+            return ribbons(piece, s, arc, step * p.weight * 0.35);
+          });
+        });
+      });
+    }
+    case "confetti": {
+      const step = safeStep(pieces, p.size);
+      const rand = random(p.seed);
+      const kinds = ["dot", "square", "triangle", "star", "cross", "ring", "hexagon"];
+      return pieces.flatMap((piece) => {
+        const s = makeSampler(piece);
+        return grid(s.box, step, angle).flatMap(([x, y]): Shape[] => {
+          const jx = x + ((rand() - 0.5) * step * p.variation) / 100;
+          const jy = y + ((rand() - 0.5) * step * p.variation) / 100;
+          const kind = kinds[Math.floor(rand() * kinds.length)];
+          const r = step * p.weight * (0.4 + rand() * 0.45);
+          if (!s.inside(jx, jy)) return [];
+          return [{ contours: dotShape(kind, jx, jy, r), fill: piece.color }];
+        });
+      });
+    }
+    case "slice": {
+      const c = state.slice;
+      const count = Math.max(2, Math.round(c.pieces));
+      const height = box.h / count;
+      const rand = random(c.seed);
+      const shifts = Array.from({ length: count }, (_, i) =>
+        c.mode === "alternate" ? (i % 2 ? -1 : 1) * c.offset : (rand() * 2 - 1) * c.offset
+      );
+      return pieces.flatMap((piece) => {
+        const polys = piece.contours.map(flatten);
+        return shifts.flatMap((shift, i): Shape[] => {
+          const top = box.minY + i * height, bottom = top + height - Math.min(height * 0.12, 3);
+          const contours = polys
+            .map((pts) => clipPolygon(pts, [{ nx: 0, ny: -1, d: -top }, { nx: 0, ny: 1, d: bottom }]))
+            .filter((pts) => pts.length)
+            .map((pts) => polygon(pts.map(([x, y]): Pt => [x + shift, y])));
+          return contours.length ? [{ contours, fill: piece.color }] : [];
+        });
+      });
+    }
+    case "crack": {
+      const c = state.crack;
+      const rand = random(c.seed);
+      const cells = voronoi(box, Math.max(4, c.pieces), rand).map(({ seed, planes }) => {
+        const dx = (rand() * 2 - 1) * c.scatter, dy = (rand() * 2 - 1) * c.scatter;
+        const a = ((rand() * 2 - 1) * c.spread * 0.25 * Math.PI) / 180;
+        const move = ([x, y]: Pt): Pt => {
+          const rx = x - seed[0], ry = y - seed[1];
+          return [seed[0] + rx * Math.cos(a) - ry * Math.sin(a) + dx, seed[1] + rx * Math.sin(a) + ry * Math.cos(a) + dy];
+        };
+        return { planes: planes.map((pl) => ({ ...pl, d: pl.d - c.gap / 2 })), move };
+      });
+      return pieces.flatMap((piece) => {
+        const polys = piece.contours.map(flatten);
+        return cells.flatMap(({ planes, move }): Shape[] => {
+          const contours = polys
+            .map((pts) => clipPolygon(pts, planes))
+            .filter((pts) => pts.length)
+            .map((pts) => polygon(pts.map(move)));
+          return contours.length ? [{ contours, fill: piece.color }] : [];
+        });
+      });
+    }
+    case "boom": {
+      const b = state.boom;
+      const size = Math.max(2, b.shardSize);
+      const step = safeStep(pieces, size * 0.9);
+      const rand = random(b.seed);
+      const originFor = (own: ReturnType<typeof bounds>): Pt => {
+        if (b.origin === "glyph") return [own.cx, own.cy];
+        const x = b.origin.includes("left") ? box.minX : b.origin.includes("right") ? box.maxX : box.cx;
+        const y = b.origin.startsWith("top") ? box.minY : b.origin.startsWith("bottom") ? box.maxY : box.cy;
+        return [x, y];
+      };
+      return pieces.flatMap((piece) => {
+        const s = makeSampler(piece);
+        const [ox, oy] = originFor(s.box);
+        return grid(s.box, step, 0).flatMap(([x, y]): Shape[] => {
+          if (!s.inside(x, y)) return [];
+          const a = rand(), c = rand(), turn = rand() * Math.PI * 2;
+          const dist = Math.hypot(x - ox, y - oy) || 1;
+          const push = a * a * b.spread;
+          const px = x + ((x - ox) / dist) * push + (c - 0.5) * b.spread * 0.3;
+          const py = y + ((y - oy) / dist) * push + (a - 0.5) * b.spread * 0.3;
+          const s2 = size * (0.6 + c * 0.8);
+          const contours =
+            b.shape === "svg" && shard
+              ? shard.map((contour) =>
+                  mapContour(contour, ([ux, uy]) => [
+                    px + (ux * Math.cos(turn) - uy * Math.sin(turn)) * s2,
+                    py + (ux * Math.sin(turn) + uy * Math.cos(turn)) * s2,
+                  ])
+                )
+              : b.shape === "square"
+                ? [regular(px, py, s2 * 0.7, 4, turn)]
+                : b.shape === "triangle"
+                  ? [regular(px, py, s2 * 0.65, 3, turn)]
+                  : [circle(px, py, s2 / 2)];
+          return [{ contours, fill: piece.color }];
+        });
+      });
+    }
+    default:
+      return solid();
+  }
+}
+
+/* ------------------------------------------------------------------- depth */
+
+export function shade(hex: string, amount: number): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  const mix = (v: number) => Math.round(amount < 0 ? v * (1 + amount) : v + (255 - v) * amount);
+  return `#${[n >> 16, (n >> 8) & 255, n & 255].map((v) => mix(v).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** Extrusion, shadows, echoes and outlines, drawn behind the styled artwork. */
+export function applyDepth(shapes: Shape[], source: Piece[], state: TypeboxState): Shape[] {
+  const d = state.depth;
+  if (d.type === "none" || !d.distance) return shapes;
+  const a = (d.angle * Math.PI) / 180;
+  const move = (contours: Contour[], k: number) =>
+    contours.map((c) => mapContour(c, ([x, y]) => [x + Math.cos(a) * k, y + Math.sin(a) * k]));
+  const silhouette = source.flatMap((piece) => piece.contours);
+  const nodes = silhouette.reduce((n, c) => n + c.length, 0);
+  const behind: Shape[] = [];
+  const copy = (k: number, fill: string, opacity?: number) =>
+    source.forEach((piece) => behind.push({ contours: move(piece.contours, k), fill, opacity }));
+
+  if (d.type === "shadow") copy(d.distance, d.color, 0.45);
+  else if (d.type === "extrude") {
+    // Keep the file light: fewer layers when the outline itself is heavy.
+    const steps = Math.max(2, Math.min(Math.ceil(d.distance / 2), Math.ceil(24000 / Math.max(1, nodes))));
+    for (let i = steps; i >= 1; i--) copy((d.distance * i) / steps, i === steps ? shade(d.color, -0.35) : d.color);
+  } else if (d.type === "echo") {
+    const count = Math.max(2, Math.round(d.copies));
+    for (let i = count; i >= 1; i--) copy(d.distance * i, d.color, 1 - (i - 1) / (count + 0.5));
+  } else if (d.type === "outline") {
+    const count = Math.max(1, Math.round(d.copies));
+    const gapColor = state.color.transparent ? "#ffffff" : state.color.bgColor;
+    for (let i = count; i >= 1; i--) {
+      for (const [width, color] of [[d.distance * i * 2, d.color], [d.distance * (i * 2 - 1), gapColor]] as const) {
+        source.forEach((piece) => behind.push({ contours: piece.contours, fill: color, stroke: color, strokeWidth: width }));
+      }
+    }
+  }
+  return [...behind, ...shapes];
+}
+
+/* ---------------------------------------------------------------- backdrop */
+
+export function backdropShapes(state: TypeboxState): Shape[] {
+  const { type, color, density, seed } = state.backdrop;
+  if (type === "none") return [];
+  const w = state.artboardWidth, h = state.artboardHeight;
+  const cx = w / 2 + state.transform.x, cy = h / 2 + state.transform.y;
+  const rand = random(seed);
+  const reach = Math.hypot(w, h);
+  const amount = Math.max(1, Math.min(10, density));
+  const out: Shape[] = [];
+
+  if (type === "sunburst") {
+    const rays = 8 + amount * 4;
+    for (let i = 0; i < rays; i++) {
+      const a = (i / rays) * Math.PI * 2, half = Math.PI / rays / 2;
+      out.push({ fill: color, contours: [polygon([[cx, cy], [cx + Math.cos(a - half) * reach, cy + Math.sin(a - half) * reach], [cx + Math.cos(a + half) * reach, cy + Math.sin(a + half) * reach]])] });
+    }
+  } else if (type === "rings") {
+    const gap = Math.min(w, h) / (amount * 2 + 4);
+    for (let r = gap * (amount * 2 + 3); r > gap; r -= gap * 2) out.push({ fill: color, contours: [circle(cx, cy, r), circle(cx, cy, r - gap)] });
+  } else if (type === "dots") {
+    const step = Math.min(w, h) / (8 + amount * 4);
+    for (let y = step / 2; y < h; y += step) for (let x = step / 2; x < w; x += step) out.push({ fill: color, contours: [circle(x, y, step * 0.12)] });
+  } else if (type === "confetti") {
+    for (let i = 0; i < amount * 28; i++) {
+      const x = rand() * w, y = rand() * h, r = Math.min(w, h) * (0.006 + rand() * 0.012);
+      const kind = ["dot", "triangle", "square", "star", "ring"][Math.floor(rand() * 5)];
+      out.push({ fill: color, contours: dotShape(kind, x, y, r) });
+    }
+  } else if (type === "blobs") {
+    for (let i = 0; i < amount; i++) {
+      const bx = rand() * w, by = rand() * h, r = Math.min(w, h) * (0.08 + rand() * 0.16);
+      const points = Array.from({ length: 8 }, (_, j): Pt => {
+        const a = (j / 8) * Math.PI * 2, rr = r * (0.65 + rand() * 0.7);
+        return [bx + Math.cos(a) * rr, by + Math.sin(a) * rr];
+      });
+      out.push({ fill: color, opacity: 0.6, contours: [smooth(points)] });
+    }
+  }
+  return out;
+}
+
+/** Closed Catmull-Rom curve through the points. */
+function smooth(points: Pt[]): Contour {
+  const n = points.length;
+  return points.map((p, i) => {
+    const prev = points[(i - 1 + n) % n], next = points[(i + 1) % n], after = points[(i + 2) % n];
+    return [p, [p[0] + (next[0] - prev[0]) / 6, p[1] + (next[1] - prev[1]) / 6], [next[0] - (after[0] - p[0]) / 6, next[1] - (after[1] - p[1]) / 6], next] as Cubic;
+  });
+}
+
+/* ------------------------------------------------------------------- scene */
+
+export function placePieces(source: Piece[], state: TypeboxState): Piece[] {
+  const t = state.transform;
+  const cx = state.artboardWidth / 2, cy = state.artboardHeight / 2;
+  const rot = (t.rotate * Math.PI) / 180;
+  const skewX = Math.tan((t.perspectiveH * Math.PI) / 360);
+  const skewY = Math.tan((t.perspectiveV * Math.PI) / 360);
+  if (!t.x && !t.y && !rot && !skewX && !skewY) return source;
+  return mapPieces(source, ([x, y]) => {
+    const dx = x - cx, dy = y - cy;
+    const sx = dx + skewX * dy, sy = skewY * dx + dy;
+    return [cx + t.x + sx * Math.cos(rot) - sy * Math.sin(rot), cy + t.y + sx * Math.sin(rot) + sy * Math.cos(rot)];
+  });
+}
+
+function paint(pieces: Piece[], state: TypeboxState): Piece[] {
+  const { colorB, colorC } = state.paint;
+  // Text has no colours of its own.
+  const mode = state.paint.mode === "source" && state.sourceMode === "text" ? "solid" : state.paint.mode;
+  if (mode === "source") return pieces;
+  if (mode === "gradient") return pieces.map((p) => ({ ...p, color: GRADIENT_FILL }));
+  if (mode === "palette") {
+    const palette = [state.color.textColor, colorB, colorC];
+    // Left to right, so neighbouring letters take different colours.
+    const order = pieces.map((p, i) => [bounds([p]).cx, i]).sort((a, b) => a[0] - b[0]);
+    const colors = new Array<string>(pieces.length);
+    order.forEach(([, i], rank) => (colors[i] = palette[rank % palette.length]));
+    return pieces.map((p, i) => ({ ...p, color: colors[i] }));
+  }
+  return pieces.map((p) => ({ ...p, color: state.color.textColor }));
+}
+
+/** `source` is the artwork at its natural place in the middle of the artboard. */
+export function buildScene(source: Piece[], state: TypeboxState, shard: Contour[] | null = null): Scene {
+  const pieces = paint(warpPieces(placePieces(source, state), state.warp), state);
+  const styled = applyStyle(pieces, { state, shard });
+  const shapes = [...backdropShapes(state), ...applyDepth(styled, pieces, state)];
+
+  let gradient: Gradient | null = null;
+  if (state.paint.mode === "gradient") {
+    const box = bounds(pieces);
+    const a = (state.paint.angle * Math.PI) / 180;
+    const half = (Math.abs(Math.cos(a)) * box.w + Math.abs(Math.sin(a)) * box.h) / 2;
+    gradient = {
+      x1: box.cx - Math.cos(a) * half, y1: box.cy - Math.sin(a) * half,
+      x2: box.cx + Math.cos(a) * half, y2: box.cy + Math.sin(a) * half,
+      stops: [state.color.textColor, state.paint.colorB, state.paint.colorC],
+    };
+  }
+
+  return {
+    width: state.artboardWidth,
+    height: state.artboardHeight,
+    background: state.color.transparent ? null : state.color.bgColor,
+    gradient,
+    shapes,
+  };
+}
+
+/* ------------------------------------------------------------------ output */
+
+const num = (v: number) => (Math.round(v * 100) / 100).toString();
+
+export function pathData(contours: Contour[]): string {
+  let d = "";
+  for (const c of contours) {
+    if (!c.length) continue;
+    d += `M${num(c[0][0][0])} ${num(c[0][0][1])}`;
+    for (const seg of c) {
+      const [a, b, e, f] = seg;
+      const isLine = isStraight(seg) && Math.hypot(b[0] - lerp(a, f, 1 / 3)[0], b[1] - lerp(a, f, 1 / 3)[1]) < 0.5;
+      d += isLine
+        ? `L${num(f[0])} ${num(f[1])}`
+        : `C${num(b[0])} ${num(b[1])} ${num(e[0])} ${num(e[1])} ${num(f[0])} ${num(f[1])}`;
+    }
+    d += "Z";
+  }
+  return d;
+}
+
+const escapeAttr = (v: string) => v.replace(/[<>"&]/g, "");
+
+export function sceneToSvg(scene: Scene, extra = ""): string {
+  const { width, height, background, gradient } = scene;
+  const defs = gradient
+    ? `<defs><linearGradient id="tb-gradient" gradientUnits="userSpaceOnUse" x1="${num(gradient.x1)}" y1="${num(gradient.y1)}" x2="${num(gradient.x2)}" y2="${num(gradient.y2)}">${gradient.stops
+        .map((color, i) => `<stop offset="${num(i / (gradient.stops.length - 1))}" stop-color="${escapeAttr(color)}"/>`)
+        .join("")}</linearGradient></defs>\n`
+    : "";
+  const body = scene.shapes
+    .map((s) => {
+      const stroke = s.stroke ? ` stroke="${escapeAttr(s.stroke)}" stroke-width="${num(s.strokeWidth ?? 1)}" stroke-linejoin="round"` : "";
+      const opacity = s.opacity !== undefined && s.opacity < 1 ? ` opacity="${num(s.opacity)}"` : "";
+      return `<path d="${pathData(s.contours)}" fill="${escapeAttr(s.fill)}" fill-rule="evenodd"${stroke}${opacity}/>`;
+    })
+    .join("\n");
+  const bg = background ? `<rect width="${width}" height="${height}" fill="${escapeAttr(background)}"/>\n` : "";
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n${defs}${bg}${body}\n${extra}</svg>`;
+}

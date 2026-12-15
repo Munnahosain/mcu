@@ -4,7 +4,6 @@ import { isAutosaveEnabled } from "@/lib/studio-prefs";
 import React, { useState, useEffect, useRef, useCallback, useLayoutEffect } from "react";
 import StudioWorkspace from "@/components/studio/StudioWorkspace";
 import {
-  Type as TypeIcon,
   RotateCcw,
   Sparkles,
   Shuffle,
@@ -13,16 +12,11 @@ import {
   Layers,
   Palette,
   Check,
-  Zap,
-  Grid,
-  Scissors,
-  Bomb,
-  Radio,
   Move,
   X,
 } from "@/components/ui/icon-compat";
 import Icon from "@/components/ui/Icon";
-import { downloadDataUrl, downloadText } from "@/lib/downloadHelper";
+import { downloadBlob, downloadDataUrl, downloadText } from "@/lib/downloadHelper";
 import { itemId, payForDownload } from "@/lib/feature-credits";
 import { usePersistentState } from "@/lib/usePersistentState";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
@@ -46,9 +40,15 @@ import {
   ARTBOARD_PRESETS,
 } from "@/lib/typebox/presets";
 import {
-  renderTypeboxToCanvas,
+  createScene,
+  drawScene,
   generateSvgExport,
+  loadSourcePieces,
 } from "@/lib/typebox/engine";
+import { randomDesign } from "@/lib/typebox/random";
+import StudioSlider from "@/components/dashboard/TypeboxSlider";
+import { PatternControls, RandomDesignSection, ShapeAndDepthSections, STYLE_OPTIONS } from "@/components/dashboard/TypeboxDesignPanel";
+import JSZip from "jszip";
 import VectorObjectLayer from "@/components/dashboard/VectorObjectLayer";
 import VectorObjectsPanel from "@/components/dashboard/VectorObjectsPanel";
 import { createVectorObject, drawVectorObjects, isVectorDocumentV1, vectorObjectsToSvg, type VectorDocumentV1, type VectorObject, type VectorShapeKind } from "@/lib/typebox/document";
@@ -80,6 +80,8 @@ const VECTOR_TOOL_ITEMS = [
 type TypeboxUploadedAssets = {
   svgContent: string | null;
   svgFileName: string | null;
+  imageContent?: string | null;
+  imageFileName?: string | null;
   shardSvgContent: string | null;
   shardSvgName: string | null;
   customFontData: ArrayBuffer | null;
@@ -96,64 +98,6 @@ const EMPTY_TYPEBOX_ASSETS: TypeboxUploadedAssets = {
   customFontName: null,
   customFontUrl: null,
 };
-
-// Pro Slider Component matching 3D Icon Studio style with full number input support
-function StudioSlider({
-  label,
-  value,
-  min,
-  max,
-  step = 1,
-  suffix = "",
-  onChange,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step?: number;
-  suffix?: string;
-  onChange: (value: number) => void;
-}) {
-  const safeVal = typeof value === "number" && !isNaN(value) ? value : min;
-  const progress = `${Math.min(100, Math.max(0, ((safeVal - min) / (max - min)) * 100))}%`;
-
-  return (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between text-xs font-bold uppercase tracking-[0.14em] text-[var(--text-secondary)]">
-        <span>{label}</span>
-        <div className="flex items-center gap-1">
-          <input
-            type="number"
-            min={min}
-            max={max}
-            step={step}
-            value={safeVal}
-            onChange={(e) => {
-              const num = parseFloat(e.target.value);
-              if (!isNaN(num)) {
-                onChange(Math.max(min, Math.min(max, num)));
-              }
-            }}
-            className="w-16 bg-[var(--input-bg)] border border-[var(--card-border)] rounded-lg px-2 py-0.5 text-right font-mono text-xs font-bold text-foreground focus:border-primary outline-none"
-          />
-          {suffix && <span className="text-[11px] font-bold text-[var(--text-muted)]">{suffix}</span>}
-        </div>
-      </div>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={safeVal}
-        onChange={(e) => onChange(parseFloat(e.target.value))}
-        className="w-full accent-primary cursor-pointer"
-        style={{ "--range-progress": progress } as React.CSSProperties}
-        aria-label={label}
-      />
-    </div>
-  );
-}
 
 export default function TypeboxStudio() {
   const [state, setState] = useState<TypeboxState>({
@@ -181,6 +125,10 @@ export default function TypeboxStudio() {
   const previewBoxRef = useRef<HTMLDivElement | null>(null);
   const customFontInputRef = useRef<HTMLInputElement | null>(null);
   const svgInputRef = useRef<HTMLInputElement | null>(null);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const [designHistory, setDesignHistory] = useState<TypeboxState[]>([]);
+  const [batchProgress, setBatchProgress] = useState<string | null>(null);
+  const [renderNote, setRenderNote] = useState<string | null>(null);
   const shardSvgInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -324,6 +272,14 @@ export default function TypeboxStudio() {
         restored.slice = { ...DEFAULT_TYPEBOX_STATE.slice, ...restored.slice };
         restored.boom = { ...DEFAULT_TYPEBOX_STATE.boom, ...restored.boom };
         restored.crack = { ...DEFAULT_TYPEBOX_STATE.crack, ...restored.crack };
+        restored.warp = { ...DEFAULT_TYPEBOX_STATE.warp, ...restored.warp };
+        restored.pattern = { ...DEFAULT_TYPEBOX_STATE.pattern, ...restored.pattern };
+        restored.depth = { ...DEFAULT_TYPEBOX_STATE.depth, ...restored.depth };
+        restored.backdrop = { ...DEFAULT_TYPEBOX_STATE.backdrop, ...restored.backdrop };
+        restored.paint = { ...DEFAULT_TYPEBOX_STATE.paint, ...restored.paint };
+        restored.trace = { ...DEFAULT_TYPEBOX_STATE.trace, ...restored.trace };
+        restored.imageContent = null;
+        restored.imageFileName = null;
         restored.svgContent = null;
         restored.svgFileName = null;
         restored.customFontUrl = null;
@@ -344,6 +300,8 @@ export default function TypeboxStudio() {
       ...state,
       svgContent: null,
       svgFileName: null,
+      imageContent: null,
+      imageFileName: null,
       customFontUrl: null,
       customFontName: null,
       boom: { ...state.boom, shardSvgContent: null, shardSvgName: null },
@@ -361,6 +319,10 @@ export default function TypeboxStudio() {
       ...(uploadedAssets.svgContent ? {
         svgContent: uploadedAssets.svgContent,
         svgFileName: uploadedAssets.svgFileName,
+      } : {}),
+      ...(uploadedAssets.imageContent ? {
+        imageContent: uploadedAssets.imageContent,
+        imageFileName: uploadedAssets.imageFileName ?? null,
       } : {}),
       ...(uploadedAssets.customFontData ? {
         customFontName: uploadedAssets.customFontName,
@@ -416,15 +378,23 @@ export default function TypeboxStudio() {
     if (svgInputRef.current) svgInputRef.current.value = "";
   };
 
-  // Real-time canvas render
+  // Real-time canvas render. A newer change cancels the drawing of an older one.
   useEffect(() => {
     let active = true;
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    renderTypeboxToCanvas(canvas, state, 1).catch((err) => {
-      if (active) console.error("Canvas render error:", err);
-    });
+    createScene(state)
+      .then((scene) => {
+        if (!active) return;
+        drawScene(canvas, scene);
+        setRenderNote(null);
+      })
+      .catch((err) => {
+        if (!active) return;
+        console.error("Canvas render error:", err);
+        setRenderNote(err instanceof Error ? err.message : "Unable to draw this design.");
+      });
 
     return () => {
       active = false;
@@ -575,6 +545,69 @@ export default function TypeboxStudio() {
     reader.readAsText(file);
   };
 
+  // Picture to vector
+  const handleImageFile = (file: File | undefined) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const data = event.target?.result as string;
+      if (!data) return;
+      setState((prev) => ({ ...prev, sourceMode: "image", imageContent: data, imageFileName: file.name }));
+      setUploadedAssets((prev) => ({ ...prev, imageContent: data, imageFileName: file.name }));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const clearImageSource = () => {
+    setState((prev) => ({ ...prev, imageContent: null, imageFileName: null }));
+    setUploadedAssets((prev) => ({ ...prev, imageContent: null, imageFileName: null }));
+    if (imageInputRef.current) imageInputRef.current.value = "";
+  };
+
+  const handleSurprise = (keepColors: boolean) => {
+    setDesignHistory((history) => [...history.slice(-29), state]);
+    setState(randomDesign(state, Math.random() * 1e6, keepColors));
+  };
+
+  const handlePreviousDesign = () => {
+    const previous = designHistory[designHistory.length - 1];
+    if (!previous) return;
+    setDesignHistory(designHistory.slice(0, -1));
+    setState(previous);
+  };
+
+  const patchSettings = <K extends "warp" | "pattern" | "depth" | "backdrop" | "paint">(key: K, patch: Partial<TypeboxState[K]>) => {
+    setState((prev) => ({ ...prev, [key]: { ...prev[key], ...patch } }));
+  };
+
+  // Many different designs of the same artwork, as one ZIP of SVG files.
+  const handleBatch = async (count: number, keepColors: boolean) => {
+    try {
+      setBatchProgress("Preparing…");
+      if (!(await loadSourcePieces(state)).length) throw new Error("Add some text, an SVG or an image first.");
+      const zip = new JSZip();
+      const ids: string[] = [];
+      const extra = vectorObjectsToSvg(vectorDocument.objects);
+      const base = Math.random() * 1e6;
+      for (let i = 0; i < count; i++) {
+        setBatchProgress(`Creating ${i + 1} of ${count}…`);
+        const design = randomDesign(state, base + i * 7919, keepColors);
+        ids.push(itemId({ ...design, exportScale: 0 }));
+        zip.file(`design-${String(i + 1).padStart(2, "0")}-${design.activeEffect}.svg`, await generateSvgExport(design, extra));
+        await new Promise((resolve) => setTimeout(resolve));
+      }
+      setBatchProgress("Zipping…");
+      const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" });
+      // Credits are only taken once every file has been made.
+      if (!(await payForDownload("typebox_generation", ids))) return;
+      downloadBlob(blob, `typebox-${count}-designs.zip`);
+    } catch (err) {
+      alert("Batch export failed: " + (err instanceof Error ? err.message : "Unknown error"));
+    } finally {
+      setBatchProgress(null);
+    }
+  };
+
   // Custom Shard SVG Upload (Boom effect)
   const handleShardSvgUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -619,7 +652,7 @@ export default function TypeboxStudio() {
     try {
       if (!(await payForDownload("typebox_generation", [itemId({ ...state, exportScale: 0 })]))) return;
       const exportCanvas = document.createElement("canvas");
-      await renderTypeboxToCanvas(exportCanvas, state, state.exportScale);
+      drawScene(exportCanvas, await createScene(state), state.exportScale);
       const exportContext = exportCanvas.getContext("2d");
       if (exportContext) drawVectorObjects(exportContext, vectorDocument.objects, state.exportScale);
 
@@ -640,7 +673,7 @@ export default function TypeboxStudio() {
   const handleSaveSvg = async () => {
     try {
       if (!(await payForDownload("typebox_generation", [itemId({ ...state, exportScale: 0 })]))) return;
-      const svgStr = generateSvgExport(state).replace("</svg>", `${vectorObjectsToSvg(vectorDocument.objects)}\n</svg>`);
+      const svgStr = await generateSvgExport(state, vectorObjectsToSvg(vectorDocument.objects));
       const filename = `typebox-${state.sourceMode === "svg" ? "vector" : state.activeEffect}.svg`;
       downloadText(svgStr, filename, "image/svg+xml;charset=utf-8");
 
@@ -714,7 +747,7 @@ export default function TypeboxStudio() {
       hudLeft={
         <>
           <span className="studio-hud-label">Live Preview</span>
-          <span className="studio-chip text-[var(--s-on-surface)]">{state.activeEffect}</span>
+          <span className="studio-chip text-[var(--s-on-surface)]">{STYLE_OPTIONS.find((o) => o.value === state.activeEffect)?.label}</span>
           <span className="studio-mono hidden text-[12px] tabular-nums text-[var(--primary)] sm:inline">X: {state.transform.x}px | Y: {state.transform.y}px</span>
         </>
       }
@@ -740,6 +773,13 @@ export default function TypeboxStudio() {
             onUndo={undoObjectChange}
             onRedo={redoObjectChange}
           />
+          <RandomDesignSection
+            onSurprise={handleSurprise}
+            onBack={handlePreviousDesign}
+            canBack={designHistory.length > 0}
+            onBatch={handleBatch}
+            busy={batchProgress}
+          />
           {/* SECTION 1: SOURCE */}
           <section className="rounded-[24px] border border-[var(--card-border)] bg-[var(--card-bg)] p-5 space-y-4 shadow-xl">
             <div className="flex items-center justify-between">
@@ -747,12 +787,13 @@ export default function TypeboxStudio() {
                 <h2 className="text-base font-extrabold flex items-center gap-2">
                   <Layers className="h-4 w-4 text-primary" /> Source Input
                 </h2>
-                <p className="text-xs text-[var(--text-secondary)]">Choose Text or SVG Graphic</p>
+                <p className="text-xs text-[var(--text-secondary)]">Text, SVG or picture</p>
               </div>
               <SegmentedToggle<SourceMode>
                 options={[
                   { id: "text", label: "Text" },
-                  { id: "svg", label: "SVG File" },
+                  { id: "svg", label: "SVG" },
+                  { id: "image", label: "Image" },
                 ]}
                 value={state.sourceMode}
                 onChange={(val) => updateState("sourceMode", val)}
@@ -885,6 +926,38 @@ export default function TypeboxStudio() {
                   step={0.05}
                   onChange={(val) => updateState("lineHeight", val)}
                 />
+              </div>
+            ) : state.sourceMode === "image" ? (
+              <div className="space-y-3.5">
+                <input
+                  type="file"
+                  ref={imageInputRef}
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(e) => handleImageFile(e.target.files?.[0])}
+                  className="hidden"
+                />
+                <button
+                  onClick={() => imageInputRef.current?.click()}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => { e.preventDefault(); handleImageFile(e.dataTransfer.files[0]); }}
+                  className="w-full py-4 px-4 rounded-2xl bg-primary/10 hover:bg-primary/20 border border-dashed border-primary/50 text-primary font-bold text-xs flex flex-col items-center justify-center gap-2 transition-all"
+                >
+                  <Upload className="h-6 w-6" />
+                  <span>Choose or drop a PNG, JPG or WEBP</span>
+                </button>
+                {state.imageFileName && (
+                  <div className="flex items-center gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] p-2.5 text-xs font-mono text-foreground">
+                    <span className="min-w-0 flex-1 truncate">{state.imageFileName}</span>
+                    <button type="button" className="studio-hbtn shrink-0 !px-2 !py-1" onClick={clearImageSource}><X className="h-3.5 w-3.5" />Clear image</button>
+                  </div>
+                )}
+                <p className="text-[11px] text-[var(--text-muted)]">Best with logos, icons and line art on a plain background. Set Colouring to Original colours to keep the picture&apos;s colours.</p>
+                <StudioSlider label="Image Scale" value={state.svgScale} min={0.1} max={1.6} step={0.05} suffix="x" onChange={(val) => updateState("svgScale", val)} />
+                <StudioSlider label="Smoothness" value={state.trace.smoothness} min={0} max={100} step={1} onChange={(val) => updateNested("trace", "smoothness", val)} />
+                <StudioSlider label="Corner Sharpness" value={state.trace.corners} min={0} max={100} step={1} onChange={(val) => updateNested("trace", "corners", val)} />
+                {state.paint.mode === "source" && (
+                  <StudioSlider label="Colours" value={state.trace.colors} min={2} max={12} step={1} onChange={(val) => updateNested("trace", "colors", val)} />
+                )}
               </div>
             ) : (
               <div className="space-y-3.5">
@@ -1083,49 +1156,36 @@ export default function TypeboxStudio() {
           {/* SECTION 4: VISUAL EFFECT */}
           <section className="rounded-[24px] border border-[var(--card-border)] bg-[var(--card-bg)] p-5 space-y-4 shadow-xl">
             <h2 className="text-base font-extrabold flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-primary" /> Visual Graphic Effects
+              <Sparkles className="h-4 w-4 text-primary" /> Fill style
             </h2>
 
-            {/* 6 Effects Buttons */}
-            <SegmentedToggle<EffectType>
-              options={[
-                { id: "type", label: "Type", icon: <TypeIcon className="h-3.5 w-3.5" /> },
-                { id: "dither", label: "Dither", icon: <Grid className="h-3.5 w-3.5" /> },
-                { id: "line", label: "Line", icon: <Radio className="h-3.5 w-3.5" /> },
-                { id: "slice", label: "Slice", icon: <Scissors className="h-3.5 w-3.5" /> },
-                { id: "boom", label: "Boom", icon: <Bomb className="h-3.5 w-3.5" /> },
-                { id: "crack", label: "Crack", icon: <Zap className="h-3.5 w-3.5" /> },
-              ]}
+            <ThemedSelect
               value={state.activeEffect}
-              onChange={(val) => updateState("activeEffect", val)}
-              columns={3}
-              size="sm"
-              className="w-full"
-              ariaLabel="Visual effect"
+              options={STYLE_OPTIONS}
+              onChange={(val) => updateState("activeEffect", val as EffectType)}
+              ariaLabel="Fill style"
             />
 
             {/* Dynamic Effect Parameters */}
             <div className="p-4 rounded-2xl bg-[var(--input-bg)] border border-[var(--card-border)] space-y-3.5">
               {state.activeEffect === "type" && (
                 <p className="text-xs text-[var(--text-secondary)] text-center py-1">
-                  Clean vector rendering and standard high-definition shapes.
+                  Clean solid shapes.
                 </p>
               )}
 
               {/* Dither */}
               {state.activeEffect === "dither" && (
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between text-xs font-bold">
+                  <div className="space-y-1.5 text-xs font-bold">
                     <span className="text-[var(--text-secondary)]">DOT SHAPE</span>
                     <SegmentedToggle<DitherShape>
-                      options={([
-                        { id: "dot", label: "Dot" },
-                        { id: "square", label: "Square" },
-                      ] as const)}
+                      options={(["dot", "square", "diamond", "triangle", "hexagon", "star", "cross", "ring"] as const).map((shape) => ({ id: shape, label: shape }))}
+                      columns={4}
                       value={state.dither.shape}
                       onChange={(val) => updateNested("dither", "shape", val)}
                       size="sm"
-                      className="w-auto min-w-[150px]"
+                      className="w-full"
                       ariaLabel="Dither dot shape"
                     />
                   </div>
@@ -1209,6 +1269,10 @@ export default function TypeboxStudio() {
                     />
                   </div>
                 </div>
+              )}
+
+              {["waves", "crosshatch", "rings", "rays", "mosaic", "lowpoly", "truchet", "confetti"].includes(state.activeEffect) && (
+                <PatternControls state={state} update={patchSettings} />
               )}
 
               {/* Slice */}
@@ -1390,6 +1454,8 @@ export default function TypeboxStudio() {
             </div>
           </section>
 
+          <ShapeAndDepthSections state={state} update={patchSettings} />
+
           {/* SECTION 5: ARTBOARD PRESETS & RESOLUTION */}
           <section className="rounded-[24px] border border-[var(--card-border)] bg-[var(--card-bg)] p-5 space-y-4 shadow-xl">
             <h2 className="text-base font-extrabold flex items-center gap-2">
@@ -1487,6 +1553,7 @@ export default function TypeboxStudio() {
               />
               <VectorObjectLayer width={state.artboardWidth} height={state.artboardHeight} zoom={zoom} objects={vectorDocument.objects} selectedId={selectedObjectId} tool={shapeTool} onSelect={setSelectedObjectId} onChange={updateVectorObjects} onCommit={commitObjectHistory} onLegacyDragStart={() => { overlayBackgroundStartRef.current = { x: state.transform.x, y: state.transform.y }; }} onLegacyDragMove={(deltaX, deltaY) => setState((current) => ({ ...current, transform: { ...current.transform, x: Math.round(overlayBackgroundStartRef.current.x + deltaX), y: Math.round(overlayBackgroundStartRef.current.y + deltaY) } }))} onCreate={addVectorObject} />
             </div>
+          {renderNote && <span role="alert" className="text-[12px] text-[var(--error,#ef4444)]">{renderNote}</span>}
           <span className="studio-mono text-[12px] text-[var(--s-on-surface-variant)]">Artboard: {state.artboardWidth} × {state.artboardHeight} px ({state.exportScale}× Output: {state.artboardWidth * state.exportScale} × {state.artboardHeight * state.exportScale} px)</span>
           </div>
         </div>

@@ -13,7 +13,7 @@
     "icon:windows": "node scripts/create-windows-icon.cjs",
     "start": "next start",
     "lint": "eslint --quiet",
-    "test": "node --test src/server/credits/wallet.test.mjs"
+    "test": "node --experimental-strip-types --test src/server/credits/wallet.test.mjs src/lib/typebox/vector.test.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1143.0",
