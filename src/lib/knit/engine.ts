@@ -10,9 +10,9 @@ import {
 export const MIN_GRID_SIZE = 4;
 export const MAX_GRID_SIZE = 48;
 
-export const STITCH_CELL_W = 24;
-export const STITCH_CELL_H = 20.5;
-export const STITCH_DRAW_H = 24;
+export const STITCH_CELL_W = 22;
+export const STITCH_CELL_H = 22;
+export const STITCH_DRAW_H = 25;
 
 export const REPEAT_OPTIONS: RepeatOption[] = [
   { id: "1x1", label: "1×1", x: 1, y: 1 },
@@ -41,7 +41,7 @@ export const RATIO_OPTIONS: Array<{ id: AspectRatioId; label: string; rw?: numbe
   { id: "4:3", label: "4:3", rw: 4, rh: 3 },
   { id: "3:2", label: "3:2", rw: 3, rh: 2 },
   { id: "4:5", label: "4:5", rw: 4, rh: 5 },
-  { id: "auto", label: "Auto" },
+  { id: "custom", label: "Custom" },
 ];
 
 type CubicSegment = {
@@ -134,9 +134,9 @@ function getRowStepForStyle(style: KnitStitchStyle = "tulip"): { cellH: number; 
   switch (style) {
     case "cross":
     case "pixel":
-      return { cellH: 24, drawH: 24 };
+      return { cellH: 22, drawH: 22 };
     case "yarn":
-      return { cellH: 20, drawH: 23 };
+      return { cellH: 22, drawH: 24 };
     case "tulip":
     default:
       return { cellH: STITCH_CELL_H, drawH: STITCH_DRAW_H };
@@ -248,6 +248,8 @@ export function createDefaultKnitState(): KnitChartState {
     stitchStyle: "tulip",
     stitchGap: 0,
     ratio: "16:9",
+    customWidth: 1920,
+    customHeight: 1080,
     renderBaseStitches: false,
   };
 }
@@ -417,8 +419,24 @@ export function computeKnitGeometry(state: KnitChartState): RenderedKnitGeometry
   const ratioMeta = RATIO_OPTIONS.find((r) => r.id === state.ratio);
   let width = baseW;
   let height = baseH;
+  let exportWidth = baseW;
+  let exportHeight = baseH;
 
-  if (ratioMeta?.rw && ratioMeta?.rh) {
+  if (state.ratio === "custom") {
+    const cw = Math.max(100, Math.min(8000, Math.round(state.customWidth || 1920)));
+    const ch = Math.max(100, Math.min(8000, Math.round(state.customHeight || 1080)));
+    const targetAspect = cw / ch;
+    const candidateW = Math.round(baseH * targetAspect);
+    if (candidateW >= tileW) {
+      width = candidateW;
+      height = baseH;
+    } else {
+      width = baseW;
+      height = Math.round(baseW / targetAspect);
+    }
+    exportWidth = cw;
+    exportHeight = ch;
+  } else if (ratioMeta?.rw && ratioMeta?.rh) {
     const targetAspect = ratioMeta.rw / ratioMeta.rh;
     const candidateW = Math.round(baseH * targetAspect);
     if (candidateW >= tileW) {
@@ -428,6 +446,8 @@ export function computeKnitGeometry(state: KnitChartState): RenderedKnitGeometry
       width = baseW;
       height = Math.round(baseW / targetAspect);
     }
+    exportWidth = width;
+    exportHeight = height;
   }
 
   const repeatCols = Math.ceil(width / tileW);
@@ -503,6 +523,8 @@ export function computeKnitGeometry(state: KnitChartState): RenderedKnitGeometry
   return {
     width,
     height,
+    exportWidth,
+    exportHeight,
     tileWidth: tileW,
     tileHeight: tileH,
     bgColor: normBg,
@@ -542,7 +564,7 @@ export function buildKnitSvgDocument(
     : `\n  <rect x="0" y="0" width="${geom.width}" height="${geom.height}" fill="${geom.bgColor}" />`;
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${geom.width} ${geom.height}" width="${geom.width}" height="${geom.height}">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${geom.width} ${geom.height}" width="${geom.exportWidth}" height="${geom.exportHeight}">
   <defs>
     <clipPath id="knit-artboard-clip">
       <rect x="0" y="0" width="${geom.width}" height="${geom.height}" />
@@ -564,21 +586,26 @@ export function buildKnitEpsDocument(state: KnitChartState): string {
   const stitchStyle: KnitStitchStyle = state.stitchStyle ?? "tulip";
   const w = geom.width;
   const h = geom.height;
+  const outW = geom.exportWidth;
+  const outH = geom.exportHeight;
+  const sx = outW / Math.max(1, w);
+  const sy = outH / Math.max(1, h);
   const [bgR, bgG, bgB] = hexToRgbUnit(geom.bgColor);
 
   const chunks: string[] = [
     "%!PS-Adobe-3.0 EPSF-3.0",
     "%%Creator: MCUSTOCK AI - KnitCraft Studio",
     `%%Title: KnitCraft Seamless Pattern (${state.cols}x${state.rows})`,
-    `%%BoundingBox: 0 0 ${Math.ceil(w)} ${Math.ceil(h)}`,
-    `%%HiResBoundingBox: 0.00 0.00 ${w.toFixed(2)} ${h.toFixed(2)}`,
+    `%%BoundingBox: 0 0 ${Math.ceil(outW)} ${Math.ceil(outH)}`,
+    `%%HiResBoundingBox: 0.00 0.00 ${outW.toFixed(2)} ${outH.toFixed(2)}`,
     "%%LanguageLevel: 2",
     "%%Pages: 1",
     "%%DocumentData: Clean7Bit",
     "%%EndComments",
     "%%Page: 1 1",
     "gsave",
-    `0 0 ${w.toFixed(2)} ${h.toFixed(2)} rectclip`,
+    `0 0 ${outW.toFixed(2)} ${outH.toFixed(2)} rectclip`,
+    `${sx.toFixed(6)} ${sy.toFixed(6)} scale`,
     `${bgR.toFixed(4)} ${bgG.toFixed(4)} ${bgB.toFixed(4)} setrgbcolor`,
     `0 0 ${w.toFixed(2)} ${h.toFixed(2)} rectfill`,
   ];
@@ -605,8 +632,11 @@ export async function renderKnitToPngBlob(
   options: { targetWidth?: number; transparentBg?: boolean } = {}
 ): Promise<Blob> {
   const geom = computeKnitGeometry(state);
-  const targetW = options.targetWidth ?? 3000;
-  const targetH = Math.max(1, Math.round((targetW * geom.height) / Math.max(1, geom.width)));
+  const useCustom = state.ratio === "custom" && options.targetWidth === undefined;
+  const targetW = useCustom ? geom.exportWidth : (options.targetWidth ?? 3000);
+  const targetH = useCustom
+    ? geom.exportHeight
+    : Math.max(1, Math.round((targetW * geom.height) / Math.max(1, geom.width)));
   const svg = buildKnitSvgDocument(state, { transparentBg: options.transparentBg });
   const svgUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
 

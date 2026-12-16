@@ -6,7 +6,7 @@ export type KnitStitchStyle = "tulip" | "yarn" | "cross" | "pixel";
 
 export type KnitRepeatMode = "grid" | "half-drop" | "half-brick";
 
-export type AspectRatioId = "16:9" | "1:1" | "4:3" | "3:2" | "4:5" | "auto";
+export type AspectRatioId = "16:9" | "1:1" | "4:3" | "3:2" | "4:5" | "custom" | "auto";
 
 export type RepeatOption = {
   id: string;
@@ -33,6 +33,8 @@ export interface KnitChartState {
   stitchStyle: KnitStitchStyle;
   stitchGap: number;
   ratio: AspectRatioId;
+  customWidth: number;
+  customHeight: number;
   renderBaseStitches: boolean;
 }
 
@@ -52,6 +54,8 @@ export interface KnitPreset {
 export interface RenderedKnitGeometry {
   width: number;
   height: number;
+  exportWidth: number;
+  exportHeight: number;
   tileWidth: number;
   tileHeight: number;
   bgColor: string;

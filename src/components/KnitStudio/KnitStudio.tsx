@@ -218,8 +218,8 @@ export default function KnitStudio() {
       const rect = el.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {
         setPreviewBox({
-          w: Math.max(200, rect.width - 56),
-          h: Math.max(160, rect.height - 92),
+          w: Math.max(200, rect.width - 72),
+          h: Math.max(160, rect.height - 112),
         });
       }
     };
@@ -756,8 +756,15 @@ export default function KnitStudio() {
         notify("Pure Vector EPS exported (1 credit)");
       } else if (kind === "png" || kind === "png-transparent") {
         const transparentBg = kind === "png-transparent";
-        const blob = await renderKnitToPngBlob(state, { targetWidth: 3000, transparentBg });
-        downloadBlob(blob, `${base}${transparentBg ? "-transparent" : ""}-3000px.png`);
+        const blob = await renderKnitToPngBlob(state, {
+          targetWidth: state.ratio === "custom" ? undefined : 3000,
+          transparentBg,
+        });
+        const sizeLabel =
+          state.ratio === "custom"
+            ? `${state.customWidth ?? 1920}x${state.customHeight ?? 1080}px`
+            : "3000px";
+        downloadBlob(blob, `${base}${transparentBg ? "-transparent" : ""}-${sizeLabel}.png`);
         notify(`High-res PNG${transparentBg ? " (transparent)" : ""} exported (1 credit)`);
       } else if (kind === "tile-svg") {
         const master = toMasterTileState(state);
@@ -797,6 +804,8 @@ export default function KnitStudio() {
       state.stitchStyle,
       state.stitchGap,
       state.ratio,
+      state.customWidth,
+      state.customHeight,
       state.renderBaseStitches,
     ]
   );
@@ -1623,7 +1632,12 @@ export default function KnitStudio() {
                         key={opt.id}
                         type="button"
                         onClick={() =>
-                          setState((prev) => ({ ...prev, ratio: opt.id as AspectRatioId }))
+                          setState((prev) => ({
+                            ...prev,
+                            ratio: opt.id as AspectRatioId,
+                            customWidth: prev.customWidth ?? 1920,
+                            customHeight: prev.customHeight ?? 1080,
+                          }))
                         }
                         className={`rounded-lg border py-1.5 text-[11px] font-semibold transition ${
                           active
@@ -1636,6 +1650,58 @@ export default function KnitStudio() {
                     );
                   })}
                 </div>
+
+                {state.ratio === "custom" && (
+                  <div className="mt-2 flex items-center gap-1.5 rounded-xl border border-foreground/12 bg-foreground/[0.02] p-2">
+                    <label className="min-w-0 flex-1">
+                      <span className="mb-0.5 block text-[9px] font-bold uppercase text-foreground/50">
+                        Width (px)
+                      </span>
+                      <input
+                        type="number"
+                        min={100}
+                        max={8000}
+                        value={state.customWidth ?? 1920}
+                        onChange={(e) => {
+                          const v = Math.max(100, Math.min(8000, Number(e.target.value) || 100));
+                          setState((prev) => ({ ...prev, customWidth: v }));
+                        }}
+                        className="h-7 w-full rounded-md border border-foreground/15 bg-background px-2 font-mono text-[11px] font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setState((prev) => ({
+                          ...prev,
+                          customWidth: prev.customHeight ?? 1080,
+                          customHeight: prev.customWidth ?? 1920,
+                        }))
+                      }
+                      title="Swap width & height"
+                      aria-label="Swap width and height"
+                      className="mt-3.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-foreground/15 bg-background text-foreground/70 hover:text-primary"
+                    >
+                      <ArrowLeftRight className="h-3 w-3" />
+                    </button>
+                    <label className="min-w-0 flex-1">
+                      <span className="mb-0.5 block text-[9px] font-bold uppercase text-foreground/50">
+                        Height (px)
+                      </span>
+                      <input
+                        type="number"
+                        min={100}
+                        max={8000}
+                        value={state.customHeight ?? 1080}
+                        onChange={(e) => {
+                          const v = Math.max(100, Math.min(8000, Number(e.target.value) || 100));
+                          setState((prev) => ({ ...prev, customHeight: v }));
+                        }}
+                        className="h-7 w-full rounded-md border border-foreground/15 bg-background px-2 font-mono text-[11px] font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                      />
+                    </label>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-1.5">
