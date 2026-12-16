@@ -3,7 +3,8 @@
 import React, { useState } from "react";
 import StudioSlider from "@/components/dashboard/TypeboxSlider";
 import ThemedSelect from "@/components/ui/ThemedSelect";
-import type { PixelSettings, TileLayout, BackdropType, DepthType, EffectType, PaintMode, TypeboxState, WarpType } from "@/lib/typebox/types";
+import LocalFontPicker from "@/components/ui/LocalFontPicker";
+import type { FontFamily, FontWeight, PixelSettings, TextLayer, TileLayout, BackdropType, DepthType, EffectType, PaintMode, TypeboxState, WarpType } from "@/lib/typebox/types";
 
 const options = <T extends string>(entries: [T, string][]) => entries.map(([value, label]) => ({ value, label }));
 
@@ -269,5 +270,94 @@ export function PixelControls({ value, onChange }: { value: PixelSettings; onCha
         <StudioSlider label="Fade" value={value.fade} min={0} max={80} step={1} suffix="%" onChange={(fade) => onChange({ fade })} />
       </div>
     </div>
+  );
+}
+
+
+const WEIGHT_OPTIONS = options<FontWeight>([["100", "Thin 100"], ["300", "Light 300"], ["400", "Regular 400"], ["500", "Medium 500"], ["600", "SemiBold 600"], ["700", "Bold 700"], ["900", "Black 900"]]);
+const FONT_CHOICES = ["Pretendard", "Myungjo", "Inter", "Outfit", "Orbitron", "Oswald", "Caveat"].map((value) => ({ value, label: value }));
+
+/** Extra text on the artboard. Each layer has its own text, font, colour, style and position. */
+export function TextLayersSection({
+  state, setState, activeId, setActiveId,
+}: {
+  state: TypeboxState;
+  setState: React.Dispatch<React.SetStateAction<TypeboxState>>;
+  activeId: string | null;
+  setActiveId: (id: string | null) => void;
+}) {
+  const layers = state.textLayers;
+  const active = layers.find((l) => l.id === activeId) ?? null;
+  const patch = (id: string, change: Partial<TextLayer>) =>
+    setState((prev) => ({ ...prev, textLayers: prev.textLayers.map((l) => (l.id === id ? { ...l, ...change } : l)) }));
+  const add = () => {
+    const id = `text-${Date.now().toString(36)}`;
+    const layer: TextLayer = {
+      id, name: `Text ${layers.length + 1}`, text: "New text", fontFamily: state.fontFamily, fontWeight: "900",
+      fontSize: 120, textAlign: "center", letterSpacing: 0, lineHeight: 1.1, color: state.color.textColor,
+      effect: "type", x: 0, y: Math.min(380, 200 + layers.length * 60), rotate: 0,
+    };
+    setState((prev) => ({ ...prev, textLayers: [...prev.textLayers, layer] }));
+    setActiveId(id);
+  };
+  const remove = (id: string) => {
+    setState((prev) => ({ ...prev, textLayers: prev.textLayers.filter((l) => l.id !== id) }));
+    if (activeId === id) setActiveId(null);
+  };
+  const duplicate = (layer: TextLayer) => {
+    const id = `text-${Date.now().toString(36)}`;
+    setState((prev) => ({ ...prev, textLayers: [...prev.textLayers, { ...layer, id, name: `${layer.name} copy`, x: layer.x + 30, y: layer.y + 30 }] }));
+    setActiveId(id);
+  };
+  const number = (key: "x" | "y" | "rotate") => (event: React.ChangeEvent<HTMLInputElement>) => active && patch(active.id, { [key]: Number(event.target.value) || 0 });
+
+  return (
+    <section className={SECTION}>
+      <div className="flex items-center justify-between">
+        <h2 className="text-base font-extrabold">Text layers</h2>
+        <button onClick={add} className="text-xs font-bold text-primary hover:underline">Add text</button>
+      </div>
+      {!layers.length && <p className="text-[11px] text-[var(--text-muted)]">Add more text, each with its own font, colour and style. Hold Alt and drag on the artboard to move the selected one.</p>}
+      {layers.length > 0 && (
+        <ul className="space-y-1">
+          {layers.map((layer) => (
+            <li key={layer.id} className={`flex items-center gap-2 rounded-xl border px-2 py-1.5 text-xs ${layer.id === activeId ? "border-primary bg-primary/10" : "border-[var(--card-border)]"}`}>
+              <button className="min-w-0 flex-1 truncate text-left font-bold" onClick={() => setActiveId(layer.id === activeId ? null : layer.id)}>{layer.name}</button>
+              <button className="text-[var(--text-secondary)] hover:text-foreground" onClick={() => patch(layer.id, { hidden: !layer.hidden })}>{layer.hidden ? "Show" : "Hide"}</button>
+              <button className="text-[var(--text-secondary)] hover:text-foreground" onClick={() => duplicate(layer)}>Copy</button>
+              <button className="text-[var(--text-secondary)] hover:text-foreground" onClick={() => remove(layer.id)}>Delete</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {active && (
+        <div className="space-y-3">
+          <Field label="Text">
+            <textarea value={active.text} rows={2} onChange={(e) => patch(active.id, { text: e.target.value })} className={`${NUMBER_INPUT} font-sans`} aria-label="Text layer content" />
+          </Field>
+          <Field label="Font">
+            <LocalFontPicker value={active.fontFamily} onChange={(value) => patch(active.id, { fontFamily: value as FontFamily })} ariaLabel="Text layer font" className="w-full" builtInOptions={FONT_CHOICES} />
+          </Field>
+          <Field label="Weight">
+            <ThemedSelect value={active.fontWeight} options={WEIGHT_OPTIONS} onChange={(value) => patch(active.id, { fontWeight: value as FontWeight })} ariaLabel="Text layer weight" />
+          </Field>
+          <Field label="Style">
+            <ThemedSelect value={active.effect} options={STYLE_OPTIONS} onChange={(value) => patch(active.id, { effect: value as EffectType })} ariaLabel="Text layer style" />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <StudioSlider label="Size" value={active.fontSize} min={10} max={400} step={1} suffix="px" onChange={(fontSize) => patch(active.id, { fontSize })} />
+            <StudioSlider label="Spacing" value={active.letterSpacing} min={-30} max={100} step={1} onChange={(letterSpacing) => patch(active.id, { letterSpacing })} />
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <Field label="X"><input type="number" value={active.x} onChange={number("x")} className={NUMBER_INPUT} /></Field>
+            <Field label="Y"><input type="number" value={active.y} onChange={number("y")} className={NUMBER_INPUT} /></Field>
+            <Field label="Turn"><input type="number" value={active.rotate} onChange={number("rotate")} className={NUMBER_INPUT} /></Field>
+          </div>
+          <Field label="Colour">
+            <input type="color" value={active.color} onChange={(e) => patch(active.id, { color: e.target.value })} className="h-9 w-full cursor-pointer rounded-xl border border-[var(--card-border)] bg-transparent" aria-label="Text layer colour" />
+          </Field>
+        </div>
+      )}
+    </section>
   );
 }

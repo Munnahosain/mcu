@@ -162,6 +162,25 @@ export interface PixelSettings {
   seed: number;
 }
 
+/** An extra piece of text with its own look. Effect settings other than the style are shared. */
+export interface TextLayer {
+  id: string;
+  name: string;
+  text: string;
+  fontFamily: FontFamily;
+  fontWeight: FontWeight;
+  fontSize: number;
+  textAlign: TextAlign;
+  letterSpacing: number;
+  lineHeight: number;
+  color: string;
+  effect: EffectType;
+  x: number;
+  y: number;
+  rotate: number;
+  hidden?: boolean;
+}
+
 export interface ArtboardPreset {
   id: string;
   label: string;
@@ -204,6 +223,7 @@ export interface TypeboxState {
   boom: BoomSettings;
   crack: CrackSettings;
   pixel: PixelSettings;
+  textLayers: TextLayer[];
   warp: WarpSettings;
   pattern: PatternSettings;
   depth: DepthSettings;

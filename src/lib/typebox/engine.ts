@@ -1,4 +1,4 @@
-import type { TypeboxState } from "./types";
+import type { TextLayer, TypeboxState } from "./types";
 import { flatten, shapeFill, buildScene, mapContour, mapPieces, bounds, pathData, sceneToSvg, tileScene, GRADIENT_FILL, type Contour, type Cubic, type Piece, type Pt, type Scene, type Shape } from "./vector";
 import { objectToShapes, objectSubs, subToContour } from "./paths";
 import type { VectorObject } from "./document";
@@ -321,6 +321,28 @@ function loadShard(svg: string): Promise<Contour[]> {
  * on, because the whole design is then repeated together. Otherwise they are
  * drawn on top by the editing layer.
  */
+/** The state a text layer is drawn with: its own text, font, colour, style and place. */
+export function textLayerState(state: TypeboxState, layer: TextLayer): TypeboxState {
+  return {
+    ...state,
+    sourceMode: "text",
+    text: layer.text,
+    textAlign: layer.textAlign,
+    fontFamily: layer.fontFamily,
+    fontWeight: layer.fontWeight,
+    fontSize: layer.fontSize,
+    letterSpacing: layer.letterSpacing,
+    lineHeight: layer.lineHeight,
+    activeEffect: layer.effect,
+    color: { ...state.color, textColor: layer.color },
+    transform: { x: layer.x, y: layer.y, rotate: layer.rotate, perspectiveV: 0, perspectiveH: 0 },
+    textPath: { ...state.textPath, enabled: false },
+    tile: { ...state.tile, enabled: false },
+    backdrop: { ...state.backdrop, type: "none" },
+    paint: { ...state.paint, mode: state.paint.mode === "source" ? "solid" : state.paint.mode },
+  };
+}
+
 export async function createScene(state: TypeboxState, objects: VectorObject[] = [], seamless = false, includeObjects = false): Promise<Scene> {
   const pieces = await loadSourcePieces(state, textGuide(state, objects));
   const { shape, shardSvgContent } = state.boom;
@@ -329,6 +351,11 @@ export async function createScene(state: TypeboxState, objects: VectorObject[] =
     : null;
   const tiled = state.tile.enabled || seamless;
   const scene = buildScene(pieces, tiled ? { ...state, backdrop: { ...state.backdrop, type: "none" } } : state, shard?.length ? shard : null);
+  for (const layer of state.textLayers ?? []) {
+    if (layer.hidden || !layer.text.trim()) continue;
+    const layerState = textLayerState(state, layer);
+    scene.shapes.push(...buildScene(await loadSourcePieces(layerState), layerState, null).shapes);
+  }
   if (tiled || includeObjects) scene.shapes.push(...objects.flatMap(objectToShapes));
   return tiled ? tileScene(scene, state.tile, seamless) : scene;
 }

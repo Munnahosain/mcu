@@ -89,6 +89,7 @@ export const DEFAULT_TYPEBOX_STATE: TypeboxState = {
     seed: 1,
   },
 
+  textLayers: [],
   pixel: { cellW: 20, cellH: 20, gap: 0, shift: 0, rotate: 0, fade: 0, seed: 1 },
 
   warp: { type: "none", amount: 50, frequency: 1 },
