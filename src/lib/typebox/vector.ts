@@ -7,7 +7,7 @@
  *
  * This file has no DOM dependencies so it can be tested with `node --test`.
  */
-import type { TypeboxState } from "./types";
+import type { GradientStop, LiquifyGesture, TypeboxState } from "./types";
 
 export type Pt = [number, number];
 export type Cubic = [Pt, Pt, Pt, Pt];
@@ -24,7 +24,7 @@ export interface Shape {
   /** Open lines: no closing segment and no fill. */
   open?: boolean;
   /** Two-colour linear gradient over the shape's own box, replacing `fill`. */
-  gradient?: { a: string; b: string; angle: number };
+  gradient?: { a: string; b: string; angle: number; stops?: GradientStop[]; radial?: boolean };
   fill: string;
   stroke?: string;
   strokeWidth?: number;
@@ -37,6 +37,10 @@ export interface Gradient {
   x2: number;
   y2: number;
   stops: string[];
+  /** Where each stop sits, 0 to 1. Evenly spaced when missing. */
+  positions?: number[];
+  /** Radial: the centre is x1, y1. */
+  radius?: number;
 }
 
 export interface TileInstance {
@@ -247,6 +251,49 @@ function safeStep(pieces: Piece[], wanted: number) {
   return Math.max(wanted, Math.sqrt(area / MAX_ELEMENTS), 3);
 }
 
+/* ---------------------------------------------------------------- liquify */
+
+const MAX_LIQUIFY_STEPS = 4000;
+
+/**
+ * Pushes, pinches, bulges or twirls the outlines under a brush, stroke after stroke.
+ * Curves are cut into small pieces first so they bend smoothly instead of kinking.
+ */
+export function liquifyShapes(shapes: Shape[], gestures: LiquifyGesture[]): Shape[] {
+  const steps = gestures.flatMap((g) => g.points.map(([x, y, dx, dy]) => ({ mode: g.mode, r: Math.max(2, g.radius), s: g.strength, h: g.hardness, x, y, dx, dy })));
+  if (!steps.length) return shapes;
+  const used = steps.slice(-MAX_LIQUIFY_STEPS);
+  const smallest = Math.min(...used.map((s) => s.r));
+  const maxLength = Math.max(2, Math.min(40, smallest / 6));
+
+  const move = (p: Pt, near: typeof used): Pt => {
+    let [x, y] = p;
+    for (const st of near) {
+      const ddx = x - st.x, ddy = y - st.y, d = Math.hypot(ddx, ddy);
+      if (d >= st.r) continue;
+      const inner = st.r * st.h;
+      const t = d <= inner ? 1 : 1 - (d - inner) / (st.r - inner || 1);
+      const f = t * t * (3 - 2 * t) * st.s;
+      if (st.mode === "push") { x += st.dx * f; y += st.dy * f; }
+      else if (st.mode === "pinch") { x -= ddx * f * 0.12; y -= ddy * f * 0.12; }
+      else if (st.mode === "bulge") { x += ddx * f * 0.12; y += ddy * f * 0.12; }
+      else {
+        const a = f * 0.2, cos = Math.cos(a), sin = Math.sin(a);
+        x = st.x + ddx * cos - ddy * sin;
+        y = st.y + ddx * sin + ddy * cos;
+      }
+    }
+    return [x, y];
+  };
+
+  return shapes.map((shape) => {
+    const box = bounds([shape]);
+    const near = used.filter((s) => s.x + s.r >= box.minX && s.x - s.r <= box.maxX && s.y + s.r >= box.minY && s.y - s.r <= box.maxY);
+    if (!near.length) return shape;
+    return { ...shape, contours: shape.contours.map((c) => mapContour(subdivide(c, maxLength), (p) => move(p, near))) };
+  });
+}
+
 /* ------------------------------------------------------------ pixel split */
 
 export interface PixelSplitOptions {
@@ -325,11 +372,16 @@ export function pixelSplit(shapes: Shape[], o: PixelSplitOptions): Shape[] {
         const half = (Math.abs(dirX) * pb.w + Math.abs(dirY) * pb.h) / 2;
         const len = Math.hypot(grad.x2 - grad.x1, grad.y2 - grad.y1) || 1;
         const at = (px: number, py: number) => ((px - grad.x1) * dirX + (py - grad.y1) * dirY) / len;
-        piece.gradient = {
-          a: mixHex(shape.gradient.a, shape.gradient.b, at(pb.cx - dirX * half, pb.cy - dirY * half)),
-          b: mixHex(shape.gradient.a, shape.gradient.b, at(pb.cx + dirX * half, pb.cy + dirY * half)),
-          angle: shape.gradient.angle,
-        };
+        const all = colorStops(shape.gradient);
+        if (shape.gradient.radial) {
+          // A radial blend cannot be sliced into straight pieces, so each cell takes the colour at its centre.
+          const reach = Math.hypot(sb.w, sb.h) / 2 || 1;
+          piece.gradient = undefined;
+          piece.fill = colorAt(all, Math.hypot(pb.cx - sb.cx, pb.cy - sb.cy) / reach);
+        } else {
+          const pieceStops = sliceStops(all, at(pb.cx - dirX * half, pb.cy - dirY * half), at(pb.cx + dirX * half, pb.cy + dirY * half));
+          piece.gradient = { a: pieceStops[0].color, b: pieceStops[pieceStops.length - 1].color, angle: shape.gradient.angle, stops: pieceStops };
+        }
       }
       const opacity = (shape.opacity ?? 1) * (1 - fade);
       if (opacity < 1) piece.opacity = opacity;
@@ -921,10 +973,16 @@ export function buildScene(source: Piece[], state: TypeboxState, shard: Contour[
     const box = bounds(pieces);
     const a = (state.paint.angle * Math.PI) / 180;
     const half = (Math.abs(Math.cos(a)) * box.w + Math.abs(Math.sin(a)) * box.h) / 2;
+    const spec = state.paint.gradient;
+    const sorted = spec ? [...spec.stops].sort((p, q) => p.pos - q.pos) : null;
+    const angle = spec ? (spec.angle * Math.PI) / 180 : a;
+    const reach = spec ? (Math.abs(Math.cos(angle)) * box.w + Math.abs(Math.sin(angle)) * box.h) / 2 : half;
     gradient = {
-      x1: box.cx - Math.cos(a) * half, y1: box.cy - Math.sin(a) * half,
-      x2: box.cx + Math.cos(a) * half, y2: box.cy + Math.sin(a) * half,
-      stops: [state.color.textColor, state.paint.colorB, state.paint.colorC],
+      x1: box.cx - Math.cos(angle) * reach, y1: box.cy - Math.sin(angle) * reach,
+      x2: box.cx + Math.cos(angle) * reach, y2: box.cy + Math.sin(angle) * reach,
+      stops: sorted ? sorted.map((s) => s.color) : [state.color.textColor, state.paint.colorB, state.paint.colorC],
+      ...(sorted ? { positions: sorted.map((s) => s.pos) } : {}),
+      ...(spec?.type === "radial" ? { x1: box.cx, y1: box.cy, radius: Math.hypot(box.w, box.h) / 2 || 1 } : {}),
     };
   }
 
@@ -970,11 +1028,40 @@ export function gradientEnds(shape: Shape) {
 /** Canvas fill for a shape: its own gradient, or the colour. */
 export function shapeFill(ctx: CanvasRenderingContext2D, shape: Shape, fallback: string | CanvasGradient): string | CanvasGradient {
   if (!shape.gradient) return fallback;
+  const box = bounds([shape]);
   const e = gradientEnds(shape);
-  const g = ctx.createLinearGradient(e.x1, e.y1, e.x2, e.y2);
-  g.addColorStop(0, shape.gradient.a);
-  g.addColorStop(1, shape.gradient.b);
+  const g = shape.gradient.radial
+    ? ctx.createRadialGradient(box.cx, box.cy, 0, box.cx, box.cy, Math.hypot(box.w, box.h) / 2 || 1)
+    : ctx.createLinearGradient(e.x1, e.y1, e.x2, e.y2);
+  for (const stop of colorStops(shape.gradient)) g.addColorStop(Math.max(0, Math.min(1, stop.pos)), stop.color);
   return g;
+}
+
+/** The colour stops of a shape gradient, sorted. Two colours when no custom stops are set. */
+export function colorStops(g: { a: string; b: string; stops?: GradientStop[] }): GradientStop[] {
+  return g.stops?.length ? [...g.stops].sort((p, q) => p.pos - q.pos) : [{ pos: 0, color: g.a }, { pos: 1, color: g.b }];
+}
+
+/** Colour of a stop list at position t (clamped). */
+export function colorAt(stops: GradientStop[], t: number): string {
+  if (t <= stops[0].pos) return stops[0].color;
+  for (let i = 1; i < stops.length; i++) {
+    if (t <= stops[i].pos) {
+      const span = stops[i].pos - stops[i - 1].pos || 1;
+      return mixHex(stops[i - 1].color, stops[i].color, (t - stops[i - 1].pos) / span);
+    }
+  }
+  return stops[stops.length - 1].color;
+}
+
+/** The part of a stop list between ta and tb, stretched back to 0..1. */
+export function sliceStops(stops: GradientStop[], ta: number, tb: number): GradientStop[] {
+  const span = tb - ta || 1;
+  return [
+    { pos: 0, color: colorAt(stops, ta) },
+    ...stops.filter((s) => s.pos > ta && s.pos < tb).map((s) => ({ pos: (s.pos - ta) / span, color: s.color })),
+    { pos: 1, color: colorAt(stops, tb) },
+  ];
 }
 
 /** SVG for shapes; gradients go to `defs` with ids that start with `idPrefix`. */
@@ -983,7 +1070,13 @@ export function shapesToSvg(shapes: Shape[], idPrefix: string): { defs: string; 
   const body = shapes.map((s, i) => {
     if (!s.gradient || s.open) return shapeToSvg(s);
     const e = gradientEnds(s), id = `${idPrefix}${i}`;
-    defs += `<linearGradient id="${escapeAttr(id)}" gradientUnits="userSpaceOnUse" x1="${num(e.x1)}" y1="${num(e.y1)}" x2="${num(e.x2)}" y2="${num(e.y2)}"><stop offset="0" stop-color="${escapeAttr(s.gradient.a)}"/><stop offset="1" stop-color="${escapeAttr(s.gradient.b)}"/></linearGradient>`;
+    const stops = colorStops(s.gradient).map((stop) => `<stop offset="${num(Math.max(0, Math.min(1, stop.pos)))}" stop-color="${escapeAttr(stop.color)}"/>`).join("");
+    if (s.gradient.radial) {
+      const box = bounds([s]);
+      defs += `<radialGradient id="${escapeAttr(id)}" gradientUnits="userSpaceOnUse" cx="${num(box.cx)}" cy="${num(box.cy)}" r="${num(Math.hypot(box.w, box.h) / 2 || 1)}">${stops}</radialGradient>`;
+    } else {
+      defs += `<linearGradient id="${escapeAttr(id)}" gradientUnits="userSpaceOnUse" x1="${num(e.x1)}" y1="${num(e.y1)}" x2="${num(e.x2)}" y2="${num(e.y2)}">${stops}</linearGradient>`;
+    }
     return shapeToSvg({ ...s, fill: `url(#${id})` });
   }).join("\n");
   return { defs, body };
@@ -1004,9 +1097,9 @@ export function sceneToSvg(scene: Scene, extra = ""): string {
   const { width, height, background, gradient } = scene;
   const [ox, oy] = scene.origin ?? [0, 0];
   const gradientDef = gradient
-    ? `<linearGradient id="tb-gradient" gradientUnits="userSpaceOnUse" x1="${num(gradient.x1)}" y1="${num(gradient.y1)}" x2="${num(gradient.x2)}" y2="${num(gradient.y2)}">${gradient.stops
-        .map((color, i) => `<stop offset="${num(i / (gradient.stops.length - 1))}" stop-color="${escapeAttr(color)}"/>`)
-        .join("")}</linearGradient>`
+    ? `<${gradient.radius ? "radialGradient" : "linearGradient"} id="tb-gradient" gradientUnits="userSpaceOnUse" ${gradient.radius ? `cx="${num(gradient.x1)}" cy="${num(gradient.y1)}" r="${num(gradient.radius)}"` : `x1="${num(gradient.x1)}" y1="${num(gradient.y1)}" x2="${num(gradient.x2)}" y2="${num(gradient.y2)}"`}>${gradient.stops
+        .map((color, i) => `<stop offset="${num(gradient.positions?.[i] ?? i / (gradient.stops.length - 1))}" stop-color="${escapeAttr(color)}"/>`)
+        .join("")}</${gradient.radius ? "radialGradient" : "linearGradient"}>`
     : "";
   const { defs: shapeDefs, body: shapes } = shapesToSvg(scene.shapes, "tb-g");
   const defs = gradientDef || shapeDefs || scene.tile ? `<defs>${gradientDef}${shapeDefs}${scene.tile ? `<g id="tb-tile">\n${shapes}\n</g>` : ""}</defs>\n` : "";

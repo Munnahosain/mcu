@@ -47,7 +47,21 @@ export interface BackdropSettings {
   seed: number;
 }
 
+export interface GradientStop {
+  pos: number; // 0 to 1
+  color: string;
+}
+
+/** A Photoshop-style gradient: any number of colour stops, linear or radial. */
+export interface GradientSpec {
+  type: "linear" | "radial";
+  angle: number; // linear only
+  stops: GradientStop[];
+}
+
 export interface PaintSettings {
+  /** Custom gradient for the "gradient" paint mode. Without it the three colours are used. */
+  gradient?: GradientSpec;
   mode: PaintMode;
   colorB: string;
   colorC: string;
@@ -181,6 +195,21 @@ export interface TextLayer {
   hidden?: boolean;
 }
 
+export type LiquifyMode = "push" | "pinch" | "bulge" | "twirl";
+
+/** One brush stroke. Each point is x, y and how far the brush moved since the last point. */
+export interface LiquifyGesture {
+  mode: LiquifyMode;
+  radius: number;
+  strength: number; // 0.05 to 1
+  hardness: number; // 0 to 1
+  points: [number, number, number, number][];
+}
+
+export interface LiquifySettings {
+  gestures: LiquifyGesture[];
+}
+
 export interface ArtboardPreset {
   id: string;
   label: string;
@@ -224,6 +253,7 @@ export interface TypeboxState {
   crack: CrackSettings;
   pixel: PixelSettings;
   textLayers: TextLayer[];
+  liquify: LiquifySettings;
   warp: WarpSettings;
   pattern: PatternSettings;
   depth: DepthSettings;
