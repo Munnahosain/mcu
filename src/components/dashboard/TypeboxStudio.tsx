@@ -24,6 +24,7 @@ import LocalFontPicker from "@/components/ui/LocalFontPicker";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import { MousePointer2, Square, Circle, Triangle, Star, Minus, PenTool, Spline } from "lucide-react";
 import { duplicateObjects, expandGroups, expandSelection, groupObjects, reorderObjects, ungroupObjects, withSubs, type WorldSub } from "@/lib/typebox/paths";
+import { importSvg } from "@/lib/typebox/svg-import";
 import {
   TypeboxState,
   SourceMode,
@@ -254,6 +255,29 @@ export default function TypeboxStudio() {
   }, [commitObjectHistory, vectorDocument.objects]);
 
   const clipboardRef = useRef<VectorObject[]>([]);
+
+  const importSvgCode = useCallback((text: string) => {
+    const imported = importSvg(text, state.artboardWidth, state.artboardHeight);
+    if (!imported.length) { alert("That SVG has nothing the editor can use."); return false; }
+    commitObjectHistory(vectorDocument.objects);
+    setVectorDocument((doc) => ({ ...doc, objects: [...doc.objects, ...imported] }));
+    setSelectedIds(imported.map((o) => o.id));
+    return true;
+  }, [commitObjectHistory, state.artboardWidth, state.artboardHeight, vectorDocument.objects]);
+
+  // Pasted SVG code becomes editable layers.
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+      const text = event.clipboardData?.getData("text/plain") ?? "";
+      if (!/<svg[\s>]/i.test(text)) return;
+      event.preventDefault();
+      importSvgCode(text);
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [importSvgCode]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -871,6 +895,7 @@ export default function TypeboxStudio() {
       inspector={
         <div className="studio-legacy">
           <VectorObjectsPanel
+            onImportSvg={importSvgCode}
             objects={vectorDocument.objects}
             selectedId={selectedObjectId}
             selectedIds={selectedIds}

@@ -82,7 +82,25 @@ export function objectSubs(o: VectorObject): WorldSub[] {
   const { width: w, height: h } = o;
   switch (o.type) {
     case "path": return worldSubs(o);
-    case "rectangle": return [contourToSub(polygon([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map((p) => localToWorld(o, p as Pt))))];
+    case "rectangle": {
+      const r = Math.min(o.radius ?? 0, Math.abs(w) / 2, Math.abs(h) / 2);
+      if (r > 0.01) {
+        const hw = w / 2, hh = h / 2, k = 0.5523;
+        const nodes: WorldNode[] = [];
+        // Each corner: the point where the curve starts and the point where it ends.
+        for (const [sx, sy, entry, exit] of [
+          [1, -1, [-r, 0], [0, r]], [1, 1, [0, -r], [-r, 0]], [-1, 1, [r, 0], [0, -r]], [-1, -1, [0, r], [r, 0]],
+        ] as [number, number, Pt, Pt][]) {
+          const cx = sx * hw, cy = sy * hh;
+          const e: Pt = [cx + entry[0], cy + entry[1]], x: Pt = [cx + exit[0], cy + exit[1]];
+          const world = (p: Pt) => localToWorld(o, p);
+          nodes.push({ p: world(e), i: world(e), o: world([e[0] + (cx - e[0]) * k, e[1] + (cy - e[1]) * k]) });
+          nodes.push({ p: world(x), i: world([x[0] + (cx - x[0]) * k, x[1] + (cy - x[1]) * k]), o: world(x) });
+        }
+        return [{ nodes, closed: true }];
+      }
+      return [contourToSub(polygon([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map((p) => localToWorld(o, p as Pt))))];
+    }
     case "ellipse": return [contourToSub(mapContour(circle(0, 0, 1), ([x, y]) => localToWorld(o, [x * Math.abs(w / 2), y * Math.abs(h / 2)])))];
     case "triangle": return [contourToSub(polygon(Array.from({ length: 3 }, (_, i): Pt => {
       const a = -Math.PI / 2 + (i * Math.PI * 2) / 3;
@@ -114,7 +132,13 @@ export function objectToShapes(o: VectorObject): Shape[] {
   for (const s of subs.filter((x) => !x.closed && x.nodes.length > 1)) {
     out.push({ contours: [subToContour(s)], open: true, fill: "none", opacity, stroke: o.stroke, strokeWidth: Math.max(o.strokeWidth, 1) });
   }
-  return o.split && o.type !== "line" ? pixelSplit(out, o.split) : out;
+  const body = o.split && o.type !== "line" ? pixelSplit(out, o.split) : out;
+  if (o.shadow && closed.length) {
+    const { x, y, color, opacity: strength } = o.shadow;
+    const shadow: Shape = { contours: closed.map((c) => mapContour(c, ([px, py]) => [px + x, py + y])), fill: color, opacity: Math.max(0, Math.min(1, strength)) * o.opacity };
+    return [shadow, ...body];
+  }
+  return body;
 }
 
 /* ------------------------------------------------------------- editing */

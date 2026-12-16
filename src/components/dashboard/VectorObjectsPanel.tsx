@@ -6,7 +6,19 @@ import type { VectorObject } from "@/lib/typebox/document";
 import { PixelControls } from "@/components/dashboard/TypeboxDesignPanel";
 import { alignObjects, booleanObjects, distributeObjects, groupObjects, moveObjectsTo, reorderObjects, toPathObject, ungroupObjects, type AlignMode, type BooleanOp } from "@/lib/typebox/paths";
 
+type EyeDropperApi = { new (): { open: () => Promise<{ sRGBHex: string }> } };
+
+/** Picks a colour from anywhere on screen. Hidden where the browser has no eyedropper. */
+export function EyeDropperButton({ onPick }: { onPick: (hex: string) => void }) {
+  if (typeof window === "undefined" || !("EyeDropper" in window)) return null;
+  const pick = async () => {
+    try { onPick((await new ((window as unknown as { EyeDropper: EyeDropperApi }).EyeDropper)().open()).sRGBHex); } catch { /* cancelled */ }
+  };
+  return <button type="button" className="studio-hbtn !px-1.5 !py-0.5 !text-[10px]" onClick={pick} aria-label="Pick colour from screen">Pick</button>;
+}
+
 type Props = {
+  onImportSvg?: (text: string) => void;
   objects: VectorObject[];
   selectedId: string | null;
   selectedIds: string[];
@@ -20,7 +32,7 @@ type Props = {
   onRedo: () => void;
 };
 
-export default function VectorObjectsPanel({ objects, selectedId, selectedIds, artboard, canUndo, canRedo, onSelect, onChange, onCommit, onUndo, onRedo }: Props) {
+export default function VectorObjectsPanel({ objects, selectedId, selectedIds, artboard, canUndo, canRedo, onSelect, onChange, onCommit, onUndo, onRedo, onImportSvg }: Props) {
   const selected = objects.find((object) => object.id === selectedId);
   const change = (next: VectorObject[]) => { onCommit(objects); onChange(next); };
   const move = (index: number, delta: -1 | 1) => {
@@ -61,6 +73,9 @@ export default function VectorObjectsPanel({ objects, selectedId, selectedIds, a
           <button type="button" title="Redo object edit" aria-label="Redo object edit" disabled={!canRedo} onClick={onRedo} className="studio-hbtn !px-2 !py-1 disabled:opacity-40"><Redo2 className="h-3.5 w-3.5" /></button>
         </div>
       </div>
+      {onImportSvg && <label className="studio-hbtn mb-3 w-full cursor-pointer justify-center !text-[11px]">Import SVG file (or paste SVG code with Ctrl+V)
+        <input type="file" accept=".svg,image/svg+xml" className="hidden" aria-label="Import SVG file" onChange={async (event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) onImportSvg(await file.text()); }} />
+      </label>}
 
       <div className="mb-1 flex items-center justify-between rounded-lg bg-[var(--input-bg)] px-2.5 py-2 text-xs">
         <span className="font-semibold text-foreground">Layer 1</span>
@@ -123,7 +138,16 @@ export default function VectorObjectsPanel({ objects, selectedId, selectedIds, a
         </div>}
       </div>}
       {selected && <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-[var(--card-border)] pt-3 text-xs">
-        <label className="flex items-center gap-2">Fill <input type="color" value={selected.fill === "none" ? "#16c784" : selected.fill} disabled={selected.type === "line"} onPointerDown={() => onCommit(objects)} onChange={(event) => onChange(objects.map((object) => object.id === selected.id ? { ...object, fill: event.target.value } : object))} /></label>
+        <label className="flex items-center gap-2">Fill <input type="color" value={selected.fill === "none" ? "#16c784" : selected.fill} disabled={selected.type === "line"} onPointerDown={() => onCommit(objects)} onChange={(event) => onChange(objects.map((object) => object.id === selected.id ? { ...object, fill: event.target.value } : object))} /><EyeDropperButton onPick={(hex) => { onCommit(objects); onChange(objects.map((object) => object.id === selected.id ? { ...object, fill: hex } : object)); }} /></label>
+        {selected.type === "rectangle" && <label className="flex items-center gap-2">Corner radius <input type="range" min="0" max={Math.round(Math.min(Math.abs(selected.width), Math.abs(selected.height)) / 2)} step="1" value={selected.radius ?? 0} onPointerDown={() => onCommit(objects)} onChange={(event) => onChange(objects.map((object) => object.id === selected.id ? { ...object, radius: Number(event.target.value) } : object))} /></label>}
+        {selected.type !== "line" && <div className="w-full space-y-2">
+          <label className="flex items-center gap-2"><input type="checkbox" checked={!!selected.shadow} onChange={(event) => { onCommit(objects); onChange(objects.map((object) => object.id === selected.id ? { ...object, shadow: event.target.checked ? { x: 12, y: 12, color: "#000000", opacity: 0.35 } : undefined } : object)); }} className="accent-[var(--primary)]" /> Shadow</label>
+          {selected.shadow && <div className="grid grid-cols-2 gap-2">
+            {(["x", "y"] as const).map((axis) => <label key={axis} className="flex items-center gap-2">{axis.toUpperCase()} <input type="range" min="-80" max="80" step="1" value={selected.shadow![axis]} onPointerDown={() => onCommit(objects)} onChange={(event) => onChange(objects.map((object) => object.id === selected.id && object.shadow ? { ...object, shadow: { ...object.shadow, [axis]: Number(event.target.value) } } : object))} /></label>)}
+            <label className="flex items-center gap-2">Colour <input type="color" value={selected.shadow.color} onChange={(event) => onChange(objects.map((object) => object.id === selected.id && object.shadow ? { ...object, shadow: { ...object.shadow, color: event.target.value } } : object))} /></label>
+            <label className="flex items-center gap-2">Strength <input type="range" min="0.05" max="1" step="0.05" value={selected.shadow.opacity} onChange={(event) => onChange(objects.map((object) => object.id === selected.id && object.shadow ? { ...object, shadow: { ...object.shadow, opacity: Number(event.target.value) } } : object))} /></label>
+          </div>}
+        </div>}
         {selected.type !== "line" && selected.fill !== "none" && <>
           <label className="flex items-center gap-2"><input type="checkbox" checked={!!selected.fillB} onChange={(event) => { onCommit(objects); onChange(objects.map((object) => object.id === selected.id ? { ...object, fillB: event.target.checked ? "#3b82f6" : undefined, gradientAngle: object.gradientAngle ?? 90 } : object)); }} className="accent-[var(--primary)]" /> Gradient</label>
           {selected.fillB && <>
@@ -135,7 +159,7 @@ export default function VectorObjectsPanel({ objects, selectedId, selectedIds, a
           <label className="flex items-center gap-2"><input type="checkbox" checked={!!selected.split} onChange={(event) => { onCommit(objects); onChange(objects.map((object) => object.id === selected.id ? { ...object, split: event.target.checked ? { cellW: 20, cellH: 20, gap: 0, shift: 0, rotate: 0, fade: 0, seed: 1 } : undefined } : object)); }} className="accent-[var(--primary)]" /> Pixel split</label>
           {selected.split && <PixelControls value={selected.split} onChange={(patch) => onChange(objects.map((object) => object.id === selected.id && object.split ? { ...object, split: { ...object.split, ...patch } } : object))} />}
         </div>}
-        <label className="flex items-center gap-2">Stroke <input type="color" value={selected.stroke} onPointerDown={() => onCommit(objects)} onChange={(event) => onChange(objects.map((object) => object.id === selected.id ? { ...object, stroke: event.target.value } : object))} /></label>
+        <label className="flex items-center gap-2">Stroke <input type="color" value={selected.stroke} onPointerDown={() => onCommit(objects)} onChange={(event) => onChange(objects.map((object) => object.id === selected.id ? { ...object, stroke: event.target.value } : object))} /><EyeDropperButton onPick={(hex) => { onCommit(objects); onChange(objects.map((object) => object.id === selected.id ? { ...object, stroke: hex } : object)); }} /></label>
         <label className="flex items-center gap-2"><input type="checkbox" checked={selected.fill === "none"} onChange={(event) => { onCommit(objects); onChange(objects.map((object) => object.id === selected.id ? { ...object, fill: event.target.checked ? "none" : "#16c784" } : object)); }} className="accent-[var(--primary)]" /> No fill</label>
         <label className="flex items-center gap-2">Stroke width <input type="range" min="0" max="40" step="1" value={selected.strokeWidth} onPointerDown={() => onCommit(objects)} onChange={(event) => onChange(objects.map((object) => object.id === selected.id ? { ...object, strokeWidth: Number(event.target.value) } : object))} /></label>
         <label className="flex items-center gap-2">Opacity <input type="range" min="0" max="1" step="0.05" value={selected.opacity} onPointerDown={() => onCommit(objects)} onChange={(event) => onChange(objects.map((object) => object.id === selected.id ? { ...object, opacity: Number(event.target.value) } : object))} /></label>

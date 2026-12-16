@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import StudioSlider from "@/components/dashboard/TypeboxSlider";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import { EyeDropperButton } from "@/components/dashboard/VectorObjectsPanel";
 import LocalFontPicker from "@/components/ui/LocalFontPicker";
 import type { FontFamily, FontWeight, PixelSettings, TextLayer, TileLayout, BackdropType, DepthType, EffectType, PaintMode, TypeboxState, WarpType } from "@/lib/typebox/types";
 
@@ -354,7 +355,7 @@ export function TextLayersSection({
             <Field label="Turn"><input type="number" value={active.rotate} onChange={number("rotate")} className={NUMBER_INPUT} /></Field>
           </div>
           <Field label="Colour">
-            <input type="color" value={active.color} onChange={(e) => patch(active.id, { color: e.target.value })} className="h-9 w-full cursor-pointer rounded-xl border border-[var(--card-border)] bg-transparent" aria-label="Text layer colour" />
+            <div className="flex items-center gap-2"><input type="color" value={active.color} onChange={(e) => patch(active.id, { color: e.target.value })} className="h-9 w-full cursor-pointer rounded-xl border border-[var(--card-border)] bg-transparent" aria-label="Text layer colour" /><EyeDropperButton onPick={(color) => patch(active.id, { color })} /></div>
           </Field>
         </div>
       )}
