@@ -22,6 +22,8 @@ export const DEFAULT_TYPEBOX_STATE: TypeboxState = {
   svgContent: null,
   svgFileName: null,
   svgScale: 1.0,
+  imageContent: null,
+  imageFileName: null,
 
   fontFamily: "Pretendard",
   customFontName: null,
@@ -86,6 +88,18 @@ export const DEFAULT_TYPEBOX_STATE: TypeboxState = {
     spread: 20,
     seed: 1,
   },
+
+  textLayers: [],
+  pixel: { cellW: 20, cellH: 20, gap: 0, shift: 0, rotate: 0, fade: 0, seed: 1 },
+
+  warp: { type: "none", amount: 50, frequency: 1 },
+  pattern: { size: 14, weight: 0.6, angle: 30, variation: 40, seed: 7 },
+  depth: { type: "none", distance: 24, angle: 45, copies: 3, color: "#0f5132" },
+  backdrop: { type: "none", color: "#1c2030", density: 4, seed: 3 },
+  paint: { mode: "solid", colorB: "#3b82f6", colorC: "#ec4899", angle: 0 },
+  trace: { colors: 6, smoothness: 35, corners: 65 },
+  textPath: { enabled: false, objectId: null, offset: 50, flip: false },
+  tile: { enabled: false, layout: "grid", scale: 1, gapX: 20, gapY: 20, rotateVar: 0, scaleVar: 0, seed: 5 },
 
   artboardWidth: 1080,
   artboardHeight: 1080,
