@@ -4,6 +4,7 @@ export type FeatureCreditKey =
   | "three_d_generation"
   | "grid_generation"
   | "palette_generation"
+  | "knit_generation"
   | "typebox_generation"
   | "bento_generation"
   | "ascii_generation"

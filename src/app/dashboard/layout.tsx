@@ -56,6 +56,7 @@ const navLinks = [
   { name: "Bento", href: "/dashboard/bento", icon: "layout-dashboard", color: "purple" },
   { name: "Grid", href: "/dashboard/grid-generator", icon: "grid3-x3", color: "pink" },
   { name: "Palette", href: "/dashboard/palette", icon: "pipette", color: "purple" },
+  { name: "KnitCraft", href: "/dashboard/knit-studio", icon: "grid", color: "teal" },
   { name: "Typebox", href: "/dashboard/typebox", icon: "type", color: "pink" },
   { name: "Raster Lab", href: "/dashboard/ascii", icon: "binary", color: "yellow" },
   { name: "Events", href: "/dashboard/events", icon: "calendar", color: "blue" },
@@ -86,7 +87,7 @@ const INSPECTOR_ROUTES = new Set([
   "/dashboard/typebox",
   "/dashboard/3d-icon-studio",
 ]);
-const FLUSH_ROUTES = new Set(["/dashboard/grid-generator", "/dashboard/trading", "/dashboard/typebox", "/dashboard/bento", "/dashboard", "/dashboard/generator", "/dashboard/settings", "/dashboard/bg-remover", "/dashboard/3d-icon-studio", "/dashboard/palette", "/dashboard/ascii"]);
+const FLUSH_ROUTES = new Set(["/dashboard/grid-generator", "/dashboard/trading", "/dashboard/typebox", "/dashboard/bento", "/dashboard", "/dashboard/generator", "/dashboard/settings", "/dashboard/bg-remover", "/dashboard/3d-icon-studio", "/dashboard/palette", "/dashboard/knit-studio", "/dashboard/ascii"]);
 
 function getRouteTitle(pathname: string | null): string {
   if (!pathname) return "Workspace";
@@ -331,6 +332,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const isSvgMotion = pathname?.startsWith('/dashboard/svg-motion');
   const isMapStudio = pathname === '/dashboard/map-studio';
+  const isKnitStudio = pathname === '/dashboard/knit-studio';
 
   const filteredCommandLinks = commandLinks.filter((link) =>
     `${link.name} ${link.href}`.toLowerCase().includes(commandQuery.trim().toLowerCase())
@@ -343,7 +345,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
 
   const isFlush = FLUSH_ROUTES.has(pathname || "");
-  const isCanvasRoute = isSvgMotion || isMapStudio;
+  const isCanvasRoute = isSvgMotion || isMapStudio || isKnitStudio;
   const routeTitle = getRouteTitle(pathname);
   const showInspector = (hasInspector || INSPECTOR_ROUTES.has(pathname || "")) && !isCanvasRoute && inspectorOpen;
 

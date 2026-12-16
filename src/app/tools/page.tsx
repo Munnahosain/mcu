@@ -39,6 +39,14 @@ const tools = [
   },
   {
     icon: <Sparkles className="h-8 w-8 text-primary" />,
+    title: "KnitCraft Studio",
+    description:
+      "Design stitch charts or convert images into seamless yarn patterns with pure vector SVG and EPS export.",
+    isNew: true,
+    href: "/dashboard/knit-studio",
+  },
+  {
+    icon: <Sparkles className="h-8 w-8 text-primary" />,
     title: "Reverse Prompt Generator",
     description:
       "Convert any visual into a detailed, high-fidelity prompt for Midjourney, DALL-E, or Stable Diffusion.",

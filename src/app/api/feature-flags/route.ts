@@ -6,7 +6,7 @@ const CHECKABLE_FLAGS = new Set([
   'analysis', 'ai_tools', 'metadata_generation', 'prompt_generation', 'general_ai',
   'svg_motion', 'background_removal', 'bg_remover', 'export_high_res',
   'advanced_metadata', 'batch_generation', 'advanced_ai', 'heavy_ai',
-  'three_d_generation', 'grid_generation', 'palette_generation', 'typebox_generation',
+  'three_d_generation', 'grid_generation', 'palette_generation', 'knit_generation', 'typebox_generation',
   'bento_generation', 'ascii_generation', 'trading_generation', 'splitter_export',
   'motion_generation', 'color_extraction', 'vector_splitter',
 ]);

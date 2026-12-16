@@ -6,6 +6,7 @@ export const DEFAULT_CREDIT_COSTS = {
   three_d_generation: 1,
   grid_generation: 1,
   palette_generation: 1,
+  knit_generation: 1,
   typebox_generation: 1,
   bento_generation: 1,
   ascii_generation: 1,

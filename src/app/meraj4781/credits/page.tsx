@@ -17,6 +17,7 @@ const COST_LABELS: Record<CreditCostKey, string> = {
   three_d_generation: "3D Studio",
   grid_generation: "Grid Generator",
   palette_generation: "Palette Studio",
+  knit_generation: "KnitCraft Studio",
   typebox_generation: "Typebox Studio",
   bento_generation: "Bento Lab & logo tools",
   ascii_generation: "ASCII Studio",

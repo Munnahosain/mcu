@@ -30,6 +30,7 @@ const supportedFlags = [
   { key: 'three_d_generation', description: '3D Studio generation' },
   { key: 'grid_generation', description: 'Grid generator' },
   { key: 'palette_generation', description: 'Palette Studio generation' },
+  { key: 'knit_generation', description: 'KnitCraft Studio SVG & EPS exports' },
   { key: 'typebox_generation', description: 'Typebox generation' },
   { key: 'bento_generation', description: 'Bento generation' },
   { key: 'ascii_generation', description: 'ASCII Studio generation' },
