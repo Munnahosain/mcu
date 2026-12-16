@@ -256,6 +256,69 @@ export default function TypeboxStudio() {
 
   const clipboardRef = useRef<VectorObject[]>([]);
 
+  // Hold Space and drag to pan; Ctrl or Cmd with the wheel zooms.
+  useEffect(() => {
+    let spaceDown = false;
+    let pan: { x: number; y: number; scroller: HTMLElement; left: number; top: number } | null = null;
+    const typing = (target: EventTarget | null) => { const el = target as HTMLElement | null; return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable); };
+    const scrollerOf = (el: HTMLElement | null): HTMLElement | null => {
+      for (let node = el; node; node = node.parentElement) {
+        const overflow = getComputedStyle(node).overflow + getComputedStyle(node).overflowY;
+        if (/(auto|scroll)/.test(overflow) && (node.scrollHeight > node.clientHeight || node.scrollWidth > node.clientWidth)) return node;
+      }
+      return null;
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.code !== "Space" || typing(event.target) || (event.target as HTMLElement | null)?.tagName === "BUTTON") return;
+      event.preventDefault();
+      spaceDown = true;
+      document.body.style.cursor = "grab";
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.code !== "Space") return;
+      spaceDown = false;
+      pan = null;
+      document.body.style.cursor = "";
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (!spaceDown || !artboardRef.current) return;
+      const scroller = scrollerOf(artboardRef.current);
+      if (!scroller || !scroller.contains(event.target as Node)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      pan = { x: event.clientX, y: event.clientY, scroller, left: scroller.scrollLeft, top: scroller.scrollTop };
+      document.body.style.cursor = "grabbing";
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      if (!pan) return;
+      pan.scroller.scrollLeft = pan.left - (event.clientX - pan.x);
+      pan.scroller.scrollTop = pan.top - (event.clientY - pan.y);
+    };
+    const onPointerUp = () => { if (pan) { pan = null; document.body.style.cursor = spaceDown ? "grab" : ""; } };
+    const onWheel = (event: WheelEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || !artboardRef.current) return;
+      const scroller = scrollerOf(artboardRef.current);
+      if (!scroller || !scroller.contains(event.target as Node)) return;
+      event.preventDefault();
+      setZoom((z) => Math.min(2.5, Math.max(0.15, Number((z * (event.deltaY < 0 ? 1.1 : 1 / 1.1)).toFixed(2)))));
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("wheel", onWheel);
+      document.body.style.cursor = "";
+    };
+  }, []);
+
   const importSvgCode = useCallback((text: string) => {
     const imported = importSvg(text, state.artboardWidth, state.artboardHeight);
     if (!imported.length) { alert("That SVG has nothing the editor can use."); return false; }
@@ -749,6 +812,30 @@ export default function TypeboxStudio() {
     }));
   };
 
+  // PNG at 1x, 2x and 4x in one ZIP, for sites that ask for several sizes.
+  const handleSavePngPack = async () => {
+    setIsExporting(true);
+    try {
+      if (!(await payForDownload("typebox_generation", [itemId({ ...state, exportScale: 0, pack: true })]))) return;
+      const scene = await createScene(state, sceneObjects);
+      const zip = new JSZip();
+      for (const scale of [1, 2, 4]) {
+        const canvas = document.createElement("canvas");
+        drawScene(canvas, scene, scale);
+        const context = canvas.getContext("2d");
+        if (context && !state.tile.enabled) drawVectorObjects(context, vectorDocument.objects, scale);
+        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+        if (!blob) throw new Error("The image could not be made.");
+        zip.file(`typebox-${state.artboardWidth * scale}x${state.artboardHeight * scale}@${scale}x.png`, blob);
+      }
+      downloadBlob(await zip.generateAsync({ type: "blob" }), `typebox-${state.activeEffect}-png-sizes.zip`);
+    } catch (err) {
+      alert("Export failed: " + (err instanceof Error ? err.message : "Unknown error"));
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   // Save PNG Export
   const handleSavePng = async () => {
     setIsExporting(true);
@@ -868,6 +955,7 @@ export default function TypeboxStudio() {
       }
       exportOptions={[
         { label: isExporting ? "Rendering..." : `Download PNG (${state.exportScale}×)`, onClick: handleSavePng },
+        { label: "Download PNG 1×, 2×, 4× (ZIP)", onClick: handleSavePngPack },
         { label: "Download Vector SVG", onClick: handleSaveSvg },
         { label: "Download PDF", onClick: () => handleSaveVectorFile("pdf") },
         { label: "Download EPS", onClick: () => handleSaveVectorFile("eps") },
@@ -1715,6 +1803,7 @@ export default function TypeboxStudio() {
           {shapeTool === "node" && <span className="text-[12px] text-[var(--text-secondary)]">Select a path, drag its points or handles. Click the outline to add a point, Alt-click a point to remove it. Double click a point to switch corner and smooth. Alt while dragging a handle keeps handles independent.</span>}
           {renderNote && <span role="alert" className="text-[12px] text-[var(--error,#ef4444)]">{renderNote}</span>}
           <span className="studio-mono text-[12px] text-[var(--s-on-surface-variant)]">Artboard: {state.artboardWidth} × {state.artboardHeight} px ({state.exportScale}× Output: {state.artboardWidth * state.exportScale} × {state.artboardHeight * state.exportScale} px)</span>
+          {selectedIds.length === 1 && (() => { const o = vectorDocument.objects.find((item) => item.id === selectedIds[0]); return o ? <span className="studio-mono text-[12px] text-[var(--s-on-surface-variant)]" aria-label="Selected size">Selected: {Math.round(Math.abs(o.width))} × {Math.round(Math.abs(o.height))} px at {Math.round(o.x)}, {Math.round(o.y)}{o.rotation ? `, ${Math.round(o.rotation)}°` : ""}</span> : null; })()}
           </div>
         </div>
       }
