@@ -127,7 +127,7 @@ export function objectToShapes(o: VectorObject): Shape[] {
   const closed = subs.filter((s) => s.closed && s.nodes.length > 1).map(subToContour);
   const out: Shape[] = [];
   if (closed.length) {
-    out.push({ contours: closed, fill: o.fill, opacity, ...(o.fillB && o.fill !== "none" ? { gradient: { a: o.fill, b: o.fillB, angle: o.gradientAngle ?? 90 } } : {}), ...(o.strokeWidth > 0 ? { stroke: o.stroke, strokeWidth: o.strokeWidth } : {}) });
+    out.push({ contours: closed, fill: o.fill, opacity, ...(o.fill !== "none" && o.gradient ? { gradient: { a: o.gradient.stops[0].color, b: o.gradient.stops[o.gradient.stops.length - 1].color, angle: o.gradient.angle, stops: o.gradient.stops, radial: o.gradient.type === "radial" } } : o.fillB && o.fill !== "none" ? { gradient: { a: o.fill, b: o.fillB, angle: o.gradientAngle ?? 90 } } : {}), ...(o.strokeWidth > 0 ? { stroke: o.stroke, strokeWidth: o.strokeWidth } : {}) });
   }
   for (const s of subs.filter((x) => !x.closed && x.nodes.length > 1)) {
     out.push({ contours: [subToContour(s)], open: true, fill: "none", opacity, stroke: o.stroke, strokeWidth: Math.max(o.strokeWidth, 1) });

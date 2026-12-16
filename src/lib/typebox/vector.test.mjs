@@ -142,3 +142,66 @@ test("pixel split keeps open lines and caps the cell count", () => {
   assert.ok(out.length <= 9100);
   assert.ok(out.includes(line2));
 });
+
+/* ------------------------------------------------------- custom gradients */
+import { colorAt, sliceStops, shapesToSvg as shapesToSvgG } from "./vector.ts";
+
+const threeStops = [{ pos: 0, color: "#000000" }, { pos: 0.5, color: "#ff0000" }, { pos: 1, color: "#ffffff" }];
+
+test("colour at a position blends between the surrounding stops", () => {
+  assert.equal(colorAt(threeStops, 0), "#000000");
+  assert.equal(colorAt(threeStops, 0.5), "#ff0000");
+  assert.equal(colorAt(threeStops, 0.25), "#800000");
+  assert.equal(colorAt(threeStops, 2), "#ffffff");
+});
+
+test("slicing keeps the stops inside the range and the colours at its ends", () => {
+  const part = sliceStops(threeStops, 0.25, 0.75);
+  assert.equal(part.length, 3);
+  assert.equal(part[0].color, "#800000");
+  assert.equal(part[1].pos, 0.5);
+  assert.equal(part[2].color, "#ff8080");
+});
+
+test("shape gradients write every stop, and radial ones become radialGradient", () => {
+  const shape = squareShape(0, 0, 100, 100, { gradient: { a: "#000000", b: "#ffffff", angle: 0, stops: threeStops } });
+  const linear = shapesToSvgG([shape], "g").defs;
+  assert.equal((linear.match(/<stop /g) ?? []).length, 3);
+  assert.ok(linear.includes("<linearGradient"));
+  const radial = shapesToSvgG([{ ...shape, gradient: { ...shape.gradient, radial: true } }], "g").defs;
+  assert.ok(radial.includes("<radialGradient"));
+});
+
+test("pixel split slices a multi-stop gradient and fills radial cells with solid colours", () => {
+  const linear = pixelSplit([squareShape(0, 0, 100, 20, { gradient: { a: "#000000", b: "#ffffff", angle: 0, stops: threeStops } })], pixelBase);
+  const centre = linear.find((s) => boundsOf([s]).minX > 39 && boundsOf([s]).minX < 41);
+  assert.ok(centre.gradient.stops.length >= 3);
+  const radial = pixelSplit([squareShape(0, 0, 100, 20, { gradient: { a: "#000000", b: "#ffffff", angle: 0, stops: threeStops, radial: true } })], pixelBase);
+  assert.ok(radial.every((s) => !s.gradient && /^#[0-9a-f]{6}$/.test(s.fill)));
+});
+
+/* ---------------------------------------------------------------- liquify */
+import { liquifyShapes } from "./vector.ts";
+
+const gesture = (mode, points) => ({ mode, radius: 40, strength: 1, hardness: 0, points });
+
+test("push moves outlines under the brush along the drag and leaves far shapes alone", () => {
+  const near = squareShape(0, 0, 40, 40), far = squareShape(500, 500, 40, 40);
+  const [a, b] = liquifyShapes([near, far], [gesture("push", [[20, 20, 30, 0]])]);
+  assert.ok(boundsOf([a]).cx > boundsOf([near]).cx + 5);
+  assert.equal(b, far);
+});
+
+test("pinch pulls points in and bulge pushes them out", () => {
+  const base = squareShape(-20, -20, 40, 40);
+  const pinched = boundsOf(liquifyShapes([base], [gesture("pinch", [[0, 0, 0, 0]])]));
+  const bulged = boundsOf(liquifyShapes([base], [gesture("bulge", [[0, 0, 0, 0]])]));
+  assert.ok(pinched.w < 40 && bulged.w > 40, `${pinched.w} ${bulged.w}`);
+});
+
+test("liquify with no strokes returns the same shapes and repeats exactly", () => {
+  const shapes = [squareShape(0, 0, 40, 40)];
+  assert.equal(liquifyShapes(shapes, []), shapes);
+  const strokes = [gesture("twirl", [[20, 20, 0, 0], [20, 20, 0, 0]])];
+  assert.deepEqual(liquifyShapes(shapes, strokes), liquifyShapes(shapes, strokes));
+});

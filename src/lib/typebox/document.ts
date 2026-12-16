@@ -1,5 +1,6 @@
 import { objectToShapes } from "./paths.ts";
 import { pathData, shapeFill, shapesToSvg, type PixelSplitOptions } from "./vector.ts";
+import type { GradientSpec } from "./types";
 
 export type VectorShapeKind = "rectangle" | "ellipse" | "triangle" | "star" | "line";
 
@@ -15,6 +16,8 @@ export interface VectorObject {
   /** Second colour: with it the fill is a linear gradient at `gradientAngle` degrees. */
   fillB?: string;
   gradientAngle?: number;
+  /** Custom gradient with any number of stops. Takes over from `fillB`. */
+  gradient?: GradientSpec;
   /** Cuts the object into square cells (see `pixelSplit`). */
   split?: PixelSplitOptions;
   /** Rounded corners for rectangles, in px. */
@@ -53,7 +56,7 @@ export function isVectorDocumentV1(value: unknown): value is VectorDocumentV1 {
     const object = item as Partial<VectorObject>;
     return typeof object.id === "string" && typeof object.name === "string"
       && ["rectangle", "ellipse", "triangle", "star", "line", "path"].includes(object.type ?? "")
-      && (object.radius === undefined || Number.isFinite(object.radius)) && (object.shadow === undefined || (!!object.shadow && Number.isFinite(object.shadow.x) && Number.isFinite(object.shadow.y) && typeof object.shadow.color === "string" && Number.isFinite(object.shadow.opacity))) && (object.split === undefined || (!!object.split && typeof object.split === "object" && Object.values(object.split).every((v) => typeof v === "number" && Number.isFinite(v)))) && (object.type !== "path" || (Array.isArray(object.subpaths) && object.subpaths.every((sub) => Array.isArray(sub?.nodes) && sub.nodes.every((n) => [n.x, n.y, n.ix, n.iy, n.ox, n.oy].every((v) => Number.isFinite(v))))))
+      && (object.gradient === undefined || (!!object.gradient && Array.isArray(object.gradient.stops) && object.gradient.stops.length >= 2 && object.gradient.stops.every((s) => Number.isFinite(s.pos) && typeof s.color === "string") && Number.isFinite(object.gradient.angle))) && (object.radius === undefined || Number.isFinite(object.radius)) && (object.shadow === undefined || (!!object.shadow && Number.isFinite(object.shadow.x) && Number.isFinite(object.shadow.y) && typeof object.shadow.color === "string" && Number.isFinite(object.shadow.opacity))) && (object.split === undefined || (!!object.split && typeof object.split === "object" && Object.values(object.split).every((v) => typeof v === "number" && Number.isFinite(v)))) && (object.type !== "path" || (Array.isArray(object.subpaths) && object.subpaths.every((sub) => Array.isArray(sub?.nodes) && sub.nodes.every((n) => [n.x, n.y, n.ix, n.iy, n.ox, n.oy].every((v) => Number.isFinite(v))))))
       && [object.x, object.y, object.width, object.height, object.rotation, object.strokeWidth, object.opacity].every((number) => typeof number === "number" && Number.isFinite(number))
       && typeof object.fill === "string" && typeof object.stroke === "string"
       && typeof object.hidden === "boolean" && typeof object.locked === "boolean";
@@ -67,7 +70,7 @@ export function createVectorObject(type: VectorShapeKind, x: number, y: number, 
 
 /** Objects that cannot be drawn as a plain canvas or SVG primitive. */
 export function usesShapes(o: VectorObject): boolean {
-  return o.type === "path" || !!o.split || !!o.shadow || (o.type === "rectangle" && !!o.radius && o.radius > 0) || (!!o.fillB && o.fill !== "none");
+  return o.type === "path" || !!o.split || !!o.shadow || (o.type === "rectangle" && !!o.radius && o.radius > 0) || (!!o.fillB && o.fill !== "none") || !!o.gradient;
 }
 
 export function drawVectorObjects(ctx: CanvasRenderingContext2D, objects: VectorObject[], scale = 1) {

@@ -1,5 +1,5 @@
 import type { TextLayer, TypeboxState } from "./types";
-import { flatten, shapeFill, buildScene, mapContour, mapPieces, bounds, pathData, sceneToSvg, tileScene, GRADIENT_FILL, type Contour, type Cubic, type Piece, type Pt, type Scene, type Shape } from "./vector";
+import { flatten, liquifyShapes, shapeFill, buildScene, mapContour, mapPieces, bounds, pathData, sceneToSvg, tileScene, GRADIENT_FILL, type Contour, type Cubic, type Piece, type Pt, type Scene, type Shape } from "./vector";
 import { objectToShapes, objectSubs, subToContour } from "./paths";
 import type { VectorObject } from "./document";
 import { vectorizeRaster, type TraceOptions } from "@/services/imageVectorizer";
@@ -356,6 +356,7 @@ export async function createScene(state: TypeboxState, objects: VectorObject[] =
     const layerState = textLayerState(state, layer);
     scene.shapes.push(...buildScene(await loadSourcePieces(layerState), layerState, null).shapes);
   }
+  if (state.liquify?.gestures.length) scene.shapes = liquifyShapes(scene.shapes, state.liquify.gestures);
   if (tiled || includeObjects) scene.shapes.push(...objects.flatMap(objectToShapes));
   return tiled ? tileScene(scene, state.tile, seamless) : scene;
 }
@@ -395,8 +396,8 @@ export function drawScene(canvas: HTMLCanvasElement, scene: Scene, scale = 1) {
   let gradient: CanvasGradient | null = null;
   if (scene.gradient) {
     const g = scene.gradient;
-    gradient = ctx.createLinearGradient(g.x1, g.y1, g.x2, g.y2);
-    g.stops.forEach((color, i) => gradient!.addColorStop(i / (g.stops.length - 1), color));
+    gradient = g.radius ? ctx.createRadialGradient(g.x1, g.y1, 0, g.x1, g.y1, g.radius) : ctx.createLinearGradient(g.x1, g.y1, g.x2, g.y2);
+    g.stops.forEach((color, i) => gradient!.addColorStop(Math.max(0, Math.min(1, g.positions?.[i] ?? i / (g.stops.length - 1))), color));
   }
   if (!scene.tile) return drawShapes(ctx, scene.shapes, gradient);
   for (const t of scene.tile) {

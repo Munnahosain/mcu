@@ -51,7 +51,8 @@ import {
 import { randomDesign } from "@/lib/typebox/random";
 import { sceneToEps, sceneToPdf } from "@/lib/typebox/vector-files";
 import StudioSlider from "@/components/dashboard/TypeboxSlider";
-import { TextLayersSection, PatternControls, PixelControls, PatternSection, TextPathControls, RandomDesignSection, ShapeAndDepthSections, STYLE_OPTIONS } from "@/components/dashboard/TypeboxDesignPanel";
+import LiquifyLayer, { type Brush } from "@/components/dashboard/TypeboxLiquifyLayer";
+import { LiquifySection, TextLayersSection, PatternControls, PixelControls, PatternSection, TextPathControls, RandomDesignSection, ShapeAndDepthSections, STYLE_OPTIONS } from "@/components/dashboard/TypeboxDesignPanel";
 import JSZip from "jszip";
 import TypeboxRulers, { RULER_THICKNESS } from "@/components/dashboard/TypeboxRulers";
 import type { Guide } from "@/lib/typebox/snap";
@@ -432,6 +433,7 @@ export default function TypeboxStudio() {
         restored.crack = { ...DEFAULT_TYPEBOX_STATE.crack, ...restored.crack };
         restored.pixel = { ...DEFAULT_TYPEBOX_STATE.pixel, ...restored.pixel };
         restored.textLayers = Array.isArray(restored.textLayers) ? restored.textLayers : [];
+        restored.liquify = { gestures: Array.isArray(restored.liquify?.gestures) ? restored.liquify.gestures : [] };
         restored.warp = { ...DEFAULT_TYPEBOX_STATE.warp, ...restored.warp };
         restored.pattern = { ...DEFAULT_TYPEBOX_STATE.pattern, ...restored.pattern };
         restored.depth = { ...DEFAULT_TYPEBOX_STATE.depth, ...restored.depth };
@@ -515,6 +517,8 @@ export default function TypeboxStudio() {
   });
   const overlayBackgroundStartRef = useRef({ x: 0, y: 0 });
   const [activeTextId, setActiveTextId] = useState<string | null>(null);
+  const [liquifyOn, setLiquifyOn] = useState(false);
+  const [brush, setBrush] = useState<Brush>({ mode: "push", size: 160, strength: 70, hardness: 20 });
 
   // State Updaters
   const updateState = useCallback(<K extends keyof TypeboxState>(key: K, value: TypeboxState[K]) => {
@@ -1688,6 +1692,7 @@ export default function TypeboxStudio() {
             </div>
           </section>
 
+          <LiquifySection state={state} setState={setState} brush={brush} setBrush={setBrush} on={liquifyOn} setOn={setLiquifyOn} />
           <TextLayersSection state={state} setState={setState} activeId={activeTextId} setActiveId={setActiveTextId} />
           <ShapeAndDepthSections state={state} update={patchSettings} />
           <PatternSection state={state} update={(patch) => setState((prev) => ({ ...prev, tile: { ...prev.tile, ...patch } }))} onSeamless={handleSaveTile} />
@@ -1790,6 +1795,16 @@ export default function TypeboxStudio() {
                 }}
                 className="block select-none"
               />
+              {liquifyOn && <LiquifyLayer
+                width={state.artboardWidth} height={state.artboardHeight} zoom={zoom} brush={brush}
+                onStart={(gesture) => setState((current) => ({ ...current, liquify: { gestures: [...current.liquify.gestures, gesture] } }))}
+                onPoint={(point) => setState((current) => {
+                  const gestures = current.liquify.gestures;
+                  if (!gestures.length) return current;
+                  const lastGesture = gestures[gestures.length - 1];
+                  return { ...current, liquify: { gestures: [...gestures.slice(0, -1), { ...lastGesture, points: [...lastGesture.points, point] }] } };
+                })}
+              />}
               <VectorObjectLayer width={state.artboardWidth} height={state.artboardHeight} zoom={zoom} objects={state.tile.enabled ? NO_OBJECTS : vectorDocument.objects} selectedId={selectedObjectId} selectedIds={selectedIds} tool={shapeTool} onSelect={(id, additive) => setSelectedIds((current) => id ? expandSelection(vectorDocument.objects, current, id, !!additive) : [])} onChange={updateVectorObjects} onCommit={commitObjectHistory} onLegacyDragStart={() => { const layer = state.textLayers.find((l) => l.id === activeTextId); overlayBackgroundStartRef.current = layer ? { x: layer.x, y: layer.y } : { x: state.transform.x, y: state.transform.y }; }} onLegacyDragMove={(deltaX, deltaY) => setState((current) => { const x = Math.round(overlayBackgroundStartRef.current.x + deltaX), y = Math.round(overlayBackgroundStartRef.current.y + deltaY); return current.textLayers.some((l) => l.id === activeTextId) ? { ...current, textLayers: current.textLayers.map((l) => (l.id === activeTextId ? { ...l, x, y } : l)) } : { ...current, transform: { ...current.transform, x, y } }; })} onCreate={addVectorObject} onCreatePath={addPath} snap={{ on: snapOn, grid: gridSize, guides, artboard: { width: state.artboardWidth, height: state.artboardHeight } }} onGuides={setGuides} onSelectIds={(ids) => setSelectedIds(expandGroups(vectorDocument.objects, ids))} />
             </div>
             </div>

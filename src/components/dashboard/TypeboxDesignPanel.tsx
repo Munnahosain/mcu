@@ -3,9 +3,11 @@
 import React, { useState } from "react";
 import StudioSlider from "@/components/dashboard/TypeboxSlider";
 import ThemedSelect from "@/components/ui/ThemedSelect";
-import { EyeDropperButton } from "@/components/dashboard/VectorObjectsPanel";
+import GradientEditor from "@/components/dashboard/TypeboxGradientEditor";
+import { EyeDropperButton } from "@/components/dashboard/EyeDropperButton";
 import LocalFontPicker from "@/components/ui/LocalFontPicker";
-import type { FontFamily, FontWeight, PixelSettings, TextLayer, TileLayout, BackdropType, DepthType, EffectType, PaintMode, TypeboxState, WarpType } from "@/lib/typebox/types";
+import type { Brush } from "@/components/dashboard/TypeboxLiquifyLayer";
+import type { LiquifyMode, FontFamily, FontWeight, PixelSettings, TextLayer, TileLayout, BackdropType, DepthType, EffectType, PaintMode, TypeboxState, WarpType } from "@/lib/typebox/types";
 
 const options = <T extends string>(entries: [T, string][]) => entries.map(([value, label]) => ({ value, label }));
 
@@ -142,13 +144,18 @@ export function ShapeAndDepthSections({ state, update }: { state: TypeboxState; 
             ariaLabel="Colouring"
           />
         </Field>
-        {(paint.mode === "gradient" || paint.mode === "palette") && (
+        {paint.mode === "palette" && (
           <>
             <ColorField label="Colour 2" value={paint.colorB} onChange={(colorB) => update("paint", { colorB })} />
             <ColorField label="Colour 3" value={paint.colorC} onChange={(colorC) => update("paint", { colorC })} />
           </>
         )}
-        {paint.mode === "gradient" && <StudioSlider label="Gradient angle" value={paint.angle} min={0} max={360} step={1} suffix="°" onChange={(angle) => update("paint", { angle })} />}
+        {paint.mode === "gradient" && (
+          <GradientEditor
+            value={paint.gradient ?? { type: "linear", angle: paint.angle, stops: [{ pos: 0, color: state.color.textColor }, { pos: 0.5, color: paint.colorB }, { pos: 1, color: paint.colorC }] }}
+            onChange={(gradient) => update("paint", { gradient })}
+          />
+        )}
         <Field label="Backdrop">
           <ThemedSelect value={backdrop.type} options={BACKDROP_OPTIONS} onChange={(type) => update("backdrop", { type: type as BackdropType })} ariaLabel="Backdrop" />
         </Field>
@@ -359,6 +366,49 @@ export function TextLayersSection({
           </Field>
         </div>
       )}
+    </section>
+  );
+}
+
+
+const LIQUIFY_MODES = options<LiquifyMode>([["push", "Push (drag to smear)"], ["pinch", "Pinch (pull in)"], ["bulge", "Bulge (push out)"], ["twirl", "Twirl"]]);
+
+/** Brush settings for the liquify tool, plus undo and reset for the strokes made so far. */
+export function LiquifySection({
+  state, setState, brush, setBrush, on, setOn,
+}: {
+  state: TypeboxState;
+  setState: React.Dispatch<React.SetStateAction<TypeboxState>>;
+  brush: Brush;
+  setBrush: React.Dispatch<React.SetStateAction<Brush>>;
+  on: boolean;
+  setOn: (on: boolean) => void;
+}) {
+  const count = state.liquify.gestures.length;
+  return (
+    <section className={SECTION}>
+      <label className="flex items-center justify-between">
+        <h2 className="text-base font-extrabold">Liquify brush</h2>
+        <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} className="accent-[var(--primary)]" aria-label="Liquify brush" />
+      </label>
+      <p className="text-[11px] text-[var(--text-muted)]">Drag on the artboard to push the artwork around like liquid. It bends the final result, text layers included, not shape objects.</p>
+      {on && (
+        <>
+          <Field label="Brush">
+            <ThemedSelect value={brush.mode} options={LIQUIFY_MODES} onChange={(mode) => setBrush((b) => ({ ...b, mode: mode as LiquifyMode }))} ariaLabel="Liquify brush mode" />
+          </Field>
+          <StudioSlider label="Brush size" value={brush.size} min={10} max={600} step={1} suffix="px" onChange={(size) => setBrush((b) => ({ ...b, size }))} />
+          <StudioSlider label="Strength" value={brush.strength} min={5} max={100} step={1} suffix="%" onChange={(strength) => setBrush((b) => ({ ...b, strength }))} />
+          <StudioSlider label="Hardness" value={brush.hardness} min={0} max={90} step={1} suffix="%" onChange={(hardness) => setBrush((b) => ({ ...b, hardness }))} />
+        </>
+      )}
+      <div className="flex items-center justify-between text-xs">
+        <span className="text-[var(--text-secondary)]">{count} stroke{count === 1 ? "" : "s"}</span>
+        <div className="flex gap-3">
+          <button disabled={!count} onClick={() => setState((prev) => ({ ...prev, liquify: { gestures: prev.liquify.gestures.slice(0, -1) } }))} className="font-bold text-primary hover:underline disabled:opacity-40">Undo stroke</button>
+          <button disabled={!count} onClick={() => setState((prev) => ({ ...prev, liquify: { gestures: [] } }))} className="font-bold text-primary hover:underline disabled:opacity-40">Reset</button>
+        </div>
+      </div>
     </section>
   );
 }

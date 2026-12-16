@@ -3,18 +3,16 @@
 import { useRef, useState } from "react";
 import { Eye, EyeOff, Layers, Lock, Redo2, Trash2, Unlock, Undo2, ArrowUp, ArrowDown } from "lucide-react";
 import type { VectorObject } from "@/lib/typebox/document";
+import type { GradientSpec } from "@/lib/typebox/types";
+import GradientEditor from "@/components/dashboard/TypeboxGradientEditor";
+import { EyeDropperButton } from "@/components/dashboard/EyeDropperButton";
 import { PixelControls } from "@/components/dashboard/TypeboxDesignPanel";
 import { alignObjects, booleanObjects, distributeObjects, groupObjects, moveObjectsTo, reorderObjects, toPathObject, ungroupObjects, type AlignMode, type BooleanOp } from "@/lib/typebox/paths";
 
-type EyeDropperApi = { new (): { open: () => Promise<{ sRGBHex: string }> } };
-
-/** Picks a colour from anywhere on screen. Hidden where the browser has no eyedropper. */
-export function EyeDropperButton({ onPick }: { onPick: (hex: string) => void }) {
-  if (typeof window === "undefined" || !("EyeDropper" in window)) return null;
-  const pick = async () => {
-    try { onPick((await new ((window as unknown as { EyeDropper: EyeDropperApi }).EyeDropper)().open()).sRGBHex); } catch { /* cancelled */ }
-  };
-  return <button type="button" className="studio-hbtn !px-1.5 !py-0.5 !text-[10px]" onClick={pick} aria-label="Pick colour from screen">Pick</button>;
+/** The gradient an object shows: the custom one, or the older two-colour one turned into stops. */
+function gradientOf(o: VectorObject): GradientSpec | null {
+  if (o.gradient) return o.gradient;
+  return o.fillB ? { type: "linear", angle: o.gradientAngle ?? 90, stops: [{ pos: 0, color: o.fill }, { pos: 1, color: o.fillB }] } : null;
 }
 
 type Props = {
@@ -149,11 +147,8 @@ export default function VectorObjectsPanel({ objects, selectedId, selectedIds, a
           </div>}
         </div>}
         {selected.type !== "line" && selected.fill !== "none" && <>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={!!selected.fillB} onChange={(event) => { onCommit(objects); onChange(objects.map((object) => object.id === selected.id ? { ...object, fillB: event.target.checked ? "#3b82f6" : undefined, gradientAngle: object.gradientAngle ?? 90 } : object)); }} className="accent-[var(--primary)]" /> Gradient</label>
-          {selected.fillB && <>
-            <label className="flex items-center gap-2">To <input type="color" value={selected.fillB} onPointerDown={() => onCommit(objects)} onChange={(event) => onChange(objects.map((object) => object.id === selected.id ? { ...object, fillB: event.target.value } : object))} /></label>
-            <label className="flex items-center gap-2">Angle <input type="range" min="0" max="360" step="1" value={selected.gradientAngle ?? 90} onPointerDown={() => onCommit(objects)} onChange={(event) => onChange(objects.map((object) => object.id === selected.id ? { ...object, gradientAngle: Number(event.target.value) } : object))} /></label>
-          </>}
+          <label className="flex items-center gap-2"><input type="checkbox" checked={!!gradientOf(selected)} onChange={(event) => { onCommit(objects); onChange(objects.map((object) => object.id === selected.id ? { ...object, fillB: undefined, gradient: event.target.checked ? { type: "linear", angle: 90, stops: [{ pos: 0, color: object.fill }, { pos: 1, color: "#3b82f6" }] } : undefined } : object)); }} className="accent-[var(--primary)]" /> Gradient</label>
+          {gradientOf(selected) && <GradientEditor value={gradientOf(selected)!} onCommit={() => onCommit(objects)} onChange={(gradient) => onChange(objects.map((object) => object.id === selected.id ? { ...object, fillB: undefined, gradient } : object))} />}
         </>}
         {selected.type !== "line" && selected.fill !== "none" && <div className="w-full space-y-2">
           <label className="flex items-center gap-2"><input type="checkbox" checked={!!selected.split} onChange={(event) => { onCommit(objects); onChange(objects.map((object) => object.id === selected.id ? { ...object, split: event.target.checked ? { cellW: 20, cellH: 20, gap: 0, shift: 0, rotate: 0, fade: 0, seed: 1 } : undefined } : object)); }} className="accent-[var(--primary)]" /> Pixel split</label>
