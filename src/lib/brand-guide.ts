@@ -65,7 +65,7 @@ const logoOn = (c: GuideContext, bg: string) => (luminance(bg) < 0.45 ? "wht" : 
 type Page = (c: GuideContext, p: Pal, v: number) => string;
 
 const cover: Page = (c, p, v) => {
-  const L = c.logo.src;
+  const L = c.logo.full ?? c.logo.src;
   if (v === 0)
     return rect(0, 0, PAGE_W, PAGE_H, p.bg) + img(L, 560, 190, 160, 160, logoOn(c, p.bg)) +
       text(640, 430, c.brandName, 64, p.ink, 700, 'text-anchor="middle" letter-spacing="-2"') +
@@ -81,7 +81,7 @@ const cover: Page = (c, p, v) => {
 };
 
 const primaryLogo: Page = (c, p, v) => {
-  const L = c.logo.src;
+  const L = c.logo.full ?? c.logo.src;
   const head = chrome(c, p, 2, "Primary logo");
   if (v === 0)
     return head + rect(64, 160, PAGE_W - 128, 500, p.panel, 20, `stroke="${p.line}"`) +
@@ -103,7 +103,7 @@ const construction: Page = (c, p, v) => {
 };
 
 const variations: Page = (c, p, v) => {
-  const L = c.logo.src;
+  const L = c.logo.full ?? c.logo.src;
   const head = chrome(c, p, 4, "Logo variations");
   const tiles: [string, string, string, string][] = [
     ["Full colour", "#FFFFFF", "", ""],
@@ -156,7 +156,7 @@ const typography: Page = (c, p, v) => {
 };
 
 const icons: Page = (c, p, v) => {
-  const L = c.logo.src;
+  const L = c.logo.icon ?? c.logo.src;
   const head = chrome(c, p, 7, "App icon");
   const tile = (x: number, y: number, s: number, bg: string, wht: boolean, r = 0.224) =>
     rect(x, y, s, s, bg, s * r) + img(L, x + s * 0.2, y + s * 0.2, s * 0.6, s * 0.6, wht ? "wht" : "");
@@ -168,7 +168,7 @@ const icons: Page = (c, p, v) => {
 };
 
 const patternPage: Page = (c, p, v) => {
-  const L = c.logo.src;
+  const L = c.logo.icon ?? c.logo.src;
   const head = chrome(c, p, 8, "Brand pattern");
   const wht = luminance(c.theme.primary) < 0.6 ? "wht" : "";
   const tile = (id: string, s: number, half: boolean) =>
@@ -179,7 +179,7 @@ const patternPage: Page = (c, p, v) => {
 };
 
 const usage: Page = (c, p, v) => {
-  const L = c.logo.src;
+  const L = c.logo.full ?? c.logo.src;
   const head = chrome(c, p, 9, v === 1 ? "Misuse" : "Clearspace & minimum size");
   if (v === 0 || v === 2) {
     return head + rect(64, 160, 640, 500, p.panel, 20, `stroke="${p.line}"`) + rect(204, 250, 360, 360, "none", 0, `stroke="${c.theme.primary}" stroke-dasharray="6 6"`) + img(L, 264, 310, 240, 240, logoOn(c, p.panel)) + text(214, 242, "x", 14, c.theme.primary, 600) +
@@ -198,7 +198,7 @@ const usage: Page = (c, p, v) => {
 };
 
 const closing: Page = (c, p, v) => {
-  const L = c.logo.src;
+  const L = c.logo.full ?? c.logo.src;
   if (v === 0) return rect(0, 0, PAGE_W, PAGE_H, c.theme.primary) + img(L, 560, 220, 160, 160, logoOn(c, c.theme.primary)) + text(640, 450, "Thank you", 56, readableOn(c.theme.primary), 700, 'text-anchor="middle" letter-spacing="-1.5"') + text(640, 490, c.brandName, 18, readableOn(c.theme.primary), 500, 'text-anchor="middle" opacity="0.8"');
   if (v === 1) return rect(0, 0, PAGE_W, PAGE_H, p.bg) + text(80, 380, "Thank", 140, p.ink, 700, 'letter-spacing="-5"') + text(80, 520, "you.", 140, c.theme.primary, 700, 'letter-spacing="-5"') + img(L, 1040, 80, 120, 120, logoOn(c, p.bg));
   return rect(0, 0, PAGE_W, PAGE_H, p.bg) + rect(0, PAGE_H - 12, PAGE_W, 12, p.accent) + img(L, 600, 250, 80, 80, logoOn(c, p.bg)) + text(640, 400, c.brandName, 30, p.ink, 700, 'text-anchor="middle"') + text(640, 436, "Brand Guidelines", 15, p.mute, 500, 'text-anchor="middle"');

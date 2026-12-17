@@ -1,3 +1,4 @@
+import type { FontSpec } from "@/lib/logo-construction/font-match";
 // Helpers for the Logo Bento feature: brand colour extraction, cell content
 // assignment and SVG export fragments for logo-filled bento cells.
 
@@ -40,6 +41,14 @@ export interface BrandLogo {
   full?: string;
   /** Set when the logo has lettering: the lettering alone. */
   text?: string;
+  /** The part of the logo used for app icons and patterns (never the whole lockup). */
+  icon?: string;
+  /** Solid-white copies, so no CSS/SVG filter is needed on coloured tiles. */
+  iconWhite?: string;
+  srcWhite?: string;
+  textWhite?: string;
+  /** Typeface pairing suggested from the logo's lettering. */
+  font?: FontSpec;
 }
 
 export interface BrandTheme {
@@ -262,6 +271,46 @@ interface Box {
 }
 
 /** Inner SVG markup for one cell's content (background rect is drawn by the caller). */
+
+const q = (f: string) => `'${f}', ${f === "Playfair Display" ? "Georgia, serif" : "Helvetica, Arial, sans-serif"}`;
+
+/** Type specimen tile: heading face suggested from the logo, with a clean two-column layout. */
+export function typeSpecimenSvg(box: { x: number; y: number; width: number; height: number }, logo: BrandLogo, theme: BrandTheme): string {
+  const { x, y, width, height } = box;
+  const font: FontSpec = logo.font ?? { heading: "Sora", headingWeight: 700, headingName: "Bold", body: "Inter", bodyWeight: 400, bodyName: "Regular", reason: "" };
+  const ink = boardInk(theme);
+  const pad = Math.min(width, height) * 0.1;
+  const innerW = width - pad * 2;
+  const innerH = height - pad * 2;
+  const leftW = innerW * 0.42;
+  const gutter = pad * 0.8;
+  const rightW = innerW - leftW - gutter;
+  const big = Math.min(innerH * 0.5, leftW / 1.15);
+  const hFam = q(font.heading);
+  const bFam = q(font.body);
+  const rx = x + pad + leftW + gutter;
+  // fit each specimen line to the column (caps average ~0.7em, lowercase ~0.56em)
+  const fsCaps = Math.max(5, Math.min(rightW / (13 * 0.72), innerH / 9));
+  const fsLow = Math.max(5, Math.min(rightW / (13 * 0.58), innerH / 9));
+  const lh = Math.min(fsCaps * 1.55, innerH / 5.2);
+  const top = y + pad;
+  const small = Math.max(5.5, Math.min(innerW * 0.05, 10));
+  const lines = [
+    { t: "ABCDEFGHIJKLM", fs: fsCaps, f: hFam, w: font.headingWeight, o: 1 },
+    { t: "NOPQRSTUVWXYZ", fs: fsCaps, f: hFam, w: font.headingWeight, o: 1 },
+    { t: "abcdefghijklm", fs: fsLow, f: hFam, w: Math.max(300, font.headingWeight - 200), o: 0.8 },
+    { t: "0123456789", fs: fsLow, f: bFam, w: font.bodyWeight, o: 0.8 },
+  ];
+  const col = lines.map((l, i) =>
+    `<text x="${rx.toFixed(2)}" y="${(top + l.fs * 0.9 + i * lh).toFixed(2)}" fill="${ink}" opacity="${l.o}" font-family="${l.f}" font-weight="${l.w}" font-size="${l.fs.toFixed(2)}">${l.t}</text>`).join("\n    ");
+  const sample = `<text x="${rx.toFixed(2)}" y="${(y + y * 0 + height - pad - small * 0.2).toFixed(2)}" fill="${ink}" opacity="0.55" font-family="${bFam}" font-weight="${font.bodyWeight}" font-size="${(small * 0.9).toFixed(2)}">${esc(font.body)} ${esc(font.bodyName)} for text</text>`;
+  return `<text x="${(x + pad).toFixed(2)}" y="${(top + big * 0.78).toFixed(2)}" fill="${ink}" font-family="${hFam}" font-weight="${font.headingWeight}" font-size="${big.toFixed(2)}">Aa</text>
+    <text x="${(x + pad).toFixed(2)}" y="${(y + height - pad - small * 1.5).toFixed(2)}" fill="${ink}" font-family="${hFam}" font-weight="${font.headingWeight}" font-size="${small.toFixed(2)}">${esc(font.heading)}</text>
+    <text x="${(x + pad).toFixed(2)}" y="${(y + height - pad - small * 0.2).toFixed(2)}" fill="${ink}" opacity="0.55" font-family="${hFam}" font-weight="400" font-size="${(small * 0.9).toFixed(2)}">${esc(font.headingName)}</text>
+    ${col}
+    ${sample}`;
+}
+
 export function cellContentSvg(
   id: string,
   content: CellContent,
@@ -281,7 +330,8 @@ export function cellContentSvg(
     const s = Math.min(width, height) * scale;
     const ix = x + (width - s) / 2;
     const iy = y + (height - s) / 2;
-    return `<image href="${src}" x="${ix.toFixed(2)}" y="${iy.toFixed(2)}" width="${s.toFixed(2)}" height="${s.toFixed(2)}" preserveAspectRatio="xMidYMid meet"${white ? ' filter="url(#logo-white)"' : ""} />`;
+    const href = white && logo.srcWhite ? esc(logo.srcWhite) : src;
+    return `<image href="${href}" x="${ix.toFixed(2)}" y="${iy.toFixed(2)}" width="${s.toFixed(2)}" height="${s.toFixed(2)}" preserveAspectRatio="xMidYMid meet"${white && !logo.srcWhite ? ' filter="url(#logo-white)"' : ""} />`;
   };
 
   switch (content) {
@@ -305,8 +355,10 @@ export function cellContentSvg(
       const ix = x + (width - (s * 2 + gap)) / 2;
       const iy = y + (height - s) / 2;
       const r = (s * 0.24).toFixed(2);
+      const iconSrc = esc(logo.icon ?? logo.src);
+      const iconWhite = esc(logo.iconWhite ?? logo.icon ?? logo.src);
       const inner = (ox: number, white: boolean) =>
-        `<image href="${src}" x="${(ox + s * 0.2).toFixed(2)}" y="${(iy + s * 0.2).toFixed(2)}" width="${(s * 0.6).toFixed(2)}" height="${(s * 0.6).toFixed(2)}" preserveAspectRatio="xMidYMid meet"${white ? ' filter="url(#logo-white)"' : ""} />`;
+        `<image href="${white ? iconWhite : iconSrc}" x="${(ox + s * 0.2).toFixed(2)}" y="${(iy + s * 0.2).toFixed(2)}" width="${(s * 0.6).toFixed(2)}" height="${(s * 0.6).toFixed(2)}" preserveAspectRatio="xMidYMid meet"${white && !logo.iconWhite ? ' filter="url(#logo-white)"' : ""} />`;
       return `<rect x="${ix.toFixed(2)}" y="${iy.toFixed(2)}" width="${s.toFixed(2)}" height="${s.toFixed(2)}" rx="${r}" fill="${theme.primary}" />
     ${inner(ix, luminance(theme.primary) < 0.6)}
     <rect x="${(ix + s + gap).toFixed(2)}" y="${iy.toFixed(2)}" width="${s.toFixed(2)}" height="${s.toFixed(2)}" rx="${r}" fill="${boardInk(theme)}" />
@@ -330,19 +382,8 @@ export function cellContentSvg(
     <text x="${(cx + fs).toFixed(2)}" y="${(y + pad + ih - fs * 1.2).toFixed(2)}" fill="${readableOn(c.hex)}" font-family='${BOARD_FONT}' font-weight="600" font-size="${fs.toFixed(2)}">${c.hex}</text>`;
       }).join("\n    ");
     }
-    case "type": {
-      const pad = Math.min(width, height) * 0.1;
-      const big = Math.min(height * 0.42, width * 0.3);
-      const ink = boardInk(theme);
-      const fs = Math.max(6, Math.min(width * 0.046, 10));
-      return `<text x="${(x + pad).toFixed(2)}" y="${(y + pad + big * 0.8).toFixed(2)}" fill="${ink}" font-family='${BOARD_FONT}' font-weight="700" font-size="${big.toFixed(2)}">Aa</text>
-    <text x="${(x + pad).toFixed(2)}" y="${(y + height - pad - fs * 1.3).toFixed(2)}" fill="${ink}" font-family='${BOARD_FONT}' font-weight="700" font-size="${fs.toFixed(2)}">Sora</text>
-    <text x="${(x + pad).toFixed(2)}" y="${(y + height - pad).toFixed(2)}" fill="${ink}" opacity="0.55" font-family='${BOARD_FONT}' font-size="${(fs * 0.85).toFixed(2)}">Medium / Sora</text>
-    <text x="${(x + width * 0.46).toFixed(2)}" y="${(y + pad + fs).toFixed(2)}" fill="${ink}" font-family='${BOARD_FONT}' font-weight="600" font-size="${fs.toFixed(2)}">ABCDEFGHIJKLM</text>
-    <text x="${(x + width * 0.46).toFixed(2)}" y="${(y + pad + fs * 2.3).toFixed(2)}" fill="${ink}" font-family='${BOARD_FONT}' font-weight="600" font-size="${fs.toFixed(2)}">NOPQRSTUVWXYZ</text>
-    <text x="${(x + width * 0.46).toFixed(2)}" y="${(y + pad + fs * 4).toFixed(2)}" fill="${ink}" opacity="0.7" font-family='${BOARD_FONT}' font-size="${fs.toFixed(2)}">abcdefghijklm</text>
-    <text x="${(x + width * 0.46).toFixed(2)}" y="${(y + pad + fs * 5.3).toFixed(2)}" fill="${ink}" opacity="0.7" font-family='${BOARD_FONT}' font-size="${fs.toFixed(2)}">0123456789</text>`;
-    }
+    case "type":
+      return typeSpecimenSvg(box, logo, theme);
     case "logo":
       return centeredImage(0.55);
     case "construction": {
@@ -357,12 +398,12 @@ export function cellContentSvg(
       const ix = x + (width - s) / 2;
       const iy = y + (height - s) / 2;
       return `<rect x="${ix.toFixed(2)}" y="${iy.toFixed(2)}" width="${s.toFixed(2)}" height="${s.toFixed(2)}" rx="${(s * 0.22).toFixed(2)}" fill="#FFFFFF" />
-    <image href="${src}" x="${(ix + s * 0.18).toFixed(2)}" y="${(iy + s * 0.18).toFixed(2)}" width="${(s * 0.64).toFixed(2)}" height="${(s * 0.64).toFixed(2)}" preserveAspectRatio="xMidYMid meet" />`;
+    <image href="${esc(logo.icon ?? logo.src)}" x="${(ix + s * 0.18).toFixed(2)}" y="${(iy + s * 0.18).toFixed(2)}" width="${(s * 0.64).toFixed(2)}" height="${(s * 0.64).toFixed(2)}" preserveAspectRatio="xMidYMid meet" />`;
     }
     case "wordmark": {
       if (logo.text) {
         const pad = Math.min(width, height) * 0.2;
-        return `<image href="${logo.text}" x="${(x + pad).toFixed(2)}" y="${(y + pad).toFixed(2)}" width="${(width - pad * 2).toFixed(2)}" height="${(height - pad * 2).toFixed(2)}" preserveAspectRatio="xMidYMid meet" filter="url(#logo-white)" />`;
+        return `<image href="${logo.textWhite ?? logo.text}" x="${(x + pad).toFixed(2)}" y="${(y + pad).toFixed(2)}" width="${(width - pad * 2).toFixed(2)}" height="${(height - pad * 2).toFixed(2)}" preserveAspectRatio="xMidYMid meet"${logo.textWhite ? "" : ' filter="url(#logo-white)"'} />`;
       }
       const size = Math.max(8, Math.min(height * 0.28, (width * 1.6) / Math.max(brandName.length, 1)));
       return `<text x="${(x + width / 2).toFixed(2)}" y="${(y + height / 2).toFixed(2)}" fill="${theme.light}" font-family="Inter, Helvetica, Arial, sans-serif" font-weight="700" font-size="${size.toFixed(2)}" text-anchor="middle" dominant-baseline="central">${esc(brandName)}</text>`;
@@ -383,7 +424,7 @@ export function cellContentSvg(
     case "pattern": {
       const tile = Math.max(16, Math.min(width, height) / 4);
       const pid = `pat-${clip}`;
-      return `<defs>${clipDef}<pattern id="${pid}" patternUnits="userSpaceOnUse" x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${tile.toFixed(2)}" height="${tile.toFixed(2)}"><image href="${src}" x="${(tile * 0.25).toFixed(2)}" y="${(tile * 0.25).toFixed(2)}" width="${(tile * 0.5).toFixed(2)}" height="${(tile * 0.5).toFixed(2)}" opacity="0.18" preserveAspectRatio="xMidYMid meet" /></pattern></defs>
+      return `<defs>${clipDef}<pattern id="${pid}" patternUnits="userSpaceOnUse" x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${tile.toFixed(2)}" height="${tile.toFixed(2)}"><image href="${esc(logo.icon ?? logo.src)}" x="${(tile * 0.25).toFixed(2)}" y="${(tile * 0.25).toFixed(2)}" width="${(tile * 0.5).toFixed(2)}" height="${(tile * 0.5).toFixed(2)}" opacity="0.18" preserveAspectRatio="xMidYMid meet" /></pattern></defs>
     <rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${width.toFixed(2)}" height="${height.toFixed(2)}" fill="url(#${pid})" clip-path="url(#${clip})" />`;
     }
     default:
