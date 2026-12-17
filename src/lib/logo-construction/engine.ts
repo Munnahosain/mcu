@@ -38,6 +38,8 @@ export interface Box { x: number; y: number; w: number; h: number }
 export interface ParsedLogo {
   shapes: LogoShape[];
   bbox: Box;
+  /** gradient definitions (already in root coordinates) referenced by shape fills as url(#lg-N) */
+  defs?: string[];
 }
 
 export interface Circle { cx: number; cy: number; r: number; weight: number }
@@ -390,6 +392,84 @@ function bboxOf(contours: Contour[]): Box | null {
   return { x: minX, y: minY, w: Math.max(maxX - minX, 1e-6), h: Math.max(maxY - minY, 1e-6) };
 }
 
+const XLINK = "http://www.w3.org/1999/xlink";
+const hrefOf = (el: Element) => el.getAttribute("href") ?? el.getAttributeNS(XLINK, "href") ?? "";
+
+/** Walks up the tree for every element's opacity so group opacity is not lost. */
+function chainOpacity(el: Element, stop: Element): number {
+  let o = 1;
+  for (let n: Element | null = el; n && n !== stop.parentElement; n = n.parentElement) {
+    const v = parseFloat(getComputedStyle(n).opacity);
+    if (!isNaN(v)) o *= v;
+    if (n === stop) break;
+  }
+  return o;
+}
+
+/**
+ * Turns `url(#id)` paint into a gradient def expressed in root coordinates.
+ * Returns the new paint ("url(#lg-N)") or a flat fallback colour (average stop).
+ */
+function resolveGradient(svg: SVGSVGElement, ref: string, m: DOMMatrix, defs: string[]): string {
+  const id = /url\(["']?#([^"')]+)["']?\)/.exec(ref)?.[1];
+  const g = id ? svg.querySelector(`[id="${id.replace(/"/g, "")}"]`) : null;
+  if (!g) return "#111111";
+  const tag = g.tagName.toLowerCase();
+  if (tag !== "lineargradient" && tag !== "radialgradient") return "#111111";
+
+  // inherit stops / attributes through href chains
+  const chain: Element[] = [g];
+  for (let cur: Element = g, i = 0; i < 6; i++) {
+    const ref2 = hrefOf(cur);
+    const next = ref2.startsWith("#") ? svg.querySelector(`[id="${ref2.slice(1)}"]`) : null;
+    if (!next) break;
+    chain.push(next);
+    cur = next;
+  }
+  const attr = (n: string) => chain.map((c) => c.getAttribute(n)).find((v) => v !== null && v !== undefined) ?? null;
+  const stopsEl = chain.find((c) => c.querySelector("stop"));
+  const stops = stopsEl ? Array.from(stopsEl.querySelectorAll("stop")) : [];
+  if (!stops.length) return "#111111";
+  const stopMarkup = stops.map((st) => {
+    const cs = getComputedStyle(st);
+    const off = st.getAttribute("offset") ?? "0";
+    const color = cs.stopColor || "#000";
+    const op = cs.stopOpacity || "1";
+    return `<stop offset="${off}" stop-color="${color}" stop-opacity="${op}"/>`;
+  }).join("");
+
+  const units = attr("gradientUnits") === "userSpaceOnUse" ? "userSpaceOnUse" : "objectBoundingBox";
+  const gt = attr("gradientTransform");
+  let gm = new DOMMatrix();
+  if (gt) { try { gm = new DOMMatrix(gt); } catch { /* ignore */ } }
+  const full = units === "userSpaceOnUse" ? m.multiply(gm) : gm;
+  const pt = (x: number, y: number) => {
+    const q = new DOMPoint(x, y).matrixTransform(units === "userSpaceOnUse" ? m.multiply(gm) : new DOMMatrix());
+    return q;
+  };
+  const num = (n: string, d: number) => {
+    const v = attr(n);
+    if (v === null) return d;
+    const f = parseFloat(v);
+    return v.trim().endsWith("%") ? f / 100 : f;
+  };
+  const gid = `lg-${defs.length}`;
+  if (tag === "lineargradient") {
+    const a = pt(num("x1", 0), num("y1", 0));
+    const b = pt(num("x2", units === "userSpaceOnUse" ? 0 : 1), num("y2", 0));
+    const extra = units === "objectBoundingBox" && gt ? ` gradientTransform="${gt}"` : "";
+    defs.push(`<linearGradient id="${gid}" gradientUnits="${units}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"${extra}>${stopMarkup}</linearGradient>`);
+  } else {
+    const c = pt(num("cx", 0.5), num("cy", 0.5));
+    const f2 = pt(num("fx", num("cx", 0.5)), num("fy", num("cy", 0.5)));
+    const sc = units === "userSpaceOnUse" ? Math.sqrt(Math.abs(full.a * full.d - full.b * full.c)) / (Math.sqrt(Math.abs(gm.a * gm.d - gm.b * gm.c)) || 1) : 1;
+    const r = num("r", units === "userSpaceOnUse" ? 0 : 0.5) * (units === "userSpaceOnUse" ? sc : 1);
+    const extra = units === "objectBoundingBox" && gt ? ` gradientTransform="${gt}"` : "";
+    defs.push(`<radialGradient id="${gid}" gradientUnits="${units}" cx="${c.x}" cy="${c.y}" fx="${f2.x}" fy="${f2.y}" r="${r}"${extra}>${stopMarkup}</radialGradient>`);
+  }
+  return `url(#${gid})`;
+}
+
 /** Parses an SVG document string into normalised shapes in root viewBox space. */
 export function parseSvgLogo(svgText: string): ParsedLogo {
   // Sanitise into a DOM fragment so elements keep the SVG namespace.
@@ -412,6 +492,7 @@ export function parseSvgLogo(svgText: string): ParsedLogo {
     if (!rootCtm) throw new Error("Could not read the SVG layout.");
     const toRoot = rootCtm.inverse();
     const shapes: LogoShape[] = [];
+    const defs: string[] = [];
 
     svg.querySelectorAll("path,rect,circle,ellipse,line,polyline,polygon").forEach((el) => {
       if (el.closest("defs,clipPath,mask,symbol,pattern,marker")) return;
@@ -434,8 +515,8 @@ export function parseSvgLogo(svgText: string): ParsedLogo {
       }));
       if (!contours.length) return;
 
-      const fill = style.fill && !style.fill.startsWith("url(") ? style.fill : style.fill?.startsWith("url(") ? "#111111" : "none";
-      const stroke = style.stroke && style.stroke !== "none" && !style.stroke.startsWith("url(") ? style.stroke : "none";
+      const fill = style.fill && !style.fill.startsWith("url(") ? style.fill : style.fill?.startsWith("url(") ? resolveGradient(svg, style.fill, m, defs) : "none";
+      const stroke = style.stroke && style.stroke !== "none" && !style.stroke.startsWith("url(") ? style.stroke : style.stroke?.startsWith("url(") ? resolveGradient(svg, style.stroke, m, defs) : "none";
       const scale = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) || 1;
       shapes.push({
         contours,
@@ -443,13 +524,13 @@ export function parseSvgLogo(svgText: string): ParsedLogo {
         stroke,
         strokeWidth: (parseFloat(style.strokeWidth) || 0) * scale,
         fillRule: style.fillRule === "evenodd" ? "evenodd" : "nonzero",
-        opacity: (parseFloat(style.opacity) || 1) * (parseFloat(style.fillOpacity) || 1),
+        opacity: chainOpacity(el, svg) * (isNaN(parseFloat(style.fillOpacity)) ? 1 : parseFloat(style.fillOpacity)),
       });
     });
 
     const bbox = bboxOf(shapes.flatMap((s) => s.contours));
     if (!bbox) throw new Error("No vector shapes found in this SVG.");
-    return { shapes, bbox };
+    return { shapes, bbox, defs: defs.length ? defs : undefined };
   } finally {
     host.remove();
   }
@@ -676,7 +757,7 @@ export function renderConstructionSvg(logo: ParsedLogo, con: Construction, opts:
 
   const out: string[] = [];
   out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${f(view.x)} ${f(view.y)} ${f(view.w)} ${f(view.h)}" width="${f(view.w)}" height="${f(view.h)}">`);
-  out.push(`<defs><clipPath id="lc-view"><rect x="${f(view.x)}" y="${f(view.y)}" width="${f(view.w)}" height="${f(view.h)}"/></clipPath>`);
+  out.push(`<defs>${(logo.defs ?? []).join("")}<clipPath id="lc-view"><rect x="${f(view.x)}" y="${f(view.y)}" width="${f(view.w)}" height="${f(view.h)}"/></clipPath>`);
   if (pencil) {
     // Graphite: warp the line like a shaky hand, then break it up with paper-tooth grain.
     const wobble = (id: string, seed: number, amount: number) =>

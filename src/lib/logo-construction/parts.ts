@@ -58,7 +58,7 @@ export function subsetLogo(parsed: ParsedLogo, idx: number[]): ParsedLogo | null
   if (!idx.length) return null;
   const shapes = idx.map((i) => parsed.shapes[i]);
   const box = shapes.map(shapeBox).reduce(union);
-  return { shapes, bbox: box };
+  return { shapes, bbox: box, defs: parsed.defs };
 }
 
 export function logoToSvg(p: ParsedLogo): string {
@@ -67,7 +67,8 @@ export function logoToSvg(p: ParsedLogo): string {
     const stroke = s.stroke === "none" ? "" : ` stroke="${s.stroke}" stroke-width="${s.strokeWidth}"`;
     return `<path d="${contoursToD(s.contours)}" fill="${s.fill}" fill-rule="${s.fillRule}"${s.opacity < 1 ? ` opacity="${s.opacity}"` : ""}${stroke}/>`;
   }).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}" width="${w}" height="${h}">${body}</svg>`;
+  const defs = p.defs?.length ? `<defs>${p.defs.join("")}</defs>` : "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}" width="${w}" height="${h}">${defs}${body}</svg>`;
 }
 
 export const logoToDataUrl = (p: ParsedLogo) => svgToDataUrl(logoToSvg(p));

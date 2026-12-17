@@ -49,7 +49,7 @@ export default function PatternView({ logo, theme, onUploadClick, modeSwitch, lo
     if (!logo) return "";
     const c = cell;
     const s = (c * logoPct) / 100;
-    const href = logo.src.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+    const href = (logo.icon ?? logo.src).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
     const filterAttr = activeTone === "original" ? "" : ` filter="url(#tone)"`;
     const matrix = activeTone === "white" ? "0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0" : "0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0";
     const item = (cx: number, cy: number, i: number, extra = 0) => {

@@ -14,6 +14,7 @@ import {
   autoAssignContent,
   cellBackground,
   cellContentSvg,
+  typeSpecimenSvg,
   deriveTheme,
   extractLogoColors,
   readFileAsDataUrl,
@@ -38,7 +39,11 @@ import GridRevealView from "./GridRevealView";
 import InflateView from "./InflateView";
 import { useParsedLogo } from "@/lib/logo-construction/useParsedLogo";
 import { initialDetect, initialRender } from "@/lib/logo-construction/presets";
-import { analyzeParts, logoToDataUrl, type PartRole } from "@/lib/logo-construction/parts";
+import { analyzeParts, logoToDataUrl, subsetLogo, type PartRole } from "@/lib/logo-construction/parts";
+import { iconShapeIndexes, whiteLogoUrl, type IconFocus } from "@/lib/logo-construction/icon-focus";
+import type { ParsedLogo } from "@/lib/logo-construction/engine";
+import { suggestFonts } from "@/lib/logo-construction/font-match";
+import IconFocusPicker from "./IconFocusPicker";
 import {
   type DetectOptions,
   type RenderOptions,
@@ -193,16 +198,31 @@ export default function BentoBuilder({ active = true }: { active?: boolean }) {
   const parts = useMemo(() => (parsedFull ? analyzeParts(parsedFull, partOverrides) : null), [parsedFull, partOverrides]);
   const parsedLogo = parts?.mark ?? parsedFull;
   // Vector versions of the logo (raster uploads are traced), split into symbol / lettering.
+  const [iconFocus, setIconFocus] = useState<IconFocus>({ kind: "auto" });
+  useEffect(() => { setIconFocus({ kind: "auto" }); }, [logoSrc]);
+  const iconIdx = useMemo(() => (parsedFull ? iconShapeIndexes(parsedFull, parts, iconFocus) : []), [parsedFull, parts, iconFocus]);
+  const fullSrcForPicker = useMemo(() => (parsedFull ? logoToDataUrl(parsedFull) : null), [parsedFull]);
   const markLogo = useMemo<BrandLogo | null>(() => {
     if (!logo) return null;
-    if (!parts || !parts.mark) return logo;
+    if (!parsedFull) return logo;
+    const isSvg = logo.src.startsWith("data:image/svg");
+    const split = !!(parts && parts.mark && parts.hasText);
+    // keep the uploaded file untouched wherever possible (colours, gradients, effects)
+    const src = split && parts?.mark ? logoToDataUrl(parts.mark) : logo.src;
+    const iconParsed = iconIdx.length ? subsetLogo(parsedFull, iconIdx) : null;
+    const wholeIcon = !iconParsed || iconIdx.length === parsedFull.shapes.length;
     return {
       ...logo,
-      src: logoToDataUrl(parts.mark),
-      full: parts.hasText && parsedFull ? logoToDataUrl(parsedFull) : undefined,
-      text: parts.hasText && parts.text ? logoToDataUrl(parts.text) : undefined,
+      src,
+      full: split ? (isSvg ? logo.src : logoToDataUrl(parsedFull)) : undefined,
+      text: split && parts?.text ? logoToDataUrl(parts.text) : undefined,
+      textWhite: split && parts?.text ? whiteLogoUrl(parts.text) : undefined,
+      icon: wholeIcon ? src : logoToDataUrl(iconParsed as ParsedLogo),
+      iconWhite: whiteLogoUrl(wholeIcon ? ((split && parts?.mark) || parsedFull) : (iconParsed as ParsedLogo)),
+      srcWhite: whiteLogoUrl((split && parts?.mark) || parsedFull),
+      font: suggestFonts(split ? parts?.text ?? null : subsetLogo(parsedFull, parsedFull.shapes.map((_, i) => i).filter((i) => !iconIdx.includes(i))) ?? parsedFull, logo.name + brandName),
     };
-  }, [logo, parts, parsedFull]);
+  }, [logo, parts, parsedFull, iconIdx, brandName]);
 
   // Construction drawing used inside bento cells (same settings as the Logo Grid view).
   const constructionSrc = useMemo(() => {
@@ -801,8 +821,11 @@ ${rectangles}
               </button>
             ))}
           </div>
-          <p className="studio-hud-label !whitespace-normal">Grid, pattern and app icons use the Mark only. Click a part to switch it between Mark and Text.</p>
+          <p className="studio-hud-label !whitespace-normal">Click a part to switch it between Mark and Text. Grid and lockup use the Mark; icons and patterns use the Icon focus below.</p>
         </div>
+      )}
+      {logo && parsedFull && fullSrcForPicker && (
+        <IconFocusPicker parsed={parsedFull} fullSrc={fullSrcForPicker} selected={iconIdx} focus={iconFocus} onChange={setIconFocus} />
       )}
       {logo && (
         <div className="space-y-1.5">
@@ -890,7 +913,7 @@ ${rectangles}
   if (mode === "export") {
     return (
       <StudioActiveContext.Provider value={active}>
-        <ExportKitView logo={logo} mark={markLogo} theme={theme} brandName={brandName} onUploadClick={() => logoInputRef.current?.click()} modeSwitch={modeSwitch} logoSection={logoSection} />
+        <ExportKitView logo={logo} mark={markLogo ? { ...markLogo, src: markLogo.icon ?? markLogo.src } : markLogo} theme={theme} brandName={brandName} onUploadClick={() => logoInputRef.current?.click()} modeSwitch={modeSwitch} logoSection={logoSection} />
       </StudioActiveContext.Provider>
     );
   }
@@ -1117,7 +1140,7 @@ function CellContentView({ content, logo, theme, brandName, width, height, const
       const tile = (bg: string, white: boolean) => (
         <div style={{ width: s, height: s, borderRadius: s * 0.24, backgroundColor: bg, padding: s * 0.2 }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={logo.src} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'contain', filter: white ? 'brightness(0) invert(1)' : undefined }} />
+          <img src={white ? (logo.iconWhite ?? logo.icon ?? logo.src) : (logo.icon ?? logo.src)} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'contain', filter: white && !logo.iconWhite ? 'brightness(0) invert(1)' : undefined }} />
         </div>
       );
       return (
@@ -1149,24 +1172,11 @@ function CellContentView({ content, logo, theme, brandName, width, height, const
         </div>
       );
     }
-    case 'type': {
-      const pad = short * 0.1;
-      const big = Math.min(height * 0.42, width * 0.3);
-      const fs = Math.max(6, Math.min(width * 0.046, 10));
-      const ink = boardInk(theme);
+    case 'type':
       return (
-        <div className="absolute pointer-events-none" style={{ inset: pad, fontFamily: BOARD_FONT, color: ink }}>
-          <div style={{ fontSize: big, fontWeight: 700, lineHeight: 1 }}>Aa</div>
-          <div style={{ position: 'absolute', bottom: 0, left: 0, fontSize: fs, fontWeight: 700, lineHeight: 1.3 }}>
-            Sora<div style={{ fontWeight: 400, opacity: 0.55, fontSize: fs * 0.85 }}>Medium / Sora</div>
-          </div>
-          <div style={{ position: 'absolute', top: 0, left: '46%', fontSize: fs, fontWeight: 600, lineHeight: 1.35, whiteSpace: 'nowrap' }}>
-            ABCDEFGHIJKLM<br />NOPQRSTUVWXYZ
-            <div style={{ fontWeight: 400, opacity: 0.7, marginTop: fs * 0.5 }}>abcdefghijklm<br />0123456789</div>
-          </div>
-        </div>
+        <svg className="absolute inset-0 pointer-events-none" width={width} height={height} viewBox={`0 0 ${width} ${height}`}
+          dangerouslySetInnerHTML={{ __html: typeSpecimenSvg({ x: 0, y: 0, width, height }, logo, theme) }} />
       );
-    }
     case 'construction': {
       const pad = short * 0.06;
       return (
@@ -1182,7 +1192,7 @@ function CellContentView({ content, logo, theme, brandName, width, height, const
       return (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={logo.src} alt="" draggable={false} style={{ width: s, height: s, objectFit: 'contain', filter: kind === 'logo-inverted' ? 'brightness(0) invert(1)' : undefined }} />
+          <img src={kind === 'logo-inverted' && logo.srcWhite ? logo.srcWhite : logo.src} alt="" draggable={false} style={{ width: s, height: s, objectFit: 'contain', filter: kind === 'logo-inverted' && !logo.srcWhite ? 'brightness(0) invert(1)' : undefined }} />
         </div>
       );
     }
@@ -1192,7 +1202,7 @@ function CellContentView({ content, logo, theme, brandName, width, height, const
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <div style={{ width: s, height: s, borderRadius: s * 0.22, backgroundColor: '#FFFFFF', padding: s * 0.18, boxShadow: '0 6px 20px rgba(0,0,0,0.12)' }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={logo.src} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+            <img src={logo.icon ?? logo.src} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
           </div>
         </div>
       );
@@ -1202,7 +1212,7 @@ function CellContentView({ content, logo, theme, brandName, width, height, const
         return (
           <div className="absolute flex items-center justify-center pointer-events-none" style={{ inset: short * 0.2 }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={logo.text} alt="" draggable={false} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', filter: 'brightness(0) invert(1)' }} />
+            <img src={logo.textWhite ?? logo.text} alt="" draggable={false} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', filter: logo.textWhite ? undefined : 'brightness(0) invert(1)' }} />
           </div>
         );
       }
@@ -1234,7 +1244,7 @@ function CellContentView({ content, logo, theme, brandName, width, height, const
       return (
         <div className="absolute inset-0 pointer-events-none" style={{
           opacity: 0.18,
-          backgroundImage: `url("${logo.src}")`,
+          backgroundImage: `url("${logo.icon ?? logo.src}")`,
           backgroundSize: `${tile * 0.5}px ${tile * 0.5}px`,
           backgroundRepeat: 'space',
         }} />
