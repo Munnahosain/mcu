@@ -48,7 +48,7 @@ export default function VectorObjectLayer({ width, height, zoom, objects, select
   };
 
   useEffect(() => {
-    if (tool !== "pen") { setPenNodes([]); return; }
+    if (tool !== "pen") { setPenNodes((nodes) => (nodes.length ? [] : nodes)); return; }
     const onKey = (event: KeyboardEvent) => {
       if ((event.target as HTMLElement | null)?.matches("input, textarea, select")) return;
       if (event.key === "Escape") setPenNodes([]);

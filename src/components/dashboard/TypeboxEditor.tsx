@@ -73,7 +73,7 @@ function PatternPanel({ state, setDoc, onSeamless, onClose }: { state: TypeboxSt
   const set = (patch: Partial<TypeboxState["tile"]>) => setDoc({ tile: { ...t, ...patch } });
   const layouts: { id: TileLayout; icon: typeof Grid3x3; title: string }[] = [{ id: "grid", icon: Grid3x3, title: "Grid" }, { id: "halfdrop", icon: ArrowUpDown, title: "Half drop" }, { id: "brick", icon: Layers, title: "Brick" }, { id: "mirror", icon: Maximize, title: "Mirror" }, { id: "scatter", icon: Dices, title: "Scatter" }];
   return (
-    <div className="tb-pop absolute left-14 top-3 z-30 w-60 space-y-2 p-2.5" role="dialog" aria-label="Pattern maker">
+    <div className="tb-pop w-60 space-y-2 p-2.5" role="dialog" aria-label="Pattern maker">
       <div className="flex items-center justify-between">
         <IconBtn icon={Grid3x3} title="Repeat as pattern" active={t.enabled} onClick={() => set({ enabled: !t.enabled })} />
         <IconBtn icon={X} title="Close" onClick={onClose} />
@@ -95,7 +95,7 @@ function PatternPanel({ state, setDoc, onSeamless, onClose }: { state: TypeboxSt
 function LiquifyPanel({ state, brush, setBrush, onUndoStroke, onReset, onClose }: { state: TypeboxState; brush: Brush; setBrush: React.Dispatch<React.SetStateAction<Brush>>; onUndoStroke: () => void; onReset: () => void; onClose: () => void }) {
   const n = state.liquify.gestures.length;
   return (
-    <div className="tb-pop absolute left-14 top-3 z-30 w-60 space-y-2 p-2.5" role="dialog" aria-label="Liquify brush">
+    <div className="tb-pop w-60 space-y-2 p-2.5" role="dialog" aria-label="Liquify brush">
       <div className="flex items-center justify-between">
         <IconChoice<LiquifyMode> value={brush.mode} onChange={(mode) => setBrush((b) => ({ ...b, mode }))} options={[{ id: "push", icon: BrushIcon, title: "Push" }, { id: "pinch", icon: Pinch, title: "Pinch" }, { id: "bulge", icon: Maximize2, title: "Bulge" }, { id: "twirl", icon: RotateCw, title: "Twirl" }]} />
         <IconBtn icon={X} title="Close" onClick={onClose} className="ml-1" />
@@ -138,6 +138,7 @@ export default function TypeboxEditor() {
   const [past, setPast] = useState<Snapshot[]>([]);
   const [future, setFuture] = useState<Snapshot[]>([]);
   const [hasClip, setHasClip] = useState(false);
+  const [docName, setDocName] = useState("Untitled");
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const previewBoxRef = useRef<HTMLDivElement | null>(null);
@@ -198,10 +199,11 @@ export default function TypeboxEditor() {
     try {
       const raw = localStorage.getItem(DOC_KEY);
       if (raw) {
-        const saved = JSON.parse(raw) as { created?: boolean; state?: Partial<TypeboxState>; objects?: VectorObject[]; draw?: Draw };
+        const saved = JSON.parse(raw) as { name?: string; created?: boolean; state?: Partial<TypeboxState>; objects?: VectorObject[]; draw?: Draw };
         if (saved.created) { setCreated(true); setStateRaw(mergeState(saved.state)); live.current.state = mergeState(saved.state); }
         if (Array.isArray(saved.objects)) { setObjectsRaw(saved.objects); live.current.objects = saved.objects; }
         if (saved.draw) setDraw(saved.draw);
+        if (typeof saved.name === "string" && saved.name.trim()) setDocName(saved.name);
       }
     } catch { /* an unreadable save starts a fresh document */ }
     setHydrated(true);
@@ -210,11 +212,11 @@ export default function TypeboxEditor() {
     if (!hydrated) return;
     const id = setTimeout(() => {
       try {
-        localStorage.setItem(DOC_KEY, JSON.stringify({ created, state: { ...state, customFontUrl: null, customFontName: null }, objects, draw }));
+        localStorage.setItem(DOC_KEY, JSON.stringify({ name: docName, created, state: { ...state, customFontUrl: null, customFontName: null }, objects, draw }));
       } catch { /* storage can be full when a large picture is placed */ }
     }, 400);
     return () => clearTimeout(id);
-  }, [created, state, objects, draw, hydrated]);
+  }, [created, docName, state, objects, draw, hydrated]);
 
   // ---- fonts -------------------------------------------------------------------
   useEffect(() => {
@@ -297,12 +299,55 @@ export default function TypeboxEditor() {
     return () => clearTimeout(id);
   }, [state, sceneObjects, fontVersion, active, created, drawLatest]);
 
+  /** Zoom keeping the point under the mouse where it is. */
+  const anchor = useRef<{ ax: number; ay: number; cx: number; cy: number } | null>(null);
+  const zoomAt = useCallback((factor: number, clientX?: number, clientY?: number) => {
+    const box = previewBoxRef.current, art = artboardRef.current;
+    if (box && art && clientX !== undefined && clientY !== undefined) {
+      const a = art.getBoundingClientRect(), b = box.getBoundingClientRect();
+      const z = a.width / live.current.state.artboardWidth || 1;
+      anchor.current = { ax: (clientX - a.left) / z, ay: (clientY - a.top) / z, cx: clientX - b.left, cy: clientY - b.top };
+    } else anchor.current = null;
+    setZoom((z) => clampZoom(z * factor));
+  }, []);
+  useLayoutEffect(() => {
+    const box = previewBoxRef.current, art = artboardRef.current, an = anchor.current;
+    if (!box || !art || !an) return;
+    anchor.current = null;
+    const a = art.getBoundingClientRect(), b = box.getBoundingClientRect();
+    box.scrollLeft += a.left + an.ax * zoom - (b.left + an.cx);
+    box.scrollTop += a.top + an.ay * zoom - (b.top + an.cy);
+  }, [zoom]);
+  const centerArtboard = useCallback(() => {
+    const box = previewBoxRef.current, art = artboardRef.current;
+    if (!box || !art) return;
+    const a = art.getBoundingClientRect(), b = box.getBoundingClientRect();
+    box.scrollLeft += a.left + a.width / 2 - (b.left + b.width / 2);
+    box.scrollTop += a.top + a.height / 2 - (b.top + b.height / 2);
+  }, []);
+  const zoomToSelection = useCallback(() => {
+    const box = previewBoxRef.current;
+    const chosen = live.current.objects.filter((o) => live.current.selectedIds.includes(o.id));
+    if (!box || !chosen.length) return;
+    const x0 = Math.min(...chosen.map((o) => Math.min(o.x, o.x + o.width))), x1 = Math.max(...chosen.map((o) => Math.max(o.x, o.x + o.width)));
+    const y0 = Math.min(...chosen.map((o) => Math.min(o.y, o.y + o.height))), y1 = Math.max(...chosen.map((o) => Math.max(o.y, o.y + o.height)));
+    const z = clampZoom(Math.min((box.clientWidth - 120) / Math.max(1, x1 - x0), (box.clientHeight - 120) / Math.max(1, y1 - y0), 4));
+    setZoom(z);
+    requestAnimationFrame(() => {
+      const art = artboardRef.current;
+      if (!art) return;
+      const a = art.getBoundingClientRect(), b = box.getBoundingClientRect();
+      box.scrollLeft += a.left + ((x0 + x1) / 2) * z - (b.left + b.width / 2);
+      box.scrollTop += a.top + ((y0 + y1) / 2) * z - (b.top + b.height / 2);
+    });
+  }, []);
   const fitToScreen = useCallback(() => {
     const box = previewBoxRef.current;
     if (!box || !box.clientWidth || !box.clientHeight) return;
     const k = Math.min((box.clientWidth - 150) / state.artboardWidth, (box.clientHeight - 90) / state.artboardHeight, 1);
     setZoom(clampZoom(Math.max(0.1, k)));
-  }, [state.artboardWidth, state.artboardHeight]);
+    requestAnimationFrame(centerArtboard);
+  }, [state.artboardWidth, state.artboardHeight, centerArtboard]);
   useLayoutEffect(() => { if (hydrated && created && active) fitToScreen(); }, [fitToScreen, hydrated, created, active]);
 
   // ---- adding things -----------------------------------------------------------
@@ -450,6 +495,8 @@ export default function TypeboxEditor() {
       if (mod && key === "d" && has) { event.preventDefault(); act.duplicate(); return; }
       if ((event.key === "Delete" || event.key === "Backspace") && has) { event.preventDefault(); act.remove(); return; }
       if (event.key === "Escape") { setSelectedIds([]); return; }
+      if (event.shiftKey && !mod && (event.code === "Digit1" || event.code === "Digit2")) { event.preventDefault(); if (event.code === "Digit1") fitToScreen(); else zoomToSelection(); return; }
+      if (mod && (event.key === "=" || event.key === "+" || event.key === "-")) { event.preventDefault(); zoomAt(event.key === "-" ? 0.8 : 1.25); return; }
       if (has && event.key.startsWith("Arrow")) {
         event.preventDefault();
         const d = event.shiftKey ? 10 : 1;
@@ -467,7 +514,7 @@ export default function TypeboxEditor() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, created, newOpen, objects, selectedIds, state]);
+  }, [active, created, newOpen, objects, selectedIds, state, fitToScreen, zoomToSelection, zoomAt]);
 
   // ---- pan, zoom tool, eyedropper tool, wheel zoom --------------------------------
   const applyPick = useCallback((hex: string) => {
@@ -488,7 +535,7 @@ export default function TypeboxEditor() {
       const el = scroller();
       if (!el || !el.contains(e.target as Node) || (e.target as HTMLElement).closest("[role=toolbar], [role=dialog]")) return;
       const t = live.current.tool;
-      if (space || t === "hand") {
+      if (space || t === "hand" || e.button === 1) {
         e.preventDefault(); e.stopPropagation();
         pan = { x: e.clientX, y: e.clientY, el, left: el.scrollLeft, top: el.scrollTop };
         document.body.style.cursor = "grabbing";
@@ -506,9 +553,11 @@ export default function TypeboxEditor() {
     const onEnd = () => { if (pan) { pan = null; document.body.style.cursor = space ? "grab" : ""; } };
     const onWheel = (e: WheelEvent) => {
       const el = scroller();
-      if (!(e.ctrlKey || e.metaKey) || !el || !el.contains(e.target as Node)) return;
+      if (!el || !el.contains(e.target as Node) || (e.target as HTMLElement).closest("[role=dialog], [role=toolbar], [role=menu]")) return;
       e.preventDefault();
-      setZoom((z) => clampZoom(z * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
+      // Scrolling zooms around the mouse. Shift and scroll moves sideways.
+      if (e.shiftKey) { el.scrollLeft += e.deltaY || e.deltaX; return; }
+      zoomAt(Math.exp(-Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY), 120) * 0.0015), e.clientX, e.clientY);
     };
     window.addEventListener("keydown", onDown); window.addEventListener("keyup", onUp);
     window.addEventListener("pointerdown", onPointerDown, true); window.addEventListener("pointermove", onMove); window.addEventListener("pointerup", onEnd);
@@ -518,7 +567,7 @@ export default function TypeboxEditor() {
       window.removeEventListener("pointerdown", onPointerDown, true); window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onEnd);
       window.removeEventListener("wheel", onWheel); document.body.style.cursor = "";
     };
-  }, [active, created, applyPick]);
+  }, [active, created, applyPick, zoomAt]);
 
   // ---- new document ----------------------------------------------------------
   const createDocument = (v: { width: number; height: number; transparent: boolean; bg: string }) => {
@@ -624,6 +673,7 @@ export default function TypeboxEditor() {
         { label: "Seamless tile (SVG)", onClick: exportTile, disabled: !state.tile.enabled || state.tile.layout === "scatter" },
       ] },
       { label: "Document setup", onClick: () => setTab("document") },
+      { label: "Rename file", onClick: () => { const n = window.prompt("File name", docName); if (n && n.trim()) setDocName(n.trim().slice(0, 60)); } },
     ] },
     { label: "Edit", items: [
       { label: "Undo", shortcut: "Ctrl+Z", onClick: undo, disabled: !past.length },
@@ -668,9 +718,12 @@ export default function TypeboxEditor() {
       { label: "Liquify brush", checked: popover === "liquify", onClick: () => setPopover((p) => (p === "liquify" ? null : "liquify")) },
     ] },
     { label: "View", items: [
-      { label: "Zoom in", onClick: () => setZoom((z) => clampZoom(z * 1.25)) },
-      { label: "Zoom out", onClick: () => setZoom((z) => clampZoom(z / 1.25)) },
-      { label: "Fit artboard", onClick: fitToScreen },
+      { label: "Zoom in", shortcut: "Ctrl+=", onClick: () => zoomAt(1.25) },
+      { label: "Zoom out", shortcut: "Ctrl+-", onClick: () => zoomAt(0.8) },
+      { label: "Fit artboard", shortcut: "Shift+1", onClick: fitToScreen },
+      { label: "Zoom to selection", shortcut: "Shift+2", onClick: zoomToSelection, disabled: !has },
+      { label: "Zoom to 50%", onClick: () => setZoom(0.5) },
+      { label: "Zoom to 200%", onClick: () => setZoom(2) },
       { label: "Actual size (100%)", onClick: () => setZoom(1) },
       "sep",
       { label: "Rulers", checked: showRulers, onClick: () => setShowRulers((v) => !v) },
@@ -681,7 +734,7 @@ export default function TypeboxEditor() {
     { label: "Window", items: ([["appearance", "Appearance"], ["effects", "Effects"], ["layers", "Layers"], ["document", "Document"]] as [InspectorTab, string][]).map(([id, label]) => ({ label, checked: tab === id, onClick: () => setTab(id) })),
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [state, objects, selectedIds, hasClip, past.length, future.length, popover, showRulers, snapOn, gridSize, guides.length, tab, draw]);
+  ], [state, objects, selectedIds, docName, hasClip, past.length, future.length, popover, showRulers, snapOn, gridSize, guides.length, tab, draw]);
 
   /* eslint-enable react-hooks/refs */
   const sel = objects.find((o) => o.id === selectedIds[selectedIds.length - 1]);
@@ -701,20 +754,26 @@ export default function TypeboxEditor() {
       <input ref={fontInput} type="file" accept=".ttf,.otf,.woff,.woff2" className="hidden" aria-label="Upload font" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void onFontFile(f); }} />
       <input ref={shardInput} type="file" accept=".svg" className="hidden" aria-label="Load shard SVG" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void onShardFile(f); }} />
       <StudioWorkspace
-        badge={created ? <span className="studio-chip">{state.artboardWidth}×{state.artboardHeight}</span> : null}
         exportOptions={created ? exportOptions : undefined}
         exportDisabled={!!busy}
         isExporting={!!busy}
         canvasClassName="typebox-vector-workspace"
         canvasRef={previewBoxRef}
         subbar={created ? <TypeboxMenuBar menus={menus} /> : null}
-        hudLeft={created && sel ? <span className="studio-mono text-[12px] tabular-nums text-[var(--s-on-surface-variant)]">{Math.round(Math.abs(sel.width))} × {Math.round(Math.abs(sel.height))} · {Math.round(sel.x)}, {Math.round(sel.y)}{sel.rotation ? ` · ${Math.round(sel.rotation)}°` : ""}</span> : <span />}
+        hudLeft={null}
         hudRight={created ? (
-          <div className="flex items-center gap-0.5 rounded-[8px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] px-0.5">
-            <IconBtn icon={ZoomOut} title="Zoom out" onClick={() => setZoom((z) => clampZoom(z / 1.25))} />
-            <span className="studio-mono w-10 text-center text-[12px] tabular-nums text-[var(--s-on-surface)]">{Math.round(zoom * 100)}%</span>
-            <IconBtn icon={ZoomIn} title="Zoom in" onClick={() => setZoom((z) => clampZoom(z * 1.25))} />
-            <IconBtn icon={Maximize} title="Fit artboard" onClick={fitToScreen} />
+          <div className="flex items-center gap-0.5 rounded-[8px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] px-1">
+            <input
+              value={docName} aria-label="File name" title="File name" spellCheck={false} maxLength={60}
+              onChange={(e) => setDocName(e.target.value)} onBlur={() => { if (!docName.trim()) setDocName("Untitled"); }}
+              onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+              className="h-7 w-32 min-w-0 rounded bg-transparent px-1.5 text-[12px] font-medium text-[var(--s-on-surface)] outline-none focus:bg-[var(--s-surface-high)]"
+            />
+            <span className="mx-0.5 h-4 w-px bg-[var(--s-outline-variant)]" aria-hidden />
+            <IconBtn icon={ZoomOut} title="Zoom out" onClick={() => zoomAt(0.8)} />
+            <span className="studio-mono w-10 text-center text-[12px] tabular-nums text-[var(--s-on-surface)]" title={`${state.artboardWidth} × ${state.artboardHeight}`}>{Math.round(zoom * 100)}%</span>
+            <IconBtn icon={ZoomIn} title="Zoom in" onClick={() => zoomAt(1.25)} />
+            <IconBtn icon={Maximize} title="Fit artboard (Shift+1)" onClick={fitToScreen} />
           </div>
         ) : null}
         inspector={created ? (
@@ -731,7 +790,7 @@ export default function TypeboxEditor() {
         ) : <div />}
         canvas={
           <div
-            className="relative flex w-full items-start justify-center gap-3 p-4" style={{ visibility: hydrated ? "visible" : "hidden", minHeight: 420 }}
+            className="relative flex w-max min-w-full items-center justify-center" style={{ visibility: hydrated ? "visible" : "hidden", minHeight: "100%", padding: "300px 420px" }}
             onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
             onDrop={(e) => { const f = e.dataTransfer.files[0]; if (f) { e.preventDefault(); void placeFile(f); } }}
           >
@@ -745,14 +804,15 @@ export default function TypeboxEditor() {
                   onFillStart={() => { if (has) push("swatch"); }}
                   patternOn={state.tile.enabled || popover === "pattern"} onPattern={() => setPopover((p) => (p === "pattern" ? null : "pattern"))}
                   liquifyOn={popover === "liquify"} onLiquify={() => setPopover((p) => (p === "liquify" ? null : "liquify"))}
-                  onRandom={() => act.random(false)}
-                />
-                {popover === "pattern" ? <PatternPanel state={state} setDoc={setDoc} onSeamless={exportTile} onClose={() => setPopover(null)} /> : null}
-                {popover === "liquify" ? (
+                  onRandom={() => act.random(false)} boundsRef={previewBoxRef}
+                >
+                  {popover === "pattern" ? <PatternPanel state={state} setDoc={setDoc} onSeamless={exportTile} onClose={() => setPopover(null)} /> : null}
+                  {popover === "liquify" ? (
                   <LiquifyPanel state={state} brush={brush} setBrush={setBrush} onClose={() => setPopover(null)}
                     onUndoStroke={() => setState((s) => ({ ...s, liquify: { gestures: s.liquify.gestures.slice(0, -1) } }))}
                     onReset={() => setState((s) => ({ ...s, liquify: { gestures: [] } }))} />
                 ) : null}
+                </TypeboxToolbar>
                 <div className="flex min-w-0 flex-col items-center gap-2">
                   <div className="relative" style={{ paddingTop: showRulers ? RULER_THICKNESS : 0, paddingLeft: showRulers ? RULER_THICKNESS : 0 }}>
                     {showRulers ? <TypeboxRulers width={state.artboardWidth} height={state.artboardHeight} zoom={zoom} artboardRef={artboardRef} onAddGuide={(g) => setGuides((cur) => [...cur, g])} /> : null}
