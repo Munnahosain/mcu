@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import dynamic from "next/dynamic";
 
 const BentoBuilder = dynamic(
@@ -8,7 +8,7 @@ const BentoBuilder = dynamic(
   { ssr: false }
 );
 
-export default function PersistentBentoTab({ active }: { active: boolean }) {
+function PersistentBentoTab({ active }: { active: boolean }) {
   // Keep the studio mounted after the first visit so switching back is instant and state survives.
   const [visited, setVisited] = useState(active);
   if (active && !visited) setVisited(true);
@@ -20,3 +20,6 @@ export default function PersistentBentoTab({ active }: { active: boolean }) {
     </div>
   );
 }
+
+// The shell re-renders on every hover and route change; a hidden studio must not re-render with it.
+export default memo(PersistentBentoTab);

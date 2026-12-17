@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import dynamic from "next/dynamic";
 import { StudioActiveContext, StudioLoadingState } from "@/components/studio/StudioWorkspace";
 
@@ -9,7 +9,7 @@ const TradingStudio = dynamic(
   { ssr: false, loading: () => <StudioLoadingState title="Trading Studio" /> }
 );
 
-export default function PersistentTradingTab({ active }: { active: boolean }) {
+function PersistentTradingTab({ active }: { active: boolean }) {
   // Keep the studio mounted after the first visit so switching back is instant and state survives.
   const [visited, setVisited] = useState(active);
   if (active && !visited) setVisited(true);
@@ -23,3 +23,6 @@ export default function PersistentTradingTab({ active }: { active: boolean }) {
     </div>
   );
 }
+
+// The shell re-renders on every hover and route change; a hidden studio must not re-render with it.
+export default memo(PersistentTradingTab);
