@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import { Layers } from "@/components/ui/icon-compat";
 import EmbeddedStudio from "@/components/EmbeddedStudio";
 import DataStudioSwitch from "@/components/dashboard/DataStudioSwitch";
@@ -10,7 +10,7 @@ import { StudioTopbarBadge } from "@/components/studio/StudioSlots";
 // Set NEXT_PUBLIC_MAP_STUDIO_URL to host the folder elsewhere (address ending in index.html).
 const STUDIO_URL = process.env.NEXT_PUBLIC_MAP_STUDIO_URL || "/map-studio/index.html";
 
-export default function PersistentMapStudioTab({ active }: { active: boolean }) {
+function PersistentMapStudioTab({ active }: { active: boolean }) {
   // The embedded app is heavy, so it stays mounted after the first visit instead of reloading on every tab switch.
   const [visited, setVisited] = useState(active);
   if (active && !visited) setVisited(true);
@@ -39,3 +39,6 @@ export default function PersistentMapStudioTab({ active }: { active: boolean }) 
     </div>
   );
 }
+
+// The shell re-renders on every hover and route change; a hidden studio must not re-render with it.
+export default memo(PersistentMapStudioTab);

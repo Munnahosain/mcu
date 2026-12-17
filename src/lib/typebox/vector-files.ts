@@ -3,7 +3,7 @@
  * Gradients become their first colour; EPS has no transparency, so opacity is
  * mixed into the colour.
  */
-import { GRADIENT_FILL, type Contour, type Scene, type Shape, type TileInstance } from "./vector.ts";
+import { gradientId, sceneGradients, type Contour, type Scene, type Shape, type TileInstance } from "./vector.ts";
 
 type Rgb = [number, number, number];
 
@@ -20,7 +20,8 @@ const rgb = (c: Rgb) => c.map(n).join(" ");
 
 function solid(scene: Scene, shape: Shape, color: string): Rgb {
   if (shape.gradient) return parseColor(shape.gradient.a);
-  if (color === GRADIENT_FILL) return parseColor(scene.gradient?.stops[0] ?? "#000000");
+  const id = gradientId(color);
+  if (id) return parseColor(sceneGradients(scene)[id]?.stops[0] ?? "#000000");
   return parseColor(color);
 }
 

@@ -123,6 +123,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     setRailTip({ name, accent, top: rect.top + rect.height / 2 });
   };
   const hideRailTip = () => setRailTip(null);
+  // The clicked link lights up at once, before the next page has loaded.
+  const [pendingNav, setPendingNav] = useState<{ href: string; from: string | null } | null>(null);
+  const pendingHref = pendingNav && pendingNav.from === pathname ? pendingNav.href : null;
   const toggleChrome = () => setChromeHidden((hidden) => !hidden);
 
   useEffect(() => {
@@ -456,9 +459,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <aside className="studio-rail studio-chrome-rail fixed bottom-0 left-0 top-[var(--studio-chrome-top)] z-[55] hidden flex-col items-center justify-between py-2.5 lg:flex" aria-label="Workspace tools">
           <nav className="no-scrollbar flex w-full flex-col items-center gap-1 overflow-y-auto px-2">
             {railLinks.map((link) => {
-              const active = isDashboardNavActive(pathname, link.href);
+              const active = pendingHref ? pendingHref === link.href : isDashboardNavActive(pathname, link.href);
               return (
-                <Link key={link.href} href={link.href} scroll={false} onMouseEnter={(event) => { router.prefetch(link.href); showRailTip(link.name, `var(--c-${link.color})`, event.currentTarget); }} onMouseLeave={hideRailTip} onFocus={(event) => showRailTip(link.name, `var(--c-${link.color})`, event.currentTarget)} onBlur={hideRailTip} onClick={hideRailTip} aria-current={active ? "page" : undefined} aria-label={link.name} className="studio-rail-link" style={{ "--rail-accent": `var(--c-${link.color})` } as React.CSSProperties}>
+                <Link key={link.href} href={link.href} scroll={false} onPointerDown={() => setPendingNav({ href: link.href, from: pathname })} onMouseEnter={(event) => { router.prefetch(link.href); showRailTip(link.name, `var(--c-${link.color})`, event.currentTarget); }} onMouseLeave={hideRailTip} onFocus={(event) => showRailTip(link.name, `var(--c-${link.color})`, event.currentTarget)} onBlur={hideRailTip} onClick={hideRailTip} aria-current={active ? "page" : undefined} aria-label={link.name} className="studio-rail-link" style={{ "--rail-accent": `var(--c-${link.color})` } as React.CSSProperties}>
                   <Icon name={link.icon} palette={link.color} className="h-5 w-5" />
                 </Link>
               );

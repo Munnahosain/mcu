@@ -5,27 +5,27 @@ import { insertNode, isCorner, nearestOnSub, removeNode, smoothNode, subToContou
 import { pathData } from "@/lib/typebox/vector";
 import { snapBox, snapPoint, snapTargets, type Guide, type SnapLine, type SnapSettings } from "@/lib/typebox/snap";
 import { expandGroups, objectBounds, objectsInRect, type Box } from "@/lib/typebox/paths";
-import { drawVectorObjects, type VectorObject, type VectorShapeKind } from "@/lib/typebox/document";
+import type { VectorObject } from "@/lib/typebox/document";
+import type { Tool } from "@/components/dashboard/TypeboxToolbar";
 
 type Props = {
   width: number; height: number; zoom: number; objects: VectorObject[]; selectedId: string | null; selectedIds: string[];
-  tool: "select" | "pen" | "node" | VectorShapeKind;
+  tool: Tool;
   onSelect: (id: string | null, additive?: boolean) => void;
   onChange: (objects: VectorObject[]) => void;
   onCommit: (objectsBefore: VectorObject[]) => void;
-  onLegacyDragStart: () => void;
-  onLegacyDragMove: (deltaX: number, deltaY: number) => void;
-  onCreate: (type: VectorShapeKind, x: number, y: number, width: number, height: number) => void;
+  onCreate: (type: Exclude<Tool, "select" | "node" | "pen" | "text" | "hand" | "zoom" | "eyedropper">, x: number, y: number, width: number, height: number) => void;
+  onCreateText: (x: number, y: number) => void;
+  onEditText: (id: string) => void;
   onCreatePath: (subs: WorldSub[]) => void;
   onSelectIds: (ids: string[]) => void;
   snap: SnapSettings;
   onGuides: (guides: Guide[]) => void;
 };
 
-export default function VectorObjectLayer({ width, height, zoom, objects, selectedId, selectedIds, tool, onSelect, onChange, onCommit, onLegacyDragStart, onLegacyDragMove, onCreate, onCreatePath, onSelectIds, snap, onGuides }: Props) {
+export default function VectorObjectLayer({ width, height, zoom, objects, selectedId, selectedIds, tool, onSelect, onChange, onCommit, onCreate, onCreateText, onEditText, onCreatePath, onSelectIds, snap, onGuides }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragRef = useRef<{ id: string; x: number; y: number; left: number; top: number; width: number; height: number; rotation: number; startAngle: number; mode: "move" | "resize" | "rotate"; before: VectorObject[]; others: Map<string, { x: number; y: number }>; box: Box } | null>(null);
-  const backgroundDragRef = useRef<{ x: number; y: number } | null>(null);
   const [draft, setDraft] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
   const [cursor, setCursor] = useState("default");
   const [penNodes, setPenNodes] = useState<WorldNode[]>([]);
@@ -65,7 +65,6 @@ export default function VectorObjectLayer({ width, height, zoom, objects, select
     canvas.width = width;
     canvas.height = height;
     ctx.clearRect(0, 0, width, height);
-    drawVectorObjects(ctx, objects);
     for (const object of objects) {
       if (object.id === selectedId || !selectedIds.includes(object.id) || object.hidden) continue;
       ctx.save(); ctx.translate(object.x + object.width / 2, object.y + object.height / 2); ctx.rotate(object.rotation * Math.PI / 180);
@@ -201,6 +200,7 @@ export default function VectorObjectLayer({ width, height, zoom, objects, select
         }
       }
     }
+    if (tool === "text") { onCreateText(p.x, p.y); return; }
     if (tool !== "select" && tool !== "node") { setCursor("crosshair"); setDraft({ x: p.x, y: p.y, width: 0, height: 0 }); return; }
     const target = [...objects].reverse().find((o) => {
       if (o.hidden) return false;
@@ -215,13 +215,13 @@ export default function VectorObjectLayer({ width, height, zoom, objects, select
     });
     const additive = event.shiftKey || event.ctrlKey || event.metaKey;
     if (!target) {
-      // Empty space: drag a selection box. Alt drags the artwork underneath instead.
-      if (event.altKey) { onSelect(null); backgroundDragRef.current = p; onLegacyDragStart(); return; }
+      // Empty space: drag a selection box.
       marqueeRef.current = { x0: p.x, y0: p.y, base: additive ? selectedIds : [] };
       if (!additive) onSelect(null);
       setMarquee({ x0: p.x, y0: p.y, x1: p.x, y1: p.y });
       return;
     }
+    if (target.type === "text" && event.detail >= 2) { onSelect(target.id); onEditText(target.id); return; }
     // Clicking something already selected keeps the selection so all of it can be dragged.
     if (!(target && selectedIds.length > 1 && selectedIds.includes(target.id) && !additive)) onSelect(target?.id ?? null, additive);
     if (additive) return;
@@ -273,9 +273,8 @@ export default function VectorObjectLayer({ width, height, zoom, objects, select
       onChange(objects.map((o) => o.id === nd.id ? withSubs(o, nd.subs) : o));
       return;
     }
-    if (!dragRef.current && !backgroundDragRef.current && !draft) setCursor(getCursor(event));
+    if (!dragRef.current && !draft) setCursor(getCursor(event));
     if (draft) setDraft((d) => d ? { ...d, width: p.x - d.x, height: p.y - d.y } : null);
-    if (backgroundDragRef.current && tool === "select") onLegacyDragMove(p.x - backgroundDragRef.current.x, p.y - backgroundDragRef.current.y);
     const drag = dragRef.current;
     if (!drag) return;
     let ddx = p.x - drag.x, ddy = p.y - drag.y;
@@ -320,13 +319,12 @@ export default function VectorObjectLayer({ width, height, zoom, objects, select
     if (draft && tool !== "select") {
       const p = snapped(point(event)); const x = Math.min(draft.x, p.x); const y = Math.min(draft.y, p.y);
       const w = Math.abs(p.x - draft.x) || 1; const h = Math.abs(p.y - draft.y) || 1;
-      if (tool !== "pen" && tool !== "node") onCreate(tool, x, y, w, h);
+      if (tool !== "pen" && tool !== "node" && tool !== "text") onCreate(tool as never, x, y, w, h);
       setDraft(null);
     }
     if (dragRef.current) onCommit(dragRef.current.before);
     dragRef.current = null;
-    backgroundDragRef.current = null;
     setCursor(idle);
   };
-  return <canvas ref={canvasRef} aria-label="Vector object canvas" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onPointerLeave={() => { setHover(null); if (!dragRef.current) setCursor(idle); }} className="absolute inset-0 touch-none" style={{ width: width * zoom, height: height * zoom, cursor, pointerEvents: tool !== "select" || objects.length > 0 ? "auto" : "none" }} />;
+  return <canvas ref={canvasRef} aria-label="Vector object canvas" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onPointerLeave={() => { setHover(null); if (!dragRef.current) setCursor(idle); }} className="absolute inset-0 touch-none" style={{ width: width * zoom, height: height * zoom, cursor, pointerEvents: tool === "hand" || tool === "zoom" || tool === "eyedropper" ? "none" : "auto" }} />;
 }
