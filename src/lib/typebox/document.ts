@@ -1,6 +1,7 @@
 import { objectToShapes } from "./paths.ts";
 import { pathData, shapeFill, shapesToSvg, type PixelSplitOptions } from "./vector.ts";
-import type { GradientSpec } from "./types";
+import type { FontFamily, FontWeight, GradientSpec, TextAlign } from "./types";
+import type { Look } from "./look.ts";
 
 export type VectorShapeKind = "rectangle" | "ellipse" | "triangle" | "star" | "line";
 
@@ -12,7 +13,20 @@ export interface SubPath { nodes: PathNode[]; closed: boolean }
 export interface VectorObject {
   id: string;
   name: string;
-  type: VectorShapeKind | "path";
+  type: VectorShapeKind | "path" | "text" | "image";
+  /** Text layers. */
+  text?: string;
+  fontFamily?: FontFamily;
+  fontWeight?: FontWeight;
+  fontSize?: number;
+  textAlign?: TextAlign;
+  letterSpacing?: number;
+  lineHeight?: number;
+  /** Image layers: a data URL. `vector` turns the picture into outlines, which effects need. */
+  src?: string;
+  vector?: boolean;
+  /** Style and effects of this layer. Missing values mean no effect. */
+  look?: Look;
   /** Second colour: with it the fill is a linear gradient at `gradientAngle` degrees. */
   fillB?: string;
   gradientAngle?: number;
@@ -55,12 +69,26 @@ export function isVectorDocumentV1(value: unknown): value is VectorDocumentV1 {
     if (!item || typeof item !== "object") return false;
     const object = item as Partial<VectorObject>;
     return typeof object.id === "string" && typeof object.name === "string"
-      && ["rectangle", "ellipse", "triangle", "star", "line", "path"].includes(object.type ?? "")
+      && ["rectangle", "ellipse", "triangle", "star", "line", "path", "text", "image"].includes(object.type ?? "")
       && (object.gradient === undefined || (!!object.gradient && Array.isArray(object.gradient.stops) && object.gradient.stops.length >= 2 && object.gradient.stops.every((s) => Number.isFinite(s.pos) && typeof s.color === "string") && Number.isFinite(object.gradient.angle))) && (object.radius === undefined || Number.isFinite(object.radius)) && (object.shadow === undefined || (!!object.shadow && Number.isFinite(object.shadow.x) && Number.isFinite(object.shadow.y) && typeof object.shadow.color === "string" && Number.isFinite(object.shadow.opacity))) && (object.split === undefined || (!!object.split && typeof object.split === "object" && Object.values(object.split).every((v) => typeof v === "number" && Number.isFinite(v)))) && (object.type !== "path" || (Array.isArray(object.subpaths) && object.subpaths.every((sub) => Array.isArray(sub?.nodes) && sub.nodes.every((n) => [n.x, n.y, n.ix, n.iy, n.ox, n.oy].every((v) => Number.isFinite(v))))))
       && [object.x, object.y, object.width, object.height, object.rotation, object.strokeWidth, object.opacity].every((number) => typeof number === "number" && Number.isFinite(number))
       && typeof object.fill === "string" && typeof object.stroke === "string"
       && typeof object.hidden === "boolean" && typeof object.locked === "boolean";
   });
+}
+
+const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `layer-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+
+export function createTextObject(x: number, y: number, width: number, height: number, text = "Text", color = "#111111"): VectorObject {
+  const id = newId();
+  return {
+    id, name: "Text", type: "text", text, fontFamily: "Pretendard", fontWeight: "900", fontSize: 120, textAlign: "center", letterSpacing: 0, lineHeight: 1.1,
+    x, y, width, height, rotation: 0, fill: color, stroke: "#000000", strokeWidth: 0, opacity: 1, hidden: false, locked: false,
+  };
+}
+
+export function createImageObject(src: string, name: string, x: number, y: number, width: number, height: number): VectorObject {
+  return { id: newId(), name, type: "image", src, vector: false, look: { paint: { mode: "source", colorB: "#3b82f6", colorC: "#ec4899", angle: 0 } }, x, y, width, height, rotation: 0, fill: "#111111", stroke: "#000000", strokeWidth: 0, opacity: 1, hidden: false, locked: false };
 }
 
 export function createVectorObject(type: VectorShapeKind, x: number, y: number, width = 180, height = 120): VectorObject {

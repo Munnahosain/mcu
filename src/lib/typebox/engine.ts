@@ -1,5 +1,6 @@
-import type { TextLayer, TypeboxState } from "./types";
-import { flatten, liquifyShapes, shapeFill, buildScene, mapContour, mapPieces, bounds, pathData, sceneToSvg, tileScene, GRADIENT_FILL, type Contour, type Cubic, type Piece, type Pt, type Scene, type Shape } from "./vector";
+import type { TypeboxState } from "./types";
+import { composeScene, type LayerLoaders } from "./compose";
+import { flatten, liquifyShapes, shapeFill, buildScene, mapContour, mapPieces, bounds, pathData, sceneToSvg, tileScene, GRADIENT_FILL, gradientId, sceneGradients, type Contour, type Cubic, type Piece, type Pt, type Scene, type Shape } from "./vector";
 import { objectToShapes, objectSubs, subToContour } from "./paths";
 import type { VectorObject } from "./document";
 import { vectorizeRaster, type TraceOptions } from "@/services/imageVectorizer";
@@ -184,19 +185,23 @@ function drawText(ctx: CanvasRenderingContext2D, state: TypeboxState, font: stri
     ctx.font = font;
     return drawTextOnPath(ctx, state, guide);
   }
-  const width = state.artboardWidth;
   ctx.fillStyle = "#000000";
   ctx.font = font;
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
   const lines = state.text.split("\n");
   const lineHeight = state.fontSize * state.lineHeight;
+  const lineWidth = (text: string) => {
+    const chars = state.letterSpacing ? Array.from(text) : [text];
+    return chars.reduce((sum, char) => sum + ctx.measureText(char).width, 0) + (chars.length - 1) * state.letterSpacing;
+  };
+  const boxWidth = Math.max(...lines.map(lineWidth));
   lines.forEach((text, index) => {
     const y = -(lines.length * lineHeight) / 2 + lineHeight / 2 + index * lineHeight;
     const chars = state.letterSpacing ? Array.from(text) : [text];
     const widths = chars.map((char) => ctx.measureText(char).width);
     const total = widths.reduce((a, b) => a + b, 0) + (chars.length - 1) * state.letterSpacing;
-    let x = state.textAlign === "left" ? -width * 0.35 : state.textAlign === "right" ? width * 0.35 - total : -total / 2;
+    let x = state.textAlign === "left" ? -boxWidth / 2 : state.textAlign === "right" ? boxWidth / 2 - total : -total / 2;
     chars.forEach((char, i) => {
       ctx.fillText(char, x, y);
       x += widths[i] + state.letterSpacing;
@@ -316,63 +321,94 @@ function loadShard(svg: string): Promise<Contour[]> {
   });
 }
 
-/**
- * `objects` (shapes, pen paths) are only part of the scene when the pattern is
- * on, because the whole design is then repeated together. Otherwise they are
- * drawn on top by the editing layer.
- */
-/** The state a text layer is drawn with: its own text, font, colour, style and place. */
-export function textLayerState(state: TypeboxState, layer: TextLayer): TypeboxState {
-  return {
-    ...state,
-    sourceMode: "text",
-    text: layer.text,
-    textAlign: layer.textAlign,
-    fontFamily: layer.fontFamily,
-    fontWeight: layer.fontWeight,
-    fontSize: layer.fontSize,
-    letterSpacing: layer.letterSpacing,
-    lineHeight: layer.lineHeight,
-    activeEffect: layer.effect,
-    color: { ...state.color, textColor: layer.color },
-    transform: { x: layer.x, y: layer.y, rotate: layer.rotate, perspectiveV: 0, perspectiveH: 0 },
-    textPath: { ...state.textPath, enabled: false },
-    tile: { ...state.tile, enabled: false },
-    backdrop: { ...state.backdrop, type: "none" },
-    paint: { ...state.paint, mode: state.paint.mode === "source" ? "solid" : state.paint.mode },
-  };
+const pictureCache = new Map<string, Promise<HTMLImageElement>>();
+const pictureKey = (src: string) => `${src.length}:${src.slice(0, 80)}:${src.slice(-80)}`;
+
+function loadPicture(src: string): Promise<HTMLImageElement> {
+  return remember(pictureCache, pictureKey(src), () => loadImage(src));
 }
 
-export async function createScene(state: TypeboxState, objects: VectorObject[] = [], seamless = false, includeObjects = false): Promise<Scene> {
-  const pieces = await loadSourcePieces(state, textGuide(state, objects));
-  const { shape, shardSvgContent } = state.boom;
-  const shard = state.activeEffect === "boom" && shape === "svg" && shardSvgContent
-    ? await loadShard(shardSvgContent).catch(() => null)
-    : null;
-  const tiled = state.tile.enabled || seamless;
-  const scene = buildScene(pieces, tiled ? { ...state, backdrop: { ...state.backdrop, type: "none" } } : state, shard?.length ? shard : null);
-  for (const layer of state.textLayers ?? []) {
-    if (layer.hidden || !layer.text.trim()) continue;
-    const layerState = textLayerState(state, layer);
-    scene.shapes.push(...buildScene(await loadSourcePieces(layerState), layerState, null).shapes);
+/** Outlines of a picture layer, drawn into its box in the middle of the artboard. */
+async function traceImageLayer(o: VectorObject, state: TypeboxState): Promise<Piece[]> {
+  if (!o.src) return [];
+  const img = await loadPicture(o.src);
+  const raster = createRaster(state);
+  const keepColors = state.paint.mode === "source";
+  const w = Math.abs(o.width), h = Math.abs(o.height);
+  const temp = document.createElement("canvas");
+  temp.width = Math.max(1, Math.min(4096, Math.round(w)));
+  temp.height = Math.max(1, Math.min(4096, Math.round(h)));
+  const tempCtx = temp.getContext("2d", { willReadFrequently: true });
+  if (!tempCtx) return [];
+  tempCtx.drawImage(img, 0, 0, temp.width, temp.height);
+  if (!keepColors) {
+    // One colour: the picture becomes a black silhouette of what is not transparent.
+    tempCtx.globalCompositeOperation = "source-in";
+    tempCtx.fillStyle = "#000000";
+    tempCtx.fillRect(0, 0, temp.width, temp.height);
   }
-  if (state.liquify?.gestures.length) scene.shapes = liquifyShapes(scene.shapes, state.liquify.gestures);
-  if (tiled || includeObjects) scene.shapes.push(...objects.flatMap(objectToShapes));
-  return tiled ? tileScene(scene, state.tile, seamless) : scene;
+  raster.ctx.drawImage(temp, -w / 2, -h / 2, w, h);
+  const { smoothness, corners, colors } = state.trace;
+  const pieces = await traceCanvas(raster.canvas, { mode: keepColors ? "multicolor" : "single", background: "auto", fill: "#000000", colors, smoothness, corners });
+  return mapPieces(pieces, raster.toArtboard);
 }
 
-function drawShapes(ctx: CanvasRenderingContext2D, shapes: Shape[], gradient: CanvasGradient | null) {
+const layerCache = new Map<string, Promise<Piece[]>>();
+
+const domLoaders: LayerLoaders = {
+  pieces(o, state) {
+    if (o.type === "text") return loadSourcePieces(state, null);
+    const key = JSON.stringify([pictureKey(o.src ?? ""), Math.round(o.width), Math.round(o.height), state.artboardWidth, state.artboardHeight, state.paint.mode === "source", state.trace]);
+    return remember(layerCache, key, () => traceImageLayer(o, state));
+  },
+  picture: (o) => loadPicture(o.src ?? ""),
+  shard: (state) => (state.boom.shardSvgContent ? loadShard(state.boom.shardSvgContent).catch(() => null) : Promise.resolve(null)),
+};
+
+/** The scene of every layer. Tracing is cached, so changing an effect is quick. */
+export function createScene(state: TypeboxState, objects: VectorObject[] = [], seamless = false): Promise<Scene> {
+  return composeScene(state, objects, domLoaders, seamless);
+}
+
+/** Width and height of a text layer's lines at its font, so the box on the artboard fits the text. */
+export async function measureTextLayer(o: VectorObject, customFontName: string | null = null): Promise<{ width: number; height: number }> {
+  const text = o.text ?? "";
+  const size = o.fontSize ?? 120;
+  const font = `${o.fontWeight ?? "900"} ${size}px ${getFontFamilyCSS(o.fontFamily ?? "Pretendard", customFontName)}`;
+  await document.fonts.load(font, text || " ").catch(() => undefined);
+  const ctx = document.createElement("canvas").getContext("2d");
+  if (!ctx) return { width: size, height: size };
+  ctx.font = font;
+  const spacing = o.letterSpacing ?? 0;
+  const lines = (text || " ").split("\n");
+  const width = Math.max(...lines.map((line) => {
+    const chars = Array.from(line);
+    return chars.reduce((sum, c) => sum + ctx.measureText(c).width, 0) + Math.max(0, chars.length - 1) * spacing;
+  }));
+  return { width: Math.max(8, Math.ceil(width)), height: Math.max(8, Math.ceil(lines.length * size * (o.lineHeight ?? 1.1))) };
+}
+
+function drawShapes(ctx: CanvasRenderingContext2D, shapes: Shape[], gradient: Record<string, CanvasGradient>) {
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
   for (const shape of shapes) {
     const path = new Path2D(pathData(shape.contours, shape.open));
     ctx.globalAlpha = shape.opacity ?? 1;
+    if (shape.image) {
+      const b = bounds([shape]);
+      ctx.save();
+      ctx.translate(b.cx, b.cy);
+      ctx.rotate((shape.image.rotate * Math.PI) / 180);
+      ctx.drawImage(shape.image.el as CanvasImageSource, -shape.image.w / 2, -shape.image.h / 2, shape.image.w, shape.image.h);
+      ctx.restore();
+      continue;
+    }
     if (!shape.open && shape.fill !== "none") {
-      ctx.fillStyle = shapeFill(ctx, shape, shape.fill === GRADIENT_FILL && gradient ? gradient : shape.fill);
+      ctx.fillStyle = shapeFill(ctx, shape, gradient[gradientId(shape.fill) ?? ""] ?? shape.fill);
       ctx.fill(path, "evenodd");
     }
     if (shape.stroke) {
-      ctx.strokeStyle = shape.stroke === GRADIENT_FILL && gradient ? gradient : shape.stroke;
+      ctx.strokeStyle = gradient[gradientId(shape.stroke) ?? ""] ?? shape.stroke;
       ctx.lineWidth = shape.strokeWidth ?? 1;
       // Same order as SVG: fill first, stroke on top.
       ctx.stroke(path);
@@ -393,11 +429,11 @@ export function drawScene(canvas: HTMLCanvasElement, scene: Scene, scale = 1) {
     ctx.fillStyle = scene.background;
     ctx.fillRect(ox, oy, scene.width, scene.height);
   }
-  let gradient: CanvasGradient | null = null;
-  if (scene.gradient) {
-    const g = scene.gradient;
-    gradient = g.radius ? ctx.createRadialGradient(g.x1, g.y1, 0, g.x1, g.y1, g.radius) : ctx.createLinearGradient(g.x1, g.y1, g.x2, g.y2);
-    g.stops.forEach((color, i) => gradient!.addColorStop(Math.max(0, Math.min(1, g.positions?.[i] ?? i / (g.stops.length - 1))), color));
+  const gradient: Record<string, CanvasGradient> = {};
+  for (const [id, g] of Object.entries(sceneGradients(scene))) {
+    const made = g.radius ? ctx.createRadialGradient(g.x1, g.y1, 0, g.x1, g.y1, g.radius) : ctx.createLinearGradient(g.x1, g.y1, g.x2, g.y2);
+    g.stops.forEach((color, i) => made.addColorStop(Math.max(0, Math.min(1, g.positions?.[i] ?? i / Math.max(1, g.stops.length - 1))), color));
+    gradient[id] = made;
   }
   if (!scene.tile) return drawShapes(ctx, scene.shapes, gradient);
   for (const t of scene.tile) {
@@ -411,8 +447,8 @@ export function drawScene(canvas: HTMLCanvasElement, scene: Scene, scale = 1) {
 }
 
 /** Standalone SVG: outlines only, no fonts or raster images inside. */
-export async function generateSvgExport(state: TypeboxState, extra = "", objects: VectorObject[] = [], seamless = false): Promise<string> {
+export async function generateSvgExport(state: TypeboxState, objects: VectorObject[] = [], seamless = false): Promise<string> {
   // With the pattern on, the objects are already inside the repeated artwork.
   const scene = await createScene(state, objects, seamless);
-  return sceneToSvg(scene, scene.tile ? "" : extra);
+  return sceneToSvg(scene);
 }

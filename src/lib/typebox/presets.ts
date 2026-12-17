@@ -1,4 +1,4 @@
-import { ArtboardPreset, TypeboxState } from "./types";
+import type { ArtboardPreset, TypeboxState } from "./types";
 
 export const ARTBOARD_PRESETS: ArtboardPreset[] = [
   // SNS Presets

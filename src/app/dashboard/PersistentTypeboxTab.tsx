@@ -4,9 +4,9 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import { StudioActiveContext, StudioLoadingState } from "@/components/studio/StudioWorkspace";
 
-const TypeboxStudio = dynamic(
-  () => import("@/components/dashboard/TypeboxStudio"),
-  { ssr: false, loading: () => <StudioLoadingState title="Typebox Studio" /> }
+const TypeboxEditor = dynamic(
+  () => import("@/components/dashboard/TypeboxEditor"),
+  { ssr: false, loading: () => <StudioLoadingState title="Typebox" /> }
 );
 
 export default function PersistentTypeboxTab({ active }: { active: boolean }) {
@@ -18,7 +18,7 @@ export default function PersistentTypeboxTab({ active }: { active: boolean }) {
   return (
     <div className={active ? "min-h-full w-full" : "hidden"}>
       <StudioActiveContext.Provider value={active}>
-          <TypeboxStudio />
+          <TypeboxEditor />
         </StudioActiveContext.Provider>
     </div>
   );

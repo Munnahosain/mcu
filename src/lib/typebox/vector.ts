@@ -25,6 +25,8 @@ export interface Shape {
   open?: boolean;
   /** Two-colour linear gradient over the shape's own box, replacing `fill`. */
   gradient?: { a: string; b: string; angle: number; stops?: GradientStop[]; radial?: boolean };
+  /** A picture drawn inside the outline of this shape, which is its rectangle. */
+  image?: { el: unknown; src: string; w: number; h: number; rotate: number };
   fill: string;
   stroke?: string;
   strokeWidth?: number;
@@ -61,10 +63,30 @@ export interface Scene {
   height: number;
   background: string | null;
   gradient: Gradient | null;
+  /** More gradients, by id. A fill of `url(#id)` uses one of these. */
+  gradients?: Record<string, Gradient>;
   shapes: Shape[];
 }
 
 export const GRADIENT_FILL = "url(#tb-gradient)";
+
+/** Every gradient of a scene by id. */
+export function sceneGradients(scene: Scene): Record<string, Gradient> {
+  return { ...(scene.gradient ? { "tb-gradient": scene.gradient } : {}), ...(scene.gradients ?? {}) };
+}
+
+/** The gradient id inside a `url(#tb-gradient...)` fill, or null for a plain colour. */
+export function gradientId(fill: string | undefined): string | null {
+  const m = fill ? /^url\(#(tb-gradient[\w-]*)\)$/.exec(fill) : null;
+  return m ? m[1] : null;
+}
+
+export function gradientElement(id: string, g: Gradient): string {
+  const tag = g.radius ? "radialGradient" : "linearGradient";
+  const geometry = g.radius ? `cx="${num(g.x1)}" cy="${num(g.y1)}" r="${num(g.radius)}"` : `x1="${num(g.x1)}" y1="${num(g.y1)}" x2="${num(g.x2)}" y2="${num(g.y2)}"`;
+  const stops = g.stops.map((color, i) => `<stop offset="${num(g.positions?.[i] ?? i / Math.max(1, g.stops.length - 1))}" stop-color="${escapeAttr(color)}"/>`).join("");
+  return `<${tag} id="${escapeAttr(id)}" gradientUnits="userSpaceOnUse" ${geometry}>${stops}</${tag}>`;
+}
 /** Upper bound for repeated elements so a tiny cell size cannot freeze the page. */
 const MAX_ELEMENTS = 9000;
 
@@ -290,6 +312,7 @@ export function liquifyShapes(shapes: Shape[], gestures: LiquifyGesture[]): Shap
     const box = bounds([shape]);
     const near = used.filter((s) => s.x + s.r >= box.minX && s.x - s.r <= box.maxX && s.y + s.r >= box.minY && s.y - s.r <= box.maxY);
     if (!near.length) return shape;
+    if (shape.image) return shape;
     return { ...shape, contours: shape.contours.map((c) => mapContour(subdivide(c, maxLength), (p) => move(p, near))) };
   });
 }
@@ -1083,6 +1106,12 @@ export function shapesToSvg(shapes: Shape[], idPrefix: string): { defs: string; 
 }
 
 function shapeToSvg(s: Shape): string {
+  if (s.image) {
+    const b = bounds([s]);
+    const href = escapeAttr(s.image.src.replace(/"/g, ""));
+    const opacity = s.opacity !== undefined && s.opacity < 1 ? ` opacity="${num(s.opacity)}"` : "";
+    return `<image xlink:href="${href}" href="${href}" x="${num(b.cx - s.image.w / 2)}" y="${num(b.cy - s.image.h / 2)}" width="${num(s.image.w)}" height="${num(s.image.h)}" preserveAspectRatio="none" transform="rotate(${num(s.image.rotate)} ${num(b.cx)} ${num(b.cy)})"${opacity}/>`;
+  }
   const stroke = s.stroke ? ` stroke="${escapeAttr(s.stroke)}" stroke-width="${num(s.strokeWidth ?? 1)}" stroke-linejoin="round" stroke-linecap="round"` : "";
   const opacity = s.opacity !== undefined && s.opacity < 1 ? ` opacity="${num(s.opacity)}"` : "";
   return `<path d="${pathData(s.contours, s.open)}" fill="${s.open ? "none" : escapeAttr(s.fill)}" fill-rule="evenodd"${stroke}${opacity}/>`;
@@ -1094,13 +1123,9 @@ export function instanceTransform(t: TileInstance): string {
 }
 
 export function sceneToSvg(scene: Scene, extra = ""): string {
-  const { width, height, background, gradient } = scene;
+  const { width, height, background } = scene;
   const [ox, oy] = scene.origin ?? [0, 0];
-  const gradientDef = gradient
-    ? `<${gradient.radius ? "radialGradient" : "linearGradient"} id="tb-gradient" gradientUnits="userSpaceOnUse" ${gradient.radius ? `cx="${num(gradient.x1)}" cy="${num(gradient.y1)}" r="${num(gradient.radius)}"` : `x1="${num(gradient.x1)}" y1="${num(gradient.y1)}" x2="${num(gradient.x2)}" y2="${num(gradient.y2)}"`}>${gradient.stops
-        .map((color, i) => `<stop offset="${num(gradient.positions?.[i] ?? i / (gradient.stops.length - 1))}" stop-color="${escapeAttr(color)}"/>`)
-        .join("")}</${gradient.radius ? "radialGradient" : "linearGradient"}>`
-    : "";
+  const gradientDef = Object.entries(sceneGradients(scene)).map(([id, g]) => gradientElement(id, g)).join("");
   const { defs: shapeDefs, body: shapes } = shapesToSvg(scene.shapes, "tb-g");
   const defs = gradientDef || shapeDefs || scene.tile ? `<defs>${gradientDef}${shapeDefs}${scene.tile ? `<g id="tb-tile">\n${shapes}\n</g>` : ""}</defs>\n` : "";
   const body = scene.tile
@@ -1186,9 +1211,9 @@ export function tileScene(scene: Scene, t: TileOptions, seamless = false): Scene
   if (!box.w || !box.h) return scene;
   const move = ([x, y]: Pt): Pt => [x - box.cx, y - box.cy];
   const shapes = scene.shapes.map((s) => ({ ...s, contours: s.contours.map((c) => mapContour(c, move)) }));
-  const gradient = scene.gradient
-    ? { ...scene.gradient, x1: scene.gradient.x1 - box.cx, y1: scene.gradient.y1 - box.cy, x2: scene.gradient.x2 - box.cx, y2: scene.gradient.y2 - box.cy }
-    : null;
+  const shift = (g: Gradient): Gradient => ({ ...g, x1: g.x1 - box.cx, y1: g.y1 - box.cy, x2: g.x2 - box.cx, y2: g.y2 - box.cy });
+  const gradient = scene.gradient ? shift(scene.gradient) : null;
+  const gradients = scene.gradients ? Object.fromEntries(Object.entries(scene.gradients).map(([id, g]) => [id, shift(g)])) : undefined;
   // At most about fifty copies across, so a tiny motif cannot freeze the page.
   const cellW = Math.max(box.w * t.scale + t.gapX, scene.width / 50, 4);
   const cellH = Math.max(box.h * t.scale + t.gapY, scene.height / 50, 4);
@@ -1199,11 +1224,11 @@ export function tileScene(scene: Scene, t: TileOptions, seamless = false): Scene
     const w = cellW * period[0], h = cellH * period[1];
     const origin: Pt = [0, 0];
     return {
-      ...scene, shapes, gradient, width: Math.round(w * 100) / 100, height: Math.round(h * 100) / 100,
+      ...scene, shapes, gradient, gradients, width: Math.round(w * 100) / 100, height: Math.round(h * 100) / 100,
       origin: [-cellW / 2, -cellH / 2],
       tile: tileInstances(t, cellW, cellH, { x0: -cellW / 2, y0: -cellH / 2, x1: w - cellW / 2, y1: h - cellH / 2 }, origin, period),
     };
   }
   const region = { x0: 0, y0: 0, x1: scene.width, y1: scene.height };
-  return { ...scene, shapes, gradient, tile: tileInstances(t, cellW, cellH, region, [scene.width / 2, scene.height / 2], null) };
+  return { ...scene, shapes, gradient, gradients, tile: tileInstances(t, cellW, cellH, region, [scene.width / 2, scene.height / 2], null) };
 }
