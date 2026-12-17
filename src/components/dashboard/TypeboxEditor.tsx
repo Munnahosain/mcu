@@ -245,6 +245,8 @@ export default function TypeboxEditor() {
       for (const o of texts) {
         const key = [o.text, o.fontFamily, o.fontWeight, o.letterSpacing, o.lineHeight, state.customFontName].join("|");
         const last = fit.current.get(o.id);
+        // Nothing about this text changed (it was only moved): no need to measure it again.
+        if (last && last.key === key && last.size === o.fontSize && Math.abs(o.width - last.w) <= 1 && Math.abs(o.height - last.h) <= 1) continue;
         const m = await measureTextLayer(o, state.customFontName);
         if (stale) return;
         const cx = o.x + o.width / 2, cy = o.y + o.height / 2;
@@ -269,18 +271,31 @@ export default function TypeboxEditor() {
   // ---- drawing -----------------------------------------------------------------
   const tiled = state.tile.enabled;
   const sceneObjects = objects;
+  // One drawing at a time. While a heavy one runs, only the newest change waits for its turn,
+  // so dragging a slider never piles up work and freezes the page.
+  const drawing = useRef({ busy: false, again: false });
+  const drawLatest = useCallback(async () => {
+    const d = drawing.current;
+    if (d.busy) { d.again = true; return; }
+    d.busy = true;
+    try {
+      do {
+        d.again = false;
+        const canvas = canvasRef.current;
+        if (!canvas) break;
+        try {
+          const scene = await createScene(live.current.state, live.current.objects);
+          if (!d.again) { drawScene(canvas, scene); setRenderNote(null); }
+        } catch (err) { setRenderNote(err instanceof Error ? err.message : "Unable to draw this design."); }
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      } while (d.again);
+    } finally { d.busy = false; }
+  }, []);
   useEffect(() => {
     if (!active || !created) return;
-    let on = true;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    createScene(state, sceneObjects).then((scene) => {
-      if (!on) return;
-      drawScene(canvas, scene);
-      setRenderNote(null);
-    }).catch((err) => { if (on) setRenderNote(err instanceof Error ? err.message : "Unable to draw this design."); });
-    return () => { on = false; };
-  }, [state, sceneObjects, fontVersion, active, created]);
+    const id = setTimeout(() => void drawLatest(), 30);
+    return () => clearTimeout(id);
+  }, [state, sceneObjects, fontVersion, active, created, drawLatest]);
 
   const fitToScreen = useCallback(() => {
     const box = previewBoxRef.current;
