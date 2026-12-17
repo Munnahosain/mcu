@@ -759,15 +759,15 @@ export default function TypeboxEditor() {
         isExporting={!!busy}
         canvasClassName="typebox-vector-workspace"
         canvasRef={previewBoxRef}
-        subbar={created ? <TypeboxMenuBar menus={menus} /> : null}
-        hudLeft={null}
-        hudRight={created ? (
-          <div className="flex items-center gap-0.5 rounded-[8px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] px-1">
+        hudLeft={created ? (
+          <div className="flex items-center gap-0.5 rounded-[8px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] pr-1">
+            <TypeboxMenuBar menus={menus} />
+            <span className="mx-0.5 h-4 w-px bg-[var(--s-outline-variant)]" aria-hidden />
             <input
               value={docName} aria-label="File name" title="File name" spellCheck={false} maxLength={60}
               onChange={(e) => setDocName(e.target.value)} onBlur={() => { if (!docName.trim()) setDocName("Untitled"); }}
               onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
-              className="h-7 w-32 min-w-0 rounded bg-transparent px-1.5 text-[12px] font-medium text-[var(--s-on-surface)] outline-none focus:bg-[var(--s-surface-high)]"
+              className="h-7 w-28 min-w-0 rounded bg-transparent px-1.5 text-[12px] font-medium text-[var(--s-on-surface)] outline-none focus:bg-[var(--s-surface-high)]"
             />
             <span className="mx-0.5 h-4 w-px bg-[var(--s-outline-variant)]" aria-hidden />
             <IconBtn icon={ZoomOut} title="Zoom out" onClick={() => zoomAt(0.8)} />
@@ -776,6 +776,7 @@ export default function TypeboxEditor() {
             <IconBtn icon={Maximize} title="Fit artboard (Shift+1)" onClick={fitToScreen} />
           </div>
         ) : null}
+        hudRight={null}
         inspector={created ? (
           <TypeboxInspector
             tab={tab} setTab={setTab} state={state} objects={objects} selectedIds={selectedIds}
