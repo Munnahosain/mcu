@@ -243,12 +243,23 @@ export default function ReferenceTemplateGenerator({ provider, model, apiKey, ha
     }
   };
 
+  const outputRef = useRef<HTMLDivElement>(null);
   const generatePrompts = () => {
+    try {
+      runGeneratePrompts();
+      requestAnimationFrame(() => outputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    } catch (generateError) {
+      console.error('[ReferenceTemplateGenerator] Prompt generation failed:', generateError);
+      setError(generateError instanceof Error ? `Prompt generation failed: ${generateError.message}` : 'Prompt generation failed.');
+    }
+  };
+
+  const runGeneratePrompts = () => {
     if (!analysis) {
       setError('Analyze a reference image before generating prompts.');
       return;
     }
-    const actionLines = analysis.elements.map((element) => {
+    const actionLines = (analysis.elements ?? []).map((element) => {
       const action = getDefaultAction(element, actions, goal);
       const variable = element.variable || element.name.toUpperCase().replace(/[^A-Z0-9]+/g, '_');
       if (action === 'keep') return `Reproduce ${element.name} as seen in the reference without redesigning it: ${element.details}`;
@@ -578,7 +589,7 @@ export default function ReferenceTemplateGenerator({ provider, model, apiKey, ha
       </button>
 
       {(templatePrompt || finalPrompt) && (
-        <div className={`grid gap-4 ${compact ? 'grid-cols-1' : 'lg:grid-cols-2'}`}>
+        <div ref={outputRef} className={`scroll-mt-4 grid gap-4 ${compact ? 'grid-cols-1' : 'lg:grid-cols-2'}`}>
           {([
             ['Template Prompt', templatePrompt, setTemplatePrompt],
             ['Final Prompt', finalPrompt, setFinalPrompt],
