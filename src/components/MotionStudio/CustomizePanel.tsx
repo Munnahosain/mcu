@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { RotateCcw, Trash2, X } from '@/components/ui/kit-icons';
 import SegmentedToggle from '@/components/ui/SegmentedToggle';
-import { ColorField, IconButton, SettingsSection, SliderRow, ToggleRow } from '@/components/ui/SettingsKit';
+import { ColorField, IconButton, PresetThumbnails, SettingsSection, SliderRow, ToggleRow } from '@/components/ui/SettingsKit';
 import { DEFAULT_LOOK, readLook, readParams, setLook, setParam, type SceneLook, autoKey, keyValuesAt, readColors, readKeys, readScene, replaceColor, setKeys, type Keyframe, setBackground, setLayerStyle, setSpeed, setText, type LayerStyle, type SceneBackground } from './sceneCustomize';
 
 const TABS = ['Controls', 'Look', 'Colors', 'Text', 'Layers', 'Motion', 'Speed', 'Background'] as const;
@@ -49,6 +49,7 @@ type Props = {
   onSpeed: (html: string, duration: number) => void;
   onFocusLayer: (id: string | null) => void;
   onSeek: (time: number) => void;
+  requestedTab?: { tab: Tab; seq: number } | null;
 };
 
 /** Holds a draft and reports it once the user pauses, so dragging does not reload the preview on every step. */
@@ -85,8 +86,13 @@ function LiveText({ label, value, placeholder, type = 'text', className = '', on
 const hint = 'text-[11px] leading-snug text-[var(--text-muted)]';
 const select = '!h-8 w-full min-w-0 !rounded-lg !border !border-[var(--card-border)] !bg-[var(--input-bg)] !px-2 !py-0 !text-xs !text-foreground !shadow-none outline-none focus-visible:!border-primary';
 
-function CustomizeBody({ html, duration, currentTime, disabled, selectedLayerId, onSelectLayer, onChange, onSpeed, onFocusLayer, onSeek }: Props) {
+function CustomizeBody({ html, duration, currentTime, disabled, selectedLayerId, onSelectLayer, onChange, onSpeed, onFocusLayer, onSeek, requestedTab }: Props) {
   const [tab, setTab] = useState<Tab>('Look');
+  const [seenSeq, setSeenSeq] = useState<number | null>(null);
+  if (requestedTab && requestedTab.seq !== seenSeq) {
+    setSeenSeq(requestedTab.seq);
+    if (tab !== requestedTab.tab) setTab(requestedTab.tab);
+  }
   const [localLayerId, setLocalLayerId] = useState('');
   const layerId = selectedLayerId !== undefined && selectedLayerId !== null ? selectedLayerId : localLayerId;
   const setLayerId = (next: string) => {
@@ -131,7 +137,36 @@ function CustomizeBody({ html, duration, currentTime, disabled, selectedLayerId,
       </div> : <p className={hint}>No controls in this scene. Use Look.</p>)}
 
       {tab === 'Look' && <div className="space-y-3">
-        <div className="flex items-center justify-end"><IconButton label="Reset look" onClick={() => onChange(setLook(html, null))}><RotateCcw className="h-3.5 w-3.5" /></IconButton></div>
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-medium text-[var(--text-secondary)]">Look presets</span>
+          <IconButton label="Reset look" onClick={() => onChange(setLook(html, null))}><RotateCcw className="h-3.5 w-3.5" /></IconButton>
+        </div>
+        <PresetThumbnails
+          label="Tone"
+          options={[
+            {
+              id: 'warm',
+              label: 'Warm',
+              active: look.hue === -12 && look.saturate === 1.2,
+              preview: <div className="h-full w-full" style={{ background: 'linear-gradient(135deg, #f59e0b 0%, #ef4444 100%)' }} />,
+              onClick: () => onChange(setLook(html, { ...look, saturate: 1.2, hue: -12, contrast: 1.08, brightness: 1.04 })),
+            },
+            {
+              id: 'cool',
+              label: 'Cool',
+              active: look.hue === 18 && look.saturate === 1.1,
+              preview: <div className="h-full w-full" style={{ background: 'linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%)' }} />,
+              onClick: () => onChange(setLook(html, { ...look, saturate: 1.1, hue: 18, contrast: 1.1, brightness: 1.0 })),
+            },
+            {
+              id: 'mono',
+              label: 'Mono',
+              active: look.saturate === 0,
+              preview: <div className="h-full w-full" style={{ background: 'linear-gradient(135deg, #18181b 0%, #a1a1aa 100%)' }} />,
+              onClick: () => onChange(setLook(html, { ...look, saturate: 0, contrast: 1.25, brightness: 1.02 })),
+            },
+          ]}
+        />
         {LOOK_PRIMARY.map((item) => <LiveSlider key={item.key} label={item.name} min={item.min} max={item.max} step={item.step} unit={item.unit} value={look[item.key]} onCommit={(value) => onChange(setLook(html, { ...look, [item.key]: value }))} />)}
         <SettingsSection title="Advanced" defaultOpen={false}>
           {LOOK_ADVANCED.map((item) => <LiveSlider key={item.key} label={item.name} min={item.min} max={item.max} step={item.step} unit={item.unit} value={look[item.key]} onCommit={(value) => onChange(setLook(html, { ...look, [item.key]: value }))} />)}

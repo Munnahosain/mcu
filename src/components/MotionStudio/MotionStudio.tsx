@@ -15,10 +15,10 @@ import { stageSize } from './stage';
 import { KeyTrack } from './KeyTrack';
 import { injectMotionKit, stripMotionKit } from './motionKit';
 import { CustomizePanel } from './CustomizePanel';
-import { Camera, ChevronLeft, ChevronRight, Download, Film, Layers, MoreHorizontal, Pause, Play, Redo2, RefreshCw, Repeat, RotateCcw, Save, SlidersHorizontal, Sparkles, Trash2, Undo2, Upload, X, ZoomIn, ZoomOut } from '@/components/ui/kit-icons';
+import { Camera, ChevronLeft, ChevronRight, Download, Film, Layers, Pause, Play, RefreshCw, Repeat, RotateCcw, SlidersHorizontal, Sparkles, Trash2, Upload, X, ZoomIn, ZoomOut } from '@/components/ui/kit-icons';
 import SegmentedToggle from '@/components/ui/SegmentedToggle';
 import Switch from '@/components/ui/Switch';
-import { ActionButton, ColorField, IconButton, LayerList, NumberInput, Row, SettingsSection, SliderRow, TabbedPanel, TextField, ToggleRow } from '@/components/ui/SettingsKit';
+import { ActionButton, ColorField, IconButton, InspectorFrame, LayerList, NumberInput, Row, SettingsSearch, SettingsSection, SliderRow, TextField, ToggleRow, TopBar, type SettingsSearchItem } from '@/components/ui/SettingsKit';
 import { annotateScene, readKeys, readScene, readSpeed, setKeys } from './sceneCustomize';
 import { analyseFrames } from './sceneQuality';
 import { BUILT_IN_TEMPLATES } from './builtInTemplates';
@@ -320,7 +320,6 @@ function csvCell(value: string) {
 
 export default function MotionStudio() {
   const [mode, setMode] = useState<'prompt' | 'templates'>('prompt');
-  const [moreOpen, setMoreOpen] = useState(false);
   const [sceneKind, setSceneKind] = useState<'scene' | 'abstract'>('scene');
   const [provider, setProvider] = useState<MotionProvider>('Groq');
   const [model, setModel] = useState(AI_DEFAULT_MODELS.Groq);
@@ -371,6 +370,7 @@ export default function MotionStudio() {
   const [sceneLayers, setSceneLayers] = useState<SceneLayer[]>([]);
   const [rightTab, setRightTab] = useState<'create' | 'layers' | 'customize' | 'media' | 'output'>('create');
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
+  const [requestedCustomizeTab, setRequestedCustomizeTab] = useState<{ tab: 'Controls' | 'Look' | 'Colors' | 'Text' | 'Layers' | 'Motion' | 'Speed' | 'Background'; seq: number } | null>(null);
   const [aspectRatio, setAspectRatio] = useState('16:9');
   const [customAspectWidth, setCustomAspectWidth] = useState(1280);
   const [customAspectHeight, setCustomAspectHeight] = useState(720);
@@ -1215,69 +1215,85 @@ export default function MotionStudio() {
         className="pointer-events-none fixed left-0 top-0 -z-10 border-0 opacity-0"
       />}
 
-      <header className="motion-studio-topbar mono-icons flex min-h-14 shrink-0 items-center gap-2 border-b border-[var(--card-border)] bg-[var(--card-bg)] px-3 sm:px-4">
-        <div className="min-w-0 flex-1">
-          <div className="text-[11px] font-semibold tracking-wide text-[var(--text-muted)]">Motion Studio</div>
-          <input aria-label="Project name" className="motion-project-title !border-0 !bg-transparent !p-0 !shadow-none" value={projectName} onChange={(event) => setProjectName(event.target.value)} maxLength={60} />
-        </div>
-        <div className="ml-auto flex items-center gap-1">
-          <IconButton label="Undo" disabled={historyCursor <= 0} onClick={() => restoreHistory(-1)}>
-            <Undo2 className="h-4 w-4" />
-          </IconButton>
-          <IconButton label="Redo" disabled={historyCursor >= codeHistory.length - 1} onClick={() => restoreHistory(1)}>
-            <Redo2 className="h-4 w-4" />
-          </IconButton>
-          <IconButton label="Save project (Ctrl+S)" onClick={saveProject}>
-            <Save className="h-4 w-4" />
-          </IconButton>
-          <div className="relative" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setMoreOpen(false); }}>
-            <button
-              type="button"
-              aria-expanded={moreOpen}
-              aria-haspopup="menu"
-              aria-label="More actions"
-              title="More actions"
-              onClick={() => setMoreOpen((value) => !value)}
-              className="mono-icons flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-transparent text-[var(--text-muted)] transition-colors hover:bg-[var(--hover-bg)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <MoreHorizontal className="h-4 w-4" />
+      <TopBar
+        className="motion-studio-topbar"
+        title="Motion Studio"
+        titleSlot={<input aria-label="Project name" className="motion-project-title !border-0 !bg-transparent !p-0 !shadow-none" value={projectName} onChange={(event) => setProjectName(event.target.value)} maxLength={60} />}
+        onUndo={() => restoreHistory(-1)}
+        canUndo={historyCursor > 0}
+        onRedo={() => restoreHistory(1)}
+        canRedo={historyCursor < codeHistory.length - 1}
+        onSave={saveProject}
+        saveLabel="Save project (Ctrl+S)"
+        overflowItems={[
+          { label: 'New project', onClick: () => startNewProject() },
+          { label: 'Open project file', onClick: () => loadRef.current?.click() },
+          { label: 'Duplicate', onClick: () => { setCurrentProjectId(null); setProjectName(`${projectName.trim() || 'Untitled motion'} copy`); setStatus('Duplicate ready · save to add it to your project library'); }, disabled: !html },
+          { label: 'Save as template', onClick: () => saveAnimationTemplate(), disabled: !html },
+          { label: 'Random template', onClick: () => chooseRandomTemplate() },
+          { label: 'Import HTML', onClick: () => htmlTemplateRef.current?.click() },
+          { label: 'Download project (JSON)', onClick: () => void exportProject() },
+          { label: 'Download HTML', onClick: () => exportHtml(), disabled: !html },
+          { label: showCodeEditor ? 'Hide source code' : 'Edit source code', onClick: () => setShowCodeEditor((value) => !value) },
+          { label: 'Render queue', onClick: () => { setInspectorCollapsed(false); setRightTab('output'); window.setTimeout(() => document.getElementById('motion-render-queue')?.scrollIntoView({ block: 'nearest' }), 50); } },
+          { label: inspectorCollapsed ? 'Show settings panel' : 'Hide settings panel', onClick: () => setInspectorCollapsed((value) => !value) },
+        ]}
+        primaryAction={
+          <>
+            {busy === 'render' && <button type="button" onClick={() => { renderCancelledRef.current = true; setRenderCancelled(true); setStatus('Cancelling render…'); }} className="motion-studio-icon-button">{renderCancelled ? 'Stopping…' : 'Cancel'}</button>}
+            <button type="button" onClick={() => void renderVideo()} disabled={!html || busy !== null || queueRunning} title="Render video" aria-label="Render video" className="ml-1 inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-[var(--brand-ink,#071b17)] shadow-sm transition hover:brightness-105 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45">
+              {busy === 'render' ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+              <span>{busy === 'render' ? `${progress}%` : 'Render'}</span>
             </button>
-            {moreOpen && <div role="menu" className="absolute right-0 top-full z-50 mt-1 w-52 rounded-lg border border-[var(--card-border)] bg-[var(--card-bg)] p-1 shadow-xl">
-              {([
-                ['New project', () => startNewProject(), false],
-                ['Open project file', () => loadRef.current?.click(), false],
-                ['Duplicate', () => { setCurrentProjectId(null); setProjectName(`${projectName.trim() || 'Untitled motion'} copy`); setStatus('Duplicate ready · save to add it to your project library'); }, !html],
-                ['Save as template', () => saveAnimationTemplate(), !html],
-                ['Random template', () => chooseRandomTemplate(), false],
-                ['Import HTML', () => htmlTemplateRef.current?.click(), false],
-                ['Download project (JSON)', () => void exportProject(), false],
-                ['Download HTML', () => exportHtml(), !html],
-                [showCodeEditor ? 'Hide source code' : 'Edit source code', () => setShowCodeEditor((value) => !value), false],
-                ['Render queue', () => { setInspectorCollapsed(false); setRightTab('output'); window.setTimeout(() => document.getElementById('motion-render-queue')?.scrollIntoView({ block: 'nearest' }), 50); }, false],
-                [inspectorCollapsed ? 'Show settings panel' : 'Hide settings panel', () => setInspectorCollapsed((value) => !value), false],
-              ] as Array<[string, () => void, boolean]>).map(([name, action, off]) => <button key={name} type="button" role="menuitem" disabled={off} onMouseDown={(event) => event.preventDefault()} onClick={() => { setMoreOpen(false); action(); }} className="block w-full rounded-md px-2.5 py-1.5 text-left text-[11px] hover:bg-[var(--input-bg)] disabled:opacity-40">{name}</button>)}
-            </div>}
-          </div>
-          {busy === 'render' && <button type="button" onClick={() => { renderCancelledRef.current = true; setRenderCancelled(true); setStatus('Cancelling render…'); }} className="motion-studio-icon-button">{renderCancelled ? 'Stopping…' : 'Cancel'}</button>}
-          <button type="button" onClick={() => void renderVideo()} disabled={!html || busy !== null || queueRunning} title="Render video" aria-label="Render video" className="ml-1 inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-[var(--brand-ink,#071b17)] shadow-sm transition hover:brightness-105 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45">
-            {busy === 'render' ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-            <span>{busy === 'render' ? `${progress}%` : 'Render'}</span>
-          </button>
-        </div>
-      </header>
+          </>
+        }
+      />
 
       {busy === 'render' && <div className="h-0.5 shrink-0 bg-[var(--input-bg)]"><div className="h-full bg-primary transition-[width]" style={{ width: `${progress}%` }} /></div>}
 
       <div className={`motion-studio-grid min-h-0 flex-1 overflow-hidden p-1.5 ${inspectorCollapsed ? 'inspector-is-collapsed' : ''}`}>
-        <aside className="motion-studio-panel mono-icons flex min-h-0 flex-col overflow-hidden rounded-lg border border-[var(--card-border)] bg-[var(--card-bg)]" style={{ display: inspectorCollapsed ? 'none' : undefined }}>
-          <TabbedPanel
-            activeId={rightTab}
-            onChange={(id) => {
+        {!inspectorCollapsed && (
+          <InspectorFrame
+            className="motion-studio-panel"
+            title={sceneLayers.find((l) => l.id === selectedLayerId)?.label ?? (projectName.trim() || 'Scene')}
+            subtitle={selectedLayerId ? 'Layer' : 'Scene'}
+            activeTab={rightTab}
+            onTabChange={(id) => {
               const next = id as typeof rightTab;
               setRightTab(next);
               if (next === 'layers') previewRef.current?.contentWindow?.postMessage({ type: 'mcu-motion-inspect' }, '*');
             }}
-            className="min-h-0 flex-1 text-xs"
+            headerActions={
+              <SettingsSearch
+                items={[
+                  { id: 'motion-prompt', label: 'Describe it', tabId: 'create', tabLabel: 'Create', keywords: 'prompt ai generate scene' },
+                  { id: 'scene-layers', label: 'Scene layers', tabId: 'layers', tabLabel: 'Layers', keywords: 'order reorder visibility' },
+                  { id: 'look-zoom', label: 'Zoom', tabId: 'customize:Look', tabLabel: 'Customize · Look', keywords: 'scale camera' },
+                  { id: 'look-brightness', label: 'Brightness', tabId: 'customize:Look', tabLabel: 'Customize · Look', keywords: 'light exposure' },
+                  { id: 'look-contrast', label: 'Contrast', tabId: 'customize:Look', tabLabel: 'Customize · Look', keywords: 'tone' },
+                  { id: 'look-blur', label: 'Blur', tabId: 'customize:Look', tabLabel: 'Customize · Look', keywords: 'focus depth' },
+                  { id: 'look-vignette', label: 'Vignette', tabId: 'customize:Look', tabLabel: 'Customize · Look', keywords: 'edge dark' },
+                  { id: 'look-grain', label: 'Film grain', tabId: 'customize:Look', tabLabel: 'Customize · Look', keywords: 'noise texture' },
+                  { id: 'customize-colors', label: 'Colors', tabId: 'customize:Colors', tabLabel: 'Customize · Colors', keywords: 'palette tint' },
+                  { id: 'customize-motion', label: 'Motion keyframes', tabId: 'customize:Motion', tabLabel: 'Customize · Motion', keywords: 'animate keyframe' },
+                  { id: 'customize-speed', label: 'Scene speed', tabId: 'customize:Speed', tabLabel: 'Customize · Speed', keywords: 'tempo playback' },
+                  { id: 'customize-bg', label: 'Background type', tabId: 'customize:Background', tabLabel: 'Customize · Background', keywords: 'solid gradient' },
+                  { id: 'output-duration', label: 'Duration', tabId: 'output', tabLabel: 'Output', keywords: 'seconds length' },
+                  { id: 'output-fps', label: 'Frame rate', tabId: 'output', tabLabel: 'Output', keywords: 'fps 30 60' },
+                  { id: 'output-crf', label: 'Quality (CRF)', tabId: 'output', tabLabel: 'Output', keywords: 'bitrate compression' },
+                ] satisfies SettingsSearchItem[]}
+                onNavigate={(item) => {
+                  setInspectorCollapsed(false);
+                  if (item.tabId.startsWith('customize:')) {
+                    const sub = item.tabId.split(':')[1] as 'Controls' | 'Look' | 'Colors' | 'Text' | 'Layers' | 'Motion' | 'Speed' | 'Background';
+                    setRightTab('customize');
+                    setRequestedCustomizeTab({ tab: sub, seq: Date.now() });
+                  } else {
+                    setRightTab(item.tabId as typeof rightTab);
+                  }
+                }}
+              />
+            }
             tabs={[
               {
                 id: 'create',
@@ -1420,6 +1436,7 @@ export default function MotionStudio() {
                     onSpeed={applySpeed}
                     onFocusLayer={focusLayer}
                     onSeek={(time) => { setPlaying(false); setCurrentTime(Math.max(0, Math.min(duration, time))); }}
+                    requestedTab={requestedCustomizeTab}
                   />
                 ) : (
                   <div className="space-y-3 p-3">
@@ -1516,7 +1533,7 @@ export default function MotionStudio() {
               },
             ]}
           />
-        </aside>
+        )}
 
         <section className="motion-studio-preview-panel mono-icons flex min-w-0 min-h-0 flex-col overflow-hidden rounded-lg border border-[var(--card-border)] bg-[var(--card-bg)]" style={{ gridColumn: 1, gridRow: 1 }}>
             <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-[var(--card-border)] px-3 py-1.5">
