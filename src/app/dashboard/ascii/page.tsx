@@ -6,7 +6,7 @@ import {
   Upload,
   Copy,
   RefreshCw,
-  Terminal,
+  Code as Terminal,
   X,
   FileImage,
   Layers,
@@ -14,15 +14,16 @@ import {
   ChevronUp,
   Palette,
   FileText,
-  Image as ImageIcon,
+  FileImage as ImageIcon,
   Sparkles,
-  Sliders,
-  Grid3X3,
-  CircleDot,
-  Cpu,
+  SlidersHorizontal as Sliders,
+  Grid as Grid3X3,
+  Circle as CircleDot,
+  Zap as Cpu,
   Download,
   Check,
-} from "@/components/ui/icon-compat";
+} from "@/components/ui/kit-icons";
+import { SliderRow } from "@/components/ui/SettingsKit";
 import { motion, AnimatePresence } from "framer-motion";
 import { itemId, payForDownload } from "@/lib/feature-credits";
 import { usePersistentState } from "@/lib/usePersistentState";
@@ -847,57 +848,9 @@ export default function RetroRasterStudioPage() {
                         />
                       </div>
 
-                      {/* Blur Slider */}
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-[11px] text-gray-400">
-                          <span>Blur</span>
-                          <span className="font-mono text-gray-200">{halftoneOptions.blur}</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="0"
-                          max="20"
-                          value={halftoneOptions.blur}
-                          onChange={(e) => setHalftoneOptions(p => ({ ...p, blur: Number(e.target.value) }))}
-                          className="liquid-slider"
-                          style={{ "--range-progress": getSliderProgress(halftoneOptions.blur, 0, 20) } as React.CSSProperties}
-                        />
-                      </div>
-
-                      {/* Gamma Slider */}
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-[11px] text-gray-400">
-                          <span>Gamma</span>
-                          <span className="font-mono text-gray-200">{halftoneOptions.gamma.toFixed(1)}</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="0.1"
-                          max="3.0"
-                          step="0.1"
-                          value={halftoneOptions.gamma}
-                          onChange={(e) => setHalftoneOptions(p => ({ ...p, gamma: Number(e.target.value) }))}
-                          className="liquid-slider"
-                          style={{ "--range-progress": getSliderProgress(halftoneOptions.gamma, 0.1, 3.0) } as React.CSSProperties}
-                        />
-                      </div>
-
-                      {/* Contrast Slider */}
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-[11px] text-gray-400">
-                          <span>Contrast</span>
-                          <span className="font-mono text-gray-200">{halftoneOptions.contrast}</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="-100"
-                          max="100"
-                          value={halftoneOptions.contrast}
-                          onChange={(e) => setHalftoneOptions(p => ({ ...p, contrast: Number(e.target.value) }))}
-                          className="liquid-slider"
-                          style={{ "--range-progress": getSliderProgress(halftoneOptions.contrast, -100, 100) } as React.CSSProperties}
-                        />
-                      </div>
+                      <SliderRow label="Blur" value={halftoneOptions.blur} min={0} max={20} step={1} onChange={(blur) => setHalftoneOptions(p => ({ ...p, blur }))} />
+                      <SliderRow label="Gamma" value={halftoneOptions.gamma} min={0.1} max={3.0} step={0.1} onChange={(gamma) => setHalftoneOptions(p => ({ ...p, gamma }))} />
+                      <SliderRow label="Contrast" value={halftoneOptions.contrast} min={-100} max={100} step={1} onChange={(contrast) => setHalftoneOptions(p => ({ ...p, contrast }))} />
                     </div>
                   )}
                 </div>
@@ -934,39 +887,8 @@ export default function RetroRasterStudioPage() {
                         />
                       </div>
 
-                      {/* Spacing */}
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-[11px] text-gray-400">
-                          <span>Spacing</span>
-                          <span className="font-mono text-gray-200">{halftoneOptions.spacing}</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="4"
-                          max="40"
-                          value={halftoneOptions.spacing}
-                          onChange={(e) => setHalftoneOptions(p => ({ ...p, spacing: Number(e.target.value) }))}
-                          className="liquid-slider"
-                          style={{ "--range-progress": getSliderProgress(halftoneOptions.spacing, 4, 40) } as React.CSSProperties}
-                        />
-                      </div>
-
-                      {/* Rotation */}
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-[11px] text-gray-400">
-                          <span>Rotation</span>
-                          <span className="font-mono text-gray-200">{halftoneOptions.rotation}°</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="0"
-                          max="360"
-                          value={halftoneOptions.rotation}
-                          onChange={(e) => setHalftoneOptions(p => ({ ...p, rotation: Number(e.target.value) }))}
-                          className="liquid-slider"
-                          style={{ "--range-progress": getSliderProgress(halftoneOptions.rotation, 0, 360) } as React.CSSProperties}
-                        />
-                      </div>
+                      <SliderRow label="Spacing" value={halftoneOptions.spacing} min={4} max={40} step={1} onChange={(spacing) => setHalftoneOptions(p => ({ ...p, spacing }))} />
+                      <SliderRow label="Rotation" value={halftoneOptions.rotation} min={0} max={360} step={1} unit="°" onChange={(rotation) => setHalftoneOptions(p => ({ ...p, rotation }))} />
                     </div>
                   )}
                 </div>
@@ -1061,59 +983,9 @@ export default function RetroRasterStudioPage() {
                         />
                       </div>
 
-                      {/* Min Size */}
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-[11px] text-gray-400">
-                          <span>Min Size</span>
-                          <span className="font-mono text-gray-200">{halftoneOptions.minSize}</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="0"
-                          max="1.0"
-                          step="0.05"
-                          value={halftoneOptions.minSize}
-                          onChange={(e) => setHalftoneOptions(p => ({ ...p, minSize: Number(e.target.value) }))}
-                          className="liquid-slider"
-                          style={{ "--range-progress": getSliderProgress(halftoneOptions.minSize, 0, 1.0) } as React.CSSProperties}
-                        />
-                      </div>
-
-                      {/* Max Size */}
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-[11px] text-gray-400">
-                          <span>Max Size</span>
-                          <span className="font-mono text-gray-200">{halftoneOptions.maxSize}</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="0.1"
-                          max="2.5"
-                          step="0.05"
-                          value={halftoneOptions.maxSize}
-                          onChange={(e) => setHalftoneOptions(p => ({ ...p, maxSize: Number(e.target.value) }))}
-                          className="liquid-slider"
-                          style={{ "--range-progress": getSliderProgress(halftoneOptions.maxSize, 0.1, 2.5) } as React.CSSProperties}
-                        />
-                      </div>
-
-                      {/* Global Size */}
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-[11px] text-gray-400">
-                          <span>Global Size</span>
-                          <span className="font-mono text-gray-200">{halftoneOptions.globalSize}</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="0.1"
-                          max="3.0"
-                          step="0.1"
-                          value={halftoneOptions.globalSize}
-                          onChange={(e) => setHalftoneOptions(p => ({ ...p, globalSize: Number(e.target.value) }))}
-                          className="liquid-slider"
-                          style={{ "--range-progress": getSliderProgress(halftoneOptions.globalSize, 0.1, 3.0) } as React.CSSProperties}
-                        />
-                      </div>
+                      <SliderRow label="Min Size" value={halftoneOptions.minSize} min={0} max={1.0} step={0.05} onChange={(minSize) => setHalftoneOptions(p => ({ ...p, minSize }))} />
+                      <SliderRow label="Max Size" value={halftoneOptions.maxSize} min={0.1} max={2.5} step={0.05} onChange={(maxSize) => setHalftoneOptions(p => ({ ...p, maxSize }))} />
+                      <SliderRow label="Global Size" value={halftoneOptions.globalSize} min={0.1} max={3.0} step={0.1} onChange={(globalSize) => setHalftoneOptions(p => ({ ...p, globalSize }))} />
                     </div>
                   )}
                 </div>
@@ -1249,90 +1121,11 @@ export default function RetroRasterStudioPage() {
 
                   {openSections.adjustments && (
                     <div className="p-3 border-t border-[#252a31] space-y-2.5 text-xs">
-                      {/* Highlights */}
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-[11px] text-gray-400">
-                          <span>Highlights</span>
-                          <span className="font-mono text-gray-200">{ditherOptions.highlights}</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="-100"
-                          max="100"
-                          value={ditherOptions.highlights}
-                          onChange={(e) => setDitherOptions(p => ({ ...p, highlights: Number(e.target.value) }))}
-                          className="liquid-slider"
-                          style={{ "--range-progress": getSliderProgress(ditherOptions.highlights, -100, 100) } as React.CSSProperties}
-                        />
-                      </div>
-
-                      {/* Midtones */}
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-[11px] text-gray-400">
-                          <span>Midtones</span>
-                          <span className="font-mono text-gray-200">{ditherOptions.midtones}</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="-100"
-                          max="100"
-                          value={ditherOptions.midtones}
-                          onChange={(e) => setDitherOptions(p => ({ ...p, midtones: Number(e.target.value) }))}
-                          className="liquid-slider"
-                          style={{ "--range-progress": getSliderProgress(ditherOptions.midtones, -100, 100) } as React.CSSProperties}
-                        />
-                      </div>
-
-                      {/* Shadows */}
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-[11px] text-gray-400">
-                          <span>Shadows</span>
-                          <span className="font-mono text-gray-200">{ditherOptions.shadows}</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="-100"
-                          max="100"
-                          value={ditherOptions.shadows}
-                          onChange={(e) => setDitherOptions(p => ({ ...p, shadows: Number(e.target.value) }))}
-                          className="liquid-slider"
-                          style={{ "--range-progress": getSliderProgress(ditherOptions.shadows, -100, 100) } as React.CSSProperties}
-                        />
-                      </div>
-
-                      {/* Brightness */}
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-[11px] text-gray-400">
-                          <span>Brightness</span>
-                          <span className="font-mono text-gray-200">{ditherOptions.brightness}</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="-100"
-                          max="100"
-                          value={ditherOptions.brightness}
-                          onChange={(e) => setDitherOptions(p => ({ ...p, brightness: Number(e.target.value) }))}
-                          className="liquid-slider"
-                          style={{ "--range-progress": getSliderProgress(ditherOptions.brightness, -100, 100) } as React.CSSProperties}
-                        />
-                      </div>
-
-                      {/* Contrast */}
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-[11px] text-gray-400">
-                          <span>Contrast</span>
-                          <span className="font-mono text-gray-200">{ditherOptions.contrast}</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="-100"
-                          max="100"
-                          value={ditherOptions.contrast}
-                          onChange={(e) => setDitherOptions(p => ({ ...p, contrast: Number(e.target.value) }))}
-                          className="liquid-slider"
-                          style={{ "--range-progress": getSliderProgress(ditherOptions.contrast, -100, 100) } as React.CSSProperties}
-                        />
-                      </div>
+                      <SliderRow label="Highlights" value={ditherOptions.highlights} min={-100} max={100} step={1} onChange={(highlights) => setDitherOptions(p => ({ ...p, highlights }))} />
+                      <SliderRow label="Midtones" value={ditherOptions.midtones} min={-100} max={100} step={1} onChange={(midtones) => setDitherOptions(p => ({ ...p, midtones }))} />
+                      <SliderRow label="Shadows" value={ditherOptions.shadows} min={-100} max={100} step={1} onChange={(shadows) => setDitherOptions(p => ({ ...p, shadows }))} />
+                      <SliderRow label="Brightness" value={ditherOptions.brightness} min={-100} max={100} step={1} onChange={(brightness) => setDitherOptions(p => ({ ...p, brightness }))} />
+                      <SliderRow label="Contrast" value={ditherOptions.contrast} min={-100} max={100} step={1} onChange={(contrast) => setDitherOptions(p => ({ ...p, contrast }))} />
 
                       {/* Invert Source */}
                       <div className="flex items-center justify-between pt-1">
@@ -1386,39 +1179,8 @@ export default function RetroRasterStudioPage() {
                         />
                       </div>
 
-                      {/* Pixel Size */}
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-[11px] text-gray-400">
-                          <span>Pixel Size</span>
-                          <span className="font-mono text-gray-200">{ditherOptions.pixelSize}</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="1"
-                          max="16"
-                          value={ditherOptions.pixelSize}
-                          onChange={(e) => setDitherOptions(p => ({ ...p, pixelSize: Number(e.target.value) }))}
-                          className="liquid-slider"
-                          style={{ "--range-progress": getSliderProgress(ditherOptions.pixelSize, 1, 16) } as React.CSSProperties}
-                        />
-                      </div>
-
-                      {/* Filter Threshold */}
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-[11px] text-gray-400">
-                          <span>Filter Threshold</span>
-                          <span className="font-mono text-gray-200">{ditherOptions.filterThreshold}</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="0"
-                          max="255"
-                          value={ditherOptions.filterThreshold}
-                          onChange={(e) => setDitherOptions(p => ({ ...p, filterThreshold: Number(e.target.value) }))}
-                          className="liquid-slider"
-                          style={{ "--range-progress": getSliderProgress(ditherOptions.filterThreshold, 0, 255) } as React.CSSProperties}
-                        />
-                      </div>
+                      <SliderRow label="Pixel Size" value={ditherOptions.pixelSize} min={1} max={16} step={1} onChange={(pixelSize) => setDitherOptions(p => ({ ...p, pixelSize }))} />
+                      <SliderRow label="Filter Threshold" value={ditherOptions.filterThreshold} min={0} max={255} step={1} onChange={(filterThreshold) => setDitherOptions(p => ({ ...p, filterThreshold }))} />
                     </div>
                   )}
                 </div>
@@ -1438,73 +1200,10 @@ export default function RetroRasterStudioPage() {
 
                   {openSections.effects && (
                     <div className="p-3 border-t border-[#252a31] space-y-2.5 text-xs">
-                      {/* Blur */}
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-[11px] text-gray-400">
-                          <span>Blur</span>
-                          <span className="font-mono text-gray-200">{ditherOptions.blur}</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="0"
-                          max="20"
-                          value={ditherOptions.blur}
-                          onChange={(e) => setDitherOptions(p => ({ ...p, blur: Number(e.target.value) }))}
-                          className="liquid-slider"
-                          style={{ "--range-progress": getSliderProgress(ditherOptions.blur, 0, 20) } as React.CSSProperties}
-                        />
-                      </div>
-
-                      {/* Grain */}
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-[11px] text-gray-400">
-                          <span>Grain</span>
-                          <span className="font-mono text-gray-200">{ditherOptions.grain}</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="0"
-                          max="100"
-                          value={ditherOptions.grain}
-                          onChange={(e) => setDitherOptions(p => ({ ...p, grain: Number(e.target.value) }))}
-                          className="liquid-slider"
-                          style={{ "--range-progress": getSliderProgress(ditherOptions.grain, 0, 100) } as React.CSSProperties}
-                        />
-                      </div>
-
-                      {/* Posterize */}
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-[11px] text-gray-400">
-                          <span>Posterize</span>
-                          <span className="font-mono text-gray-200">{ditherOptions.posterize}</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="0"
-                          max="16"
-                          value={ditherOptions.posterize}
-                          onChange={(e) => setDitherOptions(p => ({ ...p, posterize: Number(e.target.value) }))}
-                          className="liquid-slider"
-                          style={{ "--range-progress": getSliderProgress(ditherOptions.posterize, 0, 16) } as React.CSSProperties}
-                        />
-                      </div>
-
-                      {/* Pixelate */}
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-[11px] text-gray-400">
-                          <span>Pixelate</span>
-                          <span className="font-mono text-gray-200">{ditherOptions.pixelate}</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="0"
-                          max="20"
-                          value={ditherOptions.pixelate}
-                          onChange={(e) => setDitherOptions(p => ({ ...p, pixelate: Number(e.target.value) }))}
-                          className="liquid-slider"
-                          style={{ "--range-progress": getSliderProgress(ditherOptions.pixelate, 0, 20) } as React.CSSProperties}
-                        />
-                      </div>
+                      <SliderRow label="Blur" value={ditherOptions.blur} min={0} max={20} step={1} onChange={(blur) => setDitherOptions(p => ({ ...p, blur }))} />
+                      <SliderRow label="Grain" value={ditherOptions.grain} min={0} max={100} step={1} onChange={(grain) => setDitherOptions(p => ({ ...p, grain }))} />
+                      <SliderRow label="Posterize" value={ditherOptions.posterize} min={0} max={16} step={1} onChange={(posterize) => setDitherOptions(p => ({ ...p, posterize }))} />
+                      <SliderRow label="Pixelate" value={ditherOptions.pixelate} min={0} max={20} step={1} onChange={(pixelate) => setDitherOptions(p => ({ ...p, pixelate }))} />
                     </div>
                   )}
                 </div>
@@ -1654,57 +1353,9 @@ export default function RetroRasterStudioPage() {
 
                   {openSections.adjustments && (
                     <div className="p-3 border-t border-[#252a31] space-y-3 text-xs">
-                      {/* Grid Width Slider */}
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-[11px] text-gray-400">
-                          <span>Grid width</span>
-                          <span className="font-mono text-gray-200">{asciiOptions.gridWidth}</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="10"
-                          max="400"
-                          value={asciiOptions.gridWidth}
-                          onChange={(e) => setAsciiOptions(p => ({ ...p, gridWidth: parseInt(e.target.value) }))}
-                          className="liquid-slider"
-                          style={{ "--range-progress": getSliderProgress(asciiOptions.gridWidth, 10, 400) } as React.CSSProperties}
-                        />
-                      </div>
-
-                      {/* Font Size Slider */}
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-[11px] text-gray-400">
-                          <span>Font size</span>
-                          <span className="font-mono text-gray-200">{asciiOptions.fontSize}px</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="5"
-                          max="20"
-                          value={asciiOptions.fontSize}
-                          onChange={(e) => setAsciiOptions(p => ({ ...p, fontSize: parseInt(e.target.value) }))}
-                          className="liquid-slider"
-                          style={{ "--range-progress": getSliderProgress(asciiOptions.fontSize, 5, 20) } as React.CSSProperties}
-                        />
-                      </div>
-
-                      {/* Line Height Slider */}
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-[11px] text-gray-400">
-                          <span>Line height</span>
-                          <span className="font-mono text-gray-200">{asciiOptions.lineHeight}</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="0.1"
-                          max="2.0"
-                          step="0.1"
-                          value={asciiOptions.lineHeight}
-                          onChange={(e) => setAsciiOptions(p => ({ ...p, lineHeight: parseFloat(e.target.value) }))}
-                          className="liquid-slider"
-                          style={{ "--range-progress": getSliderProgress(asciiOptions.lineHeight, 0.1, 2) } as React.CSSProperties}
-                        />
-                      </div>
+                      <SliderRow label="Grid width" value={asciiOptions.gridWidth} min={10} max={400} step={1} onChange={(gridWidth) => setAsciiOptions(p => ({ ...p, gridWidth }))} />
+                      <SliderRow label="Font size" value={asciiOptions.fontSize} min={5} max={20} step={1} unit="px" onChange={(fontSize) => setAsciiOptions(p => ({ ...p, fontSize }))} />
+                      <SliderRow label="Line height" value={asciiOptions.lineHeight} min={0.1} max={2.0} step={0.1} onChange={(lineHeight) => setAsciiOptions(p => ({ ...p, lineHeight }))} />
 
                       {/* Character Set */}
                       <div className="space-y-1">

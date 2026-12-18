@@ -5,10 +5,10 @@ import type { ReactNode, SVGProps } from "react";
  * They follow the surrounding text colour (currentColor), unlike the app-wide
  * duotone Icon component that assigns a palette colour per icon name.
  */
-type KitIconProps = SVGProps<SVGSVGElement>;
+type KitIconProps = SVGProps<SVGSVGElement> & { size?: number | string };
 
 const make = (children: ReactNode) =>
-  function KitIcon(props: KitIconProps) {
+  function KitIcon({ size, width, height, className, ...props }: KitIconProps) {
     return (
       <svg
         viewBox="0 0 24 24"
@@ -18,8 +18,10 @@ const make = (children: ReactNode) =>
         strokeLinecap="round"
         strokeLinejoin="round"
         aria-hidden="true"
+        width={width ?? size}
+        height={height ?? size}
         {...props}
-        className={`shrink-0 ${props.className ?? ""}`}
+        className={`shrink-0 ${className ?? ""}`}
       >
         {children}
       </svg>
