@@ -731,7 +731,7 @@ export default function RetroRasterStudioPage() {
                           className="object-contain"
                         />
                         <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity rounded-lg">
-                          <span className="text-[11px] font-semibold text-white bg-black/80 px-2 py-1 rounded">
+                          <span className="text-[13px] font-semibold text-white bg-black/80 px-2 py-1 rounded">
                             Change Image
                           </span>
                         </div>
@@ -742,7 +742,7 @@ export default function RetroRasterStudioPage() {
                           <Upload size={18} />
                         </div>
                         <span className="text-xs font-medium text-gray-300">Drop an image or click to browse</span>
-                        <span className="text-[10px] text-gray-500">Supports PNG, JPG, WebP</span>
+                        <span className="text-[12px] text-gray-500">Supports PNG, JPG, WebP</span>
                       </div>
                     )}
                     {isProcessing && (
@@ -816,7 +816,7 @@ export default function RetroRasterStudioPage() {
                     <div className="p-3 border-t border-[#252a31] space-y-3 text-xs">
                       {/* Algorithm */}
                       <div className="space-y-1">
-                        <label className="text-[11px] text-gray-400">Algorithm</label>
+                        <label className="text-[13px] text-gray-400">Algorithm</label>
                         <ThemedSelect
                           value={halftoneOptions.algorithm}
                           onChange={(value) => setHalftoneOptions((current) => ({ ...current, algorithm: value as any }))}
@@ -833,7 +833,7 @@ export default function RetroRasterStudioPage() {
 
                       {/* Fit Mode */}
                       <div className="space-y-1">
-                        <label className="text-[11px] text-gray-400">Fit Mode</label>
+                        <label className="text-[13px] text-gray-400">Fit Mode</label>
                         <ThemedSelect
                           value={halftoneOptions.fitMode}
                           onChange={(value) => setHalftoneOptions((current) => ({ ...current, fitMode: value as any }))}
@@ -872,7 +872,7 @@ export default function RetroRasterStudioPage() {
                     <div className="p-3 border-t border-[#252a31] space-y-3 text-xs">
                       {/* Grid Type */}
                       <div className="space-y-1">
-                        <label className="text-[11px] text-gray-400">Grid Type</label>
+                        <label className="text-[13px] text-gray-400">Grid Type</label>
                         <ThemedSelect
                           value={halftoneOptions.gridType}
                           onChange={(value) => setHalftoneOptions((current) => ({ ...current, gridType: value as any }))}
@@ -909,7 +909,7 @@ export default function RetroRasterStudioPage() {
                   {openSections.sampling && (
                     <div className="p-3 border-t border-[#252a31] space-y-3 text-xs">
                       <div className="space-y-1">
-                        <label className="text-[11px] text-gray-400">Channel</label>
+                        <label className="text-[13px] text-gray-400">Channel</label>
                         <ThemedSelect
                           value={halftoneOptions.channel}
                           onChange={(value) => setHalftoneOptions((current) => ({ ...current, channel: value as any }))}
@@ -927,7 +927,7 @@ export default function RetroRasterStudioPage() {
                       </div>
 
                       <div className="flex items-center justify-between pt-1">
-                        <span className="text-[11px] text-gray-300">Invert Channel</span>
+                        <span className="text-[13px] text-gray-300">Invert Channel</span>
                         <input
                           type="checkbox"
                           checked={halftoneOptions.invertChannel}
@@ -955,7 +955,7 @@ export default function RetroRasterStudioPage() {
                   {openSections.dots && (
                     <div className="p-3 border-t border-[#252a31] space-y-3 text-xs">
                       <div className="space-y-1">
-                        <label className="text-[11px] text-gray-400">Style</label>
+                        <label className="text-[13px] text-gray-400">Style</label>
                         <ThemedSelect
                           value={halftoneOptions.dotStyle}
                           onChange={(value) => setHalftoneOptions((current) => ({ ...current, dotStyle: value as any }))}
@@ -974,7 +974,7 @@ export default function RetroRasterStudioPage() {
                       </div>
 
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] text-gray-300">Outline Mode</span>
+                        <span className="text-[13px] text-gray-300">Outline Mode</span>
                         <input
                           type="checkbox"
                           checked={halftoneOptions.outlineMode}
@@ -1007,7 +1007,7 @@ export default function RetroRasterStudioPage() {
                     <div className="p-3 border-t border-[#252a31] space-y-3 text-xs">
                       <div className="flex items-center gap-3">
                         <div className="flex flex-col gap-1 items-center">
-                          <span className="text-[10px] text-gray-400">Dots</span>
+                          <span className="text-[12px] text-gray-400">Dots</span>
                           <input
                             type="color"
                             value={halftoneOptions.fgColor}
@@ -1016,7 +1016,7 @@ export default function RetroRasterStudioPage() {
                           />
                         </div>
                         <div className="flex flex-col gap-1 items-center">
-                          <span className="text-[10px] text-gray-400">Background</span>
+                          <span className="text-[12px] text-gray-400">Background</span>
                           <input
                             type="color"
                             value={halftoneOptions.bgColor}
@@ -1060,7 +1060,7 @@ export default function RetroRasterStudioPage() {
                   {openSections.export && (
                     <div className="p-3 border-t border-[#252a31] space-y-2.5 text-xs">
                       <div className="space-y-1">
-                        <label className="text-[11px] text-gray-400">PNG Scale</label>
+                        <label className="text-[13px] text-gray-400">PNG Scale</label>
                         <ThemedSelect
                           value={String(exportScale)}
                           onChange={(value) => setExportScale(Number(value))}
@@ -1129,7 +1129,7 @@ export default function RetroRasterStudioPage() {
 
                       {/* Invert Source */}
                       <div className="flex items-center justify-between pt-1">
-                        <span className="text-[11px] text-gray-300">Invert Source</span>
+                        <span className="text-[13px] text-gray-300">Invert Source</span>
                         <input
                           type="checkbox"
                           checked={ditherOptions.invertSource}
@@ -1158,7 +1158,7 @@ export default function RetroRasterStudioPage() {
                     <div className="p-3 border-t border-[#252a31] space-y-2.5 text-xs">
                       {/* Method */}
                       <div className="space-y-1">
-                        <label className="text-[11px] text-gray-400">Method</label>
+                        <label className="text-[13px] text-gray-400">Method</label>
                         <ThemedSelect
                           value={ditherOptions.method}
                           onChange={(value) => setDitherOptions((current) => ({ ...current, method: value as any }))}
@@ -1224,7 +1224,7 @@ export default function RetroRasterStudioPage() {
                   {openSections.palette && (
                     <div className="p-3 border-t border-[#252a31] space-y-3 text-xs">
                       <div className="space-y-1">
-                        <label className="text-[11px] text-gray-400">Color Palette</label>
+                        <label className="text-[13px] text-gray-400">Color Palette</label>
                         <ThemedSelect
                           value={String(ditherOptions.colorCount)}
                           onChange={(value) => {
@@ -1292,7 +1292,7 @@ export default function RetroRasterStudioPage() {
                   {openSections.export && (
                     <div className="p-3 border-t border-[#252a31] space-y-2.5 text-xs">
                       <div className="space-y-1">
-                        <label className="text-[11px] text-gray-400">PNG Scale</label>
+                        <label className="text-[13px] text-gray-400">PNG Scale</label>
                         <ThemedSelect
                           value={String(exportScale)}
                           onChange={(value) => setExportScale(Number(value))}
@@ -1359,7 +1359,7 @@ export default function RetroRasterStudioPage() {
 
                       {/* Character Set */}
                       <div className="space-y-1">
-                        <label className="text-[11px] text-gray-400">Character set</label>
+                        <label className="text-[13px] text-gray-400">Character set</label>
                         <ThemedSelect
                           value={asciiOptions.charSet}
                           onChange={(value) => setAsciiOptions(p => ({ ...p, charSet: value as CharSet }))}
@@ -1378,7 +1378,7 @@ export default function RetroRasterStudioPage() {
 
                       {asciiOptions.charSet === "custom" && (
                         <div className="space-y-1 pt-1">
-                          <label className="text-[11px] text-gray-400">Custom characters</label>
+                          <label className="text-[13px] text-gray-400">Custom characters</label>
                           <input
                             type="text"
                             value={asciiOptions.customChars}
@@ -1391,7 +1391,7 @@ export default function RetroRasterStudioPage() {
 
                       {/* Invert & Colored Toggles */}
                       <div className="flex items-center justify-between pt-1">
-                        <span className="text-[11px] text-gray-300">Invert Luminance</span>
+                        <span className="text-[13px] text-gray-300">Invert Luminance</span>
                         <input
                           type="checkbox"
                           checked={asciiOptions.invert}
@@ -1401,7 +1401,7 @@ export default function RetroRasterStudioPage() {
                       </div>
 
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] text-gray-300">Colored Text</span>
+                        <span className="text-[13px] text-gray-300">Colored Text</span>
                         <input
                           type="checkbox"
                           checked={asciiOptions.colored}
@@ -1429,7 +1429,7 @@ export default function RetroRasterStudioPage() {
                   {openSections.export && (
                     <div className="p-3 border-t border-[#252a31] space-y-2 text-xs">
                       <div className="space-y-1">
-                        <label className="text-[11px] text-gray-400">PNG Scale</label>
+                        <label className="text-[13px] text-gray-400">PNG Scale</label>
                         <ThemedSelect
                           value={String(exportScale)}
                           onChange={(value) => setExportScale(Number(value))}
@@ -1508,7 +1508,7 @@ export default function RetroRasterStudioPage() {
                   <div className="flex shrink-0 flex-col items-center gap-2">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={image} alt="Source" className="max-h-[70dvh] max-w-[40vw] rounded-lg border border-white/10 object-contain shadow-2xl" />
-                    <span className="studio-chip studio-mono !text-[10px]">Source</span>
+                    <span className="studio-chip studio-mono !text-[12px]">Source</span>
                   </div>
                 ) : null}
                 {/* 1. Halftone Studio Canvas */}

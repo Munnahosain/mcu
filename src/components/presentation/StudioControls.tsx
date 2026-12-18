@@ -3,16 +3,16 @@
 import type { ReactNode } from "react";
 
 export const panelCls = "rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] p-3";
-export const panelTitleCls = "mb-2 text-[10px] font-black uppercase tracking-[0.14em] text-[var(--text-secondary)]";
-export const inputCls = "h-7 w-full min-w-0 rounded-md border border-[var(--card-border)] bg-[var(--input-bg)] px-2 text-[11px] font-semibold text-foreground outline-none focus:border-primary";
-export const btnCls = "inline-flex h-7 items-center justify-center gap-1.5 rounded-md border border-[var(--card-border)] bg-[var(--input-bg)] px-2.5 text-[11px] font-bold text-foreground transition-colors hover:border-primary disabled:cursor-not-allowed disabled:opacity-40";
-export const btnPrimaryCls = "inline-flex h-7 items-center justify-center gap-1.5 rounded-md bg-primary px-3 text-[11px] font-black text-[#071b17] transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40";
+export const panelTitleCls = "mb-2 text-[12px] font-black uppercase tracking-[0.14em] text-[var(--text-secondary)]";
+export const inputCls = "h-7 w-full min-w-0 rounded-md border border-[var(--card-border)] bg-[var(--input-bg)] px-2 text-[13px] font-semibold text-foreground outline-none focus:border-primary";
+export const btnCls = "inline-flex h-7 items-center justify-center gap-1.5 rounded-md border border-[var(--card-border)] bg-[var(--input-bg)] px-2.5 text-[13px] font-bold text-foreground transition-colors hover:border-primary disabled:cursor-not-allowed disabled:opacity-40";
+export const btnPrimaryCls = "inline-flex h-7 items-center justify-center gap-1.5 rounded-md bg-primary px-3 text-[13px] font-black text-[#071b17] transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40";
 
 export function Panel({ title, children, right }: { title: string; children: ReactNode; right?: ReactNode }) {
   return (
     <section className={panelCls}>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h3 className="text-[10px] font-black uppercase tracking-[0.14em] text-[var(--text-secondary)]">{title}</h3>
+        <h3 className="text-[12px] font-black uppercase tracking-[0.14em] text-[var(--text-secondary)]">{title}</h3>
         {right}
       </div>
       {children}
@@ -23,7 +23,7 @@ export function Panel({ title, children, right }: { title: string; children: Rea
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block min-w-0">
-      <span className="mb-1 block text-[10px] font-bold text-[var(--text-secondary)]">{label}</span>
+      <span className="mb-1 block text-[12px] font-bold text-[var(--text-secondary)]">{label}</span>
       {children}
     </label>
   );
@@ -74,7 +74,7 @@ export function SliderField({ label, value, onChange, min, max, step = 1, suffix
     <Field label={label}>
       <div className="flex items-center gap-2">
         <input type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} className="h-1.5 w-full cursor-pointer accent-[var(--primary,#16c784)]" />
-        <span className="w-11 shrink-0 text-right font-mono text-[10px] font-bold text-foreground">{Math.round(value * 100) / 100}{suffix}</span>
+        <span className="w-11 shrink-0 text-right font-mono text-[12px] font-bold text-foreground">{Math.round(value * 100) / 100}{suffix}</span>
       </div>
     </Field>
   );
@@ -88,7 +88,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
           key={option.value}
           type="button"
           onClick={() => onChange(option.value)}
-          className={`flex-1 rounded-md px-2 py-1 text-[11px] font-extrabold transition-colors ${value === option.value ? "bg-primary text-[#071b17]" : "text-[var(--text-secondary)] hover:text-foreground"}`}
+          className={`flex-1 rounded-md px-2 py-1 text-[13px] font-extrabold transition-colors ${value === option.value ? "bg-primary text-[#071b17]" : "text-[var(--text-secondary)] hover:text-foreground"}`}
         >
           {option.label}
         </button>

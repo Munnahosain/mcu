@@ -322,7 +322,7 @@ export default function TypeboxInspector({ textRef, ...p }: InspectorProps) {
           <IconBtn icon={Ban} title="Transparent background" active={state.color.transparent} onClick={() => p.setDoc({ color: { ...state.color, transparent: !state.color.transparent } })} />
         </div>
         <div className="grid grid-cols-4 gap-1" role="radiogroup" aria-label="Export scale">
-          {([1, 2, 3, 4] as const).map((n) => <button key={n} type="button" title={`PNG ${n}×`} aria-pressed={state.exportScale === n} onClick={() => p.setDoc({ exportScale: n })} className={`tb-icon-btn !w-full text-[11px] tabular-nums ${state.exportScale === n ? "is-active" : ""}`}>{n}×</button>)}
+          {([1, 2, 3, 4] as const).map((n) => <button key={n} type="button" title={`PNG ${n}×`} aria-pressed={state.exportScale === n} onClick={() => p.setDoc({ exportScale: n })} className={`tb-icon-btn !w-full text-[13px] tabular-nums ${state.exportScale === n ? "is-active" : ""}`}>{n}×</button>)}
         </div>
       </Group>
       <Group icon={Sun} title="Backdrop">
@@ -357,7 +357,7 @@ export default function TypeboxInspector({ textRef, ...p }: InspectorProps) {
         <div className="space-y-2">
           {sel ? (
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold text-foreground">{sel.name || "Layer"}</span>
+              <span className="text-[13px] font-semibold text-foreground">{sel.name || "Layer"}</span>
               <IconButton label="Reset appearance" onClick={() => edit(() => ({ opacity: 1, rotation: 0, shadow: undefined, split: undefined }))}>
                 <KitRotateCcw className="h-3.5 w-3.5" />
               </IconButton>
@@ -375,7 +375,7 @@ export default function TypeboxInspector({ textRef, ...p }: InspectorProps) {
         <div className="space-y-2">
           {sel ? (
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold text-foreground">Effects</span>
+              <span className="text-[13px] font-semibold text-foreground">Effects</span>
               <IconButton label="Reset effects" onClick={() => editLook(() => ({ activeEffect: "type", warp: { type: "none", amount: 0, frequency: 1 }, depth: { type: "none", distance: 12, angle: 45, copies: 3, color: "#000000" } }))}>
                 <KitRotateCcw className="h-3.5 w-3.5" />
               </IconButton>
@@ -398,7 +398,7 @@ export default function TypeboxInspector({ textRef, ...p }: InspectorProps) {
       content: (
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-foreground">Document</span>
+            <span className="text-[13px] font-semibold text-foreground">Document</span>
             <IconButton label="Reset document" onClick={() => p.setDoc({ artboardWidth: 1080, artboardHeight: 1080, exportScale: 2, backdrop: { ...state.backdrop, type: "none" } })}>
               <KitRotateCcw className="h-3.5 w-3.5" />
             </IconButton>

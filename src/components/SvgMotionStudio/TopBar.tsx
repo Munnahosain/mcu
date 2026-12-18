@@ -153,11 +153,11 @@ export const TopBar: React.FC<TopBarProps> = ({
           <div className="leading-tight hidden sm:block">
             <div className="flex items-center gap-1.5">
               <span className="text-xs font-bold text-foreground tracking-wide">Motion Studio</span>
-              <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/30">
+              <span className="text-[12px] font-black uppercase px-1.5 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/30">
                 PRO
               </span>
             </div>
-            <span className="text-[10px] text-[var(--text-secondary)] font-medium">Layer Animator</span>
+            <span className="text-[12px] text-[var(--text-secondary)] font-medium">Layer Animator</span>
           </div>
         </div>
 

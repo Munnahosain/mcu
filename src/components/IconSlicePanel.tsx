@@ -66,10 +66,10 @@ export function IconSlicePanel(props: IconSlicePanelProps) {
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--card-border)] pt-3">
           <SliceOptionsStrip options={props.options} onChange={props.onOptionsChange} disabled={busy} />
           <div className="flex flex-wrap items-center gap-2">
-            {!props.options.autoDuplicates && <button type="button" onClick={props.onCheckDuplicates} className="rounded-lg border border-[var(--card-border)] px-2.5 py-1.5 text-[11px] font-bold text-foreground hover:border-primary">Check duplicate icons</button>}
-            {textLike.size > 0 && <button type="button" disabled={!textToRemove} onClick={props.onRemoveText} className="rounded-lg border border-[var(--card-border)] px-2.5 py-1.5 text-[11px] font-bold text-foreground hover:border-primary disabled:opacity-40">Remove text-like pieces ({textToRemove})</button>}
-            {duplicates.size > 0 && <button type="button" disabled={!dupToRemove} onClick={props.onRemoveDuplicates} className="rounded-lg border border-[var(--card-border)] px-2.5 py-1.5 text-[11px] font-bold text-foreground hover:border-primary disabled:opacity-40">Remove duplicates ({dupToRemove})</button>}
-            {removed.size > 0 && <button type="button" onClick={props.onRestoreAll} className="inline-flex items-center gap-1 rounded-lg border border-[var(--card-border)] px-2.5 py-1.5 text-[11px] font-bold text-foreground hover:border-primary"><RotateCcw className="h-3 w-3" />Restore all</button>}
+            {!props.options.autoDuplicates && <button type="button" onClick={props.onCheckDuplicates} className="rounded-lg border border-[var(--card-border)] px-2.5 py-1.5 text-[13px] font-bold text-foreground hover:border-primary">Check duplicate icons</button>}
+            {textLike.size > 0 && <button type="button" disabled={!textToRemove} onClick={props.onRemoveText} className="rounded-lg border border-[var(--card-border)] px-2.5 py-1.5 text-[13px] font-bold text-foreground hover:border-primary disabled:opacity-40">Remove text-like pieces ({textToRemove})</button>}
+            {duplicates.size > 0 && <button type="button" disabled={!dupToRemove} onClick={props.onRemoveDuplicates} className="rounded-lg border border-[var(--card-border)] px-2.5 py-1.5 text-[13px] font-bold text-foreground hover:border-primary disabled:opacity-40">Remove duplicates ({dupToRemove})</button>}
+            {removed.size > 0 && <button type="button" onClick={props.onRestoreAll} className="inline-flex items-center gap-1 rounded-lg border border-[var(--card-border)] px-2.5 py-1.5 text-[13px] font-bold text-foreground hover:border-primary"><RotateCcw className="h-3 w-3" />Restore all</button>}
           </div>
         </div>
       </div>
@@ -83,15 +83,15 @@ export function IconSlicePanel(props: IconSlicePanelProps) {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={thumbs[piece.index]} alt={`Piece ${piece.index + 1}`} className="h-full w-full object-contain" />
               </button>
-              <span className="pointer-events-none !absolute left-2 top-2 rounded-md bg-black/60 px-1.5 py-0.5 text-[10px] font-black text-white">#{piece.index + 1}</span>
+              <span className="pointer-events-none !absolute left-2 top-2 rounded-md bg-black/60 px-1.5 py-0.5 text-[12px] font-black text-white">#{piece.index + 1}</span>
               <button type="button" onClick={() => props.onToggle(piece.index)} aria-label={off ? "Restore piece" : "Remove piece"} className={`!absolute right-2 top-2 z-10 flex !h-6 !min-h-0 !w-6 !min-w-0 items-center justify-center !rounded-full !p-0 shadow ${off ? "bg-primary text-[#071b17]" : "bg-red-600 text-white hover:bg-red-500"}`}>
                 {off ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
               </button>
               <div className="flex items-center justify-between gap-1 px-2.5 py-2">
-                <span className="truncate text-[10px] font-bold text-[var(--text-secondary)]">{Math.round(piece.bbox.width)} × {Math.round(piece.bbox.height)}</span>
+                <span className="truncate text-[12px] font-bold text-[var(--text-secondary)]">{Math.round(piece.bbox.width)} × {Math.round(piece.bbox.height)}</span>
                 <span className="flex gap-1">
-                  {textLike.has(piece.index) && <span className="rounded bg-amber-500/20 px-1 py-0.5 text-[9px] font-black uppercase text-amber-500">Text?</span>}
-                  {duplicates.has(piece.index) && <span className="rounded bg-sky-500/20 px-1 py-0.5 text-[9px] font-black uppercase text-sky-500">Duplicate</span>}
+                  {textLike.has(piece.index) && <span className="rounded bg-amber-500/20 px-1 py-0.5 text-[12px] font-black uppercase text-amber-500">Text?</span>}
+                  {duplicates.has(piece.index) && <span className="rounded bg-sky-500/20 px-1 py-0.5 text-[12px] font-black uppercase text-sky-500">Duplicate</span>}
                 </span>
               </div>
             </article>

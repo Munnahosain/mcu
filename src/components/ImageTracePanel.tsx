@@ -21,7 +21,7 @@ function Segmented<T extends string | number>({ value, options, onChange, disabl
           type="button"
           disabled={disabled}
           onClick={() => onChange(option.value)}
-          className={`flex-1 rounded-[10px] px-2.5 py-1.5 text-[11px] font-extrabold transition-colors ${value === option.value ? "bg-primary text-[#071b17]" : "text-[var(--text-secondary)] hover:text-foreground"}`}
+          className={`flex-1 rounded-[10px] px-2.5 py-1.5 text-[13px] font-extrabold transition-colors ${value === option.value ? "bg-primary text-[#071b17]" : "text-[var(--text-secondary)] hover:text-foreground"}`}
         >
           {option.label}
         </button>
@@ -34,7 +34,7 @@ function Row({ label, right, children }: { label: string; right?: ReactNode; chi
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-black uppercase tracking-[0.12em] text-[var(--text-secondary)]">{label}</span>
+        <span className="text-[13px] font-black uppercase tracking-[0.12em] text-[var(--text-secondary)]">{label}</span>
         {right}
       </div>
       {children}
@@ -66,7 +66,7 @@ export function ImageTracePanel({ options, onChange, disabled }: ImageTracePanel
           type="button"
           disabled={disabled}
           onClick={() => onChange({ ...DEFAULT_TRACE_OPTIONS })}
-          className="inline-flex items-center gap-1 rounded-lg border border-[var(--card-border)] px-2 py-1 text-[11px] font-bold text-[var(--text-secondary)] hover:text-foreground disabled:opacity-40"
+          className="inline-flex items-center gap-1 rounded-lg border border-[var(--card-border)] px-2 py-1 text-[13px] font-bold text-[var(--text-secondary)] hover:text-foreground disabled:opacity-40"
         >
           <RotateCcw className="h-3 w-3" />
           Reset

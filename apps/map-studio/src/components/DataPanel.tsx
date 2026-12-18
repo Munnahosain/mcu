@@ -21,7 +21,7 @@ interface DataPanelProps {
 }
 
 const inputCls =
-  'w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2.5 py-1.5 text-xs text-[#DCE5DC] placeholder:text-[#859489] focus:outline-none focus:border-[#16C784]';
+  'w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2.5 py-1.5 text-[13px] text-[#DCE5DC] placeholder:text-[#859489] focus:outline-none focus:border-[#16C784]';
 
 function Slider({
   label,
@@ -42,7 +42,7 @@ function Slider({
 }) {
   return (
     <div className="space-y-1.5">
-      <div className="flex items-center justify-between text-xs">
+      <div className="flex items-center justify-between text-[13px]">
         <span className="text-[#BBCABE]">{label}</span>
         <span className="font-mono text-[#DCE5DC]">{display}</span>
       </div>
@@ -69,7 +69,7 @@ function Toggle({
   onChange: (v: boolean) => void;
 }) {
   return (
-    <label className="flex items-center justify-between py-0.5 text-xs text-[#DCE5DC] cursor-pointer">
+    <label className="flex items-center justify-between py-0.5 text-[13px] text-[#DCE5DC] cursor-pointer">
       <span>{label}</span>
       <input
         type="checkbox"
@@ -160,7 +160,7 @@ export function DataPanel({ dataLayer, worldCountries, onChange, onReplace, onCl
   return (
     <div className="space-y-4">
       <div className="space-y-2">
-        <div className="font-display text-[13px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
+        <div className="font-display text-[14px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
           Describe your map
         </div>
         <textarea
@@ -175,13 +175,13 @@ export function DataPanel({ dataLayer, worldCountries, onChange, onReplace, onCl
           type="button"
           onClick={() => void runAi()}
           disabled={aiBusy || aiPrompt.trim().length === 0}
-          className="w-full rounded-[8px] bg-[#16C784] px-2.5 py-1.5 text-xs font-semibold text-[#003822] hover:bg-[#27E39A] disabled:opacity-50 transition-colors cursor-pointer"
+          className="w-full rounded-[8px] bg-[#16C784] px-2.5 py-1.5 text-[13px] font-semibold text-[#003822] hover:bg-[#27E39A] disabled:opacity-50 transition-colors cursor-pointer"
         >
           {aiBusy ? 'Working…' : 'Generate map (1 credit)'}
         </button>
         {aiNote && (
           <div
-            className={`rounded-[8px] border px-2.5 py-1.5 text-[11px] leading-snug ${
+            className={`rounded-[8px] border px-2.5 py-1.5 text-[13px] leading-snug ${
               aiNote.kind === 'ok'
                 ? 'border-[#1E5239] bg-[#16C784]/10 text-[#8EC4A4]'
                 : 'border-[#7F1A10] bg-[#D13B2B]/10 text-[#F0786B]'
@@ -190,19 +190,12 @@ export function DataPanel({ dataLayer, worldCountries, onChange, onReplace, onCl
             {aiNote.text}
           </div>
         )}
-        <p className="text-[11px] leading-snug text-[#859489]">
-          The AI picks countries, colors and a title. It does not create numbers, so use Import for real data.
-        </p>
       </div>
 
       <div className="space-y-2.5 border-t border-[#3C4A41] pt-3">
-        <div className="font-display text-[13px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
+        <div className="font-display text-[14px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
           Data Layer
         </div>
-        <p className="text-[11px] leading-relaxed text-[#859489]">
-          Import a CSV or GeoJSON file. Use <span className="font-mono text-[#BBCABE]">country, value</span> to color
-          countries, or <span className="font-mono text-[#BBCABE]">lat, lon, value</span> for bubbles and heat maps.
-        </p>
 
         <input
           ref={fileRef}
@@ -216,7 +209,7 @@ export function DataPanel({ dataLayer, worldCountries, onChange, onReplace, onCl
           }}
         />
         <label className="block space-y-1">
-          <span className="text-[11px] text-[#BBCABE]">Regions</span>
+          <span className="text-[13px] text-[#BBCABE]">Regions</span>
           <select
             value={regionSet}
             onChange={(e) => onRegionSetChange(e.target.value as RegionSetId)}
@@ -230,7 +223,7 @@ export function DataPanel({ dataLayer, worldCountries, onChange, onReplace, onCl
             ))}
           </select>
           {regionSet !== 'world' && (
-            <span className="block text-[10px] leading-snug text-[#859489]">
+            <span className="block text-[12px] leading-snug text-[#859489]">
               Match rows by name (e.g. Chattogram, Rajshahi). Boundaries: geoBoundaries, CC BY 4.0.
             </span>
           )}
@@ -239,15 +232,15 @@ export function DataPanel({ dataLayer, worldCountries, onChange, onReplace, onCl
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="flex items-center justify-center gap-1.5 rounded-[8px] bg-[#16C784] px-2.5 py-1.5 text-xs font-semibold text-[#003822] hover:bg-[#27E39A] transition-colors cursor-pointer"
+            className="flex items-center justify-center gap-1.5 rounded-[8px] bg-[#16C784] px-2.5 py-1.5 text-[13px] font-semibold text-[#003822] hover:bg-[#27E39A] transition-colors cursor-pointer"
           >
-            <Upload className="w-3.5 h-3.5" />
+            <Upload className="w-4 h-4" />
             Import file
           </button>
           <button
             type="button"
             onClick={() => applyImport(sampleCsv, 'sample.csv', 'Sample data')}
-            className="rounded-[8px] border border-[#3C4A41] bg-[#1A211C] px-2.5 py-1.5 text-xs text-[#DCE5DC] hover:border-[#16C784] transition-colors cursor-pointer"
+            className="rounded-[8px] border border-[#3C4A41] bg-[#1A211C] px-2.5 py-1.5 text-[13px] text-[#DCE5DC] hover:border-[#16C784] transition-colors cursor-pointer"
           >
             Load sample
           </button>
@@ -255,14 +248,14 @@ export function DataPanel({ dataLayer, worldCountries, onChange, onReplace, onCl
         <button
           type="button"
           onClick={downloadTemplate}
-          className="text-[11px] text-[#47E49E] hover:underline cursor-pointer"
+          className="text-[13px] text-[#47E49E] hover:underline cursor-pointer"
         >
           Download CSV template
         </button>
 
         {message && (
           <div
-            className={`rounded-[8px] border px-2.5 py-1.5 text-[11px] leading-snug ${
+            className={`rounded-[8px] border px-2.5 py-1.5 text-[13px] leading-snug ${
               message.kind === 'ok'
                 ? 'border-[#1E5239] bg-[#16C784]/10 text-[#8EC4A4]'
                 : 'border-[#7F1A10] bg-[#D13B2B]/10 text-[#F0786B]'
@@ -278,10 +271,10 @@ export function DataPanel({ dataLayer, worldCountries, onChange, onReplace, onCl
           <div className="space-y-2.5 border-t border-[#3C4A41] pt-3">
             <div className="flex items-center justify-between">
               <div className="min-w-0">
-                <div className="text-xs font-medium text-[#DCE5DC] truncate">
+                <div className="text-[13px] font-medium text-[#DCE5DC] truncate">
                   {dataLayer.sourceName || 'Imported data'}
                 </div>
-                <div className="text-[11px] text-[#859489]">
+                <div className="text-[13px] text-[#859489]">
                   {dataLayer.rows.length} rows
                   {dataLayer.mode === 'choropleth'
                     ? ` · ${stats.regions.length} countries matched`
@@ -297,19 +290,19 @@ export function DataPanel({ dataLayer, worldCountries, onChange, onReplace, onCl
                 title="Remove data"
                 className="p-1.5 rounded-[6px] text-[#859489] hover:text-[#F0786B] hover:bg-[#242C27] transition-colors cursor-pointer"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-4 h-4" />
               </button>
             </div>
 
             {stats.unmatched.length > 0 && (
-              <div className="rounded-[8px] border border-[#6B4A12] bg-[#FFB800]/10 px-2.5 py-1.5 text-[11px] leading-snug text-[#FFC24D]">
+              <div className="rounded-[8px] border border-[#6B4A12] bg-[#FFB800]/10 px-2.5 py-1.5 text-[13px] leading-snug text-[#FFC24D]">
                 {stats.unmatched.length} name{stats.unmatched.length === 1 ? '' : 's'} not matched:{' '}
                 {stats.unmatched.slice(0, 6).join(', ')}
                 {stats.unmatched.length > 6 ? '…' : ''}
               </div>
             )}
             {stats.ignored > 0 && (
-              <div className="text-[11px] text-[#859489]">
+              <div className="text-[13px] text-[#859489]">
                 {stats.ignored} coordinate row{stats.ignored === 1 ? '' : 's'} ignored in Regions mode. Use Bubbles or
                 Heat.
               </div>
@@ -318,14 +311,14 @@ export function DataPanel({ dataLayer, worldCountries, onChange, onReplace, onCl
             <Toggle label="Show data layer" checked={dataLayer.enabled} onChange={(v) => onChange({ enabled: v })} />
 
             <div className="space-y-1.5">
-              <span className="text-xs text-[#BBCABE] block">Style</span>
+              <span className="text-[13px] text-[#BBCABE] block">Style</span>
               <div className="grid grid-cols-3 gap-1 bg-[#0E1510] p-0.5 rounded-[8px] border border-[#3C4A41]">
                 {modes.map((m) => (
                   <button
                     key={m.id}
                     type="button"
                     onClick={() => onChange({ mode: m.id })}
-                    className={`px-2 py-1 rounded-[4px] text-[11px] transition-colors duration-[120ms] cursor-pointer whitespace-nowrap ${
+                    className={`px-2 py-1 rounded-[4px] text-[13px] transition-colors duration-[120ms] cursor-pointer whitespace-nowrap ${
                       dataLayer.mode === m.id
                         ? 'bg-[#16C784] text-[#003822] font-semibold'
                         : 'text-[#BBCABE] hover:text-[#DCE5DC]'
@@ -339,7 +332,7 @@ export function DataPanel({ dataLayer, worldCountries, onChange, onReplace, onCl
           </div>
 
           <div className="space-y-2.5 border-t border-[#3C4A41] pt-3">
-            <div className="text-xs font-medium text-[#DCE5DC]">Legend &amp; labels</div>
+            <div className="text-[13px] font-medium text-[#DCE5DC]">Legend &amp; labels</div>
             <input
               type="text"
               value={dataLayer.title}
@@ -359,7 +352,7 @@ export function DataPanel({ dataLayer, worldCountries, onChange, onReplace, onCl
           </div>
 
           <div className="space-y-2.5 border-t border-[#3C4A41] pt-3">
-            <div className="text-xs font-medium text-[#DCE5DC]">Colors</div>
+            <div className="text-[13px] font-medium text-[#DCE5DC]">Colors</div>
             <div className="grid grid-cols-2 gap-1.5">
               {DATA_PALETTES.map((p) => {
                 const active = dataLayer.paletteId === p.id;
@@ -381,7 +374,7 @@ export function DataPanel({ dataLayer, worldCountries, onChange, onReplace, onCl
                         />
                       ))}
                     </div>
-                    <div className="mt-1 text-[10px] text-[#BBCABE]">{p.name}</div>
+                    <div className="mt-1 text-[12px] text-[#BBCABE]">{p.name}</div>
                   </button>
                 );
               })}
@@ -410,7 +403,7 @@ export function DataPanel({ dataLayer, worldCountries, onChange, onReplace, onCl
                       key={opt.id}
                       type="button"
                       onClick={() => onChange({ classing: opt.id })}
-                      className={`px-2 py-1 rounded-[4px] text-[11px] transition-colors cursor-pointer ${
+                      className={`px-2 py-1 rounded-[4px] text-[13px] transition-colors cursor-pointer ${
                         dataLayer.classing === opt.id
                           ? 'bg-[#16C784] text-[#003822] font-semibold'
                           : 'text-[#BBCABE] hover:text-[#DCE5DC]'

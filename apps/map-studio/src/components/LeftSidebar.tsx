@@ -171,19 +171,19 @@ const ARROW_OPTIONS: { id: ArrowHeadStyle; label: string }[] = [
 function AnnotationIcon({ kind }: { kind: MapAnnotation['kind'] }) {
   switch (kind) {
     case 'pin':
-      return <MapPin className="w-3.5 h-3.5 text-[#859489] shrink-0" />;
+      return <MapPin className="w-4 h-4 text-[#859489] shrink-0" />;
     case 'ellipse':
-      return <Circle className="w-3.5 h-3.5 text-[#859489] shrink-0" />;
+      return <Circle className="w-4 h-4 text-[#859489] shrink-0" />;
     case 'rect':
-      return <Square className="w-3.5 h-3.5 text-[#859489] shrink-0" />;
+      return <Square className="w-4 h-4 text-[#859489] shrink-0" />;
     case 'polygon':
-      return <Hexagon className="w-3.5 h-3.5 text-[#859489] shrink-0" />;
+      return <Hexagon className="w-4 h-4 text-[#859489] shrink-0" />;
     case 'star':
-      return <Star className="w-3.5 h-3.5 text-[#859489] shrink-0" />;
+      return <Star className="w-4 h-4 text-[#859489] shrink-0" />;
     case 'text':
-      return <Type className="w-3.5 h-3.5 text-[#859489] shrink-0" />;
+      return <Type className="w-4 h-4 text-[#859489] shrink-0" />;
     default:
-      return <PenTool className="w-3.5 h-3.5 text-[#859489] shrink-0" />;
+      return <PenTool className="w-4 h-4 text-[#859489] shrink-0" />;
   }
 }
 
@@ -417,16 +417,16 @@ export function LeftSidebar({
     <aside
       aria-label="Contextual Inspector"
       className={`shrink-0 bg-[#161D18] flex flex-col h-full overflow-hidden transition-[width] duration-[200ms] [transition-timing-function:cubic-bezier(0.22,1,0.36,1)] ${
-        collapsed ? 'w-0 border-l-0' : 'w-[296px] border-l border-[#3C4A41]'
+        collapsed ? 'w-0 border-l-0' : 'w-[340px] border-l border-[#3C4A41]'
       }`}
     >
-      <div className="w-[296px] h-full flex flex-col overflow-hidden">
+      <div className="w-[340px] h-full flex flex-col overflow-hidden">
         {/* Search + Quick Presets + Artboard Ratio */}
         <div className="p-3 border-b border-[#3C4A41] space-y-2.5 shrink-0">
           <div className="relative">
             <form onSubmit={handleSearchSubmit} className="flex items-center gap-1.5">
               <div className="relative flex-1">
-                <Search className="w-3.5 h-3.5 text-[#859489] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-4 h-4 text-[#859489] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={query}
@@ -438,20 +438,20 @@ export function LeftSidebar({
                     setSearchFocused(true);
                   }}
                   placeholder="Search city, district, street..."
-                  className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] pl-8 pr-2.5 py-1.5 text-xs text-[#DCE5DC] placeholder:text-[#859489] focus:outline-none focus:border-[#16C784] transition-colors duration-[120ms]"
+                  className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] pl-8 pr-2.5 py-1.5 text-[13px] text-[#DCE5DC] placeholder:text-[#859489] focus:outline-none focus:border-[#16C784] transition-colors duration-[120ms]"
                 />
               </div>
               <button
                 type="submit"
                 disabled={searchingRemote}
-                className="px-2.5 py-1.5 rounded-[8px] bg-[#16C784] hover:bg-[#27E39A] text-[#003822] text-xs font-semibold transition-colors duration-[120ms] cursor-pointer shrink-0 disabled:opacity-50"
+                className="px-2.5 py-1.5 rounded-[8px] bg-[#16C784] hover:bg-[#27E39A] text-[#003822] text-[13px] font-semibold transition-colors duration-[120ms] cursor-pointer shrink-0 disabled:opacity-50"
               >
                 {searchingRemote ? '...' : 'Go'}
               </button>
             </form>
 
             {searchError && (
-              <div className="mt-1.5 text-[11px] text-[#FFB4AB]">{searchError}</div>
+              <div className="mt-1.5 text-[13px] text-[#FFB4AB]">{searchError}</div>
             )}
 
             {searchFocused && query.trim().length > 0 && (
@@ -468,10 +468,10 @@ export function LeftSidebar({
                     }}
                     className="w-full px-2.5 py-2 text-left hover:bg-[#242C27] flex items-center justify-between gap-2 border-b border-[#3C4A41]/60 cursor-pointer"
                   >
-                    <span className="text-xs font-medium text-[#DCE5DC] truncate">
+                    <span className="text-[13px] font-medium text-[#DCE5DC] truncate">
                       {entry.name}
                     </span>
-                    <span className="text-[11px] text-[#BBCABE] shrink-0 truncate max-w-[125px]">
+                    <span className="text-[13px] text-[#BBCABE] shrink-0 truncate max-w-[125px]">
                       {entry.subtitle}
                     </span>
                   </button>
@@ -482,7 +482,7 @@ export function LeftSidebar({
                     e.preventDefault();
                     void handleRemoteSearch(query);
                   }}
-                  className="w-full px-2.5 py-2 text-left hover:bg-[#242C27] text-[11px] text-[#47E49E] font-medium cursor-pointer"
+                  className="w-full px-2.5 py-2 text-left hover:bg-[#242C27] text-[13px] text-[#47E49E] font-medium cursor-pointer"
                 >
                   Find exact street / area &ldquo;{query.trim()}&rdquo;
                 </button>
@@ -500,7 +500,7 @@ export function LeftSidebar({
                   setQuery(preset.name === 'World' ? '' : preset.name);
                   onSelectLocation(preset);
                 }}
-                className="px-2 py-1 rounded-[4px] text-[11px] font-medium bg-[#1A211C] hover:bg-[#242C27] text-[#BBCABE] hover:text-[#DCE5DC] border border-[#3C4A41] transition-colors duration-[120ms] cursor-pointer whitespace-nowrap"
+                className="px-2 py-1 rounded-[4px] text-[13px] font-medium bg-[#1A211C] hover:bg-[#242C27] text-[#BBCABE] hover:text-[#DCE5DC] border border-[#3C4A41] transition-colors duration-[120ms] cursor-pointer whitespace-nowrap"
               >
                 {preset.name}
               </button>
@@ -509,7 +509,7 @@ export function LeftSidebar({
 
           {/* Artboard Ratio */}
           <div className="flex items-center justify-between gap-2 pt-0.5">
-            <span className="text-[11px] font-medium text-[#BBCABE] whitespace-nowrap">
+            <span className="text-[13px] font-medium text-[#BBCABE] whitespace-nowrap">
               Artboard Ratio
             </span>
             <div className="flex items-center gap-0.5 bg-[#0E1510] p-0.5 rounded-[8px] border border-[#3C4A41]">
@@ -518,7 +518,7 @@ export function LeftSidebar({
                   key={r}
                   type="button"
                   onClick={() => onChangeRatio(r)}
-                  className={`px-2 py-0.5 rounded-[4px] text-[11px] font-mono tabular-nums transition-colors duration-[120ms] cursor-pointer whitespace-nowrap ${
+                  className={`px-2 py-0.5 rounded-[4px] text-[13px] font-mono tabular-nums transition-colors duration-[120ms] cursor-pointer whitespace-nowrap ${
                     ratio === r
                       ? 'bg-[#16C784] text-[#003822] font-bold'
                       : 'text-[#BBCABE] hover:text-[#DCE5DC]'
@@ -554,7 +554,7 @@ export function LeftSidebar({
                 key={tab.id}
                 type="button"
                 onClick={() => onChangeTab(tab.id)}
-                className={`py-2 px-0.5 flex items-center justify-center gap-1 text-[10px] font-medium border-b-2 transition-colors duration-[120ms] cursor-pointer whitespace-nowrap ${
+                className={`py-2.5 px-0 flex items-center justify-center gap-1 text-[12.5px] font-medium border-b-2 transition-colors duration-[120ms] cursor-pointer whitespace-nowrap ${
                   active
                     ? 'border-[#16C784] text-[#47E49E] bg-[#161D18]'
                     : 'border-transparent text-[#859489] hover:text-[#DCE5DC]'
@@ -574,17 +574,17 @@ export function LeftSidebar({
               {/* Blending Mode */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-display text-[13px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
+                  <span className="font-display text-[14px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
                     Blending Mode
                   </span>
-                  <span className="text-[11px] text-[#BBCABE]">
+                  <span className="text-[13px] text-[#BBCABE]">
                     {selectedAnn ? 'Selected layer' : 'Default tool'}
                   </span>
                 </div>
                 <select
                   value={currentBlend}
                   onChange={(e) => patchActiveOrSelected({ blendMode: e.target.value as BlendMode })}
-                  className="w-full bg-[#1A211C] border border-[#3C4A41] rounded-[8px] px-2.5 py-1.5 text-xs text-[#DCE5DC] focus:outline-none focus:border-[#16C784] cursor-pointer"
+                  className="w-full bg-[#1A211C] border border-[#3C4A41] rounded-[8px] px-2.5 py-1.5 text-[13px] text-[#DCE5DC] focus:outline-none focus:border-[#16C784] cursor-pointer"
                 >
                   {BLEND_MODES.map((m) => (
                     <option key={m.id} value={m.id} className="bg-[#161D18]">
@@ -597,7 +597,7 @@ export function LeftSidebar({
               {/* Fill & Stroke Inspector */}
               <div className="p-3 rounded-[10px] bg-[#1A211C] border border-[#3C4A41] space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="font-display text-[13px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
+                  <span className="font-display text-[14px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
                     Fill &amp; Stroke
                   </span>
                   {selectedAnn && (
@@ -607,7 +607,7 @@ export function LeftSidebar({
                       title="Delete Selected Annotation"
                       className="p-1 rounded-[4px] text-[#FFB4AB] hover:bg-[#93000A]/40 cursor-pointer"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   )}
                 </div>
@@ -615,7 +615,7 @@ export function LeftSidebar({
                 {/* Fill (for closed shapes or default tool) */}
                 {(isClosedShape || !selectedAnn) && (
                   <div className="space-y-1">
-                    <div className="text-[11px] text-[#BBCABE]">Fill</div>
+                    <div className="text-[13px] text-[#BBCABE]">Fill</div>
                     <div className="flex items-center gap-2 bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2 py-1.5">
                       <label className="relative w-4 h-4 rounded-[4px] border border-[#859489]/60 overflow-hidden cursor-pointer shrink-0">
                         <span
@@ -630,7 +630,7 @@ export function LeftSidebar({
                           className="absolute inset-0 opacity-0 cursor-pointer"
                         />
                       </label>
-                      <span className="font-mono text-[11px] text-[#DCE5DC] flex-1">
+                      <span className="font-mono text-[13px] text-[#DCE5DC] flex-1">
                         {currentFillColor.replace('#', '').toUpperCase()}
                       </span>
                       <button
@@ -643,7 +643,7 @@ export function LeftSidebar({
                         }
                         className="p-0.5 rounded-[4px] text-[#859489] hover:text-[#DCE5DC] cursor-pointer"
                       >
-                        <Pipette className="w-3.5 h-3.5" />
+                        <Pipette className="w-4 h-4" />
                       </button>
                       <input
                         type="number"
@@ -654,16 +654,16 @@ export function LeftSidebar({
                           const pct = Math.max(0, Math.min(100, Number(e.target.value) || 0));
                           patchActiveOrSelected({ fillOpacity: pct / 100 });
                         }}
-                        className="w-10 bg-transparent text-right font-mono text-[11px] text-[#DCE5DC] focus:outline-none"
+                        className="w-10 bg-transparent text-right font-mono text-[13px] text-[#DCE5DC] focus:outline-none"
                       />
-                      <span className="text-[11px] text-[#859489]">%</span>
+                      <span className="text-[13px] text-[#859489]">%</span>
                     </div>
                   </div>
                 )}
 
                 {/* Stroke Color + Opacity */}
                 <div className="space-y-1">
-                  <div className="text-[11px] text-[#BBCABE]">Stroke</div>
+                  <div className="text-[13px] text-[#BBCABE]">Stroke</div>
                   <div className="flex items-center gap-2 bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2 py-1.5">
                     <label className="relative w-4 h-4 rounded-[4px] border border-[#859489]/60 overflow-hidden cursor-pointer shrink-0">
                       <span
@@ -678,7 +678,7 @@ export function LeftSidebar({
                         className="absolute inset-0 opacity-0 cursor-pointer"
                       />
                     </label>
-                    <span className="font-mono text-[11px] text-[#DCE5DC] flex-1">
+                    <span className="font-mono text-[13px] text-[#DCE5DC] flex-1">
                       {currentStrokeColor.replace('#', '').toUpperCase()}
                     </span>
                     <button
@@ -691,7 +691,7 @@ export function LeftSidebar({
                       }
                       className="p-0.5 rounded-[4px] text-[#859489] hover:text-[#DCE5DC] cursor-pointer"
                     >
-                      <Pipette className="w-3.5 h-3.5" />
+                      <Pipette className="w-4 h-4" />
                     </button>
                     <input
                       type="number"
@@ -702,16 +702,16 @@ export function LeftSidebar({
                         const pct = Math.max(0, Math.min(100, Number(e.target.value) || 0));
                         patchActiveOrSelected({ strokeOpacity: pct / 100 });
                       }}
-                      className="w-10 bg-transparent text-right font-mono text-[11px] text-[#DCE5DC] focus:outline-none"
+                      className="w-10 bg-transparent text-right font-mono text-[13px] text-[#DCE5DC] focus:outline-none"
                     />
-                    <span className="text-[11px] text-[#859489]">%</span>
+                    <span className="text-[13px] text-[#859489]">%</span>
                   </div>
                 </div>
 
                 {/* Weight (pt) */}
                 {selectedAnn?.kind !== 'text' && (
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-[#BBCABE]">Weight (pt)</span>
+                    <span className="text-[13px] text-[#BBCABE]">Weight (pt)</span>
                     <div className="flex items-center gap-1.5 bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2 py-1 w-24">
                       <input
                         type="number"
@@ -723,9 +723,9 @@ export function LeftSidebar({
                           const val = Math.max(0.5, Math.min(16, parseFloat(e.target.value) || 1));
                           patchActiveOrSelected({ strokeWidth: val });
                         }}
-                        className="w-full bg-transparent font-mono text-xs text-[#DCE5DC] focus:outline-none"
+                        className="w-full bg-transparent font-mono text-[13px] text-[#DCE5DC] focus:outline-none"
                       />
-                      <span className="text-[11px] text-[#859489]">pt</span>
+                      <span className="text-[13px] text-[#859489]">pt</span>
                     </div>
                   </div>
                 )}
@@ -734,14 +734,14 @@ export function LeftSidebar({
                 {selectedAnn?.kind !== 'pin' && selectedAnn?.kind !== 'text' && (
                   <>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] text-[#BBCABE]">Cap</span>
+                      <span className="text-[13px] text-[#BBCABE]">Cap</span>
                       <div className="grid grid-cols-3 bg-[#0E1510] p-0.5 rounded-[8px] border border-[#3C4A41] w-40">
                         {(['butt', 'round', 'square'] as StrokeCap[]).map((c) => (
                           <button
                             key={c}
                             type="button"
                             onClick={() => patchActiveOrSelected({ strokeCap: c })}
-                            className={`py-1 rounded-[4px] text-[11px] capitalize cursor-pointer transition-colors duration-[120ms] ${
+                            className={`py-1 rounded-[4px] text-[13px] capitalize cursor-pointer transition-colors duration-[120ms] ${
                               currentCap === c
                                 ? 'bg-[#16C784] text-[#003822] font-semibold'
                                 : 'text-[#BBCABE] hover:text-[#DCE5DC]'
@@ -754,14 +754,14 @@ export function LeftSidebar({
                     </div>
 
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] text-[#BBCABE]">Corner</span>
+                      <span className="text-[13px] text-[#BBCABE]">Corner</span>
                       <div className="grid grid-cols-3 bg-[#0E1510] p-0.5 rounded-[8px] border border-[#3C4A41] w-40">
                         {(['miter', 'round', 'bevel'] as StrokeJoin[]).map((j) => (
                           <button
                             key={j}
                             type="button"
                             onClick={() => patchActiveOrSelected({ strokeJoin: j })}
-                            className={`py-1 rounded-[4px] text-[11px] capitalize cursor-pointer transition-colors duration-[120ms] ${
+                            className={`py-1 rounded-[4px] text-[13px] capitalize cursor-pointer transition-colors duration-[120ms] ${
                               currentJoin === j
                                 ? 'bg-[#16C784] text-[#003822] font-semibold'
                                 : 'text-[#BBCABE] hover:text-[#DCE5DC]'
@@ -779,13 +779,13 @@ export function LeftSidebar({
                 {((selectedAnn?.kind === 'path' && !selectedAnn.closed) || !selectedAnn) && (
                   <div className="grid grid-cols-2 gap-2 pt-0.5">
                     <div className="space-y-1">
-                      <span className="text-[11px] text-[#BBCABE] block">Start point</span>
+                      <span className="text-[13px] text-[#BBCABE] block">Start point</span>
                       <select
                         value={currentStartArrow}
                         onChange={(e) =>
                           patchActiveOrSelected({ startArrow: e.target.value as ArrowHeadStyle })
                         }
-                        className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2 py-1 text-[11px] text-[#DCE5DC] focus:outline-none focus:border-[#16C784] cursor-pointer"
+                        className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2 py-1 text-[13px] text-[#DCE5DC] focus:outline-none focus:border-[#16C784] cursor-pointer"
                       >
                         {ARROW_OPTIONS.map((o) => (
                           <option key={o.id} value={o.id} className="bg-[#161D18]">
@@ -795,13 +795,13 @@ export function LeftSidebar({
                       </select>
                     </div>
                     <div className="space-y-1">
-                      <span className="text-[11px] text-[#BBCABE] block">End point</span>
+                      <span className="text-[13px] text-[#BBCABE] block">End point</span>
                       <select
                         value={currentEndArrow}
                         onChange={(e) =>
                           patchActiveOrSelected({ endArrow: e.target.value as ArrowHeadStyle })
                         }
-                        className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2 py-1 text-[11px] text-[#DCE5DC] focus:outline-none focus:border-[#16C784] cursor-pointer"
+                        className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2 py-1 text-[13px] text-[#DCE5DC] focus:outline-none focus:border-[#16C784] cursor-pointer"
                       >
                         {ARROW_OPTIONS.map((o) => (
                           <option key={o.id} value={o.id} className="bg-[#161D18]">
@@ -816,7 +816,7 @@ export function LeftSidebar({
                 {/* Dashed / Dotted toggle */}
                 {selectedAnn?.kind !== 'pin' && selectedAnn?.kind !== 'text' && (
                   <div className="flex items-center justify-between pt-0.5">
-                    <label className="flex items-center gap-2 text-xs text-[#DCE5DC] cursor-pointer">
+                    <label className="flex items-center gap-2 text-[13px] text-[#DCE5DC] cursor-pointer">
                       <input
                         type="checkbox"
                         checked={currentLineStyle !== 'solid'}
@@ -825,7 +825,7 @@ export function LeftSidebar({
                             lineStyle: e.target.checked ? 'dashed' : 'solid',
                           })
                         }
-                        className="accent-[#16C784] w-3.5 h-3.5 cursor-pointer"
+                        className="accent-[#16C784] w-4 h-4 cursor-pointer"
                       />
                       <span>Dashed line</span>
                     </label>
@@ -836,7 +836,7 @@ export function LeftSidebar({
                             key={ls}
                             type="button"
                             onClick={() => patchActiveOrSelected({ lineStyle: ls })}
-                            className={`px-2 py-0.5 rounded-[4px] text-[10px] capitalize cursor-pointer ${
+                            className={`px-2 py-0.5 rounded-[4px] text-[12px] capitalize cursor-pointer ${
                               currentLineStyle === ls
                                 ? 'bg-[#16C784] text-[#003822] font-semibold'
                                 : 'text-[#BBCABE]'
@@ -857,7 +857,7 @@ export function LeftSidebar({
                     <button
                       type="button"
                       onClick={() => onUpdateAnnotation(selectedAnn.id, { controlPoint: null })}
-                      className="w-full py-1.5 rounded-[8px] bg-[#0E1510] hover:bg-[#242C27] border border-[#3C4A41] text-[11px] text-[#DCE5DC] cursor-pointer"
+                      className="w-full py-1.5 rounded-[8px] bg-[#0E1510] hover:bg-[#242C27] border border-[#3C4A41] text-[13px] text-[#DCE5DC] cursor-pointer"
                     >
                       Straighten curve
                     </button>
@@ -866,7 +866,7 @@ export function LeftSidebar({
                 {/* Label edit for Pin or Text */}
                 {(selectedAnn?.kind === 'pin' || selectedAnn?.kind === 'text') && (
                   <div className="space-y-1">
-                    <span className="text-[11px] text-[#BBCABE] block">Label text</span>
+                    <span className="text-[13px] text-[#BBCABE] block">Label text</span>
                     <input
                       type="text"
                       value={selectedAnn.kind === 'pin' ? selectedAnn.label : selectedAnn.text}
@@ -877,7 +877,7 @@ export function LeftSidebar({
                           onUpdateAnnotation(selectedAnn.id, { text: e.target.value });
                         }
                       }}
-                      className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2.5 py-1.5 text-xs text-[#DCE5DC] focus:outline-none focus:border-[#16C784]"
+                      className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2.5 py-1.5 text-[13px] text-[#DCE5DC] focus:outline-none focus:border-[#16C784]"
                     />
                   </div>
                 )}
@@ -886,14 +886,14 @@ export function LeftSidebar({
               {/* Map Annotations List */}
               <div className="space-y-2 pt-2.5 border-t border-[#3C4A41]">
                 <div className="flex items-center justify-between">
-                  <span className="font-display text-[13px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
+                  <span className="font-display text-[14px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
                     Map Annotations ({annotations.length})
                   </span>
                   {annotations.length > 0 && (
                     <button
                       type="button"
                       onClick={onClearAnnotations}
-                      className="text-[11px] text-[#FFB4AB] hover:underline cursor-pointer"
+                      className="text-[13px] text-[#FFB4AB] hover:underline cursor-pointer"
                     >
                       Clear all
                     </button>
@@ -901,9 +901,7 @@ export function LeftSidebar({
                 </div>
 
                 {annotations.length === 0 ? (
-                  <p className="text-[11px] text-[#859489]">
-                    Draw pins, lines, arrows, shapes, or text from the canvas toolbar to customize them here.
-                  </p>
+                  <p className="text-[14px] text-[#859489]">No annotations</p>
                 ) : (
                   <div className="space-y-1 max-h-44 overflow-y-auto studio-scroll">
                     {annotations.map((ann, idx) => {
@@ -923,7 +921,7 @@ export function LeftSidebar({
                             className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
                           >
                             <AnnotationIcon kind={ann.kind} />
-                            <span className="text-xs truncate">
+                            <span className="text-[13px] truncate">
                               {getAnnotationDisplayName(ann, idx)}
                             </span>
                           </button>
@@ -933,7 +931,7 @@ export function LeftSidebar({
                             title="Remove"
                             className="p-1 rounded-[4px] text-[#859489] hover:text-[#FFB4AB] cursor-pointer shrink-0"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
                       );
@@ -944,12 +942,12 @@ export function LeftSidebar({
 
               {/* Map Vector Geometry & Scale */}
               <div className="space-y-3 pt-2.5 border-t border-[#3C4A41]">
-                <div className="font-display text-[13px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
+                <div className="font-display text-[14px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
                   Map Geometry &amp; Export
                 </div>
 
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
+                  <div className="flex items-center justify-between text-[13px]">
                     <span className="text-[#BBCABE]">Global stroke scale</span>
                     <span className="font-mono text-[#DCE5DC]">{design.strokeScale.toFixed(1)}×</span>
                   </div>
@@ -965,7 +963,7 @@ export function LeftSidebar({
                 </div>
 
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
+                  <div className="flex items-center justify-between text-[13px]">
                     <span className="text-[#BBCABE]">Label font scale</span>
                     <span className="font-mono text-[#DCE5DC]">{design.labelSizeScale.toFixed(1)}×</span>
                   </div>
@@ -981,7 +979,7 @@ export function LeftSidebar({
                 </div>
 
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
+                  <div className="flex items-center justify-between text-[13px]">
                     <span className="text-[#BBCABE]">Artboard corner radius</span>
                     <span className="font-mono text-[#DCE5DC]">{design.borderRadius}px</span>
                   </div>
@@ -996,7 +994,7 @@ export function LeftSidebar({
                   />
                 </div>
 
-                <label className="flex items-center justify-between py-0.5 text-xs text-[#DCE5DC] cursor-pointer">
+                <label className="flex items-center justify-between py-0.5 text-[13px] text-[#DCE5DC] cursor-pointer">
                   <span>Road casing outline</span>
                   <input
                     type="checkbox"
@@ -1007,7 +1005,7 @@ export function LeftSidebar({
                 </label>
 
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-[#BBCABE] whitespace-nowrap">SVG bleed</span>
+                  <span className="text-[13px] text-[#BBCABE] whitespace-nowrap">SVG bleed</span>
                   <div className="flex items-center gap-0.5 bg-[#0E1510] p-0.5 rounded-[8px] border border-[#3C4A41]">
                     {[
                       { label: '0px', value: 0 },
@@ -1018,7 +1016,7 @@ export function LeftSidebar({
                         key={opt.value}
                         type="button"
                         onClick={() => onChangeDesign({ svgBleedPx: opt.value })}
-                        className={`px-2 py-0.5 rounded-[4px] text-[11px] font-mono transition-colors duration-[120ms] cursor-pointer whitespace-nowrap ${
+                        className={`px-2 py-0.5 rounded-[4px] text-[13px] font-mono transition-colors duration-[120ms] cursor-pointer whitespace-nowrap ${
                           design.svgBleedPx === opt.value
                             ? 'bg-[#16C784] text-[#003822] font-bold'
                             : 'text-[#BBCABE] hover:text-[#DCE5DC]'
@@ -1031,7 +1029,7 @@ export function LeftSidebar({
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-[#BBCABE] whitespace-nowrap">Simplification</span>
+                  <span className="text-[13px] text-[#BBCABE] whitespace-nowrap">Simplification</span>
                   <div className="flex items-center gap-0.5 bg-[#0E1510] p-0.5 rounded-[8px] border border-[#3C4A41]">
                     {(
                       [
@@ -1044,7 +1042,7 @@ export function LeftSidebar({
                         key={opt.id}
                         type="button"
                         onClick={() => onChangeDesign({ svgSimplify: opt.id })}
-                        className={`px-1.5 py-0.5 rounded-[4px] text-[11px] transition-colors duration-[120ms] cursor-pointer whitespace-nowrap ${
+                        className={`px-1.5 py-0.5 rounded-[4px] text-[13px] transition-colors duration-[120ms] cursor-pointer whitespace-nowrap ${
                           design.svgSimplify === opt.id
                             ? 'bg-[#16C784] text-[#003822] font-bold'
                             : 'text-[#BBCABE] hover:text-[#DCE5DC]'
@@ -1056,7 +1054,7 @@ export function LeftSidebar({
                   </div>
                 </div>
 
-                <label className="flex items-center justify-between py-0.5 text-xs text-[#DCE5DC] cursor-pointer">
+                <label className="flex items-center justify-between py-0.5 text-[13px] text-[#DCE5DC] cursor-pointer">
                   <span>Extrude 3D buildings</span>
                   <input
                     type="checkbox"
@@ -1067,7 +1065,7 @@ export function LeftSidebar({
                 </label>
 
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
+                  <div className="flex items-center justify-between text-[13px]">
                     <span className="text-[#BBCABE]">Building height scale</span>
                     <span className="font-mono text-[#DCE5DC]">
                       {design.buildings3dHeightScale.toFixed(1)}×
@@ -1093,10 +1091,10 @@ export function LeftSidebar({
             <>
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="font-display text-[13px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
+                  <span className="font-display text-[14px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
                     Map Templates
                   </span>
-                  <span className="text-[11px] text-[#859489]">{MAP_TEMPLATES.length}</span>
+                  <span className="text-[13px] text-[#859489]">{MAP_TEMPLATES.length}</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   {MAP_TEMPLATES.map((tpl) => {
@@ -1129,11 +1127,8 @@ export function LeftSidebar({
                             ))}
                           </div>
                         )}
-                        <div className="text-xs font-medium text-[#DCE5DC] truncate">
+                        <div className="text-[13px] font-medium text-[#DCE5DC] truncate">
                           {tpl.name}
-                        </div>
-                        <div className="text-[10px] text-[#859489] truncate mt-0.5">
-                          {tpl.subtitle}
                         </div>
                       </button>
                     );
@@ -1143,10 +1138,10 @@ export function LeftSidebar({
 
               <div className="space-y-2 pt-2.5 border-t border-[#3C4A41]">
                 <div className="flex items-center justify-between">
-                  <span className="font-display text-[13px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
+                  <span className="font-display text-[14px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
                     Theme Presets
                   </span>
-                  <span className="text-[11px] text-[#859489]">{THEME_PRESETS.length}</span>
+                  <span className="text-[13px] text-[#859489]">{THEME_PRESETS.length}</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   {THEME_PRESETS.map((theme) => {
@@ -1171,12 +1166,12 @@ export function LeftSidebar({
                           ].map((hex, i) => (
                             <span
                               key={i}
-                              className="w-3.5 h-3.5 rounded-full border border-white/25 shrink-0"
+                              className="w-4 h-4 rounded-full border border-white/25 shrink-0"
                               style={{ backgroundColor: hex }}
                             />
                           ))}
                         </div>
-                        <div className="text-xs font-medium text-[#DCE5DC] truncate">
+                        <div className="text-[13px] font-medium text-[#DCE5DC] truncate">
                           {theme.name}
                         </div>
                       </button>
@@ -1186,7 +1181,7 @@ export function LeftSidebar({
               </div>
 
               <div className="space-y-2 pt-2.5 border-t border-[#3C4A41]">
-                <div className="font-display text-[13px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
+                <div className="font-display text-[14px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
                   Custom Layer Colors
                 </div>
                 <div className="space-y-1.5">
@@ -1197,7 +1192,7 @@ export function LeftSidebar({
                         key={row.key}
                         className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[8px] bg-[#1A211C] border border-[#3C4A41]"
                       >
-                        <span className="text-xs text-[#DCE5DC] truncate">{row.label}</span>
+                        <span className="text-[13px] text-[#DCE5DC] truncate">{row.label}</span>
                         <div className="flex items-center gap-2 shrink-0">
                           <input
                             type="text"
@@ -1208,7 +1203,7 @@ export function LeftSidebar({
                                 onChangeColor(row.key, next);
                               }
                             }}
-                            className="w-16 bg-transparent text-right font-mono text-[11px] text-[#BBCABE] focus:text-[#DCE5DC] focus:outline-none"
+                            className="w-16 bg-transparent text-right font-mono text-[13px] text-[#BBCABE] focus:text-[#DCE5DC] focus:outline-none"
                           />
                           <label className="relative w-5 h-5 rounded-[4px] border border-[#859489]/60 overflow-hidden cursor-pointer shrink-0">
                             <span
@@ -1233,7 +1228,7 @@ export function LeftSidebar({
 
           {activeTab === 'layers' && (
             <div className="space-y-2">
-              <div className="font-display text-[13px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
+              <div className="font-display text-[14px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
                 Vector Layers
               </div>
 
@@ -1255,11 +1250,11 @@ export function LeftSidebar({
                           className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
                         >
                           {isExpanded ? (
-                            <ChevronDown className="w-3.5 h-3.5 text-[#859489] shrink-0" />
+                            <ChevronDown className="w-4 h-4 text-[#859489] shrink-0" />
                           ) : (
-                            <ChevronRight className="w-3.5 h-3.5 text-[#859489] shrink-0" />
+                            <ChevronRight className="w-4 h-4 text-[#859489] shrink-0" />
                           )}
-                          <span className="text-xs font-medium text-[#DCE5DC] truncate">
+                          <span className="text-[13px] font-medium text-[#DCE5DC] truncate">
                             {layer.label}
                           </span>
                         </button>
@@ -1296,9 +1291,9 @@ export function LeftSidebar({
                             className="p-1 rounded-[4px] hover:bg-[#242C27] text-[#DCE5DC] cursor-pointer"
                           >
                             {style.visible ? (
-                              <Eye className="w-3.5 h-3.5 text-[#47E49E]" />
+                              <Eye className="w-4 h-4 text-[#47E49E]" />
                             ) : (
-                              <EyeOff className="w-3.5 h-3.5 text-[#859489]" />
+                              <EyeOff className="w-4 h-4 text-[#859489]" />
                             )}
                           </button>
                         </div>
@@ -1306,7 +1301,7 @@ export function LeftSidebar({
 
                       {isExpanded && (
                         <div className="px-3 pb-3 pt-2 border-t border-[#3C4A41] space-y-2.5 bg-[#0E1510]">
-                          <div className="flex items-center justify-between text-[11px] text-[#859489]">
+                          <div className="flex items-center justify-between text-[13px] text-[#859489]">
                             <span>SVG group</span>
                             <span className="font-mono text-[#BBCABE]">#{layer.svgId}</span>
                           </div>
@@ -1314,7 +1309,7 @@ export function LeftSidebar({
                           {layer.hasStroke && (
                             <>
                               <div className="space-y-1">
-                                <div className="flex items-center justify-between text-[11px]">
+                                <div className="flex items-center justify-between text-[13px]">
                                   <span className="text-[#BBCABE]">Stroke width</span>
                                   <span className="font-mono text-[#DCE5DC]">
                                     {style.strokeWidth.toFixed(1)} px
@@ -1336,7 +1331,7 @@ export function LeftSidebar({
                               </div>
 
                               <div className="flex items-center justify-between gap-2">
-                                <span className="text-[11px] text-[#BBCABE]">Line style</span>
+                                <span className="text-[13px] text-[#BBCABE]">Line style</span>
                                 <div className="flex items-center gap-0.5 bg-[#1A211C] p-0.5 rounded-[8px] border border-[#3C4A41]">
                                   {(['solid', 'dashed', 'dotted'] as LineStyle[]).map((ls) => (
                                     <button
@@ -1345,7 +1340,7 @@ export function LeftSidebar({
                                       onClick={() =>
                                         onChangeLayerStyle(layer.key, { lineStyle: ls })
                                       }
-                                      className={`px-2 py-0.5 rounded-[4px] text-[10px] capitalize cursor-pointer ${
+                                      className={`px-2 py-0.5 rounded-[4px] text-[12px] capitalize cursor-pointer ${
                                         style.lineStyle === ls
                                           ? 'bg-[#16C784] text-[#003822] font-semibold'
                                           : 'text-[#BBCABE] hover:text-[#DCE5DC]'
@@ -1360,7 +1355,7 @@ export function LeftSidebar({
                           )}
 
                           <div className="space-y-1">
-                            <div className="flex items-center justify-between text-[11px]">
+                            <div className="flex items-center justify-between text-[13px]">
                               <span className="text-[#BBCABE]">Opacity</span>
                               <span className="font-mono text-[#DCE5DC]">
                                 {Math.round(style.opacity * 100)}%
@@ -1392,12 +1387,12 @@ export function LeftSidebar({
           {activeTab === 'details' && (
             <div className="space-y-4">
               <div className="space-y-2.5">
-                <div className="font-display text-[13px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
+                <div className="font-display text-[14px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
                   Poster Title &amp; Overlays
                 </div>
 
                 <div className="space-y-1.5 pb-1">
-                  <span className="text-xs text-[#BBCABE] block">Frame layout style</span>
+                  <span className="text-[13px] text-[#BBCABE] block">Frame layout style</span>
                   <div className="grid grid-cols-3 gap-1 bg-[#0E1510] p-0.5 rounded-[8px] border border-[#3C4A41]">
                     {(
                       [
@@ -1410,7 +1405,7 @@ export function LeftSidebar({
                         key={opt.id}
                         type="button"
                         onClick={() => onChangeDetails({ frameStyle: opt.id })}
-                        className={`px-2 py-1 rounded-[4px] text-[11px] transition-colors duration-[120ms] cursor-pointer whitespace-nowrap ${
+                        className={`px-2 py-1 rounded-[4px] text-[13px] transition-colors duration-[120ms] cursor-pointer whitespace-nowrap ${
                           details.frameStyle === opt.id
                             ? 'bg-[#16C784] text-[#003822] font-semibold'
                             : 'text-[#BBCABE] hover:text-[#DCE5DC]'
@@ -1422,7 +1417,7 @@ export function LeftSidebar({
                   </div>
                 </div>
 
-                <label className="flex items-center justify-between py-0.5 text-xs text-[#DCE5DC] cursor-pointer">
+                <label className="flex items-center justify-between py-0.5 text-[13px] text-[#DCE5DC] cursor-pointer">
                   <span>Show title card</span>
                   <input
                     type="checkbox"
@@ -1438,18 +1433,18 @@ export function LeftSidebar({
                     value={details.title}
                     onChange={(e) => onChangeDetails({ title: e.target.value })}
                     placeholder="Map Title (e.g. DHAKA)"
-                    className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2.5 py-1.5 text-xs text-[#DCE5DC] placeholder:text-[#859489] focus:outline-none focus:border-[#16C784]"
+                    className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2.5 py-1.5 text-[13px] text-[#DCE5DC] placeholder:text-[#859489] focus:outline-none focus:border-[#16C784]"
                   />
                   <input
                     type="text"
                     value={details.subtitle}
                     onChange={(e) => onChangeDetails({ subtitle: e.target.value })}
                     placeholder="Subtitle / Coordinates"
-                    className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2.5 py-1.5 text-xs font-mono text-[#BBCABE] placeholder:text-[#859489] focus:outline-none focus:border-[#16C784]"
+                    className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2.5 py-1.5 text-[13px] font-mono text-[#BBCABE] placeholder:text-[#859489] focus:outline-none focus:border-[#16C784]"
                   />
                 </div>
 
-                <label className="flex items-center justify-between py-0.5 text-xs text-[#DCE5DC] cursor-pointer">
+                <label className="flex items-center justify-between py-0.5 text-[13px] text-[#DCE5DC] cursor-pointer">
                   <span>Show compass rose</span>
                   <input
                     type="checkbox"
@@ -1459,7 +1454,7 @@ export function LeftSidebar({
                   />
                 </label>
 
-                <label className="flex items-center justify-between py-0.5 text-xs text-[#DCE5DC] cursor-pointer">
+                <label className="flex items-center justify-between py-0.5 text-[13px] text-[#DCE5DC] cursor-pointer">
                   <span>Show scale bar</span>
                   <input
                     type="checkbox"
@@ -1469,7 +1464,7 @@ export function LeftSidebar({
                   />
                 </label>
 
-                <label className="flex items-center justify-between py-0.5 text-xs text-[#DCE5DC] cursor-pointer">
+                <label className="flex items-center justify-between py-0.5 text-[13px] text-[#DCE5DC] cursor-pointer">
                   <span>Show cartographic grid</span>
                   <input
                     type="checkbox"
@@ -1479,7 +1474,7 @@ export function LeftSidebar({
                   />
                 </label>
 
-                <label className="flex items-center justify-between py-0.5 text-xs text-[#DCE5DC] cursor-pointer">
+                <label className="flex items-center justify-between py-0.5 text-[13px] text-[#DCE5DC] cursor-pointer">
                   <span>Show poster frame border</span>
                   <input
                     type="checkbox"
@@ -1489,7 +1484,7 @@ export function LeftSidebar({
                   />
                 </label>
 
-                <label className="flex items-center justify-between py-0.5 text-xs text-[#DCE5DC] cursor-pointer">
+                <label className="flex items-center justify-between py-0.5 text-[13px] text-[#DCE5DC] cursor-pointer">
                   <span>Show OSM attribution note</span>
                   <input
                     type="checkbox"
@@ -1501,18 +1496,18 @@ export function LeftSidebar({
               </div>
 
               <div className="space-y-2 pt-3 border-t border-[#3C4A41]">
-                <div className="font-display text-[13px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
+                <div className="font-display text-[14px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
                   Data Source &amp; License
                 </div>
-                <div className="p-2.5 rounded-[10px] bg-[#1A211C] border border-[#3C4A41] space-y-2 text-[11px] text-[#BBCABE]">
+                <div className="p-2.5 rounded-[10px] bg-[#1A211C] border border-[#3C4A41] space-y-2 text-[13px] text-[#BBCABE]">
                   <div className="flex items-start gap-2">
-                    <Info className="w-3.5 h-3.5 text-[#47E49E] shrink-0 mt-0.5" />
+                    <Info className="w-4 h-4 text-[#47E49E] shrink-0 mt-0.5" />
                     <span>
                       Worldwide streets, alleys, landuse areas, buildings &amp; railways stream on GPU from OpenStreetMap via OpenFreeMap (ODbL).
                     </span>
                   </div>
                   <div className="flex items-start gap-2">
-                    <Info className="w-3.5 h-3.5 text-[#FFC24D] shrink-0 mt-0.5" />
+                    <Info className="w-4 h-4 text-[#FFC24D] shrink-0 mt-0.5" />
                     <span>
                       ODbL requires &ldquo;© OpenStreetMap contributors&rdquo; attribution for commercial/microstock use of OSM-derived maps.
                     </span>
@@ -1520,15 +1515,15 @@ export function LeftSidebar({
                 </div>
               </div>
               <div className="space-y-2 pt-3 border-t border-[#3C4A41]">
-                <div className="font-display text-[13px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
+                <div className="font-display text-[14px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
                   Saved Workspace
                 </div>
                 <button
                   type="button"
                   onClick={onResetDefaults}
-                  className="w-full py-2 px-3 rounded-[8px] bg-[#1A211C] hover:bg-[#242C27] border border-[#3C4A41] text-xs font-medium text-[#BBCABE] hover:text-[#DCE5DC] flex items-center justify-center gap-2 transition-colors duration-[120ms] cursor-pointer"
+                  className="w-full py-2 px-3 rounded-[8px] bg-[#1A211C] hover:bg-[#242C27] border border-[#3C4A41] text-[13px] font-medium text-[#BBCABE] hover:text-[#DCE5DC] flex items-center justify-center gap-2 transition-colors duration-[120ms] cursor-pointer"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
+                  <RotateCcw className="w-4 h-4" />
                   <span>Reset Saved Settings</span>
                 </button>
               </div>

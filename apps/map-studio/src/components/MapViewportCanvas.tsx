@@ -1687,7 +1687,7 @@ export function MapViewportCanvas({
                   {details.title.toUpperCase()}
                 </div>
                 {details.subtitle && (
-                  <div className="font-mono text-[11px] opacity-75 mt-0.5">
+                  <div className="font-mono text-[13px] opacity-75 mt-0.5">
                     {details.subtitle}
                   </div>
                 )}
@@ -1699,7 +1699,7 @@ export function MapViewportCanvas({
                 className="absolute top-4 right-4 pointer-events-none flex flex-col items-center opacity-85"
                 style={{ color: colors.labels }}
               >
-                <span className="text-[9px] font-bold leading-none mb-0.5">N</span>
+                <span className="text-[12px] font-bold leading-none mb-0.5">N</span>
                 <svg width="28" height="28" viewBox="0 0 32 32">
                   <circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" strokeWidth="1.3" />
                   <polygon points="16,4 20,21 16,17.5 12,21" fill="currentColor" />
@@ -1712,7 +1712,7 @@ export function MapViewportCanvas({
                 className="absolute bottom-4 left-4 pointer-events-none opacity-85"
                 style={{ color: colors.labels }}
               >
-                <div className="font-mono text-[10px] mb-1">
+                <div className="font-mono text-[12px] mb-1">
                   {estimateScaleLabel(viewport.zoom, viewport.centerLat)}
                 </div>
                 <div
@@ -1724,7 +1724,7 @@ export function MapViewportCanvas({
 
             {details.showAttribution && (
               <div
-                className="absolute bottom-3 right-3 pointer-events-none text-[10px] opacity-65"
+                className="absolute bottom-3 right-3 pointer-events-none text-[12px] opacity-65"
                 style={{ color: colors.labels }}
               >
                 © OpenStreetMap contributors
@@ -1740,7 +1740,7 @@ export function MapViewportCanvas({
               <div className="font-display font-bold text-[22px] tracking-[0.2em] leading-tight">
                 {(details.title || 'CITY MAP').toUpperCase()}
               </div>
-              <div className="font-mono text-[11px] opacity-70 mt-1">
+              <div className="font-mono text-[13px] opacity-70 mt-1">
                 {details.subtitle ||
                   `${viewport.centerLat.toFixed(2)}° N · ${viewport.centerLon.toFixed(2)}° E`}
               </div>
@@ -1751,7 +1751,7 @@ export function MapViewportCanvas({
         {!mapLoaded && (
           <div className="absolute inset-0 bg-[#0E1510]/92 flex flex-col items-center justify-center gap-3 z-10">
             <div className="w-7 h-7 border-2 border-[#3C4A41] border-t-[#16C784] rounded-full animate-spin" />
-            <div className="text-xs text-[#BBCABE] font-medium">
+            <div className="text-[13px] text-[#BBCABE] font-medium">
               Streaming GPU vector map tiles...
             </div>
           </div>
@@ -1760,7 +1760,7 @@ export function MapViewportCanvas({
 
       {/* Icon-Only Pen Finish / Selected Quick Actions */}
       {animationPickMode && (
-        <div className="absolute top-3.5 left-1/2 -translate-x-1/2 z-20 bg-[#16C784] text-[#003822] rounded-full px-3.5 py-1 text-xs font-semibold pointer-events-none">
+        <div className="absolute top-3.5 left-1/2 -translate-x-1/2 z-20 bg-[#16C784] text-[#003822] rounded-full px-3.5 py-1 text-[13px] font-semibold pointer-events-none">
           {animationPickMode === 'route-point'
             ? 'Click on map to add route stop'
             : animationPickMode === 'country'
@@ -1808,7 +1808,7 @@ export function MapViewportCanvas({
                   title="Edit Fill & Stroke in Design"
                   className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[#BBCABE] hover:text-[#DCE5DC] hover:bg-[#242C27] transition-colors duration-[120ms] ease-out cursor-pointer"
                 >
-                  <PenTool className="w-3.5 h-3.5" />
+                  <PenTool className="w-4 h-4" />
                 </button>
               )}
               {selectedAnn.kind === 'path' &&
@@ -1820,7 +1820,7 @@ export function MapViewportCanvas({
                     title="Straighten Curve"
                     className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[#BBCABE] hover:text-[#DCE5DC] hover:bg-[#242C27] transition-colors duration-[120ms] ease-out cursor-pointer"
                   >
-                    <Minus className="w-3.5 h-3.5" />
+                    <Minus className="w-4 h-4" />
                   </button>
                 )}
               <button
@@ -1829,7 +1829,7 @@ export function MapViewportCanvas({
                 title="Delete Selected (Del)"
                 className="w-8 h-8 rounded-[8px] flex items-center justify-center text-rose-400 hover:bg-rose-500/15 transition-colors duration-[120ms] ease-out cursor-pointer"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-4 h-4" />
               </button>
             </>
           ) : null}
@@ -1861,7 +1861,7 @@ export function MapViewportCanvas({
                 setTextModalPos(null);
               }
             }}
-            className="bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2.5 py-1 text-xs text-[#DCE5DC] focus:outline-none focus:border-[#16C784] w-48"
+            className="bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2.5 py-1 text-[13px] text-[#DCE5DC] focus:outline-none focus:border-[#16C784] w-48"
           />
           <button
             type="button"
@@ -1881,7 +1881,7 @@ export function MapViewportCanvas({
               onSelectAnnotation(tAnn.id);
               setTextModalPos(null);
             }}
-            className="px-2.5 py-1 rounded-[8px] bg-[#16C784] text-[#003822] hover:bg-[#27E39A] text-xs font-semibold transition-colors duration-[120ms] ease-out cursor-pointer"
+            className="px-2.5 py-1 rounded-[8px] bg-[#16C784] text-[#003822] hover:bg-[#27E39A] text-[13px] font-semibold transition-colors duration-[120ms] ease-out cursor-pointer"
           >
             Place
           </button>
@@ -1890,7 +1890,7 @@ export function MapViewportCanvas({
             onClick={() => setTextModalPos(null)}
             className="p-1 rounded-[8px] text-[#859489] hover:text-[#DCE5DC] hover:bg-[#242C27] transition-colors duration-[120ms] ease-out cursor-pointer"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
       )}
@@ -1901,7 +1901,7 @@ export function MapViewportCanvas({
           type="button"
           onClick={onToggleMode}
           title={mode === '3d' ? 'Switch to 2D Flat Map' : 'Switch to 3D Buildings & Globe'}
-          className={`w-9 h-9 rounded-[8px] flex items-center justify-center text-xs font-mono font-semibold transition-colors duration-[120ms] ease-out cursor-pointer ${
+          className={`w-9 h-9 rounded-[8px] flex items-center justify-center text-[13px] font-mono font-semibold transition-colors duration-[120ms] ease-out cursor-pointer ${
             mode === '3d'
               ? 'bg-[#16C784] text-[#003822]'
               : 'text-[#BBCABE] hover:bg-[#242C27] hover:text-[#DCE5DC]'
@@ -2078,7 +2078,7 @@ export function MapViewportCanvas({
                       onChangeTool(item.id);
                       setOpenMenu(null);
                     }}
-                    className={`w-full px-2.5 py-1.5 rounded-[8px] flex items-center justify-between text-xs font-medium transition-colors duration-[120ms] ease-out cursor-pointer ${
+                    className={`w-full px-2.5 py-1.5 rounded-[8px] flex items-center justify-between text-[13px] font-medium transition-colors duration-[120ms] ease-out cursor-pointer ${
                       active
                         ? 'bg-[#16C784] text-[#003822] font-semibold'
                         : 'text-[#DCE5DC] hover:bg-[#242C27]'
@@ -2090,7 +2090,7 @@ export function MapViewportCanvas({
                     </span>
                     {item.shortcut && (
                       <span
-                        className={`font-mono text-[11px] ${
+                        className={`font-mono text-[13px] ${
                           active ? 'text-[#003822]/80' : 'text-[#859489]'
                         }`}
                       >
@@ -2158,7 +2158,7 @@ export function MapViewportCanvas({
                   onChangeTool('pen');
                   setOpenMenu(null);
                 }}
-                className={`w-full px-2.5 py-1.5 rounded-[8px] flex items-center justify-between text-xs font-medium transition-colors duration-[120ms] ease-out cursor-pointer ${
+                className={`w-full px-2.5 py-1.5 rounded-[8px] flex items-center justify-between text-[13px] font-medium transition-colors duration-[120ms] ease-out cursor-pointer ${
                   tool === 'pen'
                     ? 'bg-[#16C784] text-[#003822] font-semibold'
                     : 'text-[#DCE5DC] hover:bg-[#242C27]'
@@ -2169,7 +2169,7 @@ export function MapViewportCanvas({
                   <span>Pen (Curvature)</span>
                 </span>
                 <span
-                  className={`font-mono text-[11px] ${
+                  className={`font-mono text-[13px] ${
                     tool === 'pen' ? 'text-[#003822]/80' : 'text-[#859489]'
                   }`}
                 >
@@ -2184,7 +2184,7 @@ export function MapViewportCanvas({
                   onChangeTool('pencil');
                   setOpenMenu(null);
                 }}
-                className={`w-full px-2.5 py-1.5 rounded-[8px] flex items-center justify-between text-xs font-medium transition-colors duration-[120ms] ease-out cursor-pointer ${
+                className={`w-full px-2.5 py-1.5 rounded-[8px] flex items-center justify-between text-[13px] font-medium transition-colors duration-[120ms] ease-out cursor-pointer ${
                   tool === 'pencil'
                     ? 'bg-[#16C784] text-[#003822] font-semibold'
                     : 'text-[#DCE5DC] hover:bg-[#242C27]'
@@ -2195,7 +2195,7 @@ export function MapViewportCanvas({
                   <span>Pencil</span>
                 </span>
                 <span
-                  className={`font-mono text-[11px] ${
+                  className={`font-mono text-[13px] ${
                     tool === 'pencil' ? 'text-[#003822]/80' : 'text-[#859489]'
                   }`}
                 >
@@ -2249,7 +2249,7 @@ export function MapViewportCanvas({
 
         <div className="w-px h-5 bg-[#3C4A41] mx-1" />
 
-        <div className="px-2.5 text-xs font-mono tabular-nums text-[#BBCABE] whitespace-nowrap">
+        <div className="px-2.5 text-[13px] font-mono tabular-nums text-[#BBCABE] whitespace-nowrap">
           {estimateScaleLabel(viewport.zoom, viewport.centerLat)}
         </div>
       </div>

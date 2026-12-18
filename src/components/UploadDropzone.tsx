@@ -215,7 +215,7 @@ export const UploadDropzone: React.FC<UploadDropzoneProps> = ({
               Or load a demo EPS icon set
             </h4>
           </div>
-          <span className="text-[11px] text-slate-400">Pure PostScript vector sets</span>
+          <span className="text-[13px] text-slate-400">Pure PostScript vector sets</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -233,11 +233,11 @@ export const UploadDropzone: React.FC<UploadDropzoneProps> = ({
                 <span className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
                   {sample.name}
                 </span>
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400">
+                <span className="text-[12px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400">
                   {sample.iconCount} icons
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
+              <p className="text-[13px] text-slate-500 dark:text-slate-400 line-clamp-1">
                 {sample.description}
               </p>
             </button>

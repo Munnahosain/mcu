@@ -453,7 +453,7 @@ export const ArtboardCanvas: React.FC<ArtboardCanvasProps> = ({
       {settings.showRulers && (
         <div className="absolute top-0 left-7 right-0 h-6 bg-[#101114] border-b border-[#252a31] z-10 flex items-end overflow-hidden pointer-events-none">
           <div
-            className="h-full flex items-end font-mono text-[9px] text-[#77808c] relative"
+            className="h-full flex items-end font-mono text-[12px] text-[#77808c] relative"
             style={{
               transform: `translateX(${pan.x}px)`,
               width: `${S * zoom}px`,
@@ -487,7 +487,7 @@ export const ArtboardCanvas: React.FC<ArtboardCanvasProps> = ({
       {settings.showRulers && (
         <div className="absolute top-6 left-0 bottom-0 w-7 bg-[#101114] border-r border-[#252a31] z-10 overflow-hidden pointer-events-none">
           <div
-            className="w-full relative font-mono text-[9px] text-[#77808c]"
+            className="w-full relative font-mono text-[12px] text-[#77808c]"
             style={{
               transform: `translateY(${pan.y}px)`,
               height: `${S * zoom}px`,
@@ -516,7 +516,7 @@ export const ArtboardCanvas: React.FC<ArtboardCanvasProps> = ({
 
       {/* Origin Corner Box */}
       {settings.showRulers && (
-        <div className="absolute top-0 left-0 w-7 h-6 bg-[#101114] border-r border-b border-[#252a31] z-20 flex items-center justify-center text-[9px] font-mono text-[#77808c]">
+        <div className="absolute top-0 left-0 w-7 h-6 bg-[#101114] border-r border-b border-[#252a31] z-20 flex items-center justify-center text-[12px] font-mono text-[#77808c]">
           1:1
         </div>
       )}
@@ -557,7 +557,7 @@ export const ArtboardCanvas: React.FC<ArtboardCanvasProps> = ({
             backgroundColor: 'rgba(28, 25, 23, 0.4)',
           }}
         >
-          <span className="absolute top-2 left-3 text-[10px] font-mono text-stone-500 uppercase tracking-wider">
+          <span className="absolute top-2 left-3 text-[12px] font-mono text-stone-500 uppercase tracking-wider">
             Workspace Bleed (Protruding elements auto-wrap to opposite edge)
           </span>
         </div>
@@ -617,7 +617,7 @@ export const ArtboardCanvas: React.FC<ArtboardCanvasProps> = ({
                 bottom: (settings.seamAllowance / settings.physicalSize) * S,
               }}
             >
-              <span className="absolute top-1 left-1.5 text-[9px] font-mono text-rose-400 bg-stone-900/80 px-1 rounded">
+              <span className="absolute top-1 left-1.5 text-[12px] font-mono text-rose-400 bg-stone-900/80 px-1 rounded">
                 Seam Margin ({settings.seamAllowance}{settings.physicalUnit})
               </span>
             </div>
@@ -792,7 +792,7 @@ export const ArtboardCanvas: React.FC<ArtboardCanvasProps> = ({
 
         {/* 1:1 Aspect Ratio Dimensions Indicator */}
         <div
-          className="absolute font-mono text-[10px] text-[#18c98a] flex items-center justify-between pointer-events-none"
+          className="absolute font-mono text-[12px] text-[#18c98a] flex items-center justify-between pointer-events-none"
           style={{
             left: 0,
             top: S + 10,

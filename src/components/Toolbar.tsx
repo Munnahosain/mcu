@@ -230,7 +230,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           <ZoomIn className="w-4 h-4" />
         </button>
 
-        <div className="text-[10px] font-mono text-[#77808c] py-0.5">
+        <div className="text-[12px] font-mono text-[#77808c] py-0.5">
           {Math.round(zoom * 100)}%
         </div>
 

@@ -65,20 +65,20 @@ export function TopBar({
         <button
           type="button"
           onClick={onToggleTimeline}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-xs font-medium border transition-colors duration-[120ms] ease-out cursor-pointer whitespace-nowrap shrink-0 ${
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-[13px] font-medium border transition-colors duration-[120ms] ease-out cursor-pointer whitespace-nowrap shrink-0 ${
             timelineOpen
               ? 'bg-[#1E5239] border-[#16C784] text-[#47E49E]'
               : 'bg-[#1A211C] hover:bg-[#242C27] text-[#DCE5DC] border-[#3C4A41]'
           }`}
         >
-          <Film className="w-3.5 h-3.5" />
+          <Film className="w-4 h-4" />
           <span>Timeline</span>
         </button>
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
         {(videoProgressLabel || exportNotice) && (
-          <span className="hidden lg:inline-block text-xs font-mono tabular-nums text-[#47E49E] mr-2 whitespace-nowrap">
+          <span className="hidden lg:inline-block text-[13px] font-mono tabular-nums text-[#47E49E] mr-2 whitespace-nowrap">
             {videoProgressLabel || exportNotice}
           </span>
         )}
@@ -87,7 +87,7 @@ export function TopBar({
           type="button"
           onClick={onOpenExport}
           disabled={disabled}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-xs font-medium bg-[#1A211C] hover:bg-[#242C27] text-[#DCE5DC] border border-[#3C4A41] transition-colors duration-[120ms] ease-out cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-[13px] font-medium bg-[#1A211C] hover:bg-[#242C27] text-[#DCE5DC] border border-[#3C4A41] transition-colors duration-[120ms] ease-out cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0"
         >
           <span>Print / PDF…</span>
         </button>
@@ -96,9 +96,9 @@ export function TopBar({
           type="button"
           onClick={onExportPng}
           disabled={disabled}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-xs font-medium bg-[#1A211C] hover:bg-[#242C27] text-[#DCE5DC] border border-[#3C4A41] transition-colors duration-[120ms] ease-out cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-[13px] font-medium bg-[#1A211C] hover:bg-[#242C27] text-[#DCE5DC] border border-[#3C4A41] transition-colors duration-[120ms] ease-out cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0"
         >
-          <ImageIcon className="w-3.5 h-3.5 text-[#BBCABE]" />
+          <ImageIcon className="w-4 h-4 text-[#BBCABE]" />
           <span className="font-mono tabular-nums">
             PNG ({dims.exportW}×{dims.exportH})
           </span>
@@ -108,9 +108,9 @@ export function TopBar({
           type="button"
           onClick={onExportJpg}
           disabled={disabled}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-xs font-medium bg-[#1A211C] hover:bg-[#242C27] text-[#DCE5DC] border border-[#3C4A41] transition-colors duration-[120ms] ease-out cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-[13px] font-medium bg-[#1A211C] hover:bg-[#242C27] text-[#DCE5DC] border border-[#3C4A41] transition-colors duration-[120ms] ease-out cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0"
         >
-          <Download className="w-3.5 h-3.5 text-[#BBCABE]" />
+          <Download className="w-4 h-4 text-[#BBCABE]" />
           <span>JPG</span>
         </button>
 
@@ -118,9 +118,9 @@ export function TopBar({
           type="button"
           onClick={onExportCsv}
           disabled={disabled}
-          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-xs font-medium bg-[#1A211C] hover:bg-[#242C27] text-[#DCE5DC] border border-[#3C4A41] transition-colors duration-[120ms] ease-out cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0"
+          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-[13px] font-medium bg-[#1A211C] hover:bg-[#242C27] text-[#DCE5DC] border border-[#3C4A41] transition-colors duration-[120ms] ease-out cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0"
         >
-          <FileSpreadsheet className="w-3.5 h-3.5 text-[#BBCABE]" />
+          <FileSpreadsheet className="w-4 h-4 text-[#BBCABE]" />
           <span>CSV</span>
         </button>
 
@@ -128,9 +128,9 @@ export function TopBar({
           type="button"
           onClick={onExportSvg}
           disabled={disabled}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-xs font-medium bg-[#1A211C] hover:bg-[#242C27] text-[#DCE5DC] border border-[#3C4A41] transition-colors duration-[120ms] ease-out cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-[13px] font-medium bg-[#1A211C] hover:bg-[#242C27] text-[#DCE5DC] border border-[#3C4A41] transition-colors duration-[120ms] ease-out cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0"
         >
-          <FileCode2 className="w-3.5 h-3.5 text-[#BBCABE]" />
+          <FileCode2 className="w-4 h-4 text-[#BBCABE]" />
           <span>SVG</span>
         </button>
 
@@ -138,7 +138,7 @@ export function TopBar({
           <button
             type="button"
             onClick={onCancelVideoExport}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-xs font-semibold bg-[#93000A] text-[#FFDAD6] hover:bg-[#BA1A1A] transition-colors duration-[120ms] ease-out cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-[13px] font-semibold bg-[#93000A] text-[#FFDAD6] hover:bg-[#BA1A1A] transition-colors duration-[120ms] ease-out cursor-pointer whitespace-nowrap shrink-0"
           >
             <span>Cancel Video</span>
           </button>
@@ -147,9 +147,9 @@ export function TopBar({
             type="button"
             onClick={onExportVideo}
             disabled={disabled}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[8px] text-xs font-semibold bg-[#16C784] text-[#003822] hover:bg-[#27E39A] transition-colors duration-[120ms] ease-out cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[8px] text-[13px] font-semibold bg-[#16C784] text-[#003822] hover:bg-[#27E39A] transition-colors duration-[120ms] ease-out cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0"
           >
-            <Video className="w-3.5 h-3.5" />
+            <Video className="w-4 h-4" />
             <span>Export Video</span>
           </button>
         )}
@@ -161,7 +161,7 @@ export function TopBar({
           onClick={onToggleInspector}
           title={inspectorOpen ? 'Collapse Inspector' : 'Expand Inspector'}
           aria-label={inspectorOpen ? 'Collapse Inspector' : 'Expand Inspector'}
-          className="w-8 h-8 rounded-[8px] flex items-center justify-center bg-[#1A211C] hover:bg-[#242C27] text-[#BBCABE] hover:text-[#DCE5DC] border border-[#3C4A41] transition-colors duration-[120ms] ease-out cursor-pointer shrink-0"
+          className="w-9 h-9 rounded-[8px] flex items-center justify-center bg-[#1A211C] hover:bg-[#242C27] text-[#BBCABE] hover:text-[#DCE5DC] border border-[#3C4A41] transition-colors duration-[120ms] ease-out cursor-pointer shrink-0"
         >
           {inspectorOpen ? (
             <PanelRightClose className="w-4 h-4" />

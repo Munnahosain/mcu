@@ -152,7 +152,7 @@ export const TilingPreview: React.FC<TilingPreviewProps> = ({
 
           {/* Repeat Density Slider */}
           <div className="hidden md:flex items-center gap-2 pl-2">
-            <span className="text-[11px] text-[#77808c] font-mono">Density:</span>
+            <span className="text-[13px] text-[#77808c] font-mono">Density:</span>
             <input
               type="range"
               min="2"
@@ -186,7 +186,7 @@ export const TilingPreview: React.FC<TilingPreviewProps> = ({
             >
               <ZoomIn className="w-3.5 h-3.5" />
             </button>
-            <span className="text-[10px] font-mono text-[#77808c] px-1">
+            <span className="text-[12px] font-mono text-[#77808c] px-1">
               {Math.round(zoom * 100)}%
             </span>
             <button
@@ -237,7 +237,7 @@ export const TilingPreview: React.FC<TilingPreviewProps> = ({
         </div>
 
         {/* Real-time Seamless Banner */}
-        <div className="absolute bottom-4 right-4 bg-[#101114]/90 backdrop-blur px-3 py-1.5 rounded-lg border border-[#252a31] text-[11px] font-mono text-[#aeb5bf] shadow-xl flex items-center gap-2 pointer-events-none">
+        <div className="absolute bottom-4 right-4 bg-[#101114]/90 backdrop-blur px-3 py-1.5 rounded-lg border border-[#252a31] text-[13px] font-mono text-[#aeb5bf] shadow-xl flex items-center gap-2 pointer-events-none">
           <div className="w-2 h-2 rounded-full bg-[#18c98a]" />
           <span>Real-time seamless edge stitching verified</span>
         </div>

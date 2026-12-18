@@ -429,7 +429,7 @@ export default function ReferenceTemplateGenerator({ provider, model, apiKey, ha
                     <X className="h-4 w-4" />
                   </button>
                 </div>
-                <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
+                <div className="flex items-center justify-between gap-2 text-[13px] text-[var(--text-secondary)]">
                   <span className="flex min-w-0 items-center gap-2 truncate"><ImageIcon className="h-4 w-4 shrink-0" />{referenceFile?.name}</span>
                   <span className="shrink-0">{dimensions}</span>
                 </div>
@@ -439,7 +439,7 @@ export default function ReferenceTemplateGenerator({ provider, model, apiKey, ha
               <button type="button" onClick={() => fileInputRef.current?.click()} className="flex min-h-44 w-full flex-col items-center justify-center gap-3 text-center">
                 <span className="rounded-2xl bg-primary/10 p-3 text-primary"><Upload className="h-6 w-6" /></span>
                 <span className="text-sm font-bold text-foreground">Upload or drop a reference image</span>
-                <span className="text-[11px] text-[var(--text-secondary)]">JPG, PNG, WebP · up to 20 MB · one reference</span>
+                <span className="text-[13px] text-[var(--text-secondary)]">JPG, PNG, WebP · up to 20 MB · one reference</span>
               </button>
             )}
           </div>
@@ -452,9 +452,9 @@ export default function ReferenceTemplateGenerator({ provider, model, apiKey, ha
           >
             {loading ? <><Loader2 className="h-4 w-4 animate-spin" />Analyzing reference…</> : <><Sparkles className="h-4 w-4" />{analysis ? 'Re-analyze reference' : 'Analyze reference'}</>}
           </button>
-          {!apiKey && !hasStoredKey && <Link href="/dashboard/settings" className="text-[11px] font-medium text-amber-600 hover:underline">Add an API key in Settings</Link>}
+          {!apiKey && !hasStoredKey && <Link href="/dashboard/settings" className="text-[13px] font-medium text-amber-600 hover:underline">Add an API key in Settings</Link>}
           <fieldset className="space-y-2 rounded-xl border border-primary/10 bg-primary/[0.03] p-3">
-            <legend className="px-1 text-[10px] font-bold uppercase tracking-wider text-primary/65">What should the prompt do?</legend>
+            <legend className="px-1 text-[12px] font-bold uppercase tracking-wider text-primary/65">What should the prompt do?</legend>
             <div className="grid gap-2">
               {([
                 ['recreate', 'Faithful recreation'],
@@ -463,14 +463,14 @@ export default function ReferenceTemplateGenerator({ provider, model, apiKey, ha
               ] as const).map(([value, label]) => (
                 <label key={value} className={`flex cursor-pointer items-start gap-2 rounded-lg border p-2 ${goal === value ? 'border-primary/35 bg-primary/10' : 'border-primary/10'}`}>
                   <input type="radio" name="reference-prompt-goal" value={value} checked={goal === value} onChange={() => { setGoal(value); clearGenerated(); }} className="mt-0.5 accent-primary" />
-                  <span className="text-[11px] font-semibold text-foreground">{label}</span>
+                  <span className="text-[13px] font-semibold text-foreground">{label}</span>
                 </label>
               ))}
             </div>
           </fieldset>
 
           <div className="space-y-2 rounded-xl border border-primary/10 bg-primary/[0.03] p-3">
-            <label htmlFor="reference-influence" className="block text-[10px] font-semibold text-[var(--s-on-surface-variant)]">Reference fidelity</label>
+            <label htmlFor="reference-influence" className="block text-[12px] font-semibold text-[var(--s-on-surface-variant)]">Reference fidelity</label>
             <select id="reference-influence" value={influence} onChange={(event) => { setInfluence(event.target.value as typeof influence); clearGenerated(); }} className="w-full rounded-lg border border-primary/15 bg-background px-3 py-2 text-xs text-foreground">
               <option value="strict">Strong — preserve framing and composition</option>
               <option value="balanced">Balanced — composition plus changes</option>
@@ -483,7 +483,7 @@ export default function ReferenceTemplateGenerator({ provider, model, apiKey, ha
           <div className="rounded-xl border border-primary/10 bg-primary/[0.03] p-3">
             <div className="mb-2 flex items-center justify-between gap-3">
               <h3 className="text-xs font-bold text-foreground">Quick actions</h3>
-              {analysis && <button type="button" onClick={() => setAllActions('keep')} className="text-[10px] font-semibold text-primary hover:underline">Keep everything</button>}
+              {analysis && <button type="button" onClick={() => setAllActions('keep')} className="text-[12px] font-semibold text-primary hover:underline">Keep everything</button>}
             </div>
             <div className="flex flex-wrap gap-2">
               {[
@@ -494,7 +494,7 @@ export default function ReferenceTemplateGenerator({ provider, model, apiKey, ha
                 ['Change style', 'style', 'modify'],
                 ['Keep layout', 'composition', 'keep'],
               ].map(([label, term, action]) => (
-                <button key={label} type="button" onClick={() => term === 'style' && !analysis?.elements.some((item) => item.name.toLowerCase().includes(term)) ? setInstructions((value) => `${value}${value ? '\n' : ''}Change the visual style while preserving the requested composition.`) : applyQuickAction(term, action as ElementAction)} disabled={!analysis} className="rounded-full border border-primary/15 px-3 py-1.5 text-[10px] font-semibold text-primary transition-colors hover:bg-primary/10 disabled:opacity-40">{label}</button>
+                <button key={label} type="button" onClick={() => term === 'style' && !analysis?.elements.some((item) => item.name.toLowerCase().includes(term)) ? setInstructions((value) => `${value}${value ? '\n' : ''}Change the visual style while preserving the requested composition.`) : applyQuickAction(term, action as ElementAction)} disabled={!analysis} className="rounded-full border border-primary/15 px-3 py-1.5 text-[12px] font-semibold text-primary transition-colors hover:bg-primary/10 disabled:opacity-40">{label}</button>
               ))}
             </div>
           </div>
@@ -513,24 +513,24 @@ export default function ReferenceTemplateGenerator({ provider, model, apiKey, ha
                       <div className={`flex flex-col gap-2 ${compact ? '' : 'sm:flex-row sm:items-start sm:justify-between'}`}>
                         <div className="min-w-0">
                           <h4 className="text-xs font-bold text-foreground">{element.name}</h4>
-                          <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-secondary)]">{element.details}</p>
+                          <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-secondary)]">{element.details}</p>
                         </div>
                         <div className="flex shrink-0 rounded-lg border border-primary/10 p-0.5" role="group" aria-label={`${element.name} action`}>
                           {(['keep', 'replace', 'modify'] as ElementAction[]).map((item) => (
-                            <button key={item} type="button" onClick={() => { setActions((previous) => ({ ...previous, [element.id]: item })); clearGenerated(); }} aria-pressed={action === item} className={`rounded-md px-2 py-1 text-[9px] font-bold capitalize ${action === item ? 'bg-primary text-background' : 'text-primary/65 hover:bg-primary/10'}`}>{item}</button>
+                            <button key={item} type="button" onClick={() => { setActions((previous) => ({ ...previous, [element.id]: item })); clearGenerated(); }} aria-pressed={action === item} className={`rounded-md px-2 py-1 text-[12px] font-bold capitalize ${action === item ? 'bg-primary text-background' : 'text-primary/65 hover:bg-primary/10'}`}>{item}</button>
                           ))}
                         </div>
                       </div>
                       {action !== 'keep' && (
                         <div className={`mt-3 grid gap-2 ${compact ? 'grid-cols-1' : 'sm:grid-cols-2'}`}>
-                          <label className="text-[10px] font-semibold text-primary/65">
+                          <label className="text-[12px] font-semibold text-primary/65">
                             {action === 'replace' ? `Replace with (${element.variable})` : `Modify (${element.variable})`}
                             <input value={replacements[element.id] || ''} onChange={(event) => { setReplacements((previous) => ({ ...previous, [element.id]: event.target.value })); clearGenerated(); }} placeholder={action === 'replace' ? 'Describe the new element' : 'Describe the change'} className="mt-1 w-full rounded-lg border border-primary/15 bg-background px-3 py-2 text-xs font-normal text-foreground outline-none focus:border-primary/40" />
                           </label>
-                          <label className="text-[10px] font-semibold text-primary/65">
+                          <label className="text-[12px] font-semibold text-primary/65">
                             Optional mapped asset
-                            <input type="file" accept="image/*" onChange={(event) => { const file = event.target.files?.[0]; if (file && file.size > MAX_LOCAL_FILE_BYTES) { setError('Mapped assets must be 20 MB or smaller.'); return; } setAssetMappings((previous) => ({ ...previous, [element.id]: file?.name || '' })); clearGenerated(); }} className="mt-1 block w-full text-[10px] text-[var(--text-secondary)] file:mr-2 file:rounded-lg file:border-0 file:bg-primary/10 file:px-2 file:py-1 file:text-[10px] file:font-semibold file:text-primary" />
-                            {assetMappings[element.id] && <span className="mt-1 block truncate text-[10px]">{assetMappings[element.id]}</span>}
+                            <input type="file" accept="image/*" onChange={(event) => { const file = event.target.files?.[0]; if (file && file.size > MAX_LOCAL_FILE_BYTES) { setError('Mapped assets must be 20 MB or smaller.'); return; } setAssetMappings((previous) => ({ ...previous, [element.id]: file?.name || '' })); clearGenerated(); }} className="mt-1 block w-full text-[12px] text-[var(--text-secondary)] file:mr-2 file:rounded-lg file:border-0 file:bg-primary/10 file:px-2 file:py-1 file:text-[12px] file:font-semibold file:text-primary" />
+                            {assetMappings[element.id] && <span className="mt-1 block truncate text-[12px]">{assetMappings[element.id]}</span>}
                           </label>
                         </div>
                       )}
@@ -560,7 +560,7 @@ export default function ReferenceTemplateGenerator({ provider, model, apiKey, ha
               ['typography', 'Typography'],
               ['cta', 'Call to action'],
             ] as const).map(([key, label]) => (
-              <label key={key} className="text-[10px] font-semibold text-primary/65">{label}
+              <label key={key} className="text-[12px] font-semibold text-primary/65">{label}
                 <input value={brandKit[key]} onChange={(event) => updateBrand(key, event.target.value)} className="mt-1 w-full rounded-lg border border-primary/15 bg-background px-3 py-2 text-xs font-normal text-foreground outline-none focus:border-primary/40" />
               </label>
             ))}
@@ -568,7 +568,7 @@ export default function ReferenceTemplateGenerator({ provider, model, apiKey, ha
         )}
       </div>
 
-      <label className="block text-[10px] font-semibold text-[var(--s-on-surface-variant)]">
+      <label className="block text-[12px] font-semibold text-[var(--s-on-surface-variant)]">
         Custom instructions
         <textarea value={instructions} onChange={(event) => { setInstructions(event.target.value); clearGenerated(); }} rows={3} maxLength={2000} placeholder="Add camera, mood, output, or composition requirements…" className="mt-1 w-full resize-y rounded-xl border border-primary/15 bg-background px-3 py-2 text-xs font-normal normal-case tracking-normal text-foreground outline-none focus:border-primary/40" />
       </label>
@@ -586,17 +586,17 @@ export default function ReferenceTemplateGenerator({ provider, model, apiKey, ha
             <section key={label} className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-xs font-bold text-foreground">{label}</h3>
-                <button type="button" onClick={() => void copyText(value).then(() => setNotice(`${label} copied.`)).catch((copyError) => setError(copyError instanceof Error ? copyError.message : 'Copy failed.'))} className="inline-flex items-center gap-1 rounded-lg border border-primary/15 px-2 py-1 text-[10px] font-semibold text-primary"><Copy className="h-3 w-3" />Copy</button>
+                <button type="button" onClick={() => void copyText(value).then(() => setNotice(`${label} copied.`)).catch((copyError) => setError(copyError instanceof Error ? copyError.message : 'Copy failed.'))} className="inline-flex items-center gap-1 rounded-lg border border-primary/15 px-2 py-1 text-[12px] font-semibold text-primary"><Copy className="h-3 w-3" />Copy</button>
               </div>
-              <textarea value={value} onChange={(event) => setter(event.target.value)} rows={13} className="w-full resize-y rounded-xl border border-primary/15 bg-background px-3 py-2 font-mono text-[11px] leading-relaxed text-foreground outline-none focus:border-primary/40" />
+              <textarea value={value} onChange={(event) => setter(event.target.value)} rows={13} className="w-full resize-y rounded-xl border border-primary/15 bg-background px-3 py-2 font-mono text-[13px] leading-relaxed text-foreground outline-none focus:border-primary/40" />
             </section>
           ))}
           <section className={`space-y-2 ${compact ? '' : 'lg:col-span-2'}`}>
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-bold text-foreground">Negative Prompt</h3>
-              <button type="button" onClick={() => void copyText(negativePrompt).then(() => setNotice('Negative prompt copied.')).catch((copyError) => setError(copyError instanceof Error ? copyError.message : 'Copy failed.'))} className="inline-flex items-center gap-1 rounded-lg border border-primary/15 px-2 py-1 text-[10px] font-semibold text-primary"><Copy className="h-3 w-3" />Copy</button>
+              <button type="button" onClick={() => void copyText(negativePrompt).then(() => setNotice('Negative prompt copied.')).catch((copyError) => setError(copyError instanceof Error ? copyError.message : 'Copy failed.'))} className="inline-flex items-center gap-1 rounded-lg border border-primary/15 px-2 py-1 text-[12px] font-semibold text-primary"><Copy className="h-3 w-3" />Copy</button>
             </div>
-            <textarea value={negativePrompt} onChange={(event) => setNegativePrompt(event.target.value)} rows={3} maxLength={2000} className="w-full resize-y rounded-xl border border-primary/15 bg-background px-3 py-2 font-mono text-[11px] leading-relaxed text-foreground outline-none focus:border-primary/40" />
+            <textarea value={negativePrompt} onChange={(event) => setNegativePrompt(event.target.value)} rows={3} maxLength={2000} className="w-full resize-y rounded-xl border border-primary/15 bg-background px-3 py-2 font-mono text-[13px] leading-relaxed text-foreground outline-none focus:border-primary/40" />
           </section>
           <div className={`flex flex-wrap items-center gap-2 ${compact ? '' : 'lg:col-span-2'}`}>
             <input value={saveName} onChange={(event) => setSaveName(event.target.value)} placeholder="Template name (optional)" maxLength={80} className="min-w-0 flex-1 rounded-lg border border-primary/15 bg-background px-3 py-2 text-xs text-foreground" />
@@ -614,7 +614,7 @@ export default function ReferenceTemplateGenerator({ provider, model, apiKey, ha
             {savedTemplates.map((item) => (
               <div key={item.id} className="flex min-w-0 items-center gap-2 rounded-xl border border-primary/10 bg-background/70 p-2">
                 <span className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">{item.name}</span>
-                <button type="button" onClick={() => loadTemplate(item)} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-primary/15 px-2 py-1 text-[10px] font-semibold text-primary"><RefreshCw className="h-3 w-3" />Load</button>
+                <button type="button" onClick={() => loadTemplate(item)} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-primary/15 px-2 py-1 text-[12px] font-semibold text-primary"><RefreshCw className="h-3 w-3" />Load</button>
                 <button type="button" onClick={() => removeTemplate(item.id)} className="rounded-lg p-1.5 text-red-500 hover:bg-red-500/10" aria-label={`Delete ${item.name}`}><Trash2 className="h-3.5 w-3.5" /></button>
               </div>
             ))}
@@ -626,7 +626,7 @@ export default function ReferenceTemplateGenerator({ provider, model, apiKey, ha
         <div role={error ? 'alert' : 'status'} className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs ${error ? 'border-red-500/25 bg-red-500/5 text-red-600' : 'border-emerald-500/25 bg-emerald-500/5 text-emerald-700'}`}>
           {error ? <X className="mt-0.5 h-3.5 w-3.5 shrink-0" /> : <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" />}
           <span>{error || notice}</span>
-          {error && <button type="button" onClick={() => setError('')} className="ml-auto text-[10px] font-bold underline">Dismiss</button>}
+          {error && <button type="button" onClick={() => setError('')} className="ml-auto text-[12px] font-bold underline">Dismiss</button>}
         </div>
       )}
     </section>

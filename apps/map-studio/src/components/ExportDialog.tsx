@@ -42,7 +42,7 @@ function Segmented<T extends string | number>({
           key={String(o.id)}
           type="button"
           onClick={() => onChange(o.id)}
-          className={`px-2 py-1 rounded-[4px] text-[11px] transition-colors duration-[120ms] cursor-pointer whitespace-nowrap ${
+          className={`px-2 py-1 rounded-[4px] text-[13px] transition-colors duration-[120ms] cursor-pointer whitespace-nowrap ${
             value === o.id ? 'bg-[#16C784] text-[#003822] font-semibold' : 'text-[#BBCABE] hover:text-[#DCE5DC]'
           }`}
         >
@@ -124,7 +124,7 @@ export function ExportDialog({ open, busyLabel, error, options, onChange, onClos
 
         <div className="space-y-4 p-4">
           <div className="space-y-1.5">
-            <span className="text-xs text-[#BBCABE] block">Format</span>
+            <span className="text-[13px] text-[#BBCABE] block">Format</span>
             <Segmented<AdvancedFormat>
               value={options.format}
               options={[
@@ -137,7 +137,7 @@ export function ExportDialog({ open, busyLabel, error, options, onChange, onClos
           </div>
 
           <div className="space-y-1.5">
-            <span className="text-xs text-[#BBCABE] block">Size</span>
+            <span className="text-[13px] text-[#BBCABE] block">Size</span>
             <Segmented
               value={options.sizeMode}
               options={[
@@ -149,11 +149,11 @@ export function ExportDialog({ open, busyLabel, error, options, onChange, onClos
             {options.sizeMode === 'print' && (
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <label className="space-y-1">
-                  <span className="text-[11px] text-[#859489]">Long side</span>
+                  <span className="text-[13px] text-[#859489]">Long side</span>
                   <select
                     value={options.paperId}
                     onChange={(e) => set({ paperId: e.target.value })}
-                    className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2 py-1.5 text-xs text-[#DCE5DC] focus:outline-none focus:border-[#16C784]"
+                    className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2 py-1.5 text-[13px] text-[#DCE5DC] focus:outline-none focus:border-[#16C784]"
                   >
                     {PAPER_SIZES.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -163,11 +163,11 @@ export function ExportDialog({ open, busyLabel, error, options, onChange, onClos
                   </select>
                 </label>
                 <label className="space-y-1">
-                  <span className="text-[11px] text-[#859489]">Resolution</span>
+                  <span className="text-[13px] text-[#859489]">Resolution</span>
                   <select
                     value={options.dpi}
                     onChange={(e) => set({ dpi: Number(e.target.value) })}
-                    className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2 py-1.5 text-xs text-[#DCE5DC] focus:outline-none focus:border-[#16C784]"
+                    className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2 py-1.5 text-[13px] text-[#DCE5DC] focus:outline-none focus:border-[#16C784]"
                   >
                     {DPI_OPTIONS.map((d) => (
                       <option key={d} value={d}>
@@ -178,14 +178,14 @@ export function ExportDialog({ open, busyLabel, error, options, onChange, onClos
                 </label>
                 {options.paperId === 'custom' && (
                   <label className="col-span-2 space-y-1">
-                    <span className="text-[11px] text-[#859489]">Long side (cm)</span>
+                    <span className="text-[13px] text-[#859489]">Long side (cm)</span>
                     <input
                       type="number"
                       min={5}
                       max={300}
                       value={options.customLongCm}
                       onChange={(e) => set({ customLongCm: Number(e.target.value) || 5 })}
-                      className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2.5 py-1.5 text-xs text-[#DCE5DC] focus:outline-none focus:border-[#16C784]"
+                      className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2.5 py-1.5 text-[13px] text-[#DCE5DC] focus:outline-none focus:border-[#16C784]"
                     />
                   </label>
                 )}
@@ -194,7 +194,7 @@ export function ExportDialog({ open, busyLabel, error, options, onChange, onClos
           </div>
 
           <div className="space-y-1.5">
-            <span className="text-xs text-[#BBCABE] block">Artboard ratios (one file each, ZIP if more than one)</span>
+            <span className="text-[13px] text-[#BBCABE] block">Artboard ratios (one file each, ZIP if more than one)</span>
             <div className="grid grid-cols-4 gap-1">
               {RATIOS.map((r) => {
                 const on = options.ratios.includes(r);
@@ -203,7 +203,7 @@ export function ExportDialog({ open, busyLabel, error, options, onChange, onClos
                     key={r}
                     type="button"
                     onClick={() => toggleRatio(r)}
-                    className={`px-2 py-1.5 rounded-[8px] border text-[11px] font-mono transition-colors cursor-pointer ${
+                    className={`px-2 py-1.5 rounded-[8px] border text-[13px] font-mono transition-colors cursor-pointer ${
                       on
                         ? 'border-[#16C784] bg-[#16C784]/10 text-[#47E49E]'
                         : 'border-[#3C4A41] bg-[#1A211C] text-[#BBCABE] hover:border-[#859489]'
@@ -217,7 +217,7 @@ export function ExportDialog({ open, busyLabel, error, options, onChange, onClos
           </div>
 
           <label
-            className={`flex items-center justify-between text-xs ${
+            className={`flex items-center justify-between text-[13px] ${
               options.format === 'png' ? 'text-[#DCE5DC] cursor-pointer' : 'text-[#859489]'
             }`}
           >
@@ -233,7 +233,7 @@ export function ExportDialog({ open, busyLabel, error, options, onChange, onClos
 
           <div className="rounded-[8px] border border-[#3C4A41] bg-[#0E1510] p-2.5 space-y-1">
             {sizes.map((s) => (
-              <div key={s.ratio} className="flex items-center justify-between gap-2 text-[11px]">
+              <div key={s.ratio} className="flex items-center justify-between gap-2 text-[13px]">
                 <span className="font-mono text-[#47E49E]">{s.ratio}</span>
                 <span className="font-mono text-[#DCE5DC]">
                   {s.w} × {s.h} px
@@ -245,35 +245,30 @@ export function ExportDialog({ open, busyLabel, error, options, onChange, onClos
             ))}
           </div>
           {anyClamped && (
-            <div className="rounded-[8px] border border-[#6B4A12] bg-[#FFB800]/10 px-2.5 py-1.5 text-[11px] leading-snug text-[#FFC24D]">
+            <div className="rounded-[8px] border border-[#6B4A12] bg-[#FFB800]/10 px-2.5 py-1.5 text-[13px] leading-snug text-[#FFC24D]">
               Size is capped at 9000 px, so the effective resolution is lower than selected.
             </div>
           )}
           {error && (
-            <div className="rounded-[8px] border border-[#7F1A10] bg-[#D13B2B]/10 px-2.5 py-1.5 text-[11px] text-[#F0786B]">
+            <div className="rounded-[8px] border border-[#7F1A10] bg-[#D13B2B]/10 px-2.5 py-1.5 text-[13px] text-[#F0786B]">
               {error}
             </div>
-          )}
-          {touched && options.format === 'pdf' && (
-            <p className="text-[11px] leading-snug text-[#859489]">
-              PDF contains the map as a high-resolution image at the print size. Use SVG for editable vectors.
-            </p>
           )}
         </div>
 
         <div className="px-4 pb-3 space-y-2">
           <div className="flex items-center justify-between border-t border-[#3C4A41] pt-3">
-            <span className="font-display text-[13px] font-semibold text-[#DCE5DC]">Stock metadata</span>
+            <span className="font-display text-[14px] font-semibold text-[#DCE5DC]">Stock metadata</span>
             <button
               type="button"
               onClick={() => void generateMeta()}
               disabled={metaBusy}
-              className="px-2.5 py-1 rounded-[8px] text-[11px] font-medium bg-[#1A211C] hover:bg-[#242C27] text-[#DCE5DC] border border-[#3C4A41] disabled:opacity-50 cursor-pointer"
+              className="px-2.5 py-1 rounded-[8px] text-[13px] font-medium bg-[#1A211C] hover:bg-[#242C27] text-[#DCE5DC] border border-[#3C4A41] disabled:opacity-50 cursor-pointer"
             >
               {metaBusy ? 'Working…' : meta ? 'Regenerate (1 credit)' : 'Generate (1 credit)'}
             </button>
           </div>
-          {metaError && <div className="text-[11px] text-[#F0786B]">{metaError}</div>}
+          {metaError && <div className="text-[13px] text-[#F0786B]">{metaError}</div>}
           {meta && (
             <div className="space-y-1.5">
               {([
@@ -284,13 +279,13 @@ export function ExportDialog({ open, busyLabel, error, options, onChange, onClos
               ] as const).map(([key, label, text]) => (
                 <div key={key} className="flex items-start gap-2 rounded-[8px] border border-[#3C4A41] bg-[#0E1510] px-2.5 py-1.5">
                   <div className="min-w-0 flex-1">
-                    <div className="text-[10px] uppercase tracking-wide text-[#859489]">{label}</div>
-                    <div className="text-[11px] leading-snug text-[#DCE5DC] break-words">{text}</div>
+                    <div className="text-[12px] uppercase tracking-wide text-[#859489]">{label}</div>
+                    <div className="text-[13px] leading-snug text-[#DCE5DC] break-words">{text}</div>
                   </div>
                   <button
                     type="button"
                     onClick={() => copy(key, text)}
-                    className="shrink-0 text-[11px] text-[#47E49E] hover:underline cursor-pointer"
+                    className="shrink-0 text-[13px] text-[#47E49E] hover:underline cursor-pointer"
                   >
                     {copied === key ? 'Copied' : 'Copy'}
                   </button>
@@ -301,12 +296,12 @@ export function ExportDialog({ open, busyLabel, error, options, onChange, onClos
         </div>
 
         <div className="flex items-center justify-end gap-2 px-4 py-3 border-t border-[#3C4A41]">
-          {busy && <span className="mr-auto text-[11px] font-mono text-[#47E49E]">{busyLabel}</span>}
+          {busy && <span className="mr-auto text-[13px] font-mono text-[#47E49E]">{busyLabel}</span>}
           <button
             type="button"
             onClick={onClose}
             disabled={busy}
-            className="px-3 py-1.5 rounded-[8px] text-xs font-medium bg-[#1A211C] hover:bg-[#242C27] text-[#DCE5DC] border border-[#3C4A41] disabled:opacity-40 cursor-pointer"
+            className="px-3 py-1.5 rounded-[8px] text-[13px] font-medium bg-[#1A211C] hover:bg-[#242C27] text-[#DCE5DC] border border-[#3C4A41] disabled:opacity-40 cursor-pointer"
           >
             Cancel
           </button>
@@ -314,7 +309,7 @@ export function ExportDialog({ open, busyLabel, error, options, onChange, onClos
             type="button"
             onClick={onExport}
             disabled={busy}
-            className="px-3.5 py-1.5 rounded-[8px] text-xs font-semibold bg-[#16C784] text-[#003822] hover:bg-[#27E39A] disabled:opacity-60 cursor-pointer"
+            className="px-3.5 py-1.5 rounded-[8px] text-[13px] font-semibold bg-[#16C784] text-[#003822] hover:bg-[#27E39A] disabled:opacity-60 cursor-pointer"
           >
             {busy ? 'Exporting…' : 'Export'}
           </button>

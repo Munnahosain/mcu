@@ -8056,10 +8056,9 @@ input[type="radio"] { accent-color: var(--primary); }
 /* Settings panels: neutral single-colour glyphs instead of the per-icon rainbow palette. */
 .mono-icons svg[data-icon] [data-tone="body"] { fill: currentColor; }
 .mono-icons svg[data-icon] [data-tone="detail"] { fill: currentColor; opacity: 0.4; }
-/* Settings panels: flat sliders, no glow. */
-.mono-icons .sidebar-range-pro::-webkit-slider-thumb { box-shadow: none; }
-.mono-icons .sidebar-range-pro::-moz-range-thumb { box-shadow: none; }
-.mono-icons .sidebar-range-pro::-webkit-slider-runnable-track { box-shadow: none; }
-.mono-icons .sidebar-range-pro::-moz-range-track { box-shadow: none; }
-.mono-icons input.sidebar-range-pro::-webkit-slider-runnable-track { box-shadow: none !important; background: linear-gradient(90deg, var(--brand-mint) 0 var(--range-progress, 50%), var(--input-bg) var(--range-progress, 50%) 100%) !important; }
-.mono-icons input.sidebar-range-pro::-webkit-slider-thumb { box-shadow: none !important; }
+/* Settings panels: segmented toggles use the app's neutral surface (no mint gradient/glow). */
+.mono-icons .toggle-thumb { background: var(--card-bg, #fff) !important; box-shadow: 0 0 0 1px var(--card-border) !important; }
+html body .mono-icons button.toggle-option.active,
+html body .mono-icons button.toggle-option[aria-selected="true"],
+html.dark body .mono-icons button.toggle-option.active,
+:is(.dark *) .mono-icons button.toggle-option.active { color: var(--foreground) !important; }

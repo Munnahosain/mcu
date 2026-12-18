@@ -103,7 +103,7 @@ export default function ThemeToggle({ className = "", iconOnly = false }: ThemeT
       </span>
 
       {/* Label Text behind thumb */}
-      <span className="relative z-0 flex w-full justify-between px-2 text-[10px] font-extrabold uppercase tracking-wider select-none !text-foreground">
+      <span className="relative z-0 flex w-full justify-between px-2 text-[12px] font-extrabold uppercase tracking-wider select-none !text-foreground">
         <span className={`!text-foreground transition-opacity duration-200 ${!isLight ? "opacity-0" : "opacity-80"}`}>Dark</span>
         <span className={`!text-foreground transition-opacity duration-200 ${isLight ? "opacity-0" : "opacity-80"}`}>Light</span>
       </span>

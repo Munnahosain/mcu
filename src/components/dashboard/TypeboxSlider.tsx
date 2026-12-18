@@ -42,7 +42,7 @@ export default function StudioSlider({
             }}
             className="w-16 bg-[var(--input-bg)] border border-[var(--card-border)] rounded-lg px-2 py-0.5 text-right font-mono text-xs font-bold text-foreground focus:border-primary outline-none"
           />
-          {suffix && <span className="text-[11px] font-bold text-[var(--text-muted)]">{suffix}</span>}
+          {suffix && <span className="text-[13px] font-bold text-[var(--text-muted)]">{suffix}</span>}
         </div>
       </div>
       <input

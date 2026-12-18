@@ -173,7 +173,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
 
         <div className="flex-1 space-y-5 overflow-y-auto p-5">
           <label className="block space-y-2">
-            <span className="text-[11px] font-semibold text-[var(--text-secondary)]">Motion prompt</span>
+            <span className="text-[13px] font-semibold text-[var(--text-secondary)]">Motion prompt</span>
             <textarea
               value={prompt}
               maxLength={1200}
@@ -188,14 +188,14 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
               rows={4}
               className="w-full resize-y rounded-lg border border-[var(--input-border)] bg-[var(--input-bg)] px-3 py-2.5 text-sm text-foreground placeholder:text-[var(--text-muted)] focus:border-primary focus:outline-none"
             />
-            <span className="block text-right text-[10px] text-[var(--text-muted)]">{prompt.length}/1200</span>
+            <span className="block text-right text-[12px] text-[var(--text-muted)]">{prompt.length}/1200</span>
           </label>
 
           <div className="space-y-2">
-            <h3 className="text-[11px] font-semibold text-[var(--text-secondary)]">Quick prompts</h3>
+            <h3 className="text-[13px] font-semibold text-[var(--text-secondary)]">Quick prompts</h3>
             <div className="flex flex-wrap gap-1.5">
               {PRESET_PROMPTS.map((preset) => (
-                <button key={preset.label} type="button" onClick={() => { setPrompt(preset.prompt); setError(''); }} className="rounded-md border border-[var(--card-border)] bg-[var(--input-bg)] px-2.5 py-1.5 text-[10px] font-medium text-[var(--text-secondary)] transition-colors hover:border-primary/40 hover:text-primary">
+                <button key={preset.label} type="button" onClick={() => { setPrompt(preset.prompt); setError(''); }} className="rounded-md border border-[var(--card-border)] bg-[var(--input-bg)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--text-secondary)] transition-colors hover:border-primary/40 hover:text-primary">
                   {preset.label}
                 </button>
               ))}
@@ -207,12 +207,12 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
               <input type="checkbox" checked={stockMotion} onChange={(event) => setStockMotion(event.target.checked)} className="accent-primary" />
               <span>Stock Motion</span>
             </label>
-            <label className="flex min-w-28 flex-col gap-1 text-[10px] text-[var(--text-secondary)]">
+            <label className="flex min-w-28 flex-col gap-1 text-[12px] text-[var(--text-secondary)]">
               Duration (seconds)
               <input type="number" min={1} max={30} step={1} value={duration} onChange={(event) => setDuration(Math.max(1, Math.min(30, Number(event.target.value) || 1)))} className="w-full rounded-md border border-[var(--input-border)] bg-[var(--card-bg)] px-2 py-1.5 text-sm text-foreground" />
             </label>
             <div className="flex items-center gap-3">
-              <label className="flex flex-col gap-1 text-[10px] text-[var(--text-secondary)]">
+              <label className="flex flex-col gap-1 text-[12px] text-[var(--text-secondary)]">
                 FPS
                 <select value={fps} onChange={(event) => setFps(Number(event.target.value))} className="rounded-md border border-[var(--input-border)] bg-[var(--card-bg)] px-2 py-1.5 text-sm text-foreground">
                   {[12, 24, 30, 60].map((value) => <option key={value} value={value}>{value}</option>)}
@@ -240,7 +240,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
                   <Check className="h-4 w-4" />
                   <span>{applied ? 'Animation applied to timeline.' : 'Animation created successfully.'}</span>
                 </div>
-                <div className="flex items-center gap-3 font-mono text-[10px] text-[var(--text-secondary)]">
+                <div className="flex items-center gap-3 font-mono text-[12px] text-[var(--text-secondary)]">
                   <span className="flex items-center gap-1"><Clock3 className="h-3 w-3" />{generatedPlan.duration}s</span>
                   <span>{generatedPlan.fps} FPS</span>
                   <span>{generatedPlan.loop ? 'Loop' : 'Once'}</span>
@@ -249,12 +249,12 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
               <p className="text-xs leading-relaxed text-foreground">{generatedPlan.description}</p>
               <div className="flex flex-wrap gap-1.5">
                 {generatedPlan.animations.map((animation, index) => (
-                  <span key={`${animation.target}-${animation.property}-${index}`} className="rounded border border-[var(--card-border)] bg-[var(--input-bg)] px-2 py-1 text-[10px] text-[var(--text-secondary)]">
+                  <span key={`${animation.target}-${animation.property}-${index}`} className="rounded border border-[var(--card-border)] bg-[var(--input-bg)] px-2 py-1 text-[12px] text-[var(--text-secondary)]">
                     {animation.target} · {animation.property} · {animation.keyframes.length} keyframes
                   </span>
                 ))}
               </div>
-              <p className="text-[10px] leading-relaxed text-[var(--text-muted)]">The plan is stored as editable timeline keyframes. Your uploaded SVG markup remains unchanged.</p>
+              <p className="text-[12px] leading-relaxed text-[var(--text-muted)]">The plan is stored as editable timeline keyframes. Your uploaded SVG markup remains unchanged.</p>
             </section>
           )}
         </div>

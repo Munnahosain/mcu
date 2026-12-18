@@ -530,7 +530,7 @@ export function TimelineDock({
       out.push(
         <div key={`M${i}`} className="absolute top-0 bottom-0" style={{ left }}>
           <div className="absolute bottom-0 w-px h-2.5 bg-[#6B7A70]" />
-          <span className="absolute top-[3px] left-1 text-[9px] leading-none font-mono text-[#859489] whitespace-nowrap">
+          <span className="absolute top-[3px] left-1 text-[12px] leading-none font-mono text-[#859489] whitespace-nowrap">
             {formatTick(t, step)}
           </span>
         </div>
@@ -576,7 +576,7 @@ export function TimelineDock({
     return (
       <div className="flex" key={kind}>
         <div
-          className="sticky left-0 z-40 shrink-0 bg-[#0E1510] flex items-center justify-end pr-2 text-[10px] text-[#859489]"
+          className="sticky left-0 z-40 shrink-0 bg-[#0E1510] flex items-center justify-end pr-2 text-[12px] text-[#859489]"
           style={{ width: LABEL_W }}
         >
           {label}
@@ -605,7 +605,7 @@ export function TimelineDock({
                   opacity: 0.9,
                 }}
               >
-                <span className="block px-2 text-[9px] leading-[14px] font-bold text-[#09100B] truncate pointer-events-none">
+                <span className="block px-2 text-[12px] leading-[14px] font-bold text-[#09100B] truncate pointer-events-none">
                   {item.label}
                 </span>
                 <div
@@ -625,7 +625,7 @@ export function TimelineDock({
   };
 
   const toolBtn =
-    'px-2 py-0.5 rounded-[5px] text-[11px] font-medium bg-[#1A211C] hover:bg-[#242C27] text-[#BBCABE] border border-[#3C4A41] cursor-pointer disabled:opacity-40 disabled:cursor-default disabled:hover:bg-[#1A211C]';
+    'px-2 py-0.5 rounded-[5px] text-[13px] font-medium bg-[#1A211C] hover:bg-[#242C27] text-[#BBCABE] border border-[#3C4A41] cursor-pointer disabled:opacity-40 disabled:cursor-default disabled:hover:bg-[#1A211C]';
 
   return (
     <section
@@ -643,19 +643,19 @@ export function TimelineDock({
             title="Rewind to Start"
             className="w-7 h-7 rounded-[6px] flex items-center justify-center bg-[#1A211C] hover:bg-[#242C27] text-[#BBCABE] hover:text-[#DCE5DC] border border-[#3C4A41] cursor-pointer"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <RotateCcw className="w-4 h-4" />
           </button>
 
           <button
             type="button"
             onClick={onTogglePlay}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[6px] text-xs font-semibold bg-[#16C784] text-[#003822] hover:bg-[#27E39A] transition-colors duration-[120ms] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[6px] text-[13px] font-semibold bg-[#16C784] text-[#003822] hover:bg-[#27E39A] transition-colors duration-[120ms] cursor-pointer"
           >
-            {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+            {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
             <span>{isPlaying ? 'Pause' : 'Play'}</span>
           </button>
 
-          <label className="inline-flex items-center gap-1.5 text-xs text-[#BBCABE] cursor-pointer ml-1">
+          <label className="inline-flex items-center gap-1.5 text-[13px] text-[#BBCABE] cursor-pointer ml-1">
             <input
               type="checkbox"
               checked={loop}
@@ -665,13 +665,13 @@ export function TimelineDock({
             <span>Loop</span>
           </label>
 
-          <span className="font-mono text-xs tabular-nums text-[#47E49E] ml-2">
+          <span className="font-mono text-[13px] tabular-nums text-[#47E49E] ml-2">
             {currentTime.toFixed(2)}s / {dur.toFixed(1)}s
           </span>
         </div>
 
         <div className="flex items-center gap-3">
-          <label className="inline-flex items-center gap-1.5 text-xs text-[#BBCABE]">
+          <label className="inline-flex items-center gap-1.5 text-[13px] text-[#BBCABE]">
             <span>Duration</span>
             <input
               type="number"
@@ -680,15 +680,15 @@ export function TimelineDock({
               step={1}
               value={dur}
               onChange={(e) => onChangeDuration(Math.max(2, Math.min(120, Number(e.target.value) || 10)))}
-              className="w-14 bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-0.5 text-xs font-mono text-[#DCE5DC] text-right focus:outline-none focus:border-[#16C784]"
+              className="w-14 bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-0.5 text-[13px] font-mono text-[#DCE5DC] text-right focus:outline-none focus:border-[#16C784]"
             />
-            <span className="text-[#859489] font-mono text-[11px]">s</span>
+            <span className="text-[#859489] font-mono text-[13px]">s</span>
           </label>
 
           <select
             value={animation.fps}
             onChange={(e) => onChangeFps(Number(e.target.value) as 24 | 30 | 60)}
-            className="bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-2 py-0.5 text-xs font-mono text-[#DCE5DC] focus:outline-none focus:border-[#16C784] cursor-pointer"
+            className="bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-2 py-0.5 text-[13px] font-mono text-[#DCE5DC] focus:outline-none focus:border-[#16C784] cursor-pointer"
           >
             <option value={24}>24 FPS</option>
             <option value={30}>30 FPS</option>
@@ -699,10 +699,10 @@ export function TimelineDock({
             type="button"
             onClick={onToggleOpen}
             title={open ? 'Collapse Timeline Tracks' : 'Expand Timeline Tracks'}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] text-[11px] font-medium bg-[#1A211C] hover:bg-[#242C27] text-[#BBCABE] border border-[#3C4A41] cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] text-[13px] font-medium bg-[#1A211C] hover:bg-[#242C27] text-[#BBCABE] border border-[#3C4A41] cursor-pointer"
           >
             <span>Tracks</span>
-            {open ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
+            {open ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
           </button>
         </div>
       </div>
@@ -731,7 +731,7 @@ export function TimelineDock({
               Delete{selectedSet.size > 1 ? ` (${selectedSet.size})` : ''}
             </button>
             <span className="w-px h-4 bg-[#3C4A41] mx-1" />
-            <label className="inline-flex items-center gap-1.5 text-[11px] text-[#BBCABE] cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 text-[13px] text-[#BBCABE] cursor-pointer">
               <input
                 type="checkbox"
                 checked={snapOn}
@@ -741,7 +741,7 @@ export function TimelineDock({
               <span>Snap</span>
             </label>
             <label
-              className="inline-flex items-center gap-1.5 text-[11px] text-[#BBCABE] cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-[13px] text-[#BBCABE] cursor-pointer"
               title="While on, moving the map by hand saves a camera keyframe at the playhead"
             >
               <input
@@ -753,11 +753,11 @@ export function TimelineDock({
               <span>Auto-key</span>
             </label>
             <div className="ml-auto flex items-center gap-1.5">
-              <span className="text-[10px] text-[#859489] hidden md:inline">Ctrl + Scroll to zoom</span>
+              <span className="text-[12px] text-[#859489] hidden md:inline">Ctrl + Scroll to zoom</span>
               <button type="button" className={toolBtn} onClick={() => zoomBy(1 / 1.6)} disabled={zoom <= MIN_ZOOM} title="Zoom out">
                 −
               </button>
-              <span className="font-mono text-[10px] text-[#859489] w-9 text-center tabular-nums">
+              <span className="font-mono text-[12px] text-[#859489] w-9 text-center tabular-nums">
                 {zoom.toFixed(1)}×
               </span>
               <button type="button" className={toolBtn} onClick={() => zoomBy(1.6)} disabled={zoom >= MAX_ZOOM} title="Zoom in">
@@ -806,7 +806,7 @@ export function TimelineDock({
               {/* Camera track */}
               <div className="flex">
                 <div
-                  className="sticky left-0 z-40 shrink-0 bg-[#0E1510] flex items-center justify-end pr-2 text-[10px] text-[#859489]"
+                  className="sticky left-0 z-40 shrink-0 bg-[#0E1510] flex items-center justify-end pr-2 text-[12px] text-[#859489]"
                   style={{ width: LABEL_W }}
                 >
                   Camera
@@ -851,7 +851,7 @@ export function TimelineDock({
               {tiltPath && (
                 <div className="flex">
                   <div
-                    className="sticky left-0 z-40 shrink-0 bg-[#0E1510] flex items-center justify-end pr-2 text-[10px] text-[#859489]"
+                    className="sticky left-0 z-40 shrink-0 bg-[#0E1510] flex items-center justify-end pr-2 text-[12px] text-[#859489]"
                     style={{ width: LABEL_W }}
                   >
                     Tilt

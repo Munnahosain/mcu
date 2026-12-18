@@ -158,7 +158,7 @@ export const MockupView: React.FC<MockupViewProps> = ({
                 onChange={(e) => setPatternScale(Number(e.target.value))}
                 className="w-24 accent-primary cursor-pointer"
               />
-              <span className="font-mono text-primary text-[11px] font-bold w-7">
+              <span className="font-mono text-primary text-[13px] font-bold w-7">
                 {patternScale}x
               </span>
             </div>

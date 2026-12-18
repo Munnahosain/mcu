@@ -145,7 +145,7 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
                         className="w-full text-left px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 rounded-lg flex items-center justify-between transition-colors cursor-pointer border border-primary/20 bg-primary/[0.04]"
                       >
                         <span>10 × 10 Grid (100 Icons)</span>
-                        <span className="text-[10px] bg-primary text-[#071b17] px-1.5 py-0.2 rounded-full">Recommended</span>
+                        <span className="text-[12px] bg-primary text-[#071b17] px-1.5 py-0.2 rounded-full">Recommended</span>
                       </button>
 
                       <button
@@ -178,7 +178,7 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
                     </div>
 
                     <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800">
-                      <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5">Custom Cols × Rows</div>
+                      <div className="text-[13px] font-medium text-slate-500 dark:text-slate-400 mb-1.5">Custom Cols × Rows</div>
                       <div className="flex items-center gap-1.5">
                         <input
                           type="number"

@@ -237,7 +237,7 @@ export default function LogoGridView({
                 content: (
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold text-foreground">Detail & Layers</span>
+                      <span className="text-[13px] font-semibold text-foreground">Detail & Layers</span>
                       <IconButton
                         label="Reset layers"
                         onClick={() => {
@@ -285,7 +285,7 @@ export default function LogoGridView({
                 content: (
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold text-foreground">Clearspace</span>
+                      <span className="text-[13px] font-semibold text-foreground">Clearspace</span>
                       <IconButton
                         label="Reset clearspace"
                         onClick={() => setRender((current) => ({ ...current, clearspaceBasis: "height", clearspaceRatio: 0.25 }))}
@@ -320,7 +320,7 @@ export default function LogoGridView({
                 content: (
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold text-foreground">Display & Style</span>
+                      <span className="text-[13px] font-semibold text-foreground">Display & Style</span>
                       <IconButton
                         label="Reset style"
                         onClick={() => setRender((current) => ({ ...current, logoDisplay: "filled", logoColor: "original", style: "clean", background: "light", strokeWidth: 1 }))}
@@ -363,7 +363,7 @@ export default function LogoGridView({
                     />
                     {render.style === "clean" && (
                       <div className="flex items-center gap-3">
-                        <span className="text-[11px] font-medium text-[var(--s-on-surface-variant)] w-14 shrink-0">Color</span>
+                        <span className="text-[13px] font-medium text-[var(--s-on-surface-variant)] w-14 shrink-0">Color</span>
                         <div className="flex flex-1 items-center gap-1.5">
                           {ACCENTS.map((c) => (
                             <button key={c} type="button" aria-label={c} onClick={() => setRender({ ...render, accent: c })}
@@ -384,7 +384,7 @@ export default function LogoGridView({
                 content: (
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold text-foreground">Detection</span>
+                      <span className="text-[13px] font-semibold text-foreground">Detection</span>
                       <IconButton label="Reset detection" onClick={() => setDetect(DETAIL_PRESETS[detail].detect)}>
                         <RotateCcw className="h-3.5 w-3.5" />
                       </IconButton>

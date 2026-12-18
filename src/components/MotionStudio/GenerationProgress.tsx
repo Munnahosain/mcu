@@ -104,9 +104,9 @@ export function CodeWriter({ estimate, title, code, onDone }: { estimate: number
     <div className="absolute inset-0 z-20 flex flex-col bg-[#0b0d10] text-left">
       <div className="flex items-center justify-between border-b border-white/10 px-4 py-2">
         <span role="status" className="text-xs font-semibold text-white">{code ? 'Scene ready, starting preview…' : title}</span>
-        <span className="font-mono text-[10px] text-gray-400">{code ? 'scene.html' : `${clock(Math.floor(elapsed))} passed${remaining > 0 ? ` · about ${clock(remaining)} left` : ' · taking longer than usual'}`}</span>
+        <span className="font-mono text-[12px] text-gray-400">{code ? 'scene.html' : `${clock(Math.floor(elapsed))} passed${remaining > 0 ? ` · about ${clock(remaining)} left` : ' · taking longer than usual'}`}</span>
       </div>
-      <pre aria-hidden="true" className="m-0 min-h-0 flex-1 overflow-hidden px-4 py-3 font-mono text-[11px] leading-5 text-emerald-300/90">
+      <pre aria-hidden="true" className="m-0 min-h-0 flex-1 overflow-hidden px-4 py-3 font-mono text-[13px] leading-5 text-emerald-300/90">
         {shown.map((line, index) => <div key={first + index} className="whitespace-pre"><span className="mr-3 inline-block w-6 select-none text-right text-gray-600">{first + index}</span>{line}{index === shown.length - 1 && <span className="ml-px inline-block h-3.5 w-1.5 translate-y-0.5 animate-pulse bg-emerald-300" />}</div>)}
       </pre>
     </div>
@@ -134,10 +134,10 @@ export function GenerationProgress({ estimate, title }: { estimate: number; titl
       <div role="progressbar" aria-label="Estimated progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)} className="h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-white/10">
         <div className="h-full rounded-full bg-primary transition-[width] duration-300 ease-linear" style={{ width: `${percent}%` }} />
       </div>
-      <p className="font-mono text-[11px] text-gray-300">
+      <p className="font-mono text-[13px] text-gray-300">
         {clock(Math.floor(elapsed))} passed · {remaining > 0 ? `about ${clock(remaining)} left` : 'taking longer than usual'}
       </p>
-      <p className="text-[10px] text-gray-500">Estimated time. It can take up to {LIMIT_SECONDS / 60} minutes.</p>
+      <p className="text-[12px] text-gray-500">Estimated time. It can take up to {LIMIT_SECONDS / 60} minutes.</p>
     </div>
   );
 }

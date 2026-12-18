@@ -22,7 +22,7 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({ isOpen, onClose 
             </div>
             <div>
               <h2 className="text-sm font-bold text-foreground tracking-wide">Keyboard Shortcuts</h2>
-              <p className="text-[11px] text-[var(--text-secondary)]">Power-user keyboard navigation and shortcuts</p>
+              <p className="text-[13px] text-[var(--text-secondary)]">Power-user keyboard navigation and shortcuts</p>
             </div>
           </div>
           <button
@@ -41,7 +41,7 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({ isOpen, onClose 
               className="flex items-center justify-between p-2.5 rounded-2xl bg-[var(--input-bg)] border border-[var(--card-border)]"
             >
               <span className="text-xs text-foreground font-medium">{item.description}</span>
-              <kbd className="font-mono text-[11px] font-bold px-2.5 py-1 rounded-xl bg-[var(--card-bg)] text-primary border border-[var(--card-border)] shadow-sm">
+              <kbd className="font-mono text-[13px] font-bold px-2.5 py-1 rounded-xl bg-[var(--card-bg)] text-primary border border-[var(--card-border)] shadow-sm">
                 {item.key}
               </kbd>
             </div>

@@ -443,7 +443,7 @@ export function AnimatePanel({
             key={t.id}
             type="button"
             onClick={() => setSubTab(t.id)}
-            className={`py-1.5 rounded-[6px] text-[10px] font-semibold transition-colors duration-[120ms] cursor-pointer ${
+            className={`py-1.5 rounded-[6px] text-[12px] font-semibold transition-colors duration-[120ms] cursor-pointer ${
               subTab === t.id
                 ? 'bg-[#16C784] text-[#003822]'
                 : 'text-[#BBCABE] hover:text-[#DCE5DC] hover:bg-[#1A211C]'
@@ -458,51 +458,7 @@ export function AnimatePanel({
       {subTab === 'quick' && (
         <div className="space-y-3">
           <div className="p-2.5 rounded-[10px] bg-[#1A211C] border border-[#3C4A41] space-y-2">
-            <div className="flex items-center gap-1.5 font-display text-[13px] font-semibold text-[#DCE5DC]">
-              <Sparkles className="w-3.5 h-3.5 text-[#47E49E]" />
-              <span>Studio Style Templates</span>
-            </div>
-            <div className="grid grid-cols-2 gap-1.5">
-              {[
-                { id: 'tpl-cyber-neon', name: 'Cyber Neon', sub: 'Purple & Cyan', sw: ['#091019', '#6C35D9', '#22E6F2'] },
-                { id: 'tpl-classic-light', name: 'Classic Light', sub: 'Warm Carto', sw: ['#A9C8DF', '#F2EFE4', '#D89232'] },
-                { id: 'tpl-satellite-hybrid', name: 'Satellite Hybrid', sub: 'Sat + Roads', sw: ['#0D2448', '#2C4A2B', '#F5B83D'] },
-                { id: 'tpl-vintage-ink', name: 'Vintage Ink', sub: 'Ink on Paper', sw: ['#EBE8DF', '#C7CEB5', '#1F2421'] },
-                { id: 'tpl-white-blueprint', name: 'White Blueprint', sub: 'Navy & White', sw: ['#09234D', '#5A87C4', '#FFFFFF'] },
-                { id: 'tpl-terracotta-paper', name: 'Terracotta', sub: 'Rust & Sand', sw: ['#B8C8CE', '#EDE4CF', '#8C2D19'] },
-              ].map((tpl) => {
-                const active = activeTemplateId === tpl.id;
-                return (
-                  <button
-                    key={tpl.id}
-                    type="button"
-                    onClick={() => onApplyTemplate(tpl.id)}
-                    className={`p-2 rounded-[8px] border text-left transition-colors duration-[120ms] cursor-pointer ${
-                      active
-                        ? 'bg-[#1E5239] border-[#16C784]'
-                        : 'bg-[#0E1510] border-[#3C4A41] hover:bg-[#242C27]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1 mb-1">
-                      {tpl.sw.map((hex, i) => (
-                        <span
-                          key={i}
-                          className="w-3.5 h-2 rounded-[2px] border border-white/15"
-                          style={{ backgroundColor: hex }}
-                        />
-                      ))}
-                    </div>
-                    <div className="text-[11px] font-semibold text-[#DCE5DC] truncate">{tpl.name}</div>
-                    <div className="text-[10px] text-[#859489] truncate">{tpl.sub}</div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="p-2.5 rounded-[10px] bg-[#1A211C] border border-[#3C4A41] space-y-2">
-            <div className="flex items-center gap-1.5 font-display text-[13px] font-semibold text-[#DCE5DC]">
-              <Sparkles className="w-3.5 h-3.5 text-[#8CC4FF]" />
+            <div className="flex items-center gap-1.5 font-display text-[14px] font-semibold text-[#DCE5DC]">
               <span>1-Click Projection &amp; Tiles</span>
             </div>
             <div className="grid grid-cols-2 gap-1.5">
@@ -524,11 +480,10 @@ export function AnimatePanel({
                         className="w-2 h-2 rounded-full shrink-0"
                         style={{ backgroundColor: lk.dot }}
                       />
-                      <span className="text-[11px] font-semibold text-[#DCE5DC] truncate">
+                      <span className="text-[13px] font-semibold text-[#DCE5DC] truncate">
                         {lk.label}
                       </span>
                     </div>
-                    <div className="text-[10px] text-[#859489] mt-0.5 truncate">{lk.sub}</div>
                   </button>
                 );
               })}
@@ -536,36 +491,35 @@ export function AnimatePanel({
           </div>
 
           <div className="p-2.5 rounded-[10px] bg-[#1A211C] border border-[#3C4A41] space-y-2">
-            <div className="flex items-center gap-1.5 font-display text-[13px] font-semibold text-[#DCE5DC]">
-              <Film className="w-3.5 h-3.5 text-[#FFC24D]" />
+            <div className="flex items-center gap-1.5 font-display text-[14px] font-semibold text-[#DCE5DC]">
               <span>Ready Animation Templates</span>
             </div>
             <div className="grid grid-cols-1 gap-1.5">
               <button
                 type="button"
                 onClick={() => onLoadDemo('dhaka-flyover')}
-                className="px-2.5 py-1.5 rounded-[8px] bg-[#0E1510] hover:bg-[#242C27] border border-[#3C4A41] text-xs font-medium text-[#DCE5DC] text-left cursor-pointer"
+                className="px-2.5 py-1.5 rounded-[8px] bg-[#0E1510] hover:bg-[#242C27] border border-[#3C4A41] text-[13px] font-medium text-[#DCE5DC] text-left cursor-pointer"
               >
                 Dhaka Local Streets Flyover
               </button>
               <button
                 type="button"
                 onClick={() => onLoadDemo('world-flight')}
-                className="px-2.5 py-1.5 rounded-[8px] bg-[#0E1510] hover:bg-[#242C27] border border-[#3C4A41] text-xs font-medium text-[#DCE5DC] text-left cursor-pointer"
+                className="px-2.5 py-1.5 rounded-[8px] bg-[#0E1510] hover:bg-[#242C27] border border-[#3C4A41] text-[13px] font-medium text-[#DCE5DC] text-left cursor-pointer"
               >
                 World Flight (3D Globe + Countries)
               </button>
               <button
                 type="button"
                 onClick={() => onLoadDemo('eu-spotlight')}
-                className="px-2.5 py-1.5 rounded-[8px] bg-[#0E1510] hover:bg-[#242C27] border border-[#3C4A41] text-xs font-medium text-[#DCE5DC] text-left cursor-pointer"
+                className="px-2.5 py-1.5 rounded-[8px] bg-[#0E1510] hover:bg-[#242C27] border border-[#3C4A41] text-[13px] font-medium text-[#DCE5DC] text-left cursor-pointer"
               >
                 European Union 2.5D Spotlight
               </button>
               <button
                 type="button"
                 onClick={() => onLoadDemo('clear')}
-                className="py-1 rounded-[6px] text-[11px] text-[#859489] hover:text-[#FFB4AB] hover:bg-[#93000A]/25 cursor-pointer"
+                className="py-1 rounded-[6px] text-[13px] text-[#859489] hover:text-[#FFB4AB] hover:bg-[#93000A]/25 cursor-pointer"
               >
                 Clear animation items
               </button>
@@ -573,24 +527,24 @@ export function AnimatePanel({
           </div>
 
           <div className="p-2.5 rounded-[10px] bg-[#1A211C] border border-[#3C4A41] space-y-2">
-            <div className="font-display text-[13px] font-semibold text-[#DCE5DC]">
+            <div className="font-display text-[14px] font-semibold text-[#DCE5DC]">
               Project File
             </div>
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
                 onClick={onExportProjectJson}
-                className="py-1.5 px-2 rounded-[8px] bg-[#0E1510] hover:bg-[#242C27] border border-[#3C4A41] text-xs font-medium text-[#DCE5DC] flex items-center justify-center gap-1.5 cursor-pointer"
+                className="py-1.5 px-2 rounded-[8px] bg-[#0E1510] hover:bg-[#242C27] border border-[#3C4A41] text-[13px] font-medium text-[#DCE5DC] flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Download className="w-3.5 h-3.5 text-[#47E49E]" />
+                <Download className="w-4 h-4 text-[#47E49E]" />
                 <span>Save JSON</span>
               </button>
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="py-1.5 px-2 rounded-[8px] bg-[#0E1510] hover:bg-[#242C27] border border-[#3C4A41] text-xs font-medium text-[#DCE5DC] flex items-center justify-center gap-1.5 cursor-pointer"
+                className="py-1.5 px-2 rounded-[8px] bg-[#0E1510] hover:bg-[#242C27] border border-[#3C4A41] text-[13px] font-medium text-[#DCE5DC] flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Upload className="w-3.5 h-3.5 text-[#8CC4FF]" />
+                <Upload className="w-4 h-4 text-[#8CC4FF]" />
                 <span>Open JSON</span>
               </button>
               <input
@@ -614,11 +568,11 @@ export function AnimatePanel({
         <div className="space-y-3">
           <div className="p-2.5 rounded-[10px] bg-[#1A211C] border border-[#3C4A41] space-y-2">
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 font-display text-[13px] font-semibold text-[#DCE5DC]">
-                <Camera className="w-3.5 h-3.5 text-[#8CC4FF]" />
+              <span className="flex items-center gap-1.5 font-display text-[14px] font-semibold text-[#DCE5DC]">
+                <Camera className="w-4 h-4 text-[#8CC4FF]" />
                 <span>Camera Stops</span>
               </span>
-              <span className="font-mono text-[11px] text-[#859489]">
+              <span className="font-mono text-[13px] text-[#859489]">
                 {animation.keyframes.length}
               </span>
             </div>
@@ -626,14 +580,14 @@ export function AnimatePanel({
             <button
               type="button"
               onClick={onAddKeyframeAtPlayhead}
-              className="w-full py-2 px-2.5 rounded-[8px] bg-[#16C784] text-[#003822] hover:bg-[#27E39A] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+              className="w-full py-2 px-2.5 rounded-[8px] bg-[#16C784] text-[#003822] hover:bg-[#27E39A] text-[13px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus className="w-4 h-4" />
               <span className="font-mono">Save view @ {currentTime.toFixed(1)}s</span>
             </button>
 
             <label
-              className="flex items-center gap-1.5 text-[11px] text-[#BBCABE] cursor-pointer"
+              className="flex items-center gap-1.5 text-[13px] text-[#BBCABE] cursor-pointer"
               title="While on, moving the map by hand saves a keyframe at the playhead"
             >
               <input
@@ -646,19 +600,19 @@ export function AnimatePanel({
             </label>
 
             <div className="pt-1 space-y-1">
-              <div className="text-[11px] text-[#859489]">2D / 3D transition at playhead</div>
+              <div className="text-[13px] text-[#859489]">2D / 3D transition at playhead</div>
               <div className="grid grid-cols-2 gap-1">
                 <button
                   type="button"
                   onClick={() => onTiltTransition('flat-to-tilt')}
-                  className="py-1.5 px-1 rounded-[6px] bg-[#0E1510] hover:bg-[#242C27] border border-[#3C4A41] text-[10px] font-medium text-[#DCE5DC] cursor-pointer"
+                  className="py-1.5 px-1 rounded-[6px] bg-[#0E1510] hover:bg-[#242C27] border border-[#3C4A41] text-[12px] font-medium text-[#DCE5DC] cursor-pointer"
                 >
                   Flat → Tilt
                 </button>
                 <button
                   type="button"
                   onClick={() => onTiltTransition('tilt-to-flat')}
-                  className="py-1.5 px-1 rounded-[6px] bg-[#0E1510] hover:bg-[#242C27] border border-[#3C4A41] text-[10px] font-medium text-[#DCE5DC] cursor-pointer"
+                  className="py-1.5 px-1 rounded-[6px] bg-[#0E1510] hover:bg-[#242C27] border border-[#3C4A41] text-[12px] font-medium text-[#DCE5DC] cursor-pointer"
                 >
                   Tilt → Flat
                 </button>
@@ -666,11 +620,11 @@ export function AnimatePanel({
             </div>
 
             <div className="pt-1 space-y-1.5">
-              <div className="text-[11px] text-[#859489]">Camera presets (replace camera keyframes and follow clips)</div>
+              <div className="text-[13px] text-[#859489]">Camera presets (replace camera keyframes and follow clips)</div>
               <select
                 value={presetTargetValue}
                 onChange={(e) => setPresetTarget(e.target.value)}
-                className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-1 text-[11px] text-[#DCE5DC]"
+                className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-1 text-[13px] text-[#DCE5DC]"
               >
                 {presetOptions.map((o) => (
                   <option key={o.value} value={o.value}>
@@ -691,7 +645,7 @@ export function AnimatePanel({
                       disabled={!!blocked}
                       title={blocked ?? preset.hint}
                       onClick={() => onApplyCameraPreset(preset.kind, presetTargetValue)}
-                      className="py-1.5 px-1 rounded-[6px] bg-[#0E1510] hover:bg-[#242C27] border border-[#3C4A41] text-[10px] font-medium text-[#DCE5DC] cursor-pointer disabled:opacity-40 disabled:cursor-default disabled:hover:bg-[#0E1510]"
+                      className="py-1.5 px-1 rounded-[6px] bg-[#0E1510] hover:bg-[#242C27] border border-[#3C4A41] text-[12px] font-medium text-[#DCE5DC] cursor-pointer disabled:opacity-40 disabled:cursor-default disabled:hover:bg-[#0E1510]"
                     >
                       {preset.label}
                     </button>
@@ -703,17 +657,17 @@ export function AnimatePanel({
 
           <div className="p-2.5 rounded-[10px] bg-[#1A211C] border border-[#3C4A41] space-y-2">
             <div className="flex items-center justify-between">
-              <span className="font-display text-[13px] font-semibold text-[#DCE5DC]">Camera Follow</span>
-              <span className="font-mono text-[11px] text-[#859489]">{animation.followClips?.length ?? 0}</span>
+              <span className="font-display text-[14px] font-semibold text-[#DCE5DC]">Camera Follow</span>
+              <span className="font-mono text-[13px] text-[#859489]">{animation.followClips?.length ?? 0}</span>
             </div>
             {followOptions.length === 0 ? (
-              <p className="text-[11px] text-[#859489]">Add a route or an animated pin to follow it with the camera.</p>
+              <p className="text-[14px] text-[#859489]">No routes or pins</p>
             ) : (
               <>
                 <select
                   value={followValue}
                   onChange={(e) => setFollowPick(e.target.value)}
-                  className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-1 text-[11px] text-[#DCE5DC]"
+                  className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-1 text-[13px] text-[#DCE5DC]"
                 >
                   {followOptions.map((o) => (
                     <option key={o.value} value={o.value}>
@@ -724,7 +678,7 @@ export function AnimatePanel({
                 <button
                   type="button"
                   onClick={addFollowClip}
-                  className="w-full py-1.5 px-2.5 rounded-[8px] bg-[#0E1510] hover:bg-[#242C27] border border-[#3C4A41] text-xs font-semibold text-[#DCE5DC] cursor-pointer"
+                  className="w-full py-1.5 px-2.5 rounded-[8px] bg-[#0E1510] hover:bg-[#242C27] border border-[#3C4A41] text-[13px] font-semibold text-[#DCE5DC] cursor-pointer"
                 >
                   <span className="font-mono">Follow from {currentTime.toFixed(1)}s</span>
                 </button>
@@ -735,7 +689,7 @@ export function AnimatePanel({
               .sort((a, b) => a.startTime - b.startTime)
               .map((c) => {
                 const field =
-                  'w-full bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-0.5 text-[11px] font-mono text-[#DCE5DC] focus:outline-none focus:border-[#16C784]';
+                  'w-full bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-0.5 text-[13px] font-mono text-[#DCE5DC] focus:outline-none focus:border-[#16C784]';
                 const optNum = (v: string) => (v.trim() === '' || Number.isNaN(Number(v)) ? null : Number(v));
                 return (
                   <div key={c.id} className="p-2 rounded-[8px] bg-[#0E1510] border border-[#3C4A41] space-y-1.5">
@@ -743,7 +697,7 @@ export function AnimatePanel({
                       <button
                         type="button"
                         onClick={() => onJumpToTime(c.startTime)}
-                        className="text-[11px] text-[#8CC4FF] hover:underline truncate text-left cursor-pointer"
+                        className="text-[13px] text-[#8CC4FF] hover:underline truncate text-left cursor-pointer"
                       >
                         {followClipLabel(c)}
                       </button>
@@ -752,7 +706,7 @@ export function AnimatePanel({
                           type="button"
                           onClick={() => onCaptureFollowView(c.id)}
                           title="Use the map's current zoom, tilt and rotation for this follow"
-                          className="px-1.5 py-0.5 rounded-[4px] text-[10px] text-[#BBCABE] hover:text-[#47E49E] border border-[#3C4A41] cursor-pointer"
+                          className="px-1.5 py-0.5 rounded-[4px] text-[12px] text-[#BBCABE] hover:text-[#47E49E] border border-[#3C4A41] cursor-pointer"
                         >
                           Use current view
                         </button>
@@ -770,7 +724,7 @@ export function AnimatePanel({
                         </button>
                       </div>
                     </div>
-                    <div className="grid grid-cols-3 gap-1.5 text-[10px] text-[#859489]">
+                    <div className="grid grid-cols-3 gap-1.5 text-[12px] text-[#859489]">
                       <label className="space-y-0.5">
                         <span>Start (s)</span>
                         <input
@@ -855,7 +809,7 @@ export function AnimatePanel({
                       </label>
                     </div>
                     {c.targetType !== 'pin' && (
-                      <label className="inline-flex items-center gap-1.5 text-[11px] text-[#BBCABE] cursor-pointer">
+                      <label className="inline-flex items-center gap-1.5 text-[13px] text-[#BBCABE] cursor-pointer">
                         <input
                           type="checkbox"
                           checked={c.autoBearing}
@@ -882,7 +836,7 @@ export function AnimatePanel({
                     <button
                       type="button"
                       onClick={() => onJumpToTime(kf.time)}
-                      className="font-mono text-[11px] text-[#47E49E] hover:underline cursor-pointer"
+                      className="font-mono text-[13px] text-[#47E49E] hover:underline cursor-pointer"
                     >
                       {kf.time.toFixed(1)}s · z{kf.zoom.toFixed(1)} · p{Math.round(kf.pitch)}°
                     </button>
@@ -928,7 +882,7 @@ export function AnimatePanel({
                           ),
                         }));
                       }}
-                      className="bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-0.5 text-[11px] font-mono text-[#DCE5DC]"
+                      className="bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-0.5 text-[13px] font-mono text-[#DCE5DC]"
                     />
                     <select
                       value={kf.easing}
@@ -941,7 +895,7 @@ export function AnimatePanel({
                           ),
                         }));
                       }}
-                      className="bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-0.5 text-[11px] text-[#DCE5DC]"
+                      className="bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-0.5 text-[13px] text-[#DCE5DC]"
                     >
                       <option value="easeInOutCubic">Ease In-Out</option>
                       <option value="easeOutCubic">Ease Out</option>
@@ -949,7 +903,7 @@ export function AnimatePanel({
                       <option value="linear">Linear</option>
                     </select>
                   </div>
-                  <div className="grid grid-cols-3 gap-1.5 text-[10px] text-[#859489]">
+                  <div className="grid grid-cols-3 gap-1.5 text-[12px] text-[#859489]">
                     <label className="space-y-0.5">
                       <span>Zoom</span>
                       <input
@@ -959,7 +913,7 @@ export function AnimatePanel({
                         max={20}
                         value={Number(kf.zoom.toFixed(2))}
                         onChange={(e) => updateKeyframe(kf.id, { zoom: Math.max(0, Math.min(20, Number(e.target.value) || 0)) })}
-                        className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-0.5 text-[11px] font-mono text-[#DCE5DC]"
+                        className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-0.5 text-[13px] font-mono text-[#DCE5DC]"
                       />
                     </label>
                     <label className="space-y-0.5">
@@ -971,7 +925,7 @@ export function AnimatePanel({
                         max={85}
                         value={Math.round(kf.pitch)}
                         onChange={(e) => updateKeyframe(kf.id, { pitch: Math.max(0, Math.min(85, Number(e.target.value) || 0)) })}
-                        className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-0.5 text-[11px] font-mono text-[#DCE5DC]"
+                        className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-0.5 text-[13px] font-mono text-[#DCE5DC]"
                       />
                     </label>
                     <label className="space-y-0.5">
@@ -981,18 +935,18 @@ export function AnimatePanel({
                         step={1}
                         value={Math.round(kf.bearing)}
                         onChange={(e) => updateKeyframe(kf.id, { bearing: Number(e.target.value) || 0 })}
-                        className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-0.5 text-[11px] font-mono text-[#DCE5DC]"
+                        className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-0.5 text-[13px] font-mono text-[#DCE5DC]"
                       />
                     </label>
                   </div>
-                  <label className="flex items-center justify-between gap-2 text-[10px] text-[#859489]">
+                  <label className="flex items-center justify-between gap-2 text-[12px] text-[#859489]">
                     <span>Tilt / rotate ease</span>
                     <select
                       value={kf.viewEasing ?? ''}
                       onChange={(e) =>
                         updateKeyframe(kf.id, { viewEasing: (e.target.value || undefined) as AnimationEasing | undefined })
                       }
-                      className="bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-0.5 text-[11px] text-[#DCE5DC]"
+                      className="bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-0.5 text-[13px] text-[#DCE5DC]"
                     >
                       <option value="">Same as move</option>
                       <option value="easeInOutCubic">Ease In-Out</option>
@@ -1012,23 +966,23 @@ export function AnimatePanel({
         <div className="space-y-3">
           <div className="p-2.5 rounded-[10px] bg-[#1A211C] border border-[#3C4A41] space-y-2">
             <div className="flex items-center justify-between">
-              <span className="font-display text-[13px] font-semibold text-[#DCE5DC]">Route from pins</span>
-              <span className="font-mono text-[11px] text-[#859489]">{activePins.length}/{pins.length}</span>
+              <span className="font-display text-[14px] font-semibold text-[#DCE5DC]">Route from pins</span>
+              <span className="font-mono text-[13px] text-[#859489]">{activePins.length}/{pins.length}</span>
             </div>
             {pins.length < 2 ? (
-              <p className="text-[11px] text-[#859489]">Add two or more pins to start.</p>
+              <p className="text-[14px] text-[#859489]">Need 2+ pins</p>
             ) : (
               <>
                 <div className="rounded-[8px] bg-[#0E1510] border border-[#3C4A41] divide-y divide-[#3C4A41]">
                   {orderedPins.map((p, i) => (
-                    <div key={p.id} className="flex items-center gap-2 px-2 py-1.5 text-xs text-[#DCE5DC]">
+                    <div key={p.id} className="flex items-center gap-2 px-2 py-1.5 text-[13px] text-[#DCE5DC]">
                       <input
                         type="checkbox"
                         checked={!pinOff[p.id]}
                         onChange={(e) => setPinOff((prev) => ({ ...prev, [p.id]: !e.target.checked }))}
                         className="accent-[#16C784]"
                       />
-                      <span className="font-mono text-[10px] text-[#859489] w-4">{i + 1}</span>
+                      <span className="font-mono text-[12px] text-[#859489] w-4">{i + 1}</span>
                       <span className="truncate flex-1">{p.label || 'Pin'}</span>
                       <button
                         type="button"
@@ -1055,7 +1009,7 @@ export function AnimatePanel({
                   <select
                     value={pinMode}
                     onChange={(e) => setPinMode(e.target.value as 'road' | 'flat' | 'arc')}
-                    className="bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-1 text-[11px] text-[#DCE5DC]"
+                    className="bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-1 text-[13px] text-[#DCE5DC]"
                   >
                     <option value="road">Follow roads</option>
                     <option value="flat">Straight line</option>
@@ -1065,7 +1019,7 @@ export function AnimatePanel({
                     value={pinProfile}
                     disabled={pinMode !== 'road'}
                     onChange={(e) => setPinProfile(e.target.value as RoadProfile)}
-                    className="bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-1 text-[11px] text-[#DCE5DC] disabled:opacity-40"
+                    className="bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-1 text-[13px] text-[#DCE5DC] disabled:opacity-40"
                   >
                     <option value="car">Car</option>
                     <option value="bike">Bicycle</option>
@@ -1076,22 +1030,22 @@ export function AnimatePanel({
                   type="button"
                   onClick={createRouteFromPins}
                   disabled={activePins.length < 2 || pinBusy}
-                  className="w-full py-1.5 px-2 rounded-[8px] bg-[#16C784] text-[#003822] hover:bg-[#27E39A] disabled:opacity-40 text-[11px] font-semibold cursor-pointer"
+                  className="w-full py-1.5 px-2 rounded-[8px] bg-[#16C784] text-[#003822] hover:bg-[#27E39A] disabled:opacity-40 text-[13px] font-semibold cursor-pointer"
                 >
                   {pinBusy ? 'Finding roads...' : 'Create route from pins'}
                 </button>
-                {pinStatus && <p className="text-[10px] text-[#BBCABE]">{pinStatus}</p>}
+                {pinStatus && <p className="text-[12px] text-[#BBCABE]">{pinStatus}</p>}
               </>
             )}
           </div>
 
           <div className="p-2.5 rounded-[10px] bg-[#1A211C] border border-[#3C4A41] space-y-2">
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 font-display text-[13px] font-semibold text-[#DCE5DC]">
-                <Route className="w-3.5 h-3.5 text-[#FFC24D]" />
+              <span className="flex items-center gap-1.5 font-display text-[14px] font-semibold text-[#DCE5DC]">
+                <Route className="w-4 h-4 text-[#FFC24D]" />
                 <span>Build Travel Route</span>
               </span>
-              <span className="font-mono text-[11px] text-[#859489]">{animation.routes.length}</span>
+              <span className="font-mono text-[13px] text-[#859489]">{animation.routes.length}</span>
             </div>
 
             <input
@@ -1099,7 +1053,7 @@ export function AnimatePanel({
               value={routeSearch}
               onChange={(e) => setRouteSearch(e.target.value)}
               placeholder="Search any city or street stop..."
-              className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2.5 py-1.5 text-xs text-[#DCE5DC] placeholder:text-[#859489] focus:outline-none focus:border-[#16C784]"
+              className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2.5 py-1.5 text-[13px] text-[#DCE5DC] placeholder:text-[#859489] focus:outline-none focus:border-[#16C784]"
             />
             {routeCityHits.length > 0 && (
               <div className="rounded-[8px] bg-[#0E1510] border border-[#3C4A41] divide-y divide-[#3C4A41] max-h-36 overflow-y-auto">
@@ -1111,10 +1065,10 @@ export function AnimatePanel({
                       onAddRouteDraftPoint({ name: c.name, lon: c.lon, lat: c.lat });
                       setRouteSearch('');
                     }}
-                    className="w-full px-2.5 py-1.5 text-left text-xs text-[#DCE5DC] hover:bg-[#1E5239] flex justify-between gap-2 cursor-pointer"
+                    className="w-full px-2.5 py-1.5 text-left text-[13px] text-[#DCE5DC] hover:bg-[#1E5239] flex justify-between gap-2 cursor-pointer"
                   >
                     <span className="truncate">{c.name}</span>
-                    <span className="font-mono text-[10px] text-[#47E49E] shrink-0">+ Stop</span>
+                    <span className="font-mono text-[12px] text-[#47E49E] shrink-0">+ Stop</span>
                   </button>
                 ))}
               </div>
@@ -1124,7 +1078,7 @@ export function AnimatePanel({
               <select
                 value={routeIcon}
                 onChange={(e) => setRouteIcon(e.target.value as TravellerIconType)}
-                className="bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-1 text-[11px] text-[#DCE5DC]"
+                className="bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-1 text-[13px] text-[#DCE5DC]"
               >
                 <option value="plane">Plane</option>
                 <option value="arrow">Arrow</option>
@@ -1135,7 +1089,7 @@ export function AnimatePanel({
               <select
                 value={routeLine}
                 onChange={(e) => setRouteLine(e.target.value as LineStyle)}
-                className="bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-1 text-[11px] text-[#DCE5DC]"
+                className="bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-1 text-[13px] text-[#DCE5DC]"
               >
                 <option value="solid">Solid</option>
                 <option value="dashed">Dashed</option>
@@ -1153,7 +1107,7 @@ export function AnimatePanel({
               <button
                 type="button"
                 onClick={() => onChangePickMode(pickMode === 'route-point' ? null : 'route-point')}
-                className={`py-1.5 px-2 rounded-[8px] text-[11px] font-medium border cursor-pointer ${
+                className={`py-1.5 px-2 rounded-[8px] text-[13px] font-medium border cursor-pointer ${
                   pickMode === 'route-point'
                     ? 'bg-[#1E5239] border-[#16C784] text-[#47E49E]'
                     : 'bg-[#0E1510] border-[#3C4A41] text-[#BBCABE] hover:text-[#DCE5DC]'
@@ -1165,7 +1119,7 @@ export function AnimatePanel({
                 type="button"
                 onClick={createRoute}
                 disabled={routeDraft.length < 2}
-                className="py-1.5 px-2 rounded-[8px] bg-[#16C784] text-[#003822] hover:bg-[#27E39A] disabled:opacity-40 text-[11px] font-semibold cursor-pointer"
+                className="py-1.5 px-2 rounded-[8px] bg-[#16C784] text-[#003822] hover:bg-[#27E39A] disabled:opacity-40 text-[13px] font-semibold cursor-pointer"
               >
                 Create ({routeDraft.length})
               </button>
@@ -1176,7 +1130,7 @@ export function AnimatePanel({
                 {routeDraft.map((wp, idx) => (
                   <span
                     key={`${wp.name}-${idx}`}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[#0E1510] border border-[#3C4A41] text-[10px] text-[#DCE5DC]"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[#0E1510] border border-[#3C4A41] text-[12px] text-[#DCE5DC]"
                   >
                     {idx + 1}. {wp.name}
                     <button
@@ -1198,7 +1152,7 @@ export function AnimatePanel({
               className="p-2.5 rounded-[10px] bg-[#1A211C] border border-[#3C4A41] space-y-2"
             >
               <div className="flex items-center justify-between gap-1.5">
-                <span className="text-xs font-medium text-[#DCE5DC] truncate">{rt.name}</span>
+                <span className="text-[13px] font-medium text-[#DCE5DC] truncate">{rt.name}</span>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <input
                     type="color"
@@ -1223,13 +1177,13 @@ export function AnimatePanel({
                     }
                     className="p-0.5 text-[#859489] hover:text-[#FFB4AB] cursor-pointer"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-1.5">
-                <label className="text-[10px] text-[#859489] flex items-center justify-between bg-[#0E1510] px-2 py-1 rounded-[6px] border border-[#3C4A41]">
+                <label className="text-[12px] text-[#859489] flex items-center justify-between bg-[#0E1510] px-2 py-1 rounded-[6px] border border-[#3C4A41]">
                   <span>Start (s)</span>
                   <input
                     type="number"
@@ -1246,7 +1200,7 @@ export function AnimatePanel({
                     className="w-11 bg-transparent text-right font-mono text-[#DCE5DC] focus:outline-none"
                   />
                 </label>
-                <label className="text-[10px] text-[#859489] flex items-center justify-between bg-[#0E1510] px-2 py-1 rounded-[6px] border border-[#3C4A41]">
+                <label className="text-[12px] text-[#859489] flex items-center justify-between bg-[#0E1510] px-2 py-1 rounded-[6px] border border-[#3C4A41]">
                   <span>End (s)</span>
                   <input
                     type="number"
@@ -1273,7 +1227,7 @@ export function AnimatePanel({
                       ),
                     }))
                   }
-                  className="bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-1 text-[11px] text-[#DCE5DC]"
+                  className="bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-1 text-[13px] text-[#DCE5DC]"
                 >
                   <option value="plane">Plane</option>
                   <option value="arrow">Arrow</option>
@@ -1291,7 +1245,7 @@ export function AnimatePanel({
                       ),
                     }))
                   }
-                  className="bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-1 text-[11px] text-[#DCE5DC]"
+                  className="bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-1 text-[13px] text-[#DCE5DC]"
                 >
                   <option value="solid">Solid</option>
                   <option value="dashed">Dashed</option>
@@ -1299,7 +1253,7 @@ export function AnimatePanel({
                 </select>
               </div>
 
-              <div className="flex items-center justify-between gap-2 text-[11px] text-[#BBCABE]">
+              <div className="flex items-center justify-between gap-2 text-[13px] text-[#BBCABE]">
                 <label className="flex items-center gap-1.5 cursor-pointer">
                   <input
                     type="checkbox"
@@ -1317,7 +1271,7 @@ export function AnimatePanel({
                   <span>Glow</span>
                 </label>
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] text-[#859489]">Width</span>
+                  <span className="text-[12px] text-[#859489]">Width</span>
                   <input
                     type="range"
                     min={1.5}
@@ -1337,9 +1291,9 @@ export function AnimatePanel({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 text-[11px] text-[#BBCABE]">
+              <div className="grid grid-cols-2 gap-2 text-[13px] text-[#BBCABE]">
                 <label className="flex items-center gap-1.5">
-                  <span className="text-[10px] text-[#859489]">Arc</span>
+                  <span className="text-[12px] text-[#859489]">Arc</span>
                   <input
                     type="range"
                     min={0}
@@ -1367,7 +1321,7 @@ export function AnimatePanel({
                       ),
                     }))
                   }
-                  className="bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-1 text-[11px] text-[#DCE5DC]"
+                  className="bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-1.5 py-1 text-[13px] text-[#DCE5DC]"
                 >
                   <option value="linear">Linear</option>
                   <option value="easeInOutCubic">Ease in-out</option>
@@ -1402,11 +1356,11 @@ export function AnimatePanel({
           {/* Animated Pins */}
           <div className="p-2.5 rounded-[10px] bg-[#1A211C] border border-[#3C4A41] space-y-2">
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 font-display text-[13px] font-semibold text-[#DCE5DC]">
-                <MapPin className="w-3.5 h-3.5 text-[#FFA3C4]" />
+              <span className="flex items-center gap-1.5 font-display text-[14px] font-semibold text-[#DCE5DC]">
+                <MapPin className="w-4 h-4 text-[#FFA3C4]" />
                 <span>Animated Pins</span>
               </span>
-              <span className="font-mono text-[11px] text-[#859489]">
+              <span className="font-mono text-[13px] text-[#859489]">
                 {animation.animatedPins.length}
               </span>
             </div>
@@ -1415,7 +1369,7 @@ export function AnimatePanel({
               <select
                 value={pinStyle}
                 onChange={(e) => setPinStyle(e.target.value as AnimatedPinStyle)}
-                className="col-span-2 bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-2 py-1 text-[11px] text-[#DCE5DC]"
+                className="col-span-2 bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-2 py-1 text-[13px] text-[#DCE5DC]"
               >
                 <option value="callout">Callout Card</option>
                 <option value="pulse">Pulse Dot</option>
@@ -1432,7 +1386,7 @@ export function AnimatePanel({
             <button
               type="button"
               onClick={() => onChangePickMode(pickMode === 'anim-pin' ? null : 'anim-pin')}
-              className={`w-full py-1.5 px-2.5 rounded-[8px] text-xs font-medium border cursor-pointer ${
+              className={`w-full py-1.5 px-2.5 rounded-[8px] text-[13px] font-medium border cursor-pointer ${
                 pickMode === 'anim-pin'
                   ? 'bg-[#1E5239] border-[#16C784] text-[#47E49E]'
                   : 'bg-[#0E1510] border-[#3C4A41] text-[#DCE5DC] hover:bg-[#242C27]'
@@ -1446,7 +1400,7 @@ export function AnimatePanel({
               value={pinSearch}
               onChange={(e) => setPinSearch(e.target.value)}
               placeholder="Or search city/place..."
-              className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2.5 py-1.5 text-xs text-[#DCE5DC] placeholder:text-[#859489] focus:outline-none focus:border-[#16C784]"
+              className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2.5 py-1.5 text-[13px] text-[#DCE5DC] placeholder:text-[#859489] focus:outline-none focus:border-[#16C784]"
             />
             {pinCityHits.length > 0 && (
               <div className="rounded-[8px] bg-[#0E1510] border border-[#3C4A41] divide-y divide-[#3C4A41] max-h-32 overflow-y-auto">
@@ -1455,10 +1409,10 @@ export function AnimatePanel({
                     key={c.id}
                     type="button"
                     onClick={() => addPin(c.name, c.subtitle || 'LOCATION', c.lon, c.lat)}
-                    className="w-full px-2.5 py-1.5 text-left text-xs text-[#DCE5DC] hover:bg-[#1E5239] flex justify-between gap-2 cursor-pointer"
+                    className="w-full px-2.5 py-1.5 text-left text-[13px] text-[#DCE5DC] hover:bg-[#1E5239] flex justify-between gap-2 cursor-pointer"
                   >
                     <span className="truncate">{c.name}</span>
-                    <span className="font-mono text-[10px] text-[#47E49E] shrink-0">+ Pin</span>
+                    <span className="font-mono text-[12px] text-[#47E49E] shrink-0">+ Pin</span>
                   </button>
                 ))}
               </div>
@@ -1481,7 +1435,7 @@ export function AnimatePanel({
                         ),
                       }))
                     }
-                    className="flex-1 bg-[#161D18] border border-[#3C4A41] rounded-[6px] px-2 py-0.5 text-[11px] text-[#DCE5DC]"
+                    className="flex-1 bg-[#161D18] border border-[#3C4A41] rounded-[6px] px-2 py-0.5 text-[13px] text-[#DCE5DC]"
                   />
                   <input
                     type="color"
@@ -1522,7 +1476,7 @@ export function AnimatePanel({
                         ),
                       }))
                     }
-                    className="col-span-2 bg-[#161D18] border border-[#3C4A41] rounded-[6px] px-1.5 py-0.5 text-[10px] font-mono text-[#BBCABE]"
+                    className="col-span-2 bg-[#161D18] border border-[#3C4A41] rounded-[6px] px-1.5 py-0.5 text-[12px] font-mono text-[#BBCABE]"
                   />
                   <input
                     type="number"
@@ -1539,7 +1493,7 @@ export function AnimatePanel({
                         ),
                       }));
                     }}
-                    className="bg-[#161D18] border border-[#3C4A41] rounded-[6px] px-1.5 py-0.5 text-[10px] font-mono text-right text-[#DCE5DC]"
+                    className="bg-[#161D18] border border-[#3C4A41] rounded-[6px] px-1.5 py-0.5 text-[12px] font-mono text-right text-[#DCE5DC]"
                   />
                 </div>
               </div>
@@ -1549,8 +1503,8 @@ export function AnimatePanel({
           {/* Country & Bloc Highlights */}
           <div className="p-2.5 rounded-[10px] bg-[#1A211C] border border-[#3C4A41] space-y-2">
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 font-display text-[13px] font-semibold text-[#DCE5DC]">
-                <Flag className="w-3.5 h-3.5 text-[#7FE3D6]" />
+              <span className="flex items-center gap-1.5 font-display text-[14px] font-semibold text-[#DCE5DC]">
+                <Flag className="w-4 h-4 text-[#7FE3D6]" />
                 <span>Country Highlights</span>
               </span>
               <div className="flex items-center gap-1.5">
@@ -1562,7 +1516,7 @@ export function AnimatePanel({
                       labelLang: prev.labelLang === 'en' ? 'bn' : 'en',
                     }))
                   }
-                  className="px-1.5 py-0.5 rounded-[4px] bg-[#0E1510] border border-[#3C4A41] text-[10px] font-mono text-[#47E49E] cursor-pointer"
+                  className="px-1.5 py-0.5 rounded-[4px] bg-[#0E1510] border border-[#3C4A41] text-[12px] font-mono text-[#47E49E] cursor-pointer"
                 >
                   {animation.labelLang === 'bn' ? 'বাংলা' : 'EN'}
                 </button>
@@ -1578,7 +1532,7 @@ export function AnimatePanel({
             <button
               type="button"
               onClick={() => onChangePickMode(pickMode === 'country' ? null : 'country')}
-              className={`w-full py-1.5 px-2.5 rounded-[8px] text-xs font-medium border cursor-pointer ${
+              className={`w-full py-1.5 px-2.5 rounded-[8px] text-[13px] font-medium border cursor-pointer ${
                 pickMode === 'country'
                   ? 'bg-[#1E5239] border-[#16C784] text-[#47E49E]'
                   : 'bg-[#0E1510] border-[#3C4A41] text-[#DCE5DC] hover:bg-[#242C27]'
@@ -1592,7 +1546,7 @@ export function AnimatePanel({
               value={countrySearch}
               onChange={(e) => setCountrySearch(e.target.value)}
               placeholder="Search country (EN / বাংলা)..."
-              className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2.5 py-1.5 text-xs text-[#DCE5DC] placeholder:text-[#859489] focus:outline-none focus:border-[#16C784]"
+              className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2.5 py-1.5 text-[13px] text-[#DCE5DC] placeholder:text-[#859489] focus:outline-none focus:border-[#16C784]"
             />
             {countryHits.length > 0 && (
               <div className="rounded-[8px] bg-[#0E1510] border border-[#3C4A41] divide-y divide-[#3C4A41] max-h-32 overflow-y-auto">
@@ -1601,10 +1555,10 @@ export function AnimatePanel({
                     key={c.a3}
                     type="button"
                     onClick={() => addCountryHighlight(c.name, [c.a3], true)}
-                    className="w-full px-2.5 py-1.5 text-left text-xs text-[#DCE5DC] hover:bg-[#1E5239] flex justify-between cursor-pointer"
+                    className="w-full px-2.5 py-1.5 text-left text-[13px] text-[#DCE5DC] hover:bg-[#1E5239] flex justify-between cursor-pointer"
                   >
                     <span className="truncate">{c.name}</span>
-                    <span className="font-mono text-[10px] text-[#47E49E]">{c.a3}</span>
+                    <span className="font-mono text-[12px] text-[#47E49E]">{c.a3}</span>
                   </button>
                 ))}
               </div>
@@ -1616,7 +1570,7 @@ export function AnimatePanel({
                 const g = geoGroups[e.target.value];
                 if (g) addCountryHighlight(g.label, [...g.members], false);
               }}
-              className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2 py-1.5 text-xs text-[#DCE5DC]"
+              className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2 py-1.5 text-[13px] text-[#DCE5DC]"
             >
               <option value="">+ Add political bloc (EU, BRICS, ASEAN...)</option>
               {Object.entries(geoGroups).map(([k, g]) => (
@@ -1632,7 +1586,7 @@ export function AnimatePanel({
                 className="p-2 rounded-[8px] bg-[#0E1510] border border-[#3C4A41] space-y-1.5"
               >
                 <div className="flex items-center justify-between gap-1.5">
-                  <span className="text-[11px] font-medium text-[#DCE5DC] truncate flex-1">
+                  <span className="text-[13px] font-medium text-[#DCE5DC] truncate flex-1">
                     {hl.label}
                   </span>
                   <input
@@ -1661,7 +1615,7 @@ export function AnimatePanel({
                     <Trash2 className="w-3 h-3" />
                   </button>
                 </div>
-                <div className="flex items-center justify-between gap-2 text-[10px] text-[#BBCABE]">
+                <div className="flex items-center justify-between gap-2 text-[12px] text-[#BBCABE]">
                   <label className="flex items-center gap-1 cursor-pointer">
                     <input
                       type="checkbox"
@@ -1722,7 +1676,7 @@ export function AnimatePanel({
       {subTab === 'fx' && (
         <div className="space-y-3">
           <div className="p-2.5 rounded-[10px] bg-[#1A211C] border border-[#3C4A41] space-y-2.5">
-            <div className="font-display text-[13px] font-semibold text-[#DCE5DC]">
+            <div className="font-display text-[14px] font-semibold text-[#DCE5DC]">
               Paper &amp; Film Texture
             </div>
             <select
@@ -1733,7 +1687,7 @@ export function AnimatePanel({
                   texture: { ...prev.texture, textureId: e.target.value },
                 }))
               }
-              className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2 py-1.5 text-xs text-[#DCE5DC]"
+              className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[8px] px-2 py-1.5 text-[13px] text-[#DCE5DC]"
             >
               <option value="none">None</option>
               {surfaceTextures.map((t) => (
@@ -1756,7 +1710,7 @@ export function AnimatePanel({
                       },
                     }))
                   }
-                  className="bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-2 py-1 text-[11px] text-[#DCE5DC]"
+                  className="bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-2 py-1 text-[13px] text-[#DCE5DC]"
                 >
                   <option value="overlay">Overlay</option>
                   <option value="multiply">Multiply</option>
@@ -1777,7 +1731,7 @@ export function AnimatePanel({
                     }
                     className="w-full accent-[#16C784] cursor-pointer"
                   />
-                  <span className="font-mono text-[10px] text-[#BBCABE] w-8 text-right">
+                  <span className="font-mono text-[12px] text-[#BBCABE] w-8 text-right">
                     {Math.round(animation.texture.opacity * 100)}%
                   </span>
                 </div>
@@ -1786,10 +1740,10 @@ export function AnimatePanel({
           </div>
 
           <div className="p-2.5 rounded-[10px] bg-[#1A211C] border border-[#3C4A41] space-y-2.5">
-            <div className="font-display text-[13px] font-semibold text-[#DCE5DC]">
+            <div className="font-display text-[14px] font-semibold text-[#DCE5DC]">
               Atmosphere &amp; Particles
             </div>
-            <label className="flex items-center justify-between text-xs text-[#DCE5DC] cursor-pointer">
+            <label className="flex items-center justify-between text-[13px] text-[#DCE5DC] cursor-pointer">
               <span>Sparkle trail &amp; dust particles</span>
               <input
                 type="checkbox"
@@ -1801,7 +1755,7 @@ export function AnimatePanel({
               />
             </label>
             <div className="space-y-1">
-              <div className="flex justify-between text-[11px] text-[#BBCABE]">
+              <div className="flex justify-between text-[13px] text-[#BBCABE]">
                 <span>Cinematic vignette</span>
                 <span className="font-mono">{Math.round(animation.vignette * 100)}%</span>
               </div>
@@ -1822,12 +1776,12 @@ export function AnimatePanel({
           </div>
 
           <div className="p-2.5 rounded-[10px] bg-[#1A211C] border border-[#3C4A41] space-y-2">
-            <div className="font-display text-[13px] font-semibold text-[#DCE5DC]">
+            <div className="font-display text-[14px] font-semibold text-[#DCE5DC]">
               Video Export Settings
             </div>
             <div className="grid grid-cols-2 gap-2">
               <label className="space-y-1">
-                <span className="text-[11px] text-[#BBCABE] block">Resolution</span>
+                <span className="text-[13px] text-[#BBCABE] block">Resolution</span>
                 <select
                   value={animation.videoQuality}
                   onChange={(e) =>
@@ -1836,7 +1790,7 @@ export function AnimatePanel({
                       videoQuality: e.target.value as VideoQuality,
                     }))
                   }
-                  className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-2 py-1 text-xs text-[#DCE5DC]"
+                  className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-2 py-1 text-[13px] text-[#DCE5DC]"
                 >
                   <option value="720p">720p HD</option>
                   <option value="1080p">1080p Full HD</option>
@@ -1844,7 +1798,7 @@ export function AnimatePanel({
                 </select>
               </label>
               <label className="space-y-1 col-span-2">
-                <span className="text-[11px] text-[#BBCABE] block">Format</span>
+                <span className="text-[13px] text-[#BBCABE] block">Format</span>
                 <select
                   value={animation.videoFormat ?? 'video'}
                   onChange={(e) =>
@@ -1853,7 +1807,7 @@ export function AnimatePanel({
                       videoFormat: e.target.value as VideoFormat,
                     }))
                   }
-                  className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-2 py-1 text-xs text-[#DCE5DC]"
+                  className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-2 py-1 text-[13px] text-[#DCE5DC]"
                 >
                   <option value="video">Video (MP4 / WebM)</option>
                   <option value="webm-alpha">WebM, transparent (overlay only)</option>
@@ -1861,7 +1815,7 @@ export function AnimatePanel({
                 </select>
               </label>
               <label className="space-y-1">
-                <span className="text-[11px] text-[#BBCABE] block">Frame Rate</span>
+                <span className="text-[13px] text-[#BBCABE] block">Frame Rate</span>
                 <select
                   value={animation.fps}
                   onChange={(e) =>
@@ -1870,7 +1824,7 @@ export function AnimatePanel({
                       fps: Number(e.target.value) as 24 | 30 | 60,
                     }))
                   }
-                  className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-2 py-1 text-xs font-mono text-[#DCE5DC]"
+                  className="w-full bg-[#0E1510] border border-[#3C4A41] rounded-[6px] px-2 py-1 text-[13px] font-mono text-[#DCE5DC]"
                 >
                   <option value={24}>24 FPS</option>
                   <option value={30}>30 FPS</option>

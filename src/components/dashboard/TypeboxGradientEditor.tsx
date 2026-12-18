@@ -66,7 +66,7 @@ export default function GradientEditor({ value, onChange, onCommit }: { value: G
         <label className="flex items-center gap-1">Position
           <input type="number" min={0} max={100} value={Math.round(current.pos * 100)} onChange={(e) => patch(index, { pos: clamp01((Number(e.target.value) || 0) / 100) })} className="w-14 rounded-md border border-[var(--card-border)] bg-[var(--input-bg)] px-1.5 py-1 font-mono" aria-label="Stop position in percent" />%
         </label>
-        <button type="button" disabled={stops.length <= 2} onClick={() => { onCommit?.(); setStops(stops.filter((_, k) => k !== index)); setSelected(0); }} className="studio-hbtn !px-2 !py-1 !text-[11px] disabled:opacity-40">Delete stop</button>
+        <button type="button" disabled={stops.length <= 2} onClick={() => { onCommit?.(); setStops(stops.filter((_, k) => k !== index)); setSelected(0); }} className="studio-hbtn !px-2 !py-1 !text-[13px] disabled:opacity-40">Delete stop</button>
       </div>
 
       <div className="flex items-center gap-2 text-xs">
@@ -80,7 +80,7 @@ export default function GradientEditor({ value, onChange, onCommit }: { value: G
             <span className="w-8 text-right font-mono">{Math.round(value.angle)}°</span>
           </label>
         )}
-        <button type="button" onClick={() => { onCommit?.(); setStops(stops.map((s) => ({ ...s, pos: 1 - s.pos }))); }} className="studio-hbtn !px-2 !py-1 !text-[11px]">Reverse</button>
+        <button type="button" onClick={() => { onCommit?.(); setStops(stops.map((s) => ({ ...s, pos: 1 - s.pos }))); }} className="studio-hbtn !px-2 !py-1 !text-[13px]">Reverse</button>
       </div>
     </div>
   );

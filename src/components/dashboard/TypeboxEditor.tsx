@@ -103,7 +103,7 @@ function LiquifyPanel({ state, brush, setBrush, onUndoStroke, onReset, onClose }
       <IconSlider icon={Droplets} title="Brush size" value={brush.size} min={10} max={600} onChange={(size) => setBrush((b) => ({ ...b, size }))} />
       <IconSlider icon={Move} title="Strength" value={brush.strength} min={5} max={100} suffix="%" onChange={(strength) => setBrush((b) => ({ ...b, strength }))} />
       <IconSlider icon={Scan} title="Hardness" value={brush.hardness} min={0} max={90} suffix="%" onChange={(hardness) => setBrush((b) => ({ ...b, hardness }))} />
-      <div className="flex items-center gap-1 text-[11px] text-[var(--s-on-surface-variant)]">
+      <div className="flex items-center gap-1 text-[13px] text-[var(--s-on-surface-variant)]">
         <IconBtn icon={Undo2} title="Undo last stroke" disabled={!n} onClick={onUndoStroke} />
         <IconBtn icon={X} title="Reset strokes" disabled={!n} onClick={onReset} />
         <span className="tabular-nums">{n}</span>

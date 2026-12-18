@@ -83,7 +83,7 @@ function LiveText({ label, value, placeholder, type = 'text', className = '', on
   return <input type={type} aria-label={label} placeholder={placeholder} value={draft} onChange={(event) => setDraft(event.target.value)} onBlur={flush} onKeyDown={(event) => { if (event.key === 'Enter') flush(); }} className={`!h-8 min-w-0 !rounded-lg !border !border-[var(--card-border)] !bg-[var(--input-bg)] !px-2.5 !py-0 !text-xs !text-foreground !shadow-none outline-none focus-visible:!border-primary ${className}`} />;
 }
 
-const hint = 'text-[11px] leading-snug text-[var(--text-muted)]';
+const hint = 'text-[13px] leading-snug text-[var(--text-muted)]';
 const select = '!h-8 w-full min-w-0 !rounded-lg !border !border-[var(--card-border)] !bg-[var(--input-bg)] !px-2 !py-0 !text-xs !text-foreground !shadow-none outline-none focus-visible:!border-primary';
 
 function CustomizeBody({ html, duration, currentTime, disabled, selectedLayerId, onSelectLayer, onChange, onSpeed, onFocusLayer, onSeek, requestedTab }: Props) {
@@ -138,7 +138,7 @@ function CustomizeBody({ html, duration, currentTime, disabled, selectedLayerId,
 
       {tab === 'Look' && <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-medium text-[var(--text-secondary)]">Look presets</span>
+          <span className="text-[13px] font-medium text-[var(--text-secondary)]">Look presets</span>
           <IconButton label="Reset look" onClick={() => onChange(setLook(html, null))}><RotateCcw className="h-3.5 w-3.5" /></IconButton>
         </div>
         <PresetThumbnails
@@ -203,7 +203,7 @@ function CustomizeBody({ html, duration, currentTime, disabled, selectedLayerId,
         {layerId && <>
           {MOTION_SLIDERS.map((field) => <LiveSlider key={`${layerId}-${field.key}`} label={field.name} min={field.min} max={field.max} step={field.step} unit={field.unit} value={Math.round(motion[field.key] * 100) / 100} onCommit={(value) => setMotion(field.key, value)} />)}
           {keys.length > 0 && <div className="flex flex-wrap items-center gap-1.5">
-            {keys.map((key, index) => <span key={`${index}-${key.t}`} className={`inline-flex h-7 items-center overflow-hidden rounded-lg border text-[11px] ${Math.abs(key.t - currentTime) < 0.05 ? 'border-primary/50 bg-primary/15 text-primary' : 'border-[var(--card-border)] text-[var(--text-secondary)]'}`}>
+            {keys.map((key, index) => <span key={`${index}-${key.t}`} className={`inline-flex h-7 items-center overflow-hidden rounded-lg border text-[13px] ${Math.abs(key.t - currentTime) < 0.05 ? 'border-primary/50 bg-primary/15 text-primary' : 'border-[var(--card-border)] text-[var(--text-secondary)]'}`}>
               <button type="button" className="h-full px-2 font-mono" onClick={() => onSeek(key.t)} title="Go to this keyframe">{key.t.toFixed(1)}s</button>
               <button type="button" aria-label={`Delete keyframe at ${key.t.toFixed(1)}s`} title="Delete keyframe" className="flex h-full items-center border-l border-[var(--card-border)] px-1.5 hover:text-foreground" onClick={() => saveKeys(keys.length > 1 ? keys.filter((_, at) => at !== index) : null)}><X className="h-3 w-3" /></button>
             </span>)}

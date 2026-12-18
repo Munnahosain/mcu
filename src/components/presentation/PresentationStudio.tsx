@@ -884,19 +884,19 @@ export function PresentationStudio({ icons, sheetName, strokeStyle, strokeWidth,
 
           <Panel title="Two-tone icons">
             <div className="space-y-2">
-              <label className="flex cursor-pointer items-center gap-2 text-[11px] font-bold text-foreground">
+              <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-foreground">
                 <input type="checkbox" className="h-3.5 w-3.5 accent-[var(--primary,#16c784)]" checked={twoTone.enabled} onChange={(event) => setTwoTone((t) => ({ ...t, enabled: event.target.checked }))} />
                 Use two colours
               </label>
               {twoTone.enabled && (
                 <>
                   <ColorField label="Accent colour" value={twoTone.secondary} onChange={(v) => setTwoTone((t) => ({ ...t, secondary: v }))} />
-                  <label className="flex cursor-pointer items-center gap-2 text-[11px] font-bold text-foreground">
+                  <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-foreground">
                     <input type="checkbox" className="h-3.5 w-3.5 accent-[var(--primary,#16c784)]" checked={twoTone.fillEnclosed} onChange={(event) => setTwoTone((t) => ({ ...t, fillEnclosed: event.target.checked }))} />
                     Tint enclosed areas
                   </label>
                   {twoTone.fillEnclosed && <SliderField label="Tint strength" value={twoTone.tint} min={5} max={100} suffix="%" onChange={(v) => setTwoTone((t) => ({ ...t, tint: v }))} />}
-                  <label className="flex cursor-pointer items-center gap-2 text-[11px] font-bold text-foreground">
+                  <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-foreground">
                     <input type="checkbox" className="h-3.5 w-3.5 accent-[var(--primary,#16c784)]" checked={twoTone.accentSmall} onChange={(event) => setTwoTone((t) => ({ ...t, accentSmall: event.target.checked }))} />
                     Accent small parts
                   </label>
@@ -919,7 +919,7 @@ export function PresentationStudio({ icons, sheetName, strokeStyle, strokeWidth,
               <button type="button" className={btnCls} onClick={() => addLayer({ type: "featured", name: "Featured Icon", w: 900, h: 900, fill: "#FFFFFF", radius: 70, cellPad: 14 })}><Star className="h-3.5 w-3.5" />Featured</button>
               <button type="button" className={btnCls} onClick={() => addLayer({ type: "pattern", name: "Pattern", w: 1600, h: 900, fill: "#000000", pattern: "dots", patternGap: 56, strokeWidth: 5, opacity: 0.15 })}><Grid3x3 className="h-3.5 w-3.5" />Pattern</button>
               <button type="button" className={btnCls} onClick={() => imageInput.current?.click()}><ImageIcon className="h-3.5 w-3.5" />Image</button>
-              <button type="button" className="inline-flex h-7 items-center justify-center gap-1.5 rounded-md border border-red-500/60 bg-red-500/10 px-2.5 text-[11px] font-bold text-red-500 hover:bg-red-500/20" onClick={clearCanvas}><Trash2 className="h-3.5 w-3.5" />Clear</button>
+              <button type="button" className="inline-flex h-7 items-center justify-center gap-1.5 rounded-md border border-red-500/60 bg-red-500/10 px-2.5 text-[13px] font-bold text-red-500 hover:bg-red-500/20" onClick={clearCanvas}><Trash2 className="h-3.5 w-3.5" />Clear</button>
             </div>
             <input ref={imageInput} type="file" accept="image/*,.svg" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void addImageLayer(file); event.target.value = ""; }} />
           </Panel>
@@ -1004,7 +1004,7 @@ export function PresentationStudio({ icons, sheetName, strokeStyle, strokeWidth,
                     <SliderField label="Tile hard offset" value={single.cellOffset ?? 0} min={0} max={60} onChange={(v) => updateSelected({ cellOffset: v }, "co")} suffix="px" />
                     {(single.cellOffset ?? 0) > 0 && <ColorField label="Offset colour" value={single.cellOffsetColor ?? "#000000"} onChange={(v) => updateSelected({ cellOffsetColor: v }, "coc")} />}
                     <SliderField label="Tile corner radius" value={single.cellRadius ?? 0} min={0} max={200} onChange={(v) => updateSelected({ cellRadius: v }, "cr")} />
-                    <label className="flex items-center gap-2 text-[11px] font-bold text-foreground"><input type="checkbox" className="h-3.5 w-3.5 accent-[var(--primary,#16c784)]" checked={!!single.showLabels} onChange={(event) => updateSelected({ showLabels: event.target.checked }, "sl")} />Show icon names</label>
+                    <label className="flex items-center gap-2 text-[13px] font-bold text-foreground"><input type="checkbox" className="h-3.5 w-3.5 accent-[var(--primary,#16c784)]" checked={!!single.showLabels} onChange={(event) => updateSelected({ showLabels: event.target.checked }, "sl")} />Show icon names</label>
                   </>
                 )}
                 <SliderField label="Rotation" value={single.rotation} min={-180} max={180} onChange={(v) => updateSelected({ rotation: v }, "rot")} suffix="°" />
@@ -1013,7 +1013,7 @@ export function PresentationStudio({ icons, sheetName, strokeStyle, strokeWidth,
             )}
           </Panel>
 
-          <Panel title="Align elements" right={<span className="text-[10px] font-bold text-[var(--text-secondary)]">{selection.length ? `${selection.length} selected` : ""}</span>}>
+          <Panel title="Align elements" right={<span className="text-[12px] font-bold text-[var(--text-secondary)]">{selection.length ? `${selection.length} selected` : ""}</span>}>
             <div className="grid grid-cols-3 gap-1.5">
               {([
                 ["left", AlignHorizontalJustifyStart, "Left"], ["centerH", AlignHorizontalJustifyCenter, "Center H"], ["right", AlignHorizontalJustifyEnd, "Right"],
@@ -1028,7 +1028,7 @@ export function PresentationStudio({ icons, sheetName, strokeStyle, strokeWidth,
         {/* center */}
         <div className="min-w-0 space-y-3">
           <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] p-2">
-            <span className="px-1 text-[10px] font-black uppercase tracking-[0.14em] text-[var(--text-secondary)]">Zoom</span>
+            <span className="px-1 text-[12px] font-black uppercase tracking-[0.14em] text-[var(--text-secondary)]">Zoom</span>
             <button type="button" className={btnCls} onClick={() => setZoomMode(Math.max(10, Math.round(scale * 100) - 10))} aria-label="Zoom out"><Minus className="h-3.5 w-3.5" /></button>
             <select aria-label="Zoom level" className={`${inputCls} !w-28`} value={zoomMode === "fit" ? "fit" : String(zoomMode)} onChange={(event) => setZoomMode(event.target.value === "fit" ? "fit" : Number(event.target.value))}>
               <option value="fit">Fit ({Math.round(fitScale * 100)}%)</option>
@@ -1154,7 +1154,7 @@ export function PresentationStudio({ icons, sheetName, strokeStyle, strokeWidth,
 
           <section className={`${"rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] p-3"}`}>
             <div className="mb-2 flex items-center justify-between gap-2">
-              <h3 className="text-[10px] font-black uppercase tracking-[0.14em] text-[var(--text-secondary)]">Unused icons</h3>
+              <h3 className="text-[12px] font-black uppercase tracking-[0.14em] text-[var(--text-secondary)]">Unused icons</h3>
             </div>
             {trayIds.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
@@ -1215,7 +1215,7 @@ export function PresentationStudio({ icons, sheetName, strokeStyle, strokeWidth,
                     {renaming === l.id ? (
                       <input autoFocus className={`${inputCls} !h-6`} defaultValue={l.name} onBlur={(event) => { const name = event.target.value.trim() || l.name; commit((d) => ({ ...d, layers: d.layers.map((x) => (x.id === l.id ? { ...x, name } : x)) })); setRenaming(null); }} onKeyDown={(event) => { if (event.key === "Enter") (event.target as HTMLInputElement).blur(); if (event.key === "Escape") setRenaming(null); }} />
                     ) : (
-                      <button type="button" className="min-w-0 flex-1 truncate text-left text-[11px] font-bold text-foreground" onClick={() => setSelection(expandGroup(l.id))} onDoubleClick={() => setRenaming(l.id)} title={l.groupId ? `${l.name} (grouped)` : l.name}>
+                      <button type="button" className="min-w-0 flex-1 truncate text-left text-[13px] font-bold text-foreground" onClick={() => setSelection(expandGroup(l.id))} onDoubleClick={() => setRenaming(l.id)} title={l.groupId ? `${l.name} (grouped)` : l.name}>
                         {l.name}{l.groupId ? " ·g" : ""}
                       </button>
                     )}
@@ -1225,7 +1225,7 @@ export function PresentationStudio({ icons, sheetName, strokeStyle, strokeWidth,
                   </li>
                 );
               })}
-              {!doc.layers.length && <li className="py-4 text-center text-[11px] text-[var(--text-secondary)]">No layers. Add elements or pick a template.</li>}
+              {!doc.layers.length && <li className="py-4 text-center text-[13px] text-[var(--text-secondary)]">No layers. Add elements or pick a template.</li>}
             </ul>
           </Panel>
         </div>
@@ -1259,7 +1259,7 @@ export function PresentationStudio({ icons, sheetName, strokeStyle, strokeWidth,
               <h2 className="text-sm font-black text-foreground">Edit icon names</h2>
               <button type="button" className={btnCls} onClick={() => setNamesOpen(false)} aria-label="Close"><X className="h-3.5 w-3.5" /></button>
             </div>
-            <label className="flex items-center gap-2 border-b border-[var(--card-border)] px-4 py-2 text-[11px] font-bold text-foreground">
+            <label className="flex items-center gap-2 border-b border-[var(--card-border)] px-4 py-2 text-[13px] font-bold text-foreground">
               <input type="checkbox" className="h-3.5 w-3.5 accent-[var(--primary,#16c784)]" checked={labelsOn} onChange={(event) => setShowLabels(event.target.checked)} />
               Show names under icons on the sheet
             </label>

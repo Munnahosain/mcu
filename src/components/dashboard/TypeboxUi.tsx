@@ -44,7 +44,7 @@ export function IconSlider({ icon: Icon, title, value, min, max, step = 1, suffi
         onPointerDown={onStart} onChange={(e) => onChange(Number(e.target.value))}
         className="tb-range min-w-0 flex-1" style={{ ["--pct" as string]: pct }}
       />
-      <span className="studio-mono w-12 shrink-0 text-right text-[11px] tabular-nums text-[var(--s-on-surface)]">{Number.isInteger(safe) ? safe : safe.toFixed(2)}{suffix}</span>
+      <span className="studio-mono w-12 shrink-0 text-right text-[13px] tabular-nums text-[var(--s-on-surface)]">{Number.isInteger(safe) ? safe : safe.toFixed(2)}{suffix}</span>
     </label>
   );
 }

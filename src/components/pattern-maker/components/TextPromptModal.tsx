@@ -43,7 +43,7 @@ export const TextPromptModal: React.FC<TextPromptModalProps> = ({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-[11px] font-bold text-[var(--text-secondary)] mb-1">
+            <label className="block text-[13px] font-bold text-[var(--text-secondary)] mb-1">
               Text or Monogram
             </label>
             <input

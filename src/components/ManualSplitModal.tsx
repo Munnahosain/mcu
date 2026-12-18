@@ -299,7 +299,7 @@ export const ManualSplitModal: React.FC<ManualSplitModalProps> = ({
                         : 'border-amber-500/80 bg-amber-500/10 hover:border-amber-500'
                     }`}
                   >
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-900 text-white truncate max-w-[90px]">
+                    <span className="text-[12px] font-bold px-1.5 py-0.5 rounded bg-slate-900 text-white truncate max-w-[90px]">
                       {reg.name}
                     </span>
                     <button
@@ -371,7 +371,7 @@ export const ManualSplitModal: React.FC<ManualSplitModalProps> = ({
                       />
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-[10px] text-slate-400">
+                      <span className="font-mono text-[12px] text-slate-400">
                         {reg.width}×{reg.height}
                       </span>
                       <button

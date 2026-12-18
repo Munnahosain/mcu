@@ -84,7 +84,7 @@ export default function KnitMockupView({ state }: { state: KnitChartState }) {
               key={item.id}
               type="button"
               onClick={() => setProduct(item.id)}
-              className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+              className={`rounded-lg px-2.5 py-1 text-[13px] font-semibold transition ${
                 product === item.id
                   ? "bg-primary text-background shadow-sm"
                   : "text-foreground/70 hover:bg-foreground/[0.06]"
@@ -96,7 +96,7 @@ export default function KnitMockupView({ state }: { state: KnitChartState }) {
         </div>
 
         <div className="flex items-center gap-3">
-          <label className="flex items-center gap-2 text-[11px] font-medium text-foreground/70">
+          <label className="flex items-center gap-2 text-[13px] font-medium text-foreground/70">
             <span>Scale</span>
             <input
               type="range"
@@ -113,7 +113,7 @@ export default function KnitMockupView({ state }: { state: KnitChartState }) {
             type="button"
             disabled={exporting}
             onClick={handleExportMockupPng}
-            className="flex h-7 items-center gap-1 rounded-lg border border-foreground/15 bg-background px-2.5 text-[11px] font-semibold text-foreground hover:border-primary/40 hover:text-primary disabled:opacity-50"
+            className="flex h-7 items-center gap-1 rounded-lg border border-foreground/15 bg-background px-2.5 text-[13px] font-semibold text-foreground hover:border-primary/40 hover:text-primary disabled:opacity-50"
           >
             <Download className="h-3 w-3" />
             <span>{exporting ? "Saving..." : "Save Mockup"}</span>

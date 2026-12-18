@@ -127,7 +127,7 @@ export default function PatternView({ logo, theme, onUploadClick, modeSwitch, lo
       content: (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-foreground">Layout</span>
+            <span className="text-[13px] font-semibold text-foreground">Layout</span>
             <IconButton label="Reset layout" onClick={() => setLayout("halfdrop")}>
               <RotateCcw className="h-3.5 w-3.5" />
             </IconButton>
@@ -151,7 +151,7 @@ export default function PatternView({ logo, theme, onUploadClick, modeSwitch, lo
       content: (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-foreground">Size & spacing</span>
+            <span className="text-[13px] font-semibold text-foreground">Size & spacing</span>
             <IconButton label="Reset size" onClick={() => { setCell(140); setLogoPct(55); setRotate(0); setAlt(false); }}>
               <RotateCcw className="h-3.5 w-3.5" />
             </IconButton>
@@ -172,7 +172,7 @@ export default function PatternView({ logo, theme, onUploadClick, modeSwitch, lo
       content: (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-foreground">Color</span>
+            <span className="text-[13px] font-semibold text-foreground">Color</span>
             <IconButton label="Reset color" onClick={() => { setBgKey("primary"); setTone(null); setOpacity(100); }}>
               <RotateCcw className="h-3.5 w-3.5" />
             </IconButton>

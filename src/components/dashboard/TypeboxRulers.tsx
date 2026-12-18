@@ -44,7 +44,7 @@ export default function TypeboxRulers({
     window.addEventListener("pointerup", up);
   };
 
-  const common = "absolute select-none bg-[var(--card-bg)] text-[9px] text-[var(--text-muted)]";
+  const common = "absolute select-none bg-[var(--card-bg)] text-[12px] text-[var(--text-muted)]";
   return (
     <>
       <svg aria-label="Horizontal ruler" className={`${common} cursor-row-resize`} style={{ left: THICKNESS, top: 0, width: width * zoom, height: THICKNESS }} onPointerDown={start("y")}>

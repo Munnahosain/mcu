@@ -979,7 +979,7 @@ export default function KnitStudio() {
 
             {exportMenuOpen && (
               <div className="absolute right-0 top-full z-[110] mt-2 w-56 overflow-hidden rounded-2xl border border-foreground/15 bg-background p-1.5 shadow-2xl">
-                <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-foreground/45">
+                <div className="px-2.5 py-1 text-[12px] font-bold uppercase tracking-wider text-foreground/45">
                   Vector &amp; Raster (1 credit)
                 </div>
                 {(
@@ -1029,7 +1029,7 @@ export default function KnitStudio() {
                     onClick={() => setTool("brush")}
                     title="Draw Stitch (B)"
                     aria-label="Draw Stitch"
-                    className={`flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold transition ${
+                    className={`flex h-7 items-center gap-1 rounded-lg px-2 text-[13px] font-semibold transition ${
                       tool === "brush"
                         ? "bg-foreground text-background"
                         : "text-foreground/70 hover:bg-foreground/[0.07]"
@@ -1043,7 +1043,7 @@ export default function KnitStudio() {
                     onClick={() => setTool("fill")}
                     title="Flood Fill (G)"
                     aria-label="Flood Fill"
-                    className={`flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold transition ${
+                    className={`flex h-7 items-center gap-1 rounded-lg px-2 text-[13px] font-semibold transition ${
                       tool === "fill"
                         ? "bg-foreground text-background"
                         : "text-foreground/70 hover:bg-foreground/[0.07]"
@@ -1057,7 +1057,7 @@ export default function KnitStudio() {
                     onClick={() => setTool("eyedropper")}
                     title="Eyedropper (I)"
                     aria-label="Eyedropper"
-                    className={`flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold transition ${
+                    className={`flex h-7 items-center gap-1 rounded-lg px-2 text-[13px] font-semibold transition ${
                       tool === "eyedropper"
                         ? "bg-foreground text-background"
                         : "text-foreground/70 hover:bg-foreground/[0.07]"
@@ -1163,7 +1163,7 @@ export default function KnitStudio() {
                 {/* Integrated Grid Size Steppers */}
                 <div className="flex items-center gap-2 rounded-lg border border-foreground/12 bg-background px-2 py-0.5">
                   <div className="flex items-center gap-1">
-                    <span className="text-[10px] font-bold uppercase text-foreground/50">W</span>
+                    <span className="text-[12px] font-bold uppercase text-foreground/50">W</span>
                     <button
                       type="button"
                       onClick={() => handleResize(-1, 0)}
@@ -1173,7 +1173,7 @@ export default function KnitStudio() {
                     >
                       <Minus className="h-3 w-3" />
                     </button>
-                    <span className="w-5 text-center font-mono text-[11px] font-bold tabular-nums">
+                    <span className="w-5 text-center font-mono text-[13px] font-bold tabular-nums">
                       {state.cols}
                     </span>
                     <button
@@ -1188,7 +1188,7 @@ export default function KnitStudio() {
                   </div>
                   <span className="text-foreground/25">×</span>
                   <div className="flex items-center gap-1">
-                    <span className="text-[10px] font-bold uppercase text-foreground/50">H</span>
+                    <span className="text-[12px] font-bold uppercase text-foreground/50">H</span>
                     <button
                       type="button"
                       onClick={() => handleResize(0, -1)}
@@ -1198,7 +1198,7 @@ export default function KnitStudio() {
                     >
                       <Minus className="h-3 w-3" />
                     </button>
-                    <span className="w-5 text-center font-mono text-[11px] font-bold tabular-nums">
+                    <span className="w-5 text-center font-mono text-[13px] font-bold tabular-nums">
                       {state.rows}
                     </span>
                     <button
@@ -1225,7 +1225,7 @@ export default function KnitStudio() {
                       <span
                         key={`tc-${c}`}
                         style={{ width: chartCellPx }}
-                        className="text-center font-mono text-[10px] font-medium text-foreground/45"
+                        className="text-center font-mono text-[12px] font-medium text-foreground/45"
                       >
                         {state.cols - c}
                       </span>
@@ -1238,7 +1238,7 @@ export default function KnitStudio() {
                         <span
                           key={`lr-${r}`}
                           style={{ height: chartCellPx }}
-                          className="flex items-center justify-end font-mono text-[10px] font-medium text-foreground/45"
+                          className="flex items-center justify-end font-mono text-[12px] font-medium text-foreground/45"
                         >
                           {state.rows - r}
                         </span>
@@ -1296,7 +1296,7 @@ export default function KnitStudio() {
                         <span
                           key={`rr-${r}`}
                           style={{ height: chartCellPx }}
-                          className="flex items-center justify-start font-mono text-[10px] font-medium text-foreground/45"
+                          className="flex items-center justify-start font-mono text-[12px] font-medium text-foreground/45"
                         >
                           {state.rows - r}
                         </span>
@@ -1312,7 +1312,7 @@ export default function KnitStudio() {
                       <span
                         key={`bc-${c}`}
                         style={{ width: chartCellPx }}
-                        className="text-center font-mono text-[10px] font-medium text-foreground/45"
+                        className="text-center font-mono text-[12px] font-medium text-foreground/45"
                       >
                         {state.cols - c}
                       </span>
@@ -1337,7 +1337,7 @@ export default function KnitStudio() {
             >
               {/* Preview Top Bar */}
               <div className="flex shrink-0 items-center justify-between border-b border-foreground/10 bg-background/85 px-3 py-2 backdrop-blur-sm">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-foreground/55">
+                <span className="text-[13px] font-semibold uppercase tracking-wider text-foreground/55">
                   Seamless Knit Preview
                 </span>
                 <div className="flex items-center gap-1 rounded-lg border border-foreground/12 bg-background px-1.5 py-0.5">
@@ -1349,7 +1349,7 @@ export default function KnitStudio() {
                   >
                     <ZoomOut className="h-3 w-3" />
                   </button>
-                  <span className="w-9 text-center font-mono text-[11px] font-semibold tabular-nums">
+                  <span className="w-9 text-center font-mono text-[13px] font-semibold tabular-nums">
                     {zoom}%
                   </span>
                   <button
@@ -1444,13 +1444,13 @@ export default function KnitStudio() {
                     <div className="space-y-3 pt-1">
                       <SettingsSection title="Yarn Swatches">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] text-[var(--text-muted)]">Active yarn</span>
+                          <span className="text-[13px] text-[var(--text-muted)]">Active yarn</span>
                           <div className="flex items-center gap-2">
                             {state.palette.length > 6 && (
                               <button
                                 type="button"
                                 onClick={handleCleanUnusedSwatches}
-                                className="text-[10px] font-semibold text-primary hover:underline"
+                                className="text-[12px] font-semibold text-primary hover:underline"
                               >
                                 Clean
                               </button>
@@ -1464,7 +1464,7 @@ export default function KnitStudio() {
                                 openColorPickerForSwatch(activeIdx >= 0 ? activeIdx : 0);
                               }}
                               title="Click to edit selected swatch color"
-                              className="rounded border border-foreground/12 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground/75 hover:border-primary/50 hover:text-primary"
+                              className="rounded border border-foreground/12 px-1.5 py-0.5 font-mono text-[12px] font-semibold text-foreground/75 hover:border-primary/50 hover:text-primary"
                             >
                               {editingSwatchIdx !== null ? pickerColor : state.activeColor} ✎
                             </button>
@@ -1510,7 +1510,7 @@ export default function KnitStudio() {
                                   style={{ backgroundColor: norm }}
                                 />
                                 {isBg && (
-                                  <span className="pointer-events-none absolute -bottom-1 left-1/2 -translate-x-1/2 rounded bg-foreground px-1 text-[8px] font-bold uppercase text-background">
+                                  <span className="pointer-events-none absolute -bottom-1 left-1/2 -translate-x-1/2 rounded bg-foreground px-1 text-[12px] font-bold uppercase text-background">
                                     BG
                                   </span>
                                 )}
@@ -1529,7 +1529,7 @@ export default function KnitStudio() {
                                       }
                                     }}
                                     aria-label={`Remove ${norm}`}
-                                    className="absolute -right-1.5 -top-1.5 z-10 hidden h-4 w-4 cursor-pointer items-center justify-center rounded-full bg-foreground text-[10px] font-bold leading-none text-background shadow group-hover:flex"
+                                    className="absolute -right-1.5 -top-1.5 z-10 hidden h-4 w-4 cursor-pointer items-center justify-center rounded-full bg-foreground text-[12px] font-bold leading-none text-background shadow group-hover:flex"
                                   >
                                     ×
                                   </span>
@@ -1630,7 +1630,7 @@ export default function KnitStudio() {
                         }
                       >
                         <div className="space-y-1.5">
-                          <span className="text-[11px] font-medium text-foreground/70">Repeat Mode</span>
+                          <span className="text-[13px] font-medium text-foreground/70">Repeat Mode</span>
                           <div className="grid grid-cols-3 gap-1">
                             {REPEAT_MODE_OPTIONS.map((opt) => {
                               const active = activeRepeatMode === opt.id;
@@ -1641,7 +1641,7 @@ export default function KnitStudio() {
                                   onClick={() =>
                                     setState((prev) => ({ ...prev, repeatMode: opt.id as KnitRepeatMode }))
                                   }
-                                  className={`rounded-lg border py-1.5 text-[11px] font-semibold transition ${
+                                  className={`rounded-lg border py-1.5 text-[13px] font-semibold transition ${
                                     active
                                       ? "border-primary bg-primary/15 text-primary"
                                       : "border-foreground/12 bg-foreground/[0.02] text-foreground/75 hover:bg-foreground/[0.06]"
@@ -1655,7 +1655,7 @@ export default function KnitStudio() {
                         </div>
 
                         <div className="space-y-1.5">
-                          <span className="text-[11px] font-medium text-foreground/70">Repeat Grid</span>
+                          <span className="text-[13px] font-medium text-foreground/70">Repeat Grid</span>
                           <div className="grid grid-cols-5 gap-1">
                             {REPEAT_OPTIONS.map((opt) => {
                               const active = state.repeatX === opt.x && state.repeatY === opt.y;
@@ -1666,7 +1666,7 @@ export default function KnitStudio() {
                                   onClick={() =>
                                     setState((prev) => ({ ...prev, repeatX: opt.x, repeatY: opt.y }))
                                   }
-                                  className={`rounded-lg border py-1.5 text-[11px] font-semibold transition ${
+                                  className={`rounded-lg border py-1.5 text-[13px] font-semibold transition ${
                                     active
                                       ? "border-primary bg-primary/15 text-primary"
                                       : "border-foreground/12 bg-foreground/[0.02] text-foreground/75 hover:bg-foreground/[0.06]"
@@ -1706,7 +1706,7 @@ export default function KnitStudio() {
                                     customHeight: prev.customHeight ?? 1080,
                                   }))
                                 }
-                                className={`rounded-lg border py-1.5 text-[11px] font-semibold transition ${
+                                className={`rounded-lg border py-1.5 text-[13px] font-semibold transition ${
                                   active
                                     ? "border-primary bg-primary/15 text-primary"
                                     : "border-foreground/12 bg-foreground/[0.02] text-foreground/75 hover:bg-foreground/[0.06]"
@@ -1808,7 +1808,7 @@ export default function KnitStudio() {
                               className="flex items-center gap-2 rounded-xl border border-foreground/12 bg-foreground/[0.02] p-2 text-left transition hover:border-primary/40 hover:bg-foreground/[0.05]"
                             >
                               <PresetMiniGrid preset={preset} />
-                              <span className="line-clamp-2 text-[11px] font-semibold leading-tight text-foreground">
+                              <span className="line-clamp-2 text-[13px] font-semibold leading-tight text-foreground">
                                 {preset.name}
                               </span>
                             </button>
@@ -1934,7 +1934,7 @@ export default function KnitStudio() {
                     <span className="text-xs font-semibold text-foreground">
                       Click to upload PNG, JPG, WebP, or SVG
                     </span>
-                    <span className="text-[11px] text-foreground/50">
+                    <span className="text-[13px] text-foreground/50">
                       Auto-mapped to {state.cols} × {state.rows} stitches
                     </span>
                   </>

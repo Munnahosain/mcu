@@ -48,3 +48,4 @@ next-env.d.ts
 /tmp/
 scratch/
 /native/eps-render/target/
+apps/map-studio/node_modules/

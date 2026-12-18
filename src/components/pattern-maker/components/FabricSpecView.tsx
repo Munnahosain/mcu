@@ -91,7 +91,7 @@ export const FabricSpecView: React.FC<FabricSpecViewProps> = ({
               <h1 className="text-lg font-bold text-[#f5f7f8]">
                 Fabric Cutting & Customization Map
               </h1>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#18c98a]/15 text-[#18c98a] font-semibold border border-[#18c98a]/30">
+              <span className="text-[12px] font-mono px-2 py-0.5 rounded bg-[#18c98a]/15 text-[#18c98a] font-semibold border border-[#18c98a]/30">
                 100% SCALE READY
               </span>
             </div>
@@ -141,14 +141,14 @@ export const FabricSpecView: React.FC<FabricSpecViewProps> = ({
                     bottom: `${(settings.seamAllowance / settings.physicalSize) * 100}%`,
                   }}
                 >
-                  <div className="absolute top-1 left-1 bg-[#101114]/90 text-rose-300 text-[9px] font-mono px-1 py-0.5 rounded border border-rose-500/30">
+                  <div className="absolute top-1 left-1 bg-[#101114]/90 text-rose-300 text-[12px] font-mono px-1 py-0.5 rounded border border-rose-500/30">
                     Cut Margin: {settings.seamAllowance} {settings.physicalUnit}
                   </div>
                 </div>
               )}
 
               {/* Dimension indicators on sides */}
-              <div className="absolute bottom-1 right-2 bg-[#101114]/90 text-[#18c98a] text-[10px] font-mono px-1.5 py-0.5 rounded border border-[#252a31]">
+              <div className="absolute bottom-1 right-2 bg-[#101114]/90 text-[#18c98a] text-[12px] font-mono px-1.5 py-0.5 rounded border border-[#252a31]">
                 {metrics.tileSizeInches}&quot; × {metrics.tileSizeInches}&quot;
               </div>
             </div>
@@ -191,7 +191,7 @@ export const FabricSpecView: React.FC<FabricSpecViewProps> = ({
             <div className="bg-[#17191e] p-4 rounded-xl border border-[#252a31] space-y-3">
               <div className="text-xs text-[#f5f7f8] font-medium flex items-center justify-between">
                 <span>Bolt Cross-Section ({metrics.repeatsAcrossWidth} full pattern repeats):</span>
-                <span className="text-[#18c98a] font-mono text-[11px]">
+                <span className="text-[#18c98a] font-mono text-[13px]">
                   Effective Print Width: {metrics.recommendedCutWidthCm} cm
                 </span>
               </div>
@@ -199,7 +199,7 @@ export const FabricSpecView: React.FC<FabricSpecViewProps> = ({
               {/* Graphical Roll Display */}
               <div className="w-full bg-[#101114] border border-[#252a31] rounded-lg p-2 flex gap-1 items-center overflow-x-auto relative">
                 {/* Selvage Left */}
-                <div className="w-4 h-24 bg-[#20242a] rounded flex items-center justify-center text-[8px] text-[#77808c] font-mono -rotate-90 select-none">
+                <div className="w-4 h-24 bg-[#20242a] rounded flex items-center justify-center text-[12px] text-[#77808c] font-mono -rotate-90 select-none">
                   SELVAGE
                 </div>
 
@@ -209,10 +209,10 @@ export const FabricSpecView: React.FC<FabricSpecViewProps> = ({
                     key={i}
                     className="flex-1 min-w-[50px] h-24 bg-[#18c98a]/10 border-2 border-[#18c98a]/40 rounded flex flex-col items-center justify-center relative group hover:border-[#18c98a] transition"
                   >
-                    <span className="text-[10px] font-mono text-[#18c98a] font-bold">
+                    <span className="text-[12px] font-mono text-[#18c98a] font-bold">
                       #{i + 1}
                     </span>
-                    <span className="text-[9px] text-[#aeb5bf] font-mono">
+                    <span className="text-[12px] text-[#aeb5bf] font-mono">
                       {metrics.tileSizeCm}cm
                     </span>
                     {/* Cutting marker scissors */}
@@ -221,12 +221,12 @@ export const FabricSpecView: React.FC<FabricSpecViewProps> = ({
                 ))}
 
                 {/* Selvage Right Waste */}
-                <div className="w-4 h-24 bg-[#20242a] rounded flex items-center justify-center text-[8px] text-[#77808c] font-mono rotate-90 select-none">
+                <div className="w-4 h-24 bg-[#20242a] rounded flex items-center justify-center text-[12px] text-[#77808c] font-mono rotate-90 select-none">
                   SELVAGE
                 </div>
               </div>
 
-              <div className="flex items-center justify-between text-[11px] font-mono text-[#aeb5bf] pt-1">
+              <div className="flex items-center justify-between text-[13px] font-mono text-[#aeb5bf] pt-1">
                 <span>Total Width: {metrics.boltWidthCm} cm</span>
                 <span className="text-[#18c98a] font-semibold">
                   Cut Yield: {metrics.repeatsAcrossWidth} full repeats across width
@@ -238,25 +238,25 @@ export const FabricSpecView: React.FC<FabricSpecViewProps> = ({
             {/* Key Technical Specifications Table */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <div className="bg-[#17191e] p-2.5 rounded-lg border border-[#252a31]">
-                <span className="text-[10px] text-[#77808c] block mb-0.5">Repeat Type</span>
+                <span className="text-[12px] text-[#77808c] block mb-0.5">Repeat Type</span>
                 <span className="font-mono text-xs font-bold text-[#18c98a] capitalize">
                   {settings.repeatType} Repeat
                 </span>
               </div>
               <div className="bg-[#17191e] p-2.5 rounded-lg border border-[#252a31]">
-                <span className="text-[10px] text-[#77808c] block mb-0.5">Recommended Cut</span>
+                <span className="text-[12px] text-[#77808c] block mb-0.5">Recommended Cut</span>
                 <span className="font-mono text-xs font-bold text-[#f5f7f8]">
                   {metrics.recommendedCutWidthCm} cm
                 </span>
               </div>
               <div className="bg-[#17191e] p-2.5 rounded-lg border border-[#252a31]">
-                <span className="text-[10px] text-[#77808c] block mb-0.5">Repeats / Meter</span>
+                <span className="text-[12px] text-[#77808c] block mb-0.5">Repeats / Meter</span>
                 <span className="font-mono text-xs font-bold text-[#f5f7f8]">
                   {metrics.repeatsAlongLength} along length
                 </span>
               </div>
               <div className="bg-[#17191e] p-2.5 rounded-lg border border-[#252a31]">
-                <span className="text-[10px] text-[#77808c] block mb-0.5">Total Yield / Meter</span>
+                <span className="text-[12px] text-[#77808c] block mb-0.5">Total Yield / Meter</span>
                 <span className="font-mono text-xs font-bold text-[#18c98a]">
                   {metrics.totalRepeatsInYardage} Tiles
                 </span>
@@ -282,7 +282,7 @@ export const FabricSpecView: React.FC<FabricSpecViewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-[#252a31] text-[#77808c] font-mono text-[11px]">
+                <tr className="border-b border-[#252a31] text-[#77808c] font-mono text-[13px]">
                   <th className="py-2.5 px-3">Garment Type</th>
                   <th className="py-2.5 px-3">Recommended Fabric Yardage</th>
                   <th className="py-2.5 px-3">Total Pattern Repeats</th>

@@ -304,7 +304,7 @@ export default function EventCalendarPage() {
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300"><CalendarIcon className="h-4 w-4" /></span>
             <span className="text-sm font-semibold text-gray-900 dark:text-white">Events</span>
-            <span className="rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-800 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200">{currentYear}</span>
+            <span className="rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[12px] font-semibold text-emerald-800 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200">{currentYear}</span>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <button onClick={exportCSV} title="Download event calendar CSV" aria-label="Download event calendar CSV" className="dashboard-liquid-ghost flex h-9 w-9 items-center justify-center rounded-lg"><DownloadCloud className="h-4 w-4" /></button>
@@ -312,7 +312,7 @@ export default function EventCalendarPage() {
           </div>
         </header>
 
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1 text-[11px]">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1 text-[13px]">
           <span className="font-bold uppercase tracking-[0.15em] text-emerald-700 dark:text-emerald-300">AI Event Planner</span>
           <span className="font-mono text-gray-500 dark:text-gray-400">{totalMonthEventsCount} events · {fullMonths[currentMonth]} {currentYear}</span>
           {selectedDate ? <button onClick={() => setSelectedDate(null)} className="text-emerald-700 underline decoration-emerald-300 underline-offset-2 dark:text-emerald-300">Clear day filter</button> : null}
@@ -323,7 +323,7 @@ export default function EventCalendarPage() {
             <div className="mb-3 flex items-center justify-between gap-3 sm:mb-4">
               <div className="min-w-0">
                 <h1 id="event-calendar-title" className="truncate text-lg font-semibold tracking-tight text-gray-900 dark:text-white sm:text-xl">Event Calendar {currentYear}</h1>
-                <p className="mt-0.5 hidden text-[11px] text-gray-500 dark:text-gray-400 sm:block">Seasonal launches, global holidays, and marketing moments.</p>
+                <p className="mt-0.5 hidden text-[13px] text-gray-500 dark:text-gray-400 sm:block">Seasonal launches, global holidays, and marketing moments.</p>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
                 <button onClick={handlePrevMonth} aria-label="Previous month" className="dashboard-liquid-ghost flex h-8 w-8 items-center justify-center rounded-lg"><ChevronLeft className="h-4 w-4" /></button>
@@ -334,7 +334,7 @@ export default function EventCalendarPage() {
 
             <div className="event-calendar-board rounded-xl border border-emerald-900/10 p-2 sm:p-3 dark:border-white/10">
               <div className="mb-1.5 grid grid-cols-7 gap-1 sm:mb-2 sm:gap-1.5">
-                {daysOfWeek.map(day => <div key={day} className="py-1 text-center text-[9px] font-semibold tracking-wide text-gray-500 sm:text-[10px]">{day}</div>)}
+                {daysOfWeek.map(day => <div key={day} className="py-1 text-center text-[12px] font-semibold tracking-wide text-gray-500 sm:text-[12px]">{day}</div>)}
               </div>
               <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
                 {calendarCells.map((cell, i) => {
@@ -356,11 +356,11 @@ export default function EventCalendarPage() {
                       data-selected={isSelected ? "true" : undefined}
                       className={`event-date-cell flex min-h-[56px] min-w-0 flex-col items-start rounded-lg border p-1.5 text-left transition-colors sm:min-h-[72px] sm:p-2 ${isCurrentMonth ? 'text-gray-800 dark:text-gray-100' : 'text-gray-400 dark:text-gray-600'}`}
                     >
-                      <span className="flex w-full items-center justify-between gap-1 text-[10px] font-medium sm:text-[11px]">
+                      <span className="flex w-full items-center justify-between gap-1 text-[12px] font-medium sm:text-[13px]">
                         {cell.date.getDate()}
                         {dayEvents.length ? <span className="event-date-count">{dayEvents.length}</span> : null}
                       </span>
-                      {dayEvents.length ? <span className="mt-1.5 hidden w-full space-y-1 sm:block">{dayEvents.slice(0, 2).map(event => <span key={event.id} className="event-date-title block truncate text-[9px] leading-tight">{event.title}</span>)}</span> : null}
+                      {dayEvents.length ? <span className="mt-1.5 hidden w-full space-y-1 sm:block">{dayEvents.slice(0, 2).map(event => <span key={event.id} className="event-date-title block truncate text-[12px] leading-tight">{event.title}</span>)}</span> : null}
                     </button>
                   );
                 })}
@@ -371,35 +371,35 @@ export default function EventCalendarPage() {
           <aside className="event-upcoming-panel flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white/90 dark:border-white/10 dark:bg-[#151a18]" aria-label="Event filters and upcoming events">
             <div className="border-b border-gray-200 px-3 py-2.5 dark:border-white/10">
               <h2 className="text-xs font-semibold text-gray-900 dark:text-white">{fullMonths[currentMonth]} Events</h2>
-              <p className="mt-0.5 font-mono text-[10px] text-gray-500 dark:text-gray-400">{selectedDate ? `${displayedEvents.length} on ${selectedDate.getDate()} ${months[selectedDate.getMonth()]}` : `${totalMonthEventsCount} this month`}</p>
+              <p className="mt-0.5 font-mono text-[12px] text-gray-500 dark:text-gray-400">{selectedDate ? `${displayedEvents.length} on ${selectedDate.getDate()} ${months[selectedDate.getMonth()]}` : `${totalMonthEventsCount} this month`}</p>
             </div>
 
             <div className="space-y-2 border-b border-gray-200 p-3 dark:border-white/10">
               <label className="relative block">
                 <span className="sr-only">Search events</span>
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
-                <input type="text" placeholder="Search events..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="dashboard-liquid-input h-8 w-full rounded-md pl-8 pr-2 text-[10px] font-medium outline-none" />
+                <input type="text" placeholder="Search events..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="dashboard-liquid-input h-8 w-full rounded-md pl-8 pr-2 text-[12px] font-medium outline-none" />
               </label>
               <label className="block">
                 <span className="sr-only">Filter by category</span>
-                <select value={selectedCategory} onChange={(e) => setSelectedCategory(e.target.value)} className="dashboard-liquid-select h-8 w-full rounded-md px-2 text-[10px] font-medium outline-none">
+                <select value={selectedCategory} onChange={(e) => setSelectedCategory(e.target.value)} className="dashboard-liquid-select h-8 w-full rounded-md px-2 text-[12px] font-medium outline-none">
                   {categories.map(category => <option key={category} value={category}>{category === 'All' ? 'All Categories' : category}</option>)}
                 </select>
               </label>
               <label className="block">
                 <span className="sr-only">Filter by region</span>
-                <select value={selectedCountry} onChange={(e) => setSelectedCountry(e.target.value)} className="dashboard-liquid-select h-8 w-full rounded-md px-2 text-[10px] font-medium outline-none">
+                <select value={selectedCountry} onChange={(e) => setSelectedCountry(e.target.value)} className="dashboard-liquid-select h-8 w-full rounded-md px-2 text-[12px] font-medium outline-none">
                   {uniqueCountries.map(country => <option key={country} value={country}>{country === 'All' ? 'All Regions' : country}</option>)}
                 </select>
               </label>
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto p-2.5 custom-scrollbar">
-              <p className="mb-2 px-0.5 text-[10px] font-semibold text-gray-700 dark:text-gray-300">Upcoming in Month</p>
+              <p className="mb-2 px-0.5 text-[12px] font-semibold text-gray-700 dark:text-gray-300">Upcoming in Month</p>
               {displayedEvents.length === 0 ? (
                 <div className="flex flex-col items-center px-2 py-8 text-center text-gray-500">
                   <CalendarIcon className="mb-2 h-7 w-7 opacity-50" />
-                  <p className="text-[11px] font-medium">No matching events</p>
+                  <p className="text-[13px] font-medium">No matching events</p>
                 </div>
               ) : (
                 <div className="space-y-1.5">
@@ -410,11 +410,11 @@ export default function EventCalendarPage() {
                     return (
                       <motion.article key={event.id} initial={false} className={`event-upcoming-row group flex items-center gap-2 rounded-lg border p-1.5 transition-colors ${isEventSelected ? 'border-emerald-500/50 bg-emerald-50 dark:bg-emerald-400/10' : 'border-gray-200/80 bg-gray-50/80 dark:border-white/10 dark:bg-white/[0.025]'}`}>
                         <button type="button" onClick={() => setSelectedDate(isEventSelected ? null : new Date(eDate.getFullYear(), eDate.getMonth(), eDate.getDate()))} className="flex min-h-9 w-8 shrink-0 flex-col items-center justify-center rounded-md border border-gray-200 bg-white text-gray-800 dark:border-white/10 dark:bg-black/20 dark:text-gray-100" aria-label={`Show events on ${months[eDate.getMonth()]} ${eDate.getDate()}`}>
-                          <span className="text-[11px] font-semibold leading-none">{eDate.getDate()}</span><span className="mt-0.5 text-[7px] font-bold uppercase text-gray-500">{months[eDate.getMonth()]}</span>
+                          <span className="text-[13px] font-semibold leading-none">{eDate.getDate()}</span><span className="mt-0.5 text-[7px] font-bold uppercase text-gray-500">{months[eDate.getMonth()]}</span>
                         </button>
                         <div className="min-w-0 flex-1">
-                          <button type="button" onClick={() => setSelectedDate(new Date(eDate.getFullYear(), eDate.getMonth(), eDate.getDate()))} title={event.title} className="block w-full truncate text-left text-[10px] font-semibold leading-tight text-gray-800 dark:text-gray-100">{event.title}</button>
-                          <span className="mt-0.5 block truncate text-[9px] text-emerald-700 dark:text-emerald-300">{event.category}</span>
+                          <button type="button" onClick={() => setSelectedDate(new Date(eDate.getFullYear(), eDate.getMonth(), eDate.getDate()))} title={event.title} className="block w-full truncate text-left text-[12px] font-semibold leading-tight text-gray-800 dark:text-gray-100">{event.title}</button>
+                          <span className="mt-0.5 block truncate text-[12px] text-emerald-700 dark:text-emerald-300">{event.category}</span>
                         </div>
                         <div className="flex shrink-0 items-center">
                           <button type="button" onClick={(e) => toggleFavorite(event.id, e)} title={isFav ? "Remove favorite" : "Add favorite"} aria-label={isFav ? `Remove ${event.title} from favorites` : `Favorite ${event.title}`} className={`dashboard-liquid-ghost flex h-7 w-7 items-center justify-center rounded-md ${isFav ? 'text-rose-500' : 'text-gray-400 opacity-70 hover:text-rose-500 group-hover:opacity-100'}`}><Heart className={`h-3.5 w-3.5 ${isFav ? 'fill-current' : ''}`} /></button>
@@ -426,7 +426,7 @@ export default function EventCalendarPage() {
                 </div>
               )}
             </div>
-            <button type="button" onClick={exportCSV} className="flex h-9 shrink-0 items-center justify-center gap-1.5 border-t border-gray-200 text-[10px] font-semibold text-gray-600 hover:bg-gray-50 dark:border-white/10 dark:text-gray-300 dark:hover:bg-white/5"><DownloadCloud className="h-3.5 w-3.5" /> Export calendar</button>
+            <button type="button" onClick={exportCSV} className="flex h-9 shrink-0 items-center justify-center gap-1.5 border-t border-gray-200 text-[12px] font-semibold text-gray-600 hover:bg-gray-50 dark:border-white/10 dark:text-gray-300 dark:hover:bg-white/5"><DownloadCloud className="h-3.5 w-3.5" /> Export calendar</button>
           </aside>
         </div>
       </div>
@@ -446,13 +446,13 @@ export default function EventCalendarPage() {
                                  <Sparkles className="h-5 w-5" />
                              </div>
                              <div className="min-w-0">
-                                 <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">Event strategy</p>
+                                 <p className="text-[12px] font-bold uppercase tracking-[0.16em] text-primary">Event strategy</p>
                                  <h3 className="mt-0.5 text-lg font-bold leading-tight text-gray-900 dark:text-white">AI Content Planner</h3>
                                  <p className="mt-1 truncate text-xs font-medium text-gray-500 dark:text-gray-400">{activeEventForIdea.title}</p>
                                  {generatedIdeaData ? (
                                    <div className="mt-2 flex flex-wrap gap-1.5">
-                                     <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-600 dark:bg-white/10 dark:text-gray-300">{activeEventForIdea.category}</span>
-                                     <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-600 dark:bg-white/10 dark:text-gray-300">{activeEventForIdea.date}</span>
+                                     <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[12px] font-semibold text-gray-600 dark:bg-white/10 dark:text-gray-300">{activeEventForIdea.category}</span>
+                                     <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[12px] font-semibold text-gray-600 dark:bg-white/10 dark:text-gray-300">{activeEventForIdea.date}</span>
                                    </div>
                                  ) : null}
                              </div>
@@ -538,7 +538,7 @@ export default function EventCalendarPage() {
                                        const itemKey = `idea-${index}`;
                                        return (
                                          <li key={itemKey} className="group flex gap-3 rounded-xl border border-gray-200/80 bg-white p-3 dark:border-white/10 dark:bg-white/[0.035]">
-                                           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold text-primary">{index + 1}</span>
+                                           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[13px] font-bold text-primary">{index + 1}</span>
                                            <p className="min-w-0 flex-1 text-sm leading-relaxed text-gray-700 dark:text-gray-300">{idea}</p>
                                            <button type="button" onClick={() => void copyPlannerText(idea, itemKey)} aria-label={`Copy concept ${index + 1}`} title="Copy concept" className="h-fit rounded-md p-1.5 text-gray-400 transition hover:bg-primary/10 hover:text-primary">
                                              {copiedItem === itemKey ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
@@ -558,7 +558,7 @@ export default function EventCalendarPage() {
                                      {generatedIdeaData.keywords?.map((keyword, index) => {
                                        const itemKey = `keyword-${index}`;
                                        return (
-                                         <button key={itemKey} type="button" onClick={() => void copyPlannerText(keyword, itemKey)} title={`Copy ${keyword}`} className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-left text-[11px] font-semibold text-gray-700 transition hover:border-primary/40 hover:text-primary dark:border-white/10 dark:bg-white/[0.04] dark:text-gray-300">
+                                         <button key={itemKey} type="button" onClick={() => void copyPlannerText(keyword, itemKey)} title={`Copy ${keyword}`} className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-left text-[13px] font-semibold text-gray-700 transition hover:border-primary/40 hover:text-primary dark:border-white/10 dark:bg-white/[0.04] dark:text-gray-300">
                                            <span className="break-words">{keyword}</span>
                                            {copiedItem === itemKey ? <Check className="h-3 w-3 shrink-0" /> : <Copy className="h-3 w-3 shrink-0 opacity-50" />}
                                          </button>
@@ -580,7 +580,7 @@ export default function EventCalendarPage() {
                                      return (
                                        <article key={itemKey} className="rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-white/10 dark:bg-white/[0.035]">
                                          <div className="mb-2 flex items-center justify-between gap-3">
-                                           <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Prompt {index + 1}</span>
+                                           <span className="text-[12px] font-bold uppercase tracking-wider text-gray-400">Prompt {index + 1}</span>
                                            <button type="button" onClick={() => void copyPlannerText(prompt, itemKey)} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold text-gray-500 transition hover:bg-primary/10 hover:text-primary dark:text-gray-400">
                                              {copiedItem === itemKey ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                                              {copiedItem === itemKey ? "Copied" : "Copy"}
@@ -605,7 +605,7 @@ export default function EventCalendarPage() {
                                      return (
                                        <article key={itemKey} className="rounded-xl border border-emerald-200/80 bg-emerald-50/70 p-4 dark:border-emerald-500/15 dark:bg-emerald-500/[0.06]">
                                          <div className="mb-2 flex items-center justify-between gap-3">
-                                           <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Caption {index + 1}</span>
+                                           <span className="text-[12px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Caption {index + 1}</span>
                                            <button type="button" onClick={() => void copyPlannerText(caption, itemKey)} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-500/10 dark:text-emerald-400">
                                              {copiedItem === itemKey ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                                              {copiedItem === itemKey ? "Copied" : "Copy"}

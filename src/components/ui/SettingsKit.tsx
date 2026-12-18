@@ -84,7 +84,7 @@ export function IconButton({
       aria-pressed={active}
       className={`mono-icons flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-30 ${
         active
-          ? "border-primary/50 bg-primary/15 text-primary"
+          ? "border-[var(--text-muted)] bg-[var(--hover-bg)] text-foreground"
           : "border-transparent text-[var(--text-muted)] hover:bg-[var(--hover-bg)] hover:text-foreground"
       }`}
     >
@@ -111,7 +111,7 @@ export function ActionButton({
       disabled={disabled}
       title={label}
       aria-label={label}
-      className="mono-icons flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-[12px] font-semibold text-[var(--s-on-accent,#071b17)] transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40"
+      className="mono-icons flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-[12px] font-semibold text-[var(--brand-ink,#071b17)] transition-colors hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40"
     >
       {children}
     </button>
@@ -205,7 +205,7 @@ export function NumberInput({
 }) {
   return (
     <label className={`flex h-8 min-w-0 flex-1 items-center gap-1.5 px-2 ${FIELD}`}>
-      {prefix && <span className="font-mono text-[10px] text-[var(--text-muted)]">{prefix}</span>}
+      {prefix && <span className="font-mono text-[12px] text-[var(--text-muted)]">{prefix}</span>}
       <input
         type="number"
         value={value}
@@ -216,7 +216,7 @@ export function NumberInput({
         onChange={(e) => onChange(Number(e.target.value))}
         className="w-full min-w-0 !h-auto !appearance-none !rounded-none !border-0 !bg-transparent !p-0 text-right font-mono text-xs font-semibold !shadow-none outline-none !ring-0"
       />
-      {unit && <span className="text-[10px] text-[var(--text-muted)]">{unit}</span>}
+      {unit && <span className="text-[12px] text-[var(--text-muted)]">{unit}</span>}
     </label>
   );
 }
@@ -361,7 +361,7 @@ export function ScrubField({
 }) {
   return (
     <div className={`flex h-8 min-w-0 flex-1 items-center gap-1.5 pl-2 pr-1 ${FIELD}`}>
-      <span className="font-mono text-[10px] text-[var(--text-muted)]">{prefix}</span>
+      <span className="font-mono text-[12px] text-[var(--text-muted)]">{prefix}</span>
       <span className="flex min-w-0 flex-1 justify-end">
         <ScrubNumber label={label} value={value} unit={unit} step={step} min={min} max={max} className="w-full" onChange={onChange} />
       </span>
@@ -456,10 +456,10 @@ export function PresetChips({
             type="button"
             onClick={() => onPick(v)}
             aria-pressed={active}
-            className={`h-6 flex-1 rounded-md border font-mono text-[10px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+            className={`h-6 flex-1 rounded-md border font-mono text-[12px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
               active
-                ? "border-primary/50 bg-primary/15 text-primary"
-                : "border-[var(--card-border)] text-[var(--text-muted)] hover:border-primary/40 hover:text-foreground"
+                ? "border-[var(--text-muted)] bg-[var(--hover-bg)] text-foreground"
+                : "border-[var(--card-border)] text-[var(--text-muted)] hover:border-[var(--text-muted)] hover:text-foreground"
             }`}
           >
             {v}
@@ -484,7 +484,7 @@ export function ColorField({
   const safe = /^#[0-9a-f]{6}$/i.test(value) ? value : "#ffffff";
   return (
     <Row label={label}>
-      <span className="font-mono text-[11px] uppercase text-[var(--text-muted)]">{safe}</span>
+      <span className="font-mono text-[13px] uppercase text-[var(--text-muted)]">{safe}</span>
       <label
         className="relative block h-7 w-7 cursor-pointer overflow-hidden rounded-lg border border-[var(--card-border)] focus-within:ring-2 focus-within:ring-primary"
         style={{ backgroundColor: safe }}
@@ -607,13 +607,13 @@ export function TabbedPanel({
                 onKeyDown={(e) => handleKeyDown(e, index)}
                 className={`relative flex h-8 flex-1 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                   selected
-                    ? "border-primary/40 bg-primary/15 text-primary"
+                    ? "border-[var(--text-muted)] bg-[var(--hover-bg)] text-foreground"
                     : "border-transparent text-[var(--text-muted)] hover:bg-[var(--hover-bg)] hover:text-foreground"
                 }`}
               >
                 {tab.icon}
                 {tab.badge !== undefined && tab.badge !== 0 && (
-                  <span className="ml-1 rounded-full bg-[var(--hover-bg)] px-1.5 py-0.5 font-mono text-[9px] leading-none text-foreground">
+                  <span className="ml-1 rounded-full bg-[var(--hover-bg)] px-1.5 py-0.5 font-mono text-[12px] leading-none text-foreground">
                     {tab.badge}
                   </span>
                 )}
@@ -679,7 +679,7 @@ export function LayerList({
   }
 
   return (
-    <div role="listbox" aria-label="Layers" className={`mono-icons space-y-1.5 ${className}`}>
+    <div role="listbox" aria-label="Layers" className={`mono-icons space-y-2 ${className}`}>
       {items.map((item, index) => {
         const selected = item.id === selectedId;
         const visible = item.visible !== false;
@@ -726,34 +726,34 @@ export function LayerList({
               }
             }}
             tabIndex={0}
-            className={`group flex cursor-pointer items-center gap-2 rounded-xl border px-2 py-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+            className={`group flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
               selected
-                ? "border-primary/60 bg-primary/12 text-foreground"
+                ? "border-[var(--text-muted)] bg-[var(--hover-bg)] text-foreground"
                 : "border-[var(--card-border)] bg-[var(--input-bg)]/50 text-foreground hover:border-primary/30 hover:bg-[var(--hover-bg)]"
             } ${isDragOver ? "ring-2 ring-primary/60" : ""} ${!visible ? "opacity-55" : ""}`}
           >
             {onReorder && (
               <span
-                className="flex h-6 w-4 shrink-0 cursor-grab items-center justify-center text-[var(--text-muted)] active:cursor-grabbing"
+                className="flex h-8 w-5 shrink-0 cursor-grab items-center justify-center text-[var(--text-muted)] active:cursor-grabbing"
                 title="Drag to reorder"
                 aria-hidden="true"
               >
-                <GripVertical className="h-3.5 w-3.5" />
+                <GripVertical className="h-4 w-4" />
               </span>
             )}
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)]">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)]">
               {item.thumbnail ?? (
-                <span className="font-mono text-[10px] uppercase text-[var(--text-muted)]">
+                <span className="font-mono text-[12px] uppercase text-[var(--text-muted)]">
                   {(item.type ?? item.name).slice(0, 2)}
                 </span>
               )}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[12px] font-medium leading-tight text-foreground">
+              <div className="truncate text-[13px] font-medium leading-tight text-foreground">
                 {item.name}
               </div>
               {(item.meta || item.type) && (
-                <div className="mt-0.5 truncate font-mono text-[10px] text-[var(--text-muted)]">
+                <div className="mt-1 truncate font-mono text-[13px] text-[var(--text-muted)]">
                   {item.meta ?? item.type}
                 </div>
               )}
@@ -769,9 +769,9 @@ export function LayerList({
                   title={visible ? "Hide layer" : "Show layer"}
                   aria-label={visible ? `Hide ${item.name}` : `Show ${item.name}`}
                   aria-pressed={!visible}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--hover-bg)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--hover-bg)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
-                  {visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                  {visible ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
                 </button>
               )}
               {onDelete && (
@@ -783,9 +783,9 @@ export function LayerList({
                   }}
                   title="Delete layer"
                   aria-label={`Delete ${item.name}`}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-red-500/15 hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-red-500/15 hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 className="h-4 w-4" />
                 </button>
               )}
             </div>
@@ -849,7 +849,7 @@ export function InspectorFrame({
         <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-[var(--card-border)] px-3">
           <div className="flex min-w-0 items-center gap-2">
             {subtitle && (
-              <span className="rounded bg-[var(--input-bg)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+              <span className="rounded bg-[var(--input-bg)] px-1.5 py-0.5 font-mono text-[12px] text-[var(--text-muted)]">
                 {subtitle}
               </span>
             )}
@@ -926,7 +926,7 @@ export function TopBar({
   return (
     <header className={`mono-icons flex min-h-14 shrink-0 items-center gap-2 border-b border-[var(--card-border)] bg-[var(--card-bg)] px-3 sm:px-4 ${className}`}>
       <div className="min-w-0 flex-1">
-        <div className="text-[11px] font-semibold tracking-wide text-[var(--text-muted)]">{title}</div>
+        <div className="text-[13px] font-semibold tracking-wide text-[var(--text-muted)]">{title}</div>
         {titleSlot}
       </div>
       <div className="ml-auto flex items-center gap-1">
@@ -976,7 +976,7 @@ export function TopBar({
                       setMenuOpen(false);
                       item.onClick();
                     }}
-                    className="block w-full rounded-md px-2.5 py-1.5 text-left text-[11px] text-foreground hover:bg-[var(--input-bg)] disabled:opacity-40"
+                    className="block w-full rounded-md px-2.5 py-1.5 text-left text-[13px] text-foreground hover:bg-[var(--input-bg)] disabled:opacity-40"
                   >
                     {item.label}
                   </button>
@@ -1082,7 +1082,7 @@ export function SettingsSearch({
                 aria-label="Search settings"
                 className="w-full !h-7 !border-0 !bg-transparent !p-0 text-xs text-foreground !shadow-none outline-none !ring-0"
               />
-              <kbd className="rounded border border-[var(--card-border)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+              <kbd className="rounded border border-[var(--card-border)] px-1.5 py-0.5 font-mono text-[12px] text-[var(--text-muted)]">
                 ESC
               </kbd>
             </div>
@@ -1098,7 +1098,7 @@ export function SettingsSearch({
                     className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-foreground hover:bg-[var(--hover-bg)] focus-visible:bg-[var(--hover-bg)] focus-visible:outline-none"
                   >
                     <span className="truncate font-medium">{item.label}</span>
-                    <span className="shrink-0 rounded bg-[var(--input-bg)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                    <span className="shrink-0 rounded bg-[var(--input-bg)] px-1.5 py-0.5 font-mono text-[12px] text-[var(--text-muted)]">
                       {item.tabLabel}
                     </span>
                   </button>
@@ -1142,13 +1142,13 @@ export function PresetThumbnails({
             className={`group flex flex-col overflow-hidden rounded-lg border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
               opt.active
                 ? "border-primary bg-primary/10 text-primary"
-                : "border-[var(--card-border)] bg-[var(--input-bg)]/50 text-[var(--text-secondary)] hover:border-primary/40 hover:text-foreground"
+                : "border-[var(--card-border)] bg-[var(--input-bg)]/50 text-[var(--text-secondary)] hover:border-[var(--text-muted)] hover:text-foreground"
             }`}
           >
             <div className="h-9 w-full overflow-hidden border-b border-[var(--card-border)]">
               {opt.preview}
             </div>
-            <span className="truncate px-1.5 py-1 text-[10px] font-medium">{opt.label}</span>
+            <span className="truncate px-1.5 py-1 text-[12px] font-medium">{opt.label}</span>
           </button>
         ))}
       </div>

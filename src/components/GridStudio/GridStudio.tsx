@@ -746,7 +746,7 @@ export default function GridStudio() {
                           <button
                             type="button"
                             onClick={handleSaveGrid}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/20 transition-colors"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1 text-[13px] font-semibold text-primary hover:bg-primary/20 transition-colors"
                           >
                             <Save className="h-3.5 w-3.5" />
                             Save Current
@@ -764,14 +764,14 @@ export default function GridStudio() {
                                 <span className="min-w-0 truncate text-xs font-semibold text-primary">
                                   {g.seed} ({g.config.type})
                                 </span>
-                                <span className="shrink-0 font-mono text-[10px] text-[var(--text-muted)]">
+                                <span className="shrink-0 font-mono text-[12px] text-[var(--text-muted)]">
                                   {g.width}×{g.height}
                                 </span>
                               </button>
                             ))}
                           </div>
                         ) : (
-                          <p className="py-1 text-center text-[11px] text-[var(--text-muted)]">No saved grids yet</p>
+                          <p className="py-1 text-center text-[13px] text-[var(--text-muted)]">No saved grids yet</p>
                         )}
                       </SettingsSection>
                     </div>
@@ -798,7 +798,7 @@ export default function GridStudio() {
                                 key={p.label}
                                 type="button"
                                 onClick={() => handleApplyRatio(p.w, p.h, p.name)}
-                                className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors ${
+                                className={`rounded-lg border px-2 py-1 text-[13px] font-semibold transition-colors ${
                                   isActive
                                     ? "border-primary bg-primary/15 text-primary"
                                     : "border-[var(--card-border)] text-[var(--text-secondary)] hover:border-primary/40 hover:text-foreground"
@@ -962,7 +962,7 @@ export default function GridStudio() {
                                 className="h-3.5 w-3.5 shrink-0 rounded-full border border-white/20"
                                 style={{ background: pal.grid }}
                               />
-                              <span className="truncate text-[10px] font-semibold">{pal.name}</span>
+                              <span className="truncate text-[12px] font-semibold">{pal.name}</span>
                             </button>
                           ))}
                         </div>
@@ -1027,13 +1027,13 @@ export default function GridStudio() {
                         <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{layoutBlueprint.summary}</p>
                         <ol className="space-y-1.5 border-t border-[var(--card-border)] pt-2">
                           {layoutBlueprint.rules.map((rule, index) => (
-                            <li key={rule} className="flex gap-2 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                            <li key={rule} className="flex gap-2 text-[13px] leading-relaxed text-[var(--text-secondary)]">
                               <span className="font-mono font-semibold text-primary">0{index + 1}</span>
                               <span>{rule}</span>
                             </li>
                           ))}
                         </ol>
-                        <div className="space-y-1 border-t border-[var(--card-border)] pt-2 text-[10px]">
+                        <div className="space-y-1 border-t border-[var(--card-border)] pt-2 text-[12px]">
                           {layoutBlueprint.zones.map((zone) => (
                             <div key={zone.label} className="flex items-center justify-between gap-2">
                               <span className="font-semibold text-foreground">{zone.label}</span>
@@ -1043,7 +1043,7 @@ export default function GridStudio() {
                             </div>
                           ))}
                         </div>
-                        <div className="border-t border-[var(--card-border)] pt-2 text-[10px] text-[var(--text-muted)]">
+                        <div className="border-t border-[var(--card-border)] pt-2 text-[12px] text-[var(--text-muted)]">
                           Focal: <span className="font-mono text-primary">{config.focalX}%, {config.focalY}%</span>
                           <span> · {focalPointIsAligned ? "centered on visual zone" : "custom"}</span>
                         </div>
@@ -1085,7 +1085,7 @@ export default function GridStudio() {
                             className={`absolute rounded-sm border border-dashed ${zoneStyle}`}
                             style={{ left: `${zone.x}%`, top: `${zone.y}%`, width: `${zone.width}%`, height: `${zone.height}%` }}
                           >
-                            <span className="absolute left-1 top-1 rounded-sm bg-black/75 px-1 py-0.5 text-[8px] font-extrabold leading-none tracking-wide">
+                            <span className="absolute left-1 top-1 rounded-sm bg-black/75 px-1 py-0.5 text-[12px] font-extrabold leading-none tracking-wide">
                               {zone.label}
                             </span>
                           </div>

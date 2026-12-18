@@ -61,7 +61,7 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
             </div>
             <div>
               <h2 className="text-sm font-bold text-foreground tracking-wide">Smart Character Mode</h2>
-              <p className="text-[11px] text-[var(--text-secondary)]">
+              <p className="text-[13px] text-[var(--text-secondary)]">
                 Rig semantic body parts to unlock one-click character animation cycles.
               </p>
             </div>
@@ -85,7 +85,7 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
                   Semantic Rigging Status: {assignedCount} / {slotsList.length} Bound
                 </span>
               </div>
-              <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+              <p className="text-[13px] text-[var(--text-secondary)] mt-0.5">
                 Automatically scans layer labels, names, and geometry to map character parts.
               </p>
             </div>
@@ -137,7 +137,7 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
                         <span className="text-xs font-semibold text-foreground block truncate">
                           {slotInfo.label}
                         </span>
-                        <span className="text-[10px] text-[var(--text-muted)] truncate block font-medium">
+                        <span className="text-[12px] text-[var(--text-muted)] truncate block font-medium">
                           {assignedNode ? assignedNode.name : 'Unassigned'}
                         </span>
                       </div>
@@ -184,7 +184,7 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
                       {preset.name}
                     </span>
                   </div>
-                  <span className="text-[10px] text-[var(--text-muted)] leading-relaxed">
+                  <span className="text-[12px] text-[var(--text-muted)] leading-relaxed">
                     {preset.description}
                   </span>
                 </button>

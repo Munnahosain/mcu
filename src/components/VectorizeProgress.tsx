@@ -27,11 +27,11 @@ export function VectorizeProgress({ state, hidden, onHide, onShow, onStop }: { s
     return (
       <div className="fixed bottom-4 right-4 z-[90] flex items-center gap-3 rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] px-4 py-3 shadow-2xl">
         <div className="w-40">
-          <p className="text-[11px] font-black text-foreground">Vectorizing · {state.percent}%</p>
+          <p className="text-[13px] font-black text-foreground">Vectorizing · {state.percent}%</p>
           <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full bg-primary transition-all" style={{ width: `${state.percent}%` }} /></span>
         </div>
-        <button type="button" onClick={onShow} className="rounded-lg border border-[var(--card-border)] px-2.5 py-1.5 text-[11px] font-bold text-foreground hover:border-primary">Show</button>
-        <button type="button" onClick={onStop} className="rounded-lg bg-red-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-red-500">Stop</button>
+        <button type="button" onClick={onShow} className="rounded-lg border border-[var(--card-border)] px-2.5 py-1.5 text-[13px] font-bold text-foreground hover:border-primary">Show</button>
+        <button type="button" onClick={onStop} className="rounded-lg bg-red-600 px-2.5 py-1.5 text-[13px] font-bold text-white hover:bg-red-500">Stop</button>
       </div>
     );
   }
@@ -47,8 +47,8 @@ export function VectorizeProgress({ state, hidden, onHide, onShow, onStop }: { s
             const done = i < active || state.percent >= 100;
             const current = i === active && state.percent < 100;
             return (
-              <div key={label} className={`rounded-xl border px-2 py-2.5 text-center text-[11px] font-extrabold ${current ? "border-primary bg-primary/10 text-foreground" : done ? "border-[var(--card-border)] text-foreground" : "border-[var(--card-border)] text-[var(--text-secondary)] opacity-60"}`}>
-                <span className="mb-1 flex h-4 items-center justify-center">{done ? <Check className="h-3.5 w-3.5 text-primary" /> : <span className="text-[10px] font-mono">{i + 1}</span>}</span>
+              <div key={label} className={`rounded-xl border px-2 py-2.5 text-center text-[13px] font-extrabold ${current ? "border-primary bg-primary/10 text-foreground" : done ? "border-[var(--card-border)] text-foreground" : "border-[var(--card-border)] text-[var(--text-secondary)] opacity-60"}`}>
+                <span className="mb-1 flex h-4 items-center justify-center">{done ? <Check className="h-3.5 w-3.5 text-primary" /> : <span className="text-[12px] font-mono">{i + 1}</span>}</span>
                 {label}
               </div>
             );
@@ -57,14 +57,14 @@ export function VectorizeProgress({ state, hidden, onHide, onShow, onStop }: { s
 
         <div className="mt-5 flex items-baseline justify-between">
           <span className="text-3xl font-black text-foreground">{state.percent}%</span>
-          <span className="rounded-full border border-[var(--card-border)] px-2.5 py-1 font-mono text-[11px] font-bold text-[var(--text-secondary)]">{state.done} / {state.total} icons</span>
+          <span className="rounded-full border border-[var(--card-border)] px-2.5 py-1 font-mono text-[13px] font-bold text-[var(--text-secondary)]">{state.done} / {state.total} icons</span>
         </div>
         <span className="mt-2 block h-2 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full bg-primary transition-all" style={{ width: `${state.percent}%` }} /></span>
-        <p className="mt-2 min-h-[16px] text-[11px] text-[var(--text-secondary)]">{state.message}</p>
+        <p className="mt-2 min-h-[16px] text-[13px] text-[var(--text-secondary)]">{state.message}</p>
 
         <div className="mt-4 grid grid-cols-2 gap-2 text-center">
-          <div className="rounded-xl border border-[var(--card-border)] py-2.5"><p className="text-xl font-black text-foreground">{state.done}</p><p className="text-[10px] font-bold uppercase tracking-wide text-[var(--text-secondary)]">Vectorized</p></div>
-          <div className="rounded-xl border border-[var(--card-border)] py-2.5"><p className="text-xl font-black text-foreground">{remaining}</p><p className="text-[10px] font-bold uppercase tracking-wide text-[var(--text-secondary)]">Remaining</p></div>
+          <div className="rounded-xl border border-[var(--card-border)] py-2.5"><p className="text-xl font-black text-foreground">{state.done}</p><p className="text-[12px] font-bold uppercase tracking-wide text-[var(--text-secondary)]">Vectorized</p></div>
+          <div className="rounded-xl border border-[var(--card-border)] py-2.5"><p className="text-xl font-black text-foreground">{remaining}</p><p className="text-[12px] font-bold uppercase tracking-wide text-[var(--text-secondary)]">Remaining</p></div>
         </div>
 
         <div className="mt-5 grid grid-cols-2 gap-2">
