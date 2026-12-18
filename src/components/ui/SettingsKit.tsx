@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
-import { ChevronDown, RotateCcw } from "@/components/ui/kit-icons";
+import React, { useEffect, useId, useRef, useState } from "react";
+import { ChevronDown, Eye, EyeOff, GripVertical, RotateCcw, Trash2 } from "@/components/ui/kit-icons";
 import Switch from "@/components/ui/Switch";
 
 /**
@@ -523,3 +523,276 @@ export function TextField({
     />
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* TabbedPanel                                                        */
+/* ------------------------------------------------------------------ */
+
+export interface TabbedPanelTab {
+  id: string;
+  label: string;
+  icon: React.ReactNode;
+  badge?: number | string;
+  content: React.ReactNode;
+}
+
+export function TabbedPanel({
+  tabs,
+  activeId,
+  defaultTab,
+  onChange,
+  headerRight,
+  className = "",
+  contentClassName = "",
+}: {
+  tabs: TabbedPanelTab[];
+  activeId?: string;
+  defaultTab?: string;
+  onChange?: (id: string) => void;
+  headerRight?: React.ReactNode;
+  className?: string;
+  contentClassName?: string;
+}) {
+  const baseId = useId();
+  const [internalId, setInternalId] = useState<string>(() => defaultTab ?? tabs[0]?.id ?? "");
+  const currentId = activeId !== undefined ? activeId : internalId;
+  const activeTab = tabs.find((t) => t.id === currentId) ?? tabs[0];
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  const selectTab = (id: string) => {
+    if (activeId === undefined) setInternalId(id);
+    onChange?.(id);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent, index: number) => {
+    let nextIndex: number | null = null;
+    if (e.key === "ArrowRight") nextIndex = (index + 1) % tabs.length;
+    else if (e.key === "ArrowLeft") nextIndex = (index - 1 + tabs.length) % tabs.length;
+    else if (e.key === "Home") nextIndex = 0;
+    else if (e.key === "End") nextIndex = tabs.length - 1;
+    if (nextIndex === null) return;
+    e.preventDefault();
+    const nextTab = tabs[nextIndex];
+    if (nextTab) {
+      selectTab(nextTab.id);
+      tabRefs.current[nextIndex]?.focus();
+    }
+  };
+
+  if (!activeTab) return null;
+
+  return (
+    <div className={`mono-icons flex min-h-0 flex-col ${className}`}>
+      <div className="flex shrink-0 items-center justify-between gap-1 border-b border-[var(--card-border)] px-2 py-1.5">
+        <div role="tablist" aria-label="Panel sections" className="flex min-w-0 flex-1 items-center gap-1">
+          {tabs.map((tab, index) => {
+            const selected = tab.id === activeTab.id;
+            const tabId = `${baseId}-tab-${tab.id}`;
+            const panelId = `${baseId}-panel-${tab.id}`;
+            return (
+              <button
+                key={tab.id}
+                ref={(el) => {
+                  tabRefs.current[index] = el;
+                }}
+                id={tabId}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                aria-controls={panelId}
+                aria-label={tab.label}
+                title={tab.label}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => selectTab(tab.id)}
+                onKeyDown={(e) => handleKeyDown(e, index)}
+                className={`relative flex h-8 flex-1 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                  selected
+                    ? "border-primary/40 bg-primary/15 text-primary"
+                    : "border-transparent text-[var(--text-muted)] hover:bg-[var(--hover-bg)] hover:text-foreground"
+                }`}
+              >
+                {tab.icon}
+                {tab.badge !== undefined && tab.badge !== 0 && (
+                  <span className="ml-1 rounded-full bg-[var(--hover-bg)] px-1.5 py-0.5 font-mono text-[9px] leading-none text-foreground">
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        {headerRight && <div className="flex shrink-0 items-center gap-1">{headerRight}</div>}
+      </div>
+      <div
+        id={`${baseId}-panel-${activeTab.id}`}
+        role="tabpanel"
+        aria-labelledby={`${baseId}-tab-${activeTab.id}`}
+        className={`min-h-0 flex-1 overflow-y-auto ${contentClassName}`}
+      >
+        {activeTab.content}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* LayerList                                                          */
+/* ------------------------------------------------------------------ */
+
+export interface LayerListItem {
+  id: string;
+  name: string;
+  type?: string;
+  visible?: boolean;
+  thumbnail?: React.ReactNode;
+  meta?: string;
+}
+
+export function LayerList({
+  items,
+  selectedId,
+  onSelect,
+  onToggleVisible,
+  onDelete,
+  onReorder,
+  emptyState,
+  className = "",
+}: {
+  items: LayerListItem[];
+  selectedId?: string | null;
+  onSelect: (id: string) => void;
+  onToggleVisible?: (id: string) => void;
+  onDelete?: (id: string) => void;
+  onReorder?: (fromIndex: number, toIndex: number) => void;
+  emptyState?: React.ReactNode;
+  className?: string;
+}) {
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [overIndex, setOverIndex] = useState<number | null>(null);
+
+  if (items.length === 0) {
+    return (
+      <div className={`mono-icons flex flex-col items-center justify-center rounded-xl border border-dashed border-[var(--card-border)] p-6 text-center text-xs text-[var(--text-muted)] ${className}`}>
+        {emptyState ?? "No layers yet"}
+      </div>
+    );
+  }
+
+  return (
+    <div role="listbox" aria-label="Layers" className={`mono-icons space-y-1.5 ${className}`}>
+      {items.map((item, index) => {
+        const selected = item.id === selectedId;
+        const visible = item.visible !== false;
+        const isDragOver = overIndex === index && dragIndex !== null && dragIndex !== index;
+
+        return (
+          <div
+            key={item.id}
+            role="option"
+            aria-selected={selected}
+            draggable={Boolean(onReorder)}
+            onDragStart={(e) => {
+              if (!onReorder) return;
+              setDragIndex(index);
+              e.dataTransfer.effectAllowed = "move";
+              e.dataTransfer.setData("text/plain", item.id);
+            }}
+            onDragOver={(e) => {
+              if (!onReorder || dragIndex === null) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = "move";
+              if (overIndex !== index) setOverIndex(index);
+            }}
+            onDragLeave={() => {
+              if (overIndex === index) setOverIndex(null);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (onReorder && dragIndex !== null && dragIndex !== index) {
+                onReorder(dragIndex, index);
+              }
+              setDragIndex(null);
+              setOverIndex(null);
+            }}
+            onDragEnd={() => {
+              setDragIndex(null);
+              setOverIndex(null);
+            }}
+            onClick={() => onSelect(item.id)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onSelect(item.id);
+              }
+            }}
+            tabIndex={0}
+            className={`group flex cursor-pointer items-center gap-2 rounded-xl border px-2 py-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+              selected
+                ? "border-primary/60 bg-primary/12 text-foreground"
+                : "border-[var(--card-border)] bg-[var(--input-bg)]/50 text-foreground hover:border-primary/30 hover:bg-[var(--hover-bg)]"
+            } ${isDragOver ? "ring-2 ring-primary/60" : ""} ${!visible ? "opacity-55" : ""}`}
+          >
+            {onReorder && (
+              <span
+                className="flex h-6 w-4 shrink-0 cursor-grab items-center justify-center text-[var(--text-muted)] active:cursor-grabbing"
+                title="Drag to reorder"
+                aria-hidden="true"
+              >
+                <GripVertical className="h-3.5 w-3.5" />
+              </span>
+            )}
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)]">
+              {item.thumbnail ?? (
+                <span className="font-mono text-[10px] uppercase text-[var(--text-muted)]">
+                  {(item.type ?? item.name).slice(0, 2)}
+                </span>
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-[12px] font-medium leading-tight text-foreground">
+                {item.name}
+              </div>
+              {(item.meta || item.type) && (
+                <div className="mt-0.5 truncate font-mono text-[10px] text-[var(--text-muted)]">
+                  {item.meta ?? item.type}
+                </div>
+              )}
+            </div>
+            <div className="flex shrink-0 items-center gap-0.5">
+              {onToggleVisible && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleVisible(item.id);
+                  }}
+                  title={visible ? "Hide layer" : "Show layer"}
+                  aria-label={visible ? `Hide ${item.name}` : `Show ${item.name}`}
+                  aria-pressed={!visible}
+                  className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--hover-bg)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  {visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                </button>
+              )}
+              {onDelete && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDelete(item.id);
+                  }}
+                  title="Delete layer"
+                  aria-label={`Delete ${item.name}`}
+                  className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-red-500/15 hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
