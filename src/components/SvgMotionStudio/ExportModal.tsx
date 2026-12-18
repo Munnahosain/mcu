@@ -1,15 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import {
-  X,
-  Download,
-  FileCode,
-  Film,
-  FolderArchive,
-  Loader2,
-  Layers,
-} from "@/components/ui/icon-compat";
+import { X, Download, Loader2 } from "@/components/ui/icon-compat";
+import SegmentedToggle from '@/components/ui/SegmentedToggle';
+import { IconButton, SettingsSection } from '@/components/ui/SettingsKit';
 import { ProjectState } from './types';
 import { chargeDownload, itemId } from '@/lib/feature-credits';
 import {
@@ -30,6 +24,17 @@ interface ExportModalProps {
 }
 
 type ExportFormat = 'animated-svg' | 'clean-svg' | 'json-project' | 'webm' | 'mp4' | 'png-sequence';
+
+const FORMAT_OPTIONS: { id: ExportFormat; label: string; hint: string }[] = [
+  { id: 'animated-svg', label: 'Animated SVG', hint: 'CSS keyframes, plays anywhere without JS. Recommended.' },
+  { id: 'webm', label: 'WebM', hint: 'High quality VP9 video recording.' },
+  { id: 'mp4', label: 'MP4', hint: 'H.264 video with browser / FFmpeg fallback.' },
+  { id: 'png-sequence', label: 'PNG frames', hint: 'ZIP of sequential frames for After Effects / Premiere.' },
+  { id: 'clean-svg', label: 'Static SVG', hint: 'Sanitized vector SVG without editor tags.' },
+  { id: 'json-project', label: 'Project', hint: '.mcuproj file with complete keyframe data.' },
+];
+const SCALE_OPTIONS = [1, 2, 3];
+const BASE_FPS_OPTIONS = [24, 30, 60];
 
 export const ExportModal: React.FC<ExportModalProps> = ({ isOpen, onClose, project, onJobStatus, onJobProgress }) => {
   const [selectedFormat, setSelectedFormat] = useState<ExportFormat>('animated-svg');
@@ -145,234 +150,111 @@ export const ExportModal: React.FC<ExportModalProps> = ({ isOpen, onClose, proje
     }
   };
 
+  const isVideoLike = selectedFormat === 'webm' || selectedFormat === 'mp4' || selectedFormat === 'png-sequence';
+  const fpsOptions = BASE_FPS_OPTIONS.includes(fps) ? BASE_FPS_OPTIONS : [fps, ...BASE_FPS_OPTIONS].sort((a, b) => a - b);
+  const { width, height } = project.document.viewBox;
+  const activeFormat = FORMAT_OPTIONS.find((option) => option.id === selectedFormat);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md select-none">
-      <div className="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-3xl w-full max-w-xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 text-foreground">
-        {/* Header */}
-        <div className="px-5 py-4 border-b border-[var(--card-border)] flex items-center justify-between bg-[var(--card-bg)]">
-          <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-xl bg-primary/20 border border-primary/30 flex items-center justify-center shadow-sm">
-              <Download className="h-4 w-4 text-primary" />
-            </div>
-            <div>
-              <h2 className="text-sm font-bold text-foreground tracking-wide">Export Animation</h2>
-              <p className="text-[11px] text-[var(--text-secondary)]">
-                Choose from standalone vector animations, video, or frame sequences.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-xl text-[var(--text-muted)] hover:text-foreground hover:bg-[var(--hover-bg)] transition-colors"
-          >
-            <X className="h-4 w-4" />
-          </button>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 select-none" role="dialog" aria-modal="true" aria-label="Export">
+      <div className="flex max-h-[85vh] w-full max-w-sm flex-col overflow-hidden rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] text-foreground shadow-2xl">
+        <div className="flex h-10 shrink-0 items-center justify-between border-b border-[var(--card-border)] pl-3 pr-2">
+          <h2 className="text-[12px] font-semibold">Export</h2>
+          <IconButton label="Close" onClick={onClose}>
+            <X className="h-3.5 w-3.5" />
+          </IconButton>
         </div>
 
-        {/* Content Body */}
-        <div className="flex-1 overflow-y-auto no-scrollbar p-5 space-y-5">
-          {/* Format Selection Cards */}
-          <div className="space-y-2">
-            <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider">
-              Select Output Format
-            </span>
+        <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto">
+          <SettingsSection title="Format">
+            <SegmentedToggle<ExportFormat>
+              options={FORMAT_OPTIONS.map(({ id, label }) => ({ id, label }))}
+              value={selectedFormat}
+              onChange={setSelectedFormat}
+              columns={2}
+              size="sm"
+              className="w-full"
+              ariaLabel="Output format"
+              disabled={isExporting}
+            />
+            {activeFormat && <p className="text-[11px] leading-snug text-[var(--text-muted)]">{activeFormat.hint}</p>}
+          </SettingsSection>
 
-            <div className="grid grid-cols-2 gap-2.5">
-              {/* 1. Animated SVG */}
-              <button
-                type="button"
-                onClick={() => setSelectedFormat('animated-svg')}
-                className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between h-24 ${
-                  selectedFormat === 'animated-svg'
-                    ? 'bg-primary/15 border-primary text-foreground shadow-md shadow-primary/20'
-                    : 'bg-[var(--input-bg)] border-[var(--card-border)] text-[var(--text-secondary)] hover:border-primary/40'
-                }`}
-              >
-                <div className="flex items-center justify-between w-full">
-                  <FileCode className="h-4 w-4 text-primary" />
-                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-primary/20 text-primary">
-                    Recommended
-                  </span>
-                </div>
-                <div>
-                  <span className="text-xs font-bold block text-foreground">Animated SVG</span>
-                  <span className="text-[10px] text-[var(--text-muted)] leading-tight">
-                    CSS @keyframes, plays anywhere without JS
-                  </span>
-                </div>
-              </button>
-
-              {/* 2. WebM Video */}
-              <button
-                type="button"
-                onClick={() => setSelectedFormat('webm')}
-                className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between h-24 ${
-                  selectedFormat === 'webm'
-                    ? 'bg-primary/15 border-primary text-foreground shadow-md shadow-primary/20'
-                    : 'bg-[var(--input-bg)] border-[var(--card-border)] text-[var(--text-secondary)] hover:border-primary/40'
-                }`}
-              >
-                <Film className="h-4 w-4 text-primary" />
-                <div>
-                  <span className="text-xs font-bold block text-foreground">WebM Video</span>
-                  <span className="text-[10px] text-[var(--text-muted)] leading-tight">
-                    High quality VP9 canvas video recording
-                  </span>
-                </div>
-              </button>
-
-              {/* 3. PNG Sequence */}
-              <button
-                type="button"
-                onClick={() => setSelectedFormat('png-sequence')}
-                className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between h-24 ${
-                  selectedFormat === 'png-sequence'
-                    ? 'bg-primary/15 border-primary text-foreground shadow-md shadow-primary/20'
-                    : 'bg-[var(--input-bg)] border-[var(--card-border)] text-[var(--text-secondary)] hover:border-primary/40'
-                }`}
-              >
-                <FolderArchive className="h-4 w-4 text-amber-500" />
-                <div>
-                  <span className="text-xs font-bold block text-foreground">PNG Sequence</span>
-                  <span className="text-[10px] text-[var(--text-muted)] leading-tight">
-                    ZIP archive of sequential frames for AE / Premiere
-                  </span>
-                </div>
-              </button>
-
-              {/* 4. JSON Project */}
-              <button
-                type="button"
-                onClick={() => setSelectedFormat('json-project')}
-                className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between h-24 ${
-                  selectedFormat === 'json-project'
-                    ? 'bg-primary/15 border-primary text-foreground shadow-md shadow-primary/20'
-                    : 'bg-[var(--input-bg)] border-[var(--card-border)] text-[var(--text-secondary)] hover:border-primary/40'
-                }`}
-              >
-                <Layers className="h-4 w-4 text-primary" />
-                <div>
-                  <span className="text-xs font-bold block text-foreground">JSON Project</span>
-                  <span className="text-[10px] text-[var(--text-muted)] leading-tight">
-                    .mcuproj file with complete keyframe data
-                  </span>
-                </div>
-              </button>
-
-              {/* 5. Clean Static SVG */}
-              <button
-                type="button"
-                onClick={() => setSelectedFormat('clean-svg')}
-                className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between h-24 ${
-                  selectedFormat === 'clean-svg'
-                    ? 'bg-primary/15 border-primary text-foreground shadow-md shadow-primary/20'
-                    : 'bg-[var(--input-bg)] border-[var(--card-border)] text-[var(--text-secondary)] hover:border-primary/40'
-                }`}
-              >
-                <FileCode className="h-4 w-4 text-[var(--text-muted)]" />
-                <div>
-                  <span className="text-xs font-bold block text-foreground">Clean Static SVG</span>
-                  <span className="text-[10px] text-[var(--text-muted)] leading-tight">
-                    Sanitized vector SVG without editor tags
-                  </span>
-                </div>
-              </button>
-
-              {/* 6. MP4 Video */}
-              <button
-                type="button"
-                onClick={() => setSelectedFormat('mp4')}
-                className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between h-24 ${
-                  selectedFormat === 'mp4'
-                    ? 'bg-primary/15 border-primary text-foreground shadow-md shadow-primary/20'
-                    : 'bg-[var(--input-bg)] border-[var(--card-border)] text-[var(--text-secondary)] hover:border-primary/40'
-                }`}
-              >
-                <Film className="h-4 w-4 text-pink-500" />
-                <div>
-                  <span className="text-xs font-bold block text-foreground">MP4 Video</span>
-                  <span className="text-[10px] text-[var(--text-muted)] leading-tight">H.264 with browser / FFmpeg fallback</span>
-                </div>
-              </button>
-            </div>
-          </div>
-
-          {/* Conditional Controls for Video/Sequence */}
-          {(selectedFormat === 'webm' || selectedFormat === 'mp4' || selectedFormat === 'png-sequence') && (
-            <div className="grid grid-cols-2 gap-3 p-3.5 rounded-2xl bg-[var(--input-bg)] border border-[var(--card-border)]">
-              <div className="space-y-1">
-                <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase">Resolution Scale</span>
-                <select
+          {isVideoLike && (
+            <SettingsSection title="Output">
+              <div className="space-y-1.5">
+                <span className="text-[12px] text-[var(--text-secondary)]">Scale</span>
+                <SegmentedToggle<number>
+                  options={SCALE_OPTIONS.map((value) => ({ id: value, label: `${value}x` }))}
                   value={scale}
-                  onChange={(e) => setScale(Number(e.target.value))}
-                  className="w-full bg-[var(--card-bg)] text-foreground text-xs px-2.5 py-1.5 rounded-xl border border-[var(--input-border)] outline-none font-semibold focus:border-primary"
-                >
-                  <option value={1}>1x Original ({project.document.viewBox.width}×{project.document.viewBox.height})</option>
-                  <option value={2}>2x HD Retina ({project.document.viewBox.width * 2}×{project.document.viewBox.height * 2})</option>
-                  <option value={3}>3x Ultra HD 4K</option>
-                </select>
+                  onChange={setScale}
+                  size="sm"
+                  className="w-full"
+                  ariaLabel="Resolution scale"
+                  disabled={isExporting}
+                />
+                <p className="font-mono text-[11px] text-[var(--text-muted)]">{width * scale} × {height * scale}</p>
               </div>
-
-              <div className="space-y-1">
-                <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase">Framerate</span>
-                <select
+              <div className="space-y-1.5">
+                <span className="text-[12px] text-[var(--text-secondary)]">Frame rate</span>
+                <SegmentedToggle<number>
+                  options={fpsOptions.map((value) => ({ id: value, label: String(value), ariaLabel: `${value} FPS` }))}
                   value={fps}
-                  onChange={(e) => setFps(Number(e.target.value))}
-                  className="w-full bg-[var(--card-bg)] text-foreground text-xs px-2.5 py-1.5 rounded-xl border border-[var(--input-border)] outline-none font-semibold focus:border-primary"
-                >
-                  <option value={24}>24 FPS</option>
-                  <option value={30}>30 FPS</option>
-                  <option value={60}>60 FPS (Ultra Smooth)</option>
-                </select>
-              </div>
-            </div>
-          )}
-
-          {exportError && <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">{exportError}</p>}
-
-          {/* Progress Bar */}
-          {progress && (
-            <div className="space-y-1.5 p-3.5 rounded-2xl bg-[var(--input-bg)] border border-primary/30">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-foreground font-semibold">{progress.text}</span>
-                <span className="font-mono text-primary font-bold">{progress.percent}%</span>
-              </div>
-              <div className="h-2 w-full bg-[var(--card-bg)] rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-gradient-to-r from-primary to-[#27e39a] transition-all duration-150"
-                  style={{ width: `${progress.percent}%` }}
+                  onChange={setFps}
+                  size="sm"
+                  className="w-full"
+                  ariaLabel="Frame rate"
+                  disabled={isExporting}
                 />
               </div>
+            </SettingsSection>
+          )}
+
+          {(exportError || progress) && (
+            <div className="space-y-2 px-3 pb-3">
+              {exportError && (
+                <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+                  {exportError}
+                </p>
+              )}
+              {progress && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="truncate text-[var(--text-secondary)]">{progress.text}</span>
+                    <span className="font-mono text-foreground">{progress.percent}%</span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--input-bg)]">
+                    <div className="h-full bg-primary transition-[width] duration-150" style={{ width: `${progress.percent}%` }} />
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
 
-        {/* Footer */}
-        <div className="px-5 py-3.5 border-t border-[var(--card-border)] bg-[var(--card-bg)] flex items-center justify-between">
+        <div className="flex shrink-0 items-center gap-2 border-t border-[var(--card-border)] p-3">
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded-xl text-[var(--text-muted)] hover:text-foreground text-xs font-semibold"
+            className="h-8 rounded-lg px-3 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             Cancel
           </button>
-
           <button
             type="button"
             disabled={isExporting}
             onClick={handleExport}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover disabled:opacity-40 text-[#071b17] font-extrabold text-xs shadow-md shadow-primary/25 transition-all"
+            className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary text-xs font-semibold text-[var(--s-on-accent,#071b17)] transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40"
           >
             {isExporting ? (
               <>
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                <span>Processing...</span>
+                <span>Exporting</span>
               </>
             ) : (
               <>
                 <Download className="h-3.5 w-3.5" />
-                <span>{selectedFormat === 'mp4' ? 'Download MP4' : 'Download File'}</span>
+                <span>Download</span>
               </>
             )}
           </button>
