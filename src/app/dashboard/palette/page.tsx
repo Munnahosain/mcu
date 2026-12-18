@@ -451,7 +451,7 @@ export default function ColorPalettePage() {
                     <span className="h-9 w-9 rounded-md border border-[var(--s-outline-variant)]" style={{ backgroundColor: pickedColor.hex }} />
                     <div className="flex flex-col">
                       <span className="studio-mono text-[12px] text-[var(--s-on-surface)]">{pickedColor.hex}</span>
-                      <span className="text-[10px] text-[var(--s-on-surface-variant)]">Picked Color</span>
+                      <span className="text-[12px] text-[var(--s-on-surface-variant)]">Picked Color</span>
                     </div>
                   </div>
                 )}
@@ -460,14 +460,14 @@ export default function ColorPalettePage() {
               <div>
                 <div className="mb-2 flex items-center justify-between">
                   <span className="text-[12px] font-semibold text-[var(--s-on-surface)]">Extracted Palette</span>
-                  <span className="studio-mono text-[11px] text-[var(--s-on-surface-variant)]">{SORT_LABELS[sortOrder]}</span>
+                  <span className="studio-mono text-[13px] text-[var(--s-on-surface-variant)]">{SORT_LABELS[sortOrder]}</span>
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {palette.map((color, i) => (
                     <div key={i} className="overflow-hidden rounded-[10px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-low)]">
                       <div className="h-20 w-full" style={{ backgroundColor: color.hex }} />
                       <div className="flex items-center justify-between gap-2 p-3">
-                        <div className="studio-mono min-w-0 text-[11px]">
+                        <div className="studio-mono min-w-0 text-[13px]">
                           <div className="text-[var(--s-on-surface)]">{color.hex}</div>
                           <button type="button" className="block max-w-full truncate text-left text-[var(--s-on-surface-variant)]" onClick={() => copyToClipboard(`rgb(${color.r}, ${color.g}, ${color.b})`, i)}>rgb({color.r}, {color.g}, {color.b})</button>
                           <button type="button" className="block max-w-full truncate text-left text-[var(--s-on-surface-variant)]" onClick={() => copyToClipboard(`hsl(${color.hsl.h}, ${color.hsl.s}%, ${color.hsl.l}%)`, i)}>hsl({color.hsl.h}, {color.hsl.s}%, {color.hsl.l}%)</button>

@@ -360,7 +360,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   };
 
   const avatar = (size: string, rounded = "rounded-full") => (
-    <span className={`relative flex ${size} shrink-0 items-center justify-center overflow-hidden ${rounded} bg-[var(--s-surface-high)] text-[11px] font-semibold text-[var(--s-on-surface)]`}>
+    <span className={`relative flex ${size} shrink-0 items-center justify-center overflow-hidden ${rounded} bg-[var(--s-surface-high)] text-[13px] font-semibold text-[var(--s-on-surface)]`}>
       {userInitials}
       {user.avatarUrl ? <Image src={user.avatarUrl} alt="" width={72} height={72} unoptimized className="absolute inset-0 h-full w-full object-cover" /> : null}
     </span>
@@ -433,7 +433,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       {avatar("h-9 w-9", "rounded-lg")}
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[13px] font-semibold">{user.name || "mcu"}</p>
-                        <p className="truncate text-[11px] text-[var(--s-on-surface-variant)]">{user.email}</p>
+                        <p className="truncate text-[13px] text-[var(--s-on-surface-variant)]">{user.email}</p>
                       </div>
                       <span className="studio-chip studio-plan-badge" data-plan-tier={planTier}>{planLabel}</span>
                     </div>

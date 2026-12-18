@@ -97,7 +97,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
           </span>
         </div>
         {selectedElement && (
-          <span className="font-mono text-[10px] text-[#18c98a] bg-[#18c98a]/10 px-2 py-0.5 rounded border border-[#18c98a]/30">
+          <span className="font-mono text-[12px] text-[#18c98a] bg-[#18c98a]/10 px-2 py-0.5 rounded border border-[#18c98a]/30">
             {selectedElement.name || selectedElement.type}
           </span>
         )}
@@ -111,10 +111,10 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
               <div className="bg-[#18c98a]/10 border border-[#18c98a]/30 rounded-lg p-2.5 flex items-start gap-2">
                 <CheckCircle2 className="w-4 h-4 text-[#18c98a] shrink-0 mt-0.5" />
                 <div className="space-y-0.5">
-                  <div className="font-semibold text-[#18c98a] text-[11px]">
+                  <div className="font-semibold text-[#18c98a] text-[13px]">
                     Automatic Edge Stitching Active
                   </div>
-                  <p className="text-[10px] text-[#aeb5bf] leading-relaxed">
+                  <p className="text-[12px] text-[#aeb5bf] leading-relaxed">
                     This shape extends beyond the artboard edge. The protruding portion is automatically flipped to the opposite edge with 0 math required!
                   </p>
                 </div>
@@ -123,12 +123,12 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
 
             {/* Position & Dimensions */}
             <div className="space-y-2">
-              <div className="font-mono text-[11px] text-[#77808c] uppercase tracking-wider font-semibold">
+              <div className="font-mono text-[13px] text-[#77808c] uppercase tracking-wider font-semibold">
                 Transform & Coordinates
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div className="bg-[#17191e] rounded-md p-2 border border-[#252a31]">
-                  <label className="text-[10px] text-[#77808c] block mb-0.5">X Position</label>
+                  <label className="text-[12px] text-[#77808c] block mb-0.5">X Position</label>
                   <input
                     type="number"
                     value={Math.round(selectedElement.x)}
@@ -137,7 +137,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                   />
                 </div>
                 <div className="bg-[#17191e] rounded-md p-2 border border-[#252a31]">
-                  <label className="text-[10px] text-[#77808c] block mb-0.5">Y Position</label>
+                  <label className="text-[12px] text-[#77808c] block mb-0.5">Y Position</label>
                   <input
                     type="number"
                     value={Math.round(selectedElement.y)}
@@ -146,7 +146,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                   />
                 </div>
                 <div className="bg-[#17191e] rounded-md p-2 border border-[#252a31]">
-                  <label className="text-[10px] text-[#77808c] block mb-0.5">Width</label>
+                  <label className="text-[12px] text-[#77808c] block mb-0.5">Width</label>
                   <input
                     type="number"
                     value={Math.round(selectedElement.width)}
@@ -157,7 +157,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                   />
                 </div>
                 <div className="bg-[#17191e] rounded-md p-2 border border-[#252a31]">
-                  <label className="text-[10px] text-[#77808c] block mb-0.5">Height</label>
+                  <label className="text-[12px] text-[#77808c] block mb-0.5">Height</label>
                   <input
                     type="number"
                     value={Math.round(selectedElement.height)}
@@ -172,8 +172,8 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
               {/* Rotation & Flip Controls */}
               <div className="bg-[#17191e] rounded-md p-2 border border-[#252a31] space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="text-[10px] text-[#77808c]">Rotation</label>
-                  <span className="font-mono text-[#18c98a] text-[11px]">
+                  <label className="text-[12px] text-[#77808c]">Rotation</label>
+                  <span className="font-mono text-[#18c98a] text-[13px]">
                     {selectedElement.rotation}°
                   </span>
                 </div>
@@ -192,7 +192,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                       onUpdateElement({ scaleX: selectedElement.scaleX * -1 })
                     }
                     title="Flip Horizontally"
-                    className="flex-1 py-1.5 bg-[#20242a] hover:bg-[#2a2f36] text-[#aeb5bf] rounded flex items-center justify-center gap-1 text-[11px] transition"
+                    className="flex-1 py-1.5 bg-[#20242a] hover:bg-[#2a2f36] text-[#aeb5bf] rounded flex items-center justify-center gap-1 text-[13px] transition"
                   >
                     <FlipHorizontal className="w-3.5 h-3.5" />
                     <span>Flip H</span>
@@ -202,7 +202,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                       onUpdateElement({ scaleY: selectedElement.scaleY * -1 })
                     }
                     title="Flip Vertically"
-                    className="flex-1 py-1.5 bg-[#20242a] hover:bg-[#2a2f36] text-[#aeb5bf] rounded flex items-center justify-center gap-1 text-[11px] transition"
+                    className="flex-1 py-1.5 bg-[#20242a] hover:bg-[#2a2f36] text-[#aeb5bf] rounded flex items-center justify-center gap-1 text-[13px] transition"
                   >
                     <FlipVertical className="w-3.5 h-3.5" />
                     <span>Flip V</span>
@@ -213,7 +213,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
 
             {/* Colors & Appearance */}
             <div className="space-y-2">
-              <div className="font-mono text-[11px] text-[#77808c] uppercase tracking-wider font-semibold">
+              <div className="font-mono text-[13px] text-[#77808c] uppercase tracking-wider font-semibold">
                 Color & Appearance
               </div>
 
@@ -221,7 +221,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                 {/* Fill Color */}
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[10px] text-[#77808c]">Fill Color</span>
+                    <span className="text-[12px] text-[#77808c]">Fill Color</span>
                     <div className="flex items-center gap-1.5">
                       <input
                         type="color"
@@ -229,7 +229,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                         onChange={(e) => onUpdateElement({ fill: e.target.value })}
                         className="w-5 h-5 rounded cursor-pointer border-0 p-0 bg-transparent"
                       />
-                      <span className="font-mono text-[10px] text-[#aeb5bf]">
+                      <span className="font-mono text-[12px] text-[#aeb5bf]">
                         {selectedElement.fill}
                       </span>
                     </div>
@@ -254,7 +254,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                 {/* Stroke Color & Width */}
                 <div className="pt-2 border-t border-[#252a31]">
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[10px] text-[#77808c]">Stroke / Outline</span>
+                    <span className="text-[12px] text-[#77808c]">Stroke / Outline</span>
                     <div className="flex items-center gap-2">
                       <input
                         type="color"
@@ -266,7 +266,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                         onChange={(e) => onUpdateElement({ stroke: e.target.value })}
                         className="w-5 h-5 rounded cursor-pointer border-0 p-0 bg-transparent"
                       />
-                      <span className="font-mono text-[10px] text-[#aeb5bf]">
+                      <span className="font-mono text-[12px] text-[#aeb5bf]">
                         {selectedElement.strokeWidth}px
                       </span>
                     </div>
@@ -289,8 +289,8 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                 {/* Opacity */}
                 <div className="pt-2 border-t border-[#252a31]">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-[10px] text-[#77808c]">Opacity</span>
-                    <span className="font-mono text-[10px] text-[#aeb5bf]">
+                    <span className="text-[12px] text-[#77808c]">Opacity</span>
+                    <span className="font-mono text-[12px] text-[#aeb5bf]">
                       {Math.round(selectedElement.opacity * 100)}%
                     </span>
                   </div>
@@ -310,19 +310,19 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                 {/* CSS Blend Mode */}
                 <div className="pt-2.5 border-t border-[#252a31] space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] text-[#77808c] flex items-center gap-1.5 font-medium">
+                    <span className="text-[12px] text-[#77808c] flex items-center gap-1.5 font-medium">
                       <Blend className="w-3.5 h-3.5 text-[#18c98a]" />
                       <span>CSS Blend Mode</span>
                     </span>
                     <div className="flex items-center gap-1.5">
-                      <span className="font-mono text-[10px] text-[#18c98a] bg-[#18c98a]/10 px-1.5 py-0.5 rounded border border-[#18c98a]/20 capitalize">
+                      <span className="font-mono text-[12px] text-[#18c98a] bg-[#18c98a]/10 px-1.5 py-0.5 rounded border border-[#18c98a]/20 capitalize">
                         {selectedElement.blendMode || 'normal'}
                       </span>
                       {selectedElement.blendMode && selectedElement.blendMode !== 'normal' && (
                         <button
                           type="button"
                           onClick={() => onUpdateElement({ blendMode: 'normal' })}
-                          className="text-[9px] text-[#77808c] hover:text-white underline transition"
+                          className="text-[12px] text-[#77808c] hover:text-white underline transition"
                           title="Reset to Normal blend mode"
                         >
                           Reset
@@ -340,7 +340,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                           key={mode}
                           type="button"
                           onClick={() => onUpdateElement({ blendMode: mode })}
-                          className={`py-1 px-1.5 text-[10px] font-semibold rounded capitalize transition border ${
+                          className={`py-1 px-1.5 text-[12px] font-semibold rounded capitalize transition border ${
                             isActive
                               ? 'bg-[#18c98a] text-[#071b17] border-[#18c98a] shadow-sm font-bold'
                               : 'bg-[#20242a] text-[#aeb5bf] border-[#30363e] hover:bg-[#282d34] hover:text-white'
@@ -379,7 +379,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                     );
                     if (!activeModeMeta) return null;
                     return (
-                      <p className="text-[10px] text-[#77808c] leading-tight px-1 italic">
+                      <p className="text-[12px] text-[#77808c] leading-tight px-1 italic">
                         {activeModeMeta.description}
                       </p>
                     );
@@ -390,7 +390,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
 
             {/* Layer Hierarchy & Actions */}
             <div className="space-y-2">
-              <div className="font-mono text-[11px] text-[#77808c] uppercase tracking-wider font-semibold">
+              <div className="font-mono text-[13px] text-[#77808c] uppercase tracking-wider font-semibold">
                 Layers & Operations
               </div>
               <div className="grid grid-cols-4 gap-1.5 bg-[#17191e] p-2 rounded-md border border-[#252a31]">
@@ -400,7 +400,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                   className="p-2 bg-[#20242a] hover:bg-[#2a2f36] text-[#aeb5bf] hover:text-[#f5f7f8] rounded flex flex-col items-center gap-1 transition"
                 >
                   <ChevronsUp className="w-3.5 h-3.5" />
-                  <span className="text-[9px]">Front</span>
+                  <span className="text-[12px]">Front</span>
                 </button>
                 <button
                   onClick={() => onReorderElement('forward')}
@@ -408,7 +408,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                   className="p-2 bg-[#20242a] hover:bg-[#2a2f36] text-[#aeb5bf] hover:text-[#f5f7f8] rounded flex flex-col items-center gap-1 transition"
                 >
                   <ChevronUp className="w-3.5 h-3.5" />
-                  <span className="text-[9px]">Forward</span>
+                  <span className="text-[12px]">Forward</span>
                 </button>
                 <button
                   onClick={() => onReorderElement('backward')}
@@ -416,7 +416,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                   className="p-2 bg-[#20242a] hover:bg-[#2a2f36] text-[#aeb5bf] hover:text-[#f5f7f8] rounded flex flex-col items-center gap-1 transition"
                 >
                   <ChevronDown className="w-3.5 h-3.5" />
-                  <span className="text-[9px]">Back</span>
+                  <span className="text-[12px]">Back</span>
                 </button>
                 <button
                   onClick={() => onReorderElement('back')}
@@ -424,7 +424,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                   className="p-2 bg-[#20242a] hover:bg-[#2a2f36] text-[#aeb5bf] hover:text-[#f5f7f8] rounded flex flex-col items-center gap-1 transition"
                 >
                   <ChevronsDown className="w-3.5 h-3.5" />
-                  <span className="text-[9px]">Bottom</span>
+                  <span className="text-[12px]">Bottom</span>
                 </button>
               </div>
 
@@ -453,13 +453,13 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                 <Lock className="w-3.5 h-3.5" />
                 <span>1:1 Master Artboard Dimensions</span>
               </div>
-              <p className="text-[11px] text-[#aeb5bf] leading-relaxed">
+              <p className="text-[13px] text-[#aeb5bf] leading-relaxed">
                 The master repeat artboard maintains a strict 1:1 square ratio for seamless fabric tiling.
               </p>
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="text-[10px] text-[#77808c]">Repeat Physical Size</label>
+                  <label className="text-[12px] text-[#77808c]">Repeat Physical Size</label>
                   <div className="flex items-center gap-1">
                     {(['cm', 'inch', 'mm'] as PhysicalUnit[]).map((u) => (
                       <button
@@ -476,7 +476,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                                 : prev.physicalSize,
                           }))
                         }
-                        className={`px-2 py-0.5 rounded text-[10px] uppercase font-mono transition ${
+                        className={`px-2 py-0.5 rounded text-[12px] uppercase font-mono transition ${
                           settings.physicalUnit === u
                             ? 'bg-[#18c98a] text-[#071b17] font-bold'
                             : 'bg-[#20242a] text-[#aeb5bf] hover:text-[#f5f7f8]'
@@ -512,7 +512,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
 
             {/* Repeat Pattern Alignment Mode */}
             <div className="space-y-2">
-              <div className="font-mono text-[11px] text-[#77808c] uppercase tracking-wider font-semibold">
+              <div className="font-mono text-[13px] text-[#77808c] uppercase tracking-wider font-semibold">
                 Textile Repeat Alignment
               </div>
               <div className="grid grid-cols-3 gap-1.5">
@@ -536,7 +536,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                     }`}
                   >
                     <span className="font-semibold text-xs">{rep.label}</span>
-                    <span className="text-[9px] opacity-75">{rep.desc}</span>
+                    <span className="text-[12px] opacity-75">{rep.desc}</span>
                   </button>
                 ))}
               </div>
@@ -544,15 +544,15 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
 
             {/* Fabric Bolt & Cutting Specifications */}
             <div className="space-y-2">
-              <div className="font-mono text-[11px] text-[#77808c] uppercase tracking-wider font-semibold">
+              <div className="font-mono text-[13px] text-[#77808c] uppercase tracking-wider font-semibold">
                 Fabric Bolt & Seam Allowance
               </div>
 
               <div className="bg-[#17191e] rounded-md p-3 border border-[#252a31] space-y-3">
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="text-[10px] text-[#77808c]">Bolt Roll Width</label>
-                    <span className="text-[10px] font-mono text-[#18c98a] font-semibold">
+                    <label className="text-[12px] text-[#77808c]">Bolt Roll Width</label>
+                    <span className="text-[12px] font-mono text-[#18c98a] font-semibold">
                       {settings.fabricBoltWidth} {settings.physicalUnit}
                     </span>
                   </div>
@@ -566,7 +566,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                             fabricBoltWidth: w,
                           }))
                         }
-                        className={`flex-1 py-1 rounded text-[10px] font-mono transition ${
+                        className={`flex-1 py-1 rounded text-[12px] font-mono transition ${
                           settings.fabricBoltWidth === w
                             ? 'bg-[#20242a] text-[#18c98a] font-bold border border-[#18c98a]/40'
                             : 'bg-[#101114] text-[#77808c] hover:text-[#f5f7f8]'
@@ -580,8 +580,8 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
 
                 <div className="pt-2 border-t border-[#252a31]">
                   <div className="flex items-center justify-between mb-1">
-                    <label className="text-[10px] text-[#77808c]">Seam Cutting Allowance</label>
-                    <span className="text-[10px] font-mono text-rose-400 font-semibold">
+                    <label className="text-[12px] text-[#77808c]">Seam Cutting Allowance</label>
+                    <span className="text-[12px] font-mono text-rose-400 font-semibold">
                       {settings.seamAllowance} {settings.physicalUnit}
                     </span>
                   </div>
@@ -600,7 +600,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                     className="w-full accent-rose-500 cursor-pointer"
                   />
                   <div className="flex items-center justify-between pt-1">
-                    <span className="text-[10px] text-[#77808c]">Show Cutting Margin</span>
+                    <span className="text-[12px] text-[#77808c]">Show Cutting Margin</span>
                     <input
                       type="checkbox"
                       checked={settings.showBleedGuide}
@@ -617,8 +617,8 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
 
                 <div className="pt-2 border-t border-[#252a31]">
                   <div className="flex items-center justify-between mb-1">
-                    <label className="text-[10px] text-[#77808c]">Print DPI Resolution</label>
-                    <span className="text-[10px] font-mono text-[#aeb5bf]">
+                    <label className="text-[12px] text-[#77808c]">Print DPI Resolution</label>
+                    <span className="text-[12px] font-mono text-[#aeb5bf]">
                       {settings.dpi} DPI
                     </span>
                   </div>
@@ -632,7 +632,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                             dpi: d,
                           }))
                         }
-                        className={`flex-1 py-1 rounded text-[10px] font-mono transition ${
+                        className={`flex-1 py-1 rounded text-[12px] font-mono transition ${
                           settings.dpi === d
                             ? 'bg-[#18c98a] text-[#071b17] font-bold'
                             : 'bg-[#101114] text-[#77808c] hover:text-[#f5f7f8]'
@@ -648,12 +648,12 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
 
             {/* Background Color & Transparency */}
             <div className="space-y-2">
-              <div className="font-mono text-[11px] text-[#77808c] uppercase tracking-wider font-semibold">
+              <div className="font-mono text-[13px] text-[#77808c] uppercase tracking-wider font-semibold">
                 Artboard Background
               </div>
               <div className="bg-[#17191e] rounded-md p-3 border border-[#252a31] space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="text-[10px] text-[#77808c]">Transparent Background</label>
+                  <label className="text-[12px] text-[#77808c]">Transparent Background</label>
                   <input
                     type="checkbox"
                     checked={settings.backgroundTransparent}
@@ -669,7 +669,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
 
                 {!settings.backgroundTransparent && (
                   <div className="pt-2 border-t border-[#252a31] flex items-center justify-between">
-                    <span className="text-[10px] text-[#77808c]">Fabric Base Tone</span>
+                    <span className="text-[12px] text-[#77808c]">Fabric Base Tone</span>
                     <div className="flex items-center gap-2">
                       <input
                         type="color"
@@ -682,7 +682,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                         }
                         className="w-6 h-6 rounded cursor-pointer border-0 p-0 bg-transparent"
                       />
-                      <span className="font-mono text-[10px] text-[#aeb5bf]">
+                      <span className="font-mono text-[12px] text-[#aeb5bf]">
                         {settings.backgroundColor}
                       </span>
                     </div>

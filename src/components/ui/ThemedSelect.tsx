@@ -133,8 +133,8 @@ export default function ThemedSelect({
       className={`ui-menu z-50 max-h-60 w-full overflow-y-auto rounded-xl border border-primary/20 bg-[var(--card-bg)] p-1 shadow-[0_18px_45px_rgba(0,0,0,0.2)] ${portalMenu ? "fixed" : "absolute left-0 top-[calc(100%+0.35rem)]"}`}
     >
       {searchable ? <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search fonts…" aria-label="Search fonts" className="!mb-1 !h-9 !w-full !rounded-lg !px-2.5 !py-1.5 !text-xs" /> : null}
-      {menuMessage ? <p role="status" className="px-2.5 py-2 text-[10px] leading-relaxed text-foreground/55">{menuMessage}</p> : null}
-      {searchable && query.trim() && matchingOptions.length > visibleOptions.length ? <p className="px-2.5 py-1 text-[10px] text-foreground/45">Showing {visibleOptions.length} of {matchingOptions.length} results</p> : null}
+      {menuMessage ? <p role="status" className="px-2.5 py-2 text-[12px] leading-relaxed text-foreground/55">{menuMessage}</p> : null}
+      {searchable && query.trim() && matchingOptions.length > visibleOptions.length ? <p className="px-2.5 py-1 text-[12px] text-foreground/45">Showing {visibleOptions.length} of {matchingOptions.length} results</p> : null}
       {visibleOptions.map((option, index) => {
         const isSelected = option.value === value;
         return (

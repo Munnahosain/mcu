@@ -46,7 +46,7 @@ export default function DesktopUpdateCenter() {
           <div className="relative grid h-12 w-12 place-items-center rounded-2xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-600 shadow-sm dark:text-emerald-300">
             {isReady ? <Check className="h-6 w-6" /> : isDownloading ? <LoaderCircle className="h-6 w-6 animate-spin" /> : <Sparkles className="h-6 w-6" />}
           </div>
-          <p className="relative mt-5 text-[10px] font-bold uppercase tracking-[.2em] text-emerald-700 dark:text-emerald-300">MCUSTOCK AI · SOFTWARE UPDATE</p>
+          <p className="relative mt-5 text-[12px] font-bold uppercase tracking-[.2em] text-emerald-700 dark:text-emerald-300">MCUSTOCK AI · SOFTWARE UPDATE</p>
           <h2 id="desktop-update-title" className="relative mt-1 text-[22px] font-semibold tracking-tight">{isReady ? "Your update is ready" : isDownloading ? "Downloading your update" : "A new version is here"}</h2>
           <p className="relative mt-1 text-sm text-[var(--s-on-surface-variant)]">{isReady ? "Install it now to finish updating MCUSTOCK AI." : isDownloading ? "Your update is downloading securely in the app." : "Get the latest improvements without leaving the app."}</p>
         </div>

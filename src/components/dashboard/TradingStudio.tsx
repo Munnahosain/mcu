@@ -360,7 +360,7 @@ export default function TradingStudio({ active = true }: { active?: boolean }) {
               <h2 className="font-black text-sm tracking-wide flex items-center gap-2">
                 <Layers className="h-4 w-4 text-primary" /> CHART TEMPLATES
               </h2>
-              <p className="text-[11px] text-foreground/50">{allTemplates.length} Unique Visual Styles</p>
+              <p className="text-[13px] text-foreground/50">{allTemplates.length} Unique Visual Styles</p>
             </div>
             <button
               onClick={saveTemplate}
@@ -388,7 +388,7 @@ export default function TradingStudio({ active = true }: { active?: boolean }) {
               <button
                 key={item}
                 onClick={() => setCategory(item)}
-                className={`whitespace-nowrap rounded-full px-3 py-1 text-[10px] font-extrabold transition-all ${
+                className={`whitespace-nowrap rounded-full px-3 py-1 text-[12px] font-extrabold transition-all ${
                   category === item
                     ? "bg-primary text-background shadow-sm"
                     : "text-foreground/55 hover:text-foreground hover:bg-foreground/5"
@@ -422,7 +422,7 @@ export default function TradingStudio({ active = true }: { active?: boolean }) {
                       <span className="block truncate text-xs font-bold text-foreground/90 group-hover:text-primary transition-colors">
                         {item.name}
                       </span>
-                      <span className="text-[10px] font-semibold text-foreground/45 flex items-center gap-1.5 mt-0.5">
+                      <span className="text-[12px] font-semibold text-foreground/45 flex items-center gap-1.5 mt-0.5">
                         <span className="uppercase">{item.chartType}</span>
                         <span>•</span>
                         <span>{item.category}</span>
@@ -495,7 +495,7 @@ export default function TradingStudio({ active = true }: { active?: boolean }) {
 
             {/* Bottom Status & Zoom bar */}
             <div className="p-3 border-t border-foreground/10 bg-black/30 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-3 text-white/60 text-[11px]">
+              <div className="flex items-center gap-3 text-white/60 text-[13px]">
                 <span className="flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
                   Live Binance Feed Simulator
@@ -512,7 +512,7 @@ export default function TradingStudio({ active = true }: { active?: boolean }) {
                   <button
                     key={key}
                     onClick={() => setIndicators((prev) => ({ ...prev, [key]: !prev[key] }))}
-                    className={`px-2 py-0.5 rounded text-[10px] font-extrabold tracking-wider transition-colors ${
+                    className={`px-2 py-0.5 rounded text-[12px] font-extrabold tracking-wider transition-colors ${
                       indicators[key]
                         ? "bg-primary/25 text-primary border border-primary/40"
                         : "bg-foreground/5 text-foreground/40 hover:text-foreground border border-transparent"
@@ -534,7 +534,7 @@ export default function TradingStudio({ active = true }: { active?: boolean }) {
                 </button>
                 <button
                   onClick={() => setZoom(1)}
-                  className="px-2 py-0.5 rounded bg-foreground/10 hover:bg-foreground/20 text-[10px] font-bold"
+                  className="px-2 py-0.5 rounded bg-foreground/10 hover:bg-foreground/20 text-[12px] font-bold"
                   title="Reset Zoom"
                 >
                   <RotateCcw className="h-3 w-3 inline" /> 100%
@@ -1204,7 +1204,7 @@ function DynamicMiniPreview({ template }: { template: ChartTemplate }) {
       {/* 16:9 Overlay Badges */}
       <div className="absolute top-2 left-2 flex items-center gap-1.5">
         <span
-          className="px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider backdrop-blur-md border border-white/10"
+          className="px-2 py-0.5 rounded text-[12px] font-black uppercase tracking-wider backdrop-blur-md border border-white/10"
           style={{ background: "rgba(0,0,0,0.55)", color: template.bullishColor }}
         >
           {template.chartType}
@@ -1273,7 +1273,7 @@ function SettingsPanel({
 
       {/* Indicator Checkboxes */}
       <div className="pt-2 border-t border-foreground/10">
-        <span className="text-[10px] uppercase font-extrabold tracking-widest text-foreground/45 block mb-2">
+        <span className="text-[12px] uppercase font-extrabold tracking-widest text-foreground/45 block mb-2">
           Technical Overlays & Oscillators:
         </span>
         <div className="flex flex-wrap gap-2">

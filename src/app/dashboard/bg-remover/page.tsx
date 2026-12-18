@@ -212,13 +212,13 @@ export default function BackgroundRemoverPage() {
         <div className="studio-legacy">
           <section className="space-y-3">
             <span className="studio-section-title block">BiRefNet Lite · local inference</span>
-            <details className="text-[11px] text-[var(--s-on-surface-variant)]">
+            <details className="text-[13px] text-[var(--s-on-surface-variant)]">
               <summary className="cursor-pointer select-none">Model details</summary>
               <p className="mt-2">About 115 MB with WebGPU, or about 224 MB on CPU. Download once; images are processed on this device and never uploaded. Processing is free; each image you download uses 1 credit. Model weights are MIT-licensed; <a href="/THIRD_PARTY_NOTICES.md" target="_blank" rel="noreferrer" className="underline">licensing details</a>.</p>
             </details>
             {offlineModelReady ? (
               <div className="space-y-2">
-                <p className="text-[11px] font-semibold text-[var(--primary)]">Downloaded{offlineModelBytes ? ` · ${formatModelBytes(offlineModelBytes)}` : ""}</p>
+                <p className="text-[13px] font-semibold text-[var(--primary)]">Downloaded{offlineModelBytes ? ` · ${formatModelBytes(offlineModelBytes)}` : ""}</p>
                 <button type="button" className="studio-row-btn" onClick={removeDownloadedModel} disabled={isProcessing}>Remove model</button>
               </div>
             ) : (
@@ -229,7 +229,7 @@ export default function BackgroundRemoverPage() {
             )}
             {isDownloadingModel && (
               <div>
-                <div className="mb-1 flex justify-between text-[10px] text-[var(--s-on-surface-variant)]"><span>{modelProgressLabel || "Downloading model and preparing local engine…"}</span><span>{modelDownloadProgress}%</span></div>
+                <div className="mb-1 flex justify-between text-[12px] text-[var(--s-on-surface-variant)]"><span>{modelProgressLabel || "Downloading model and preparing local engine…"}</span><span>{modelDownloadProgress}%</span></div>
                 <div className="studio-meter"><span style={{ width: `${modelDownloadProgress}%` }} /></div>
               </div>
             )}
@@ -242,7 +242,7 @@ export default function BackgroundRemoverPage() {
                 <button key={fmt} type="button" role="radio" aria-checked={cutoutFormat === fmt} className="studio-row-btn uppercase" data-active={cutoutFormat === fmt} onClick={() => setCutoutFormat(fmt)}>{fmt}</button>
               ))}
             </div>
-            {cutoutFormat === "jpg" && <p className="text-[11px] text-[var(--s-on-surface-variant)]">JPG saves on white.</p>}
+            {cutoutFormat === "jpg" && <p className="text-[13px] text-[var(--s-on-surface-variant)]">JPG saves on white.</p>}
             <div className="studio-well space-y-1.5 p-3 text-[12px]">
               <div className="flex justify-between"><span className="text-[var(--s-on-surface-variant)]">Session Limit</span><span className="studio-mono">{images.length} / 500</span></div>
               <div className="flex justify-between"><span className="text-[var(--s-on-surface-variant)]">Cutouts Ready</span><span className="studio-mono text-[var(--primary)]">{doneCount} Files</span></div>
@@ -277,7 +277,7 @@ export default function BackgroundRemoverPage() {
             <input ref={fileInputRef} type="file" className="hidden" multiple accept="image/*" onChange={(e) => { handleFiles(e.target.files); e.target.value = ""; }} />
             <div>
               <p className="text-[13px] font-medium text-[var(--s-on-surface)]">Drop images or upload</p>
-              <p className="studio-mono text-[11px] text-[var(--s-on-surface-variant)]">PNG · WEBP · JPG</p>
+              <p className="studio-mono text-[13px] text-[var(--s-on-surface-variant)]">PNG · WEBP · JPG</p>
             </div>
             <button type="button" className="studio-hbtn" onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click(); }}>Upload Images</button>
           </div>
@@ -295,15 +295,15 @@ export default function BackgroundRemoverPage() {
                     className="overflow-hidden rounded-[10px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-low)]"
                   >
                     <div className="relative aspect-square w-full bg-[repeating-conic-gradient(var(--s-surface-high)_0%_25%,transparent_0%_50%)] [background-size:20px_20px]">
-                      <span className="studio-chip studio-mono absolute left-2 top-2 z-10 !text-[10px] uppercase">{img.status === "done" ? "Done" : img.status === "processing" ? "Processing" : img.status === "error" ? "Error" : "Pending"}</span>
+                      <span className="studio-chip studio-mono absolute left-2 top-2 z-10 !text-[12px] uppercase">{img.status === "done" ? "Done" : img.status === "processing" ? "Processing" : img.status === "error" ? "Error" : "Pending"}</span>
                       {viewMode === "compare" && img.resultPreview ? (
                         <div className="absolute inset-0 grid grid-cols-2">
                           <div className="relative border-r border-[var(--s-outline-variant)] bg-[var(--s-surface-low)]">
-                            <span className="studio-chip studio-mono absolute bottom-2 left-2 z-10 !text-[10px]">Original</span>
+                            <span className="studio-chip studio-mono absolute bottom-2 left-2 z-10 !text-[12px]">Original</span>
                             <NextImage src={img.preview} alt={`${img.file.name} original`} fill unoptimized className="object-contain p-2" />
                           </div>
                           <div className="relative">
-                            <span className="studio-chip studio-mono absolute bottom-2 right-2 z-10 !text-[10px]">Cutout</span>
+                            <span className="studio-chip studio-mono absolute bottom-2 right-2 z-10 !text-[12px]">Cutout</span>
                             <NextImage src={img.resultPreview} alt={`${img.file.name} cutout`} fill unoptimized className="object-contain p-2" />
                           </div>
                         </div>
@@ -320,13 +320,13 @@ export default function BackgroundRemoverPage() {
                         <div className="absolute inset-0 z-10 flex items-center justify-center"><RefreshCw className="h-6 w-6 animate-spin text-[var(--primary)]" /></div>
                       )}
                       {img.status === "error" && (
-                        <div className="absolute inset-x-0 bottom-0 z-10 bg-[var(--s-surface-low)]/90 p-2 text-center text-[11px] text-[var(--s-on-surface)]">{img.error || "Failed"}</div>
+                        <div className="absolute inset-x-0 bottom-0 z-10 bg-[var(--s-surface-low)]/90 p-2 text-center text-[13px] text-[var(--s-on-surface)]">{img.error || "Failed"}</div>
                       )}
                     </div>
                     <div className="flex items-center justify-between gap-2 p-3">
                       <div className="min-w-0">
                         <p className="truncate text-[12px] font-medium text-[var(--s-on-surface)]">{img.file.name}</p>
-                        <p className="studio-mono truncate text-[10px] text-[var(--s-on-surface-variant)]">
+                        <p className="studio-mono truncate text-[12px] text-[var(--s-on-surface-variant)]">
                           {img.status === "done"
                             ? [img.resultWidth && img.resultHeight ? `${img.resultWidth}×${img.resultHeight}` : null, img.resultBlob ? formatSize(img.resultBlob.size) : null, img.ms ? `${(img.ms / 1000).toFixed(1)}s` : null].filter(Boolean).join(" · ")
                             : formatSize(img.file.size)}

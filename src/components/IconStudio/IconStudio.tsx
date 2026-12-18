@@ -3768,7 +3768,7 @@ export default function IconStudio() {
           <span className="studio-chip studio-mono">{controls.resolution}</span>
           <span className="studio-mono text-[12px] text-[var(--primary)]">{controls.fastPreview ? "WebGL · Fast" : "WebGL · HQ"}</span>
           {selectedAsset ? (
-            <span className="studio-mono hidden text-[11px] text-[var(--s-on-surface-variant)] xl:inline">
+            <span className="studio-mono hidden text-[13px] text-[var(--s-on-surface-variant)] xl:inline">
               Camera X {cameraState.position[0].toFixed(1)} / Y {cameraState.position[1].toFixed(1)} / Z {cameraState.position[2].toFixed(1)}
               <span className="mx-1 text-[var(--s-outline)]">|</span>
               FOV {cameraState.fov.toFixed(0)}° / Zoom {Math.round(cameraState.zoom * 100)}%
@@ -3827,10 +3827,10 @@ export default function IconStudio() {
                       <IconButton label="Redo" disabled={!historyState.canRedo} onClick={() => stepHistory(1)}>
                         <Redo2 className="h-3.5 w-3.5" />
                       </IconButton>
-                      <button type="button" onClick={() => previewRef.current?.frameObject()} disabled={!selectedAsset} className="h-7 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-2 text-[11px] font-medium text-[var(--text-secondary)] hover:text-foreground disabled:opacity-40">Frame</button>
-                      <button type="button" onClick={centerAndAlignObject} disabled={!selectedAsset} className="h-7 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-2 text-[11px] font-medium text-[var(--text-secondary)] hover:text-foreground disabled:opacity-40">Center</button>
+                      <button type="button" onClick={() => previewRef.current?.frameObject()} disabled={!selectedAsset} className="h-7 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-2 text-[13px] font-medium text-[var(--text-secondary)] hover:text-foreground disabled:opacity-40">Frame</button>
+                      <button type="button" onClick={centerAndAlignObject} disabled={!selectedAsset} className="h-7 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-2 text-[13px] font-medium text-[var(--text-secondary)] hover:text-foreground disabled:opacity-40">Center</button>
                     </div>
-                    <span className="font-mono text-[10px] text-[var(--text-muted)]">{activeSceneAssets.length} active</span>
+                    <span className="font-mono text-[12px] text-[var(--text-muted)]">{activeSceneAssets.length} active</span>
                   </div>
 
                   <div className="grid grid-cols-5 gap-1">
@@ -3860,13 +3860,13 @@ export default function IconStudio() {
                     ))}
                   </div>
                   {viewportTool === "light" ? (
-                    <p className="text-[10px] text-[var(--text-secondary)]">
+                    <p className="text-[12px] text-[var(--text-secondary)]">
                       {activeCustomLightId ? "Drag an X, Y, or Z axis to position the selected light." : "Drag the amber handle to move the key light."}
                     </p>
                   ) : null}
 
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold text-foreground">Loaded Assets ({assets.length}/{MAX_FILES})</span>
+                    <span className="text-[13px] font-semibold text-foreground">Loaded Assets ({assets.length}/{MAX_FILES})</span>
                     <div className="flex items-center gap-1">
                       <input
                         ref={viewportFileInputRef}
@@ -3885,7 +3885,7 @@ export default function IconStudio() {
                         type="button"
                         onClick={() => viewportFileInputRef.current?.click()}
                         disabled={assets.length >= MAX_FILES || batch.running}
-                        className="inline-flex h-7 items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 px-2 text-[11px] font-semibold text-primary hover:bg-primary/20 disabled:opacity-40"
+                        className="inline-flex h-7 items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 px-2 text-[13px] font-semibold text-primary hover:bg-primary/20 disabled:opacity-40"
                         title="Add SVGs to the asset list"
                       >
                         <Upload className="h-3.5 w-3.5" />
@@ -3900,12 +3900,12 @@ export default function IconStudio() {
                   </div>
 
                   {assets.length === 0 ? (
-                    <div className="rounded-lg border border-dashed border-[var(--card-border)] px-3 py-4 text-center text-[11px] text-[var(--text-muted)]">
+                    <div className="rounded-lg border border-dashed border-[var(--card-border)] px-3 py-4 text-center text-[13px] text-[var(--text-muted)]">
                       Add an SVG or 3D shape to start
                     </div>
                   ) : (
                     <div className="space-y-1.5">
-                      <div className="flex items-center justify-between text-[10px]">
+                      <div className="flex items-center justify-between text-[12px]">
                         <span className="text-[var(--text-muted)]">{selectedIds.length} selected · {previewIds.length} in preview</span>
                         <div className="flex items-center gap-2">
                           <button
@@ -3957,7 +3957,7 @@ export default function IconStudio() {
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img src={asset.preview} alt="" className="max-h-full max-w-full object-contain" />
                               </span>
-                              <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-foreground">{asset.name}</span>
+                              <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">{asset.name}</span>
                               <button
                                 type="button"
                                 onClick={(event) => {
@@ -3966,7 +3966,7 @@ export default function IconStudio() {
                                     item.id === asset.id ? { ...item, role: item.role === "template" ? "foreground" : "template" } : item
                                   ));
                                 }}
-                                className={`shrink-0 rounded border px-1.5 py-0.5 text-[9px] font-semibold ${
+                                className={`shrink-0 rounded border px-1.5 py-0.5 text-[12px] font-semibold ${
                                   asset.role === "template" ? "border-primary bg-primary/15 text-primary" : "border-[var(--card-border)] text-[var(--text-secondary)]"
                                 }`}
                                 title={asset.role === "template" ? "Use as a fixed Base in every separate batch export" : "Export this Template as an individual batch target"}
@@ -3999,7 +3999,7 @@ export default function IconStudio() {
                   ) : null}
 
                   <div className="space-y-1.5 border-t border-[var(--card-border)] pt-2">
-                    <span className="block text-[11px] font-medium text-[var(--text-secondary)]">Add 3D Shape</span>
+                    <span className="block text-[13px] font-medium text-[var(--text-secondary)]">Add 3D Shape</span>
                     <div className="grid grid-cols-4 gap-1">
                       {([
                         ["square", "Square"],
@@ -4007,7 +4007,7 @@ export default function IconStudio() {
                         ["rounded-square", "Round"],
                         ["ring", "Ring"],
                       ] as const).map(([shape, label]) => (
-                        <button key={shape} type="button" onClick={() => addShape(shape)} className="rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-1 py-1.5 text-[10px] font-medium text-[var(--text-secondary)] hover:border-primary/50 hover:text-primary">
+                        <button key={shape} type="button" onClick={() => addShape(shape)} className="rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-1 py-1.5 text-[12px] font-medium text-[var(--text-secondary)] hover:border-primary/50 hover:text-primary">
                           {label}
                         </button>
                       ))}
@@ -4015,7 +4015,7 @@ export default function IconStudio() {
                   </div>
 
                   <SettingsSection title="Advanced" defaultOpen={false}>
-                    <span className="block text-[11px] text-[var(--text-secondary)]">Align selected layers</span>
+                    <span className="block text-[13px] text-[var(--text-secondary)]">Align selected layers</span>
                     <div className="grid grid-cols-4 gap-1">
                       {([
                         ["left", "Align left", AlignHorizontalJustifyStart],
@@ -4051,7 +4051,7 @@ export default function IconStudio() {
               content: (
                 <div className="space-y-3 p-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-foreground">Colors</span>
+                    <span className="text-[13px] font-semibold text-foreground">Colors</span>
                     <IconButton
                       label="Reset colors"
                       onClick={() => {
@@ -4084,7 +4084,7 @@ export default function IconStudio() {
                             key={color}
                             type="button"
                             onClick={() => updateColor(color)}
-                            className={`flex items-center gap-1 rounded-lg border px-1.5 py-1 text-[10px] font-medium transition-colors ${
+                            className={`flex items-center gap-1 rounded-lg border px-1.5 py-1 text-[12px] font-medium transition-colors ${
                               controls.color === color ? "border-primary bg-primary/15 text-primary" : "border-[var(--card-border)] bg-[var(--input-bg)] text-[var(--text-secondary)] hover:text-foreground"
                             }`}
                           >
@@ -4119,7 +4119,7 @@ export default function IconStudio() {
                           key={color}
                           type="button"
                           onClick={() => updateBgColor(color)}
-                          className={`flex items-center gap-1 rounded-lg border px-1.5 py-1 text-[10px] font-medium transition-colors ${
+                          className={`flex items-center gap-1 rounded-lg border px-1.5 py-1 text-[12px] font-medium transition-colors ${
                             !controls.alpha && controls.bgColor.toLowerCase() === color.toLowerCase()
                               ? "border-primary bg-primary/15 text-primary"
                               : "border-[var(--card-border)] bg-[var(--input-bg)] text-[var(--text-secondary)] hover:text-foreground"
@@ -4157,7 +4157,7 @@ export default function IconStudio() {
               content: (
                 <div className="space-y-3 p-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-foreground">Position & Geometry</span>
+                    <span className="text-[13px] font-semibold text-foreground">Position & Geometry</span>
                     <div className="flex items-center gap-1">
                       <IconButton label="Center object" onClick={centerAndAlignObject}>
                         <Crosshair className="h-3.5 w-3.5" />
@@ -4180,7 +4180,7 @@ export default function IconStudio() {
                         key={size}
                         type="button"
                         onClick={() => updateControl("scale", size)}
-                        className={`rounded-lg border py-1 text-[10px] font-semibold transition-colors ${
+                        className={`rounded-lg border py-1 text-[12px] font-semibold transition-colors ${
                           controls.scale === size ? "border-primary bg-primary/15 text-primary" : "border-[var(--card-border)] bg-[var(--input-bg)] text-[var(--text-secondary)] hover:text-foreground"
                         }`}
                       >
@@ -4196,7 +4196,7 @@ export default function IconStudio() {
                       ["Z", "posZ", -150, 150],
                     ] as const).map(([axis, key, min, max]) => (
                       <label key={axis} className="rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-2 py-1">
-                        <span className="block text-[9px] font-semibold text-[var(--text-muted)]">{axis}</span>
+                        <span className="block text-[12px] font-semibold text-[var(--text-muted)]">{axis}</span>
                         <input
                           type="number"
                           min={min}
@@ -4224,7 +4224,7 @@ export default function IconStudio() {
                         ["Low", 26, 56, 0],
                         ["Back", -14, -150, 0],
                       ] as const).map(([label, rotX, rotY, rotZ]) => (
-                        <button key={label} type="button" onClick={() => setControls((c) => ({ ...c, rotX, rotY, rotZ }))} className="rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] py-1 text-[10px] font-medium text-[var(--text-secondary)] hover:text-foreground">
+                        <button key={label} type="button" onClick={() => setControls((c) => ({ ...c, rotX, rotY, rotZ }))} className="rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] py-1 text-[12px] font-medium text-[var(--text-secondary)] hover:text-foreground">
                           {label}
                         </button>
                       ))}
@@ -4247,7 +4247,7 @@ export default function IconStudio() {
               content: (
                 <div className="space-y-3 p-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-foreground">Light</span>
+                    <span className="text-[13px] font-semibold text-foreground">Light</span>
                     <IconButton
                       label="Reset lighting"
                       onClick={() => setControls((c) => ({
@@ -4306,7 +4306,7 @@ export default function IconStudio() {
                         type="button"
                         aria-pressed={controls[key]}
                         onClick={() => updateControl(key, !controls[key])}
-                        className={`rounded-lg border py-1 text-[10px] font-semibold transition-colors ${
+                        className={`rounded-lg border py-1 text-[12px] font-semibold transition-colors ${
                           controls[key] ? "border-primary bg-primary/15 text-primary" : "border-[var(--card-border)] bg-[var(--input-bg)] text-[var(--text-secondary)]"
                         }`}
                       >
@@ -4328,8 +4328,8 @@ export default function IconStudio() {
 
                     <div className="space-y-2 border-t border-[var(--card-border)] pt-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-semibold text-[var(--text-secondary)]">Extra lights ({controls.customLights.length}/3)</span>
-                        <button type="button" onClick={addCustomLight} disabled={controls.customLights.length >= 3} className="rounded border border-[var(--card-border)] px-2 py-0.5 text-[10px] font-semibold text-primary disabled:opacity-40">
+                        <span className="text-[12px] font-semibold text-[var(--text-secondary)]">Extra lights ({controls.customLights.length}/3)</span>
+                        <button type="button" onClick={addCustomLight} disabled={controls.customLights.length >= 3} className="rounded border border-[var(--card-border)] px-2 py-0.5 text-[12px] font-semibold text-primary disabled:opacity-40">
                           Add Light
                         </button>
                       </div>
@@ -4378,7 +4378,7 @@ export default function IconStudio() {
               content: (
                 <div className="space-y-3 p-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-foreground">3D Material</span>
+                    <span className="text-[13px] font-semibold text-foreground">3D Material</span>
                     <IconButton
                       label="Reset material"
                       onClick={() => setControls((c) => ({ ...c, material: defaultControls.material, texture: defaultControls.texture, textureScale: defaultControls.textureScale, roughness: defaultControls.roughness, brightness: defaultControls.brightness }))}
@@ -4400,13 +4400,13 @@ export default function IconStudio() {
                         }`}
                       >
                         <span className="h-6 w-6 shrink-0 rounded border border-black/10" style={{ background: materialSwatches[kind] }} aria-hidden="true" />
-                        <span className="truncate text-[11px] font-medium text-foreground">{materialLabels[kind]}</span>
+                        <span className="truncate text-[13px] font-medium text-foreground">{materialLabels[kind]}</span>
                       </button>
                     ))}
                   </div>
 
                   <div className="space-y-2 border-t border-[var(--card-border)] pt-2">
-                    <span className="block text-[11px] font-medium text-[var(--text-secondary)]">Surface Texture</span>
+                    <span className="block text-[13px] font-medium text-[var(--text-secondary)]">Surface Texture</span>
                     <div className="grid grid-cols-3 gap-1">
                       {(["none", "grain", "brushed", "carbon", "linen"] as TextureKind[]).map((texture) => (
                         <button
@@ -4414,7 +4414,7 @@ export default function IconStudio() {
                           type="button"
                           onClick={() => updateControl("texture", texture)}
                           aria-pressed={controls.texture === texture}
-                          className={`rounded-lg border px-2 py-1.5 text-[10px] font-medium transition-colors ${
+                          className={`rounded-lg border px-2 py-1.5 text-[12px] font-medium transition-colors ${
                             controls.texture === texture ? "border-primary bg-primary/10 text-primary" : "border-[var(--card-border)] bg-[var(--input-bg)] text-[var(--text-secondary)] hover:border-primary/40"
                           }`}
                         >
@@ -4425,7 +4425,7 @@ export default function IconStudio() {
                         type="button"
                         onClick={() => textureUploadRef.current?.click()}
                         aria-pressed={controls.texture === "image"}
-                        className={`rounded-lg border px-2 py-1.5 text-[10px] font-medium transition-colors ${
+                        className={`rounded-lg border px-2 py-1.5 text-[12px] font-medium transition-colors ${
                           controls.texture === "image" ? "border-primary bg-primary/10 text-primary" : "border-[var(--card-border)] bg-[var(--input-bg)] text-[var(--text-secondary)] hover:border-primary/40"
                         }`}
                       >
@@ -4450,7 +4450,7 @@ export default function IconStudio() {
               content: (
                 <div className="space-y-3 p-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-foreground">Camera & Output</span>
+                    <span className="text-[13px] font-semibold text-foreground">Camera & Output</span>
                     <IconButton
                       label="Reset camera & output"
                       onClick={() => {
@@ -4477,7 +4477,7 @@ export default function IconStudio() {
                         data-active={cameraState.view === view}
                         onClick={() => setViewPreset(view)}
                         disabled={!selectedAsset}
-                        className="rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-1 py-1.5 text-[10px] font-semibold text-[var(--text-secondary)] hover:text-foreground disabled:opacity-40"
+                        className="rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-1 py-1.5 text-[12px] font-semibold text-[var(--text-secondary)] hover:text-foreground disabled:opacity-40"
                       >
                         {label}
                       </button>
@@ -4485,7 +4485,7 @@ export default function IconStudio() {
                   </div>
 
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-[var(--text-secondary)]">Frame ratio</span>
+                    <span className="text-[13px] text-[var(--text-secondary)]">Frame ratio</span>
                     <select
                       value={controls.frameRatio}
                       onChange={(event) => updateControl("frameRatio", event.target.value as CameraFrameRatio)}
@@ -4499,15 +4499,15 @@ export default function IconStudio() {
                   </div>
 
                   <div className="grid grid-cols-3 gap-1">
-                    <button type="button" data-active={guidesVisible} onClick={() => setViewportGuides(!guidesVisible)} disabled={!selectedAsset} className="studio-hbtn justify-center text-[10px]">Grid</button>
-                    <button type="button" data-active={anchorsVisible} onClick={() => setAnchorsVisible((visible) => !visible)} disabled={!selectedAsset} className="studio-hbtn justify-center text-[10px]" aria-pressed={anchorsVisible}>Pivots</button>
-                    <button type="button" data-active={cameraFrameVisible} onClick={() => setCameraFrameVisible((visible) => !visible)} disabled={!selectedAsset} aria-pressed={cameraFrameVisible} className="studio-hbtn justify-center text-[10px]">Frame</button>
-                    <button type="button" data-active={controls.fastPreview} onClick={() => updateControl("fastPreview", !controls.fastPreview)} className="studio-hbtn justify-center text-[10px]">Fast</button>
-                    <button type="button" onClick={() => void copyImageToClipboard()} disabled={!selectedAsset} className="studio-hbtn col-span-2 justify-center text-[10px]">{copySuccess ? "Copied!" : "Copy PNG"}</button>
+                    <button type="button" data-active={guidesVisible} onClick={() => setViewportGuides(!guidesVisible)} disabled={!selectedAsset} className="studio-hbtn justify-center text-[12px]">Grid</button>
+                    <button type="button" data-active={anchorsVisible} onClick={() => setAnchorsVisible((visible) => !visible)} disabled={!selectedAsset} className="studio-hbtn justify-center text-[12px]" aria-pressed={anchorsVisible}>Pivots</button>
+                    <button type="button" data-active={cameraFrameVisible} onClick={() => setCameraFrameVisible((visible) => !visible)} disabled={!selectedAsset} aria-pressed={cameraFrameVisible} className="studio-hbtn justify-center text-[12px]">Frame</button>
+                    <button type="button" data-active={controls.fastPreview} onClick={() => updateControl("fastPreview", !controls.fastPreview)} className="studio-hbtn justify-center text-[12px]">Fast</button>
+                    <button type="button" onClick={() => void copyImageToClipboard()} disabled={!selectedAsset} className="studio-hbtn col-span-2 justify-center text-[12px]">{copySuccess ? "Copied!" : "Copy PNG"}</button>
                   </div>
 
                   <div className="space-y-1.5 border-t border-[var(--card-border)] pt-2">
-                    <span className="block text-[11px] font-medium text-[var(--text-secondary)]">Export Resolution</span>
+                    <span className="block text-[13px] font-medium text-[var(--text-secondary)]">Export Resolution</span>
                     <SegmentedToggle<Resolution>
                       options={(["1K", "2K", "4K", "8K"] as Resolution[])}
                       value={controls.resolution}
@@ -4519,7 +4519,7 @@ export default function IconStudio() {
                   </div>
 
                   <div className="space-y-2 border-t border-[var(--card-border)] pt-2">
-                    <span className="block text-[11px] font-medium text-[var(--text-secondary)]">Kinetic Animation</span>
+                    <span className="block text-[13px] font-medium text-[var(--text-secondary)]">Kinetic Animation</span>
                     <SegmentedToggle<AnimationKind>
                       options={([
                         ["none", "Static"],
@@ -4541,7 +4541,7 @@ export default function IconStudio() {
                     />
                     {controls.animation !== "none" && (
                       <div className="flex items-center justify-between gap-2">
-                        <span className="flex items-center gap-1 text-[11px] text-[var(--text-secondary)]"><Gauge className="h-3.5 w-3.5" /> Speed</span>
+                        <span className="flex items-center gap-1 text-[13px] text-[var(--text-secondary)]"><Gauge className="h-3.5 w-3.5" /> Speed</span>
                         <SegmentedToggle<number>
                           options={[0.5, 1, 1.5, 2].map((spd) => ({ id: spd, label: `${spd}x` }))}
                           value={controls.animSpeed}
@@ -4558,7 +4558,7 @@ export default function IconStudio() {
                   </div>
 
                   <SettingsSection title="Advanced" defaultOpen={false}>
-                    <span className="block text-[11px] text-[var(--text-secondary)]">Video Resolution</span>
+                    <span className="block text-[13px] text-[var(--text-secondary)]">Video Resolution</span>
                     <SegmentedToggle<VideoResolution>
                       options={[
                         { id: "1080p", label: "1080p" },
@@ -4573,7 +4573,7 @@ export default function IconStudio() {
                       className="w-full"
                       ariaLabel="Video resolution"
                     />
-                    <span className="block text-[11px] text-[var(--text-secondary)]">Frame Rate (FPS)</span>
+                    <span className="block text-[13px] text-[var(--text-secondary)]">Frame Rate (FPS)</span>
                     <SegmentedToggle<VideoFPS>
                       options={[
                         { id: 24, label: "24" },
@@ -4662,7 +4662,7 @@ export default function IconStudio() {
                       key={type}
                       type="button"
                       onClick={() => loadSamplePreset(type)}
-                      className="rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-2.5 py-1.5 text-[10px] font-bold text-[var(--text-secondary)] hover:border-primary/50 hover:text-primary"
+                      className="rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-2.5 py-1.5 text-[12px] font-bold text-[var(--text-secondary)] hover:border-primary/50 hover:text-primary"
                     >
                       {label}
                     </button>
@@ -4677,7 +4677,7 @@ export default function IconStudio() {
               {error && <p className="font-bold text-red-400">{error}</p>}
               {videoRecording && (
                 <div className="space-y-1.5">
-                  <div className="flex justify-between text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
+                  <div className="flex justify-between text-[13px] font-bold uppercase tracking-[0.14em] text-primary">
                     <span className="flex items-center gap-1.5">
                       <Loader2 className="h-3.5 w-3.5 animate-spin" /> Recording {controls.videoDuration}s Video...
                     </span>
@@ -4693,7 +4693,7 @@ export default function IconStudio() {
               )}
               {(batch.running || batch.completed > 0 || batch.failed > 0) && (
                 <div className="space-y-1.5">
-                  <div className="flex justify-between text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--text-secondary)]">
+                  <div className="flex justify-between text-[13px] font-bold uppercase tracking-[0.14em] text-[var(--text-secondary)]">
                     <span>{batch.running ? `Processing ${batch.current}` : "Batch Complete"}</span>
                     <span>
                       {batch.completed} done / {batch.failed} failed
@@ -4728,7 +4728,7 @@ export default function IconStudio() {
                     const zipBlob = await zip.generateAsync({ type: "blob" });
                     downloadBlob(zipBlob, `3d-icons-${controls.videoResolution}-${completedVideos.length}-videos.zip`);
                   }}
-                  className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-primary text-black font-extrabold text-[11px] hover:bg-primary/90 transition shadow-sm cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-primary text-black font-extrabold text-[13px] hover:bg-primary/90 transition shadow-sm cursor-pointer"
                 >
                   <FileArchive className="h-3.5 w-3.5" /> Download All as ZIP
                 </button>
@@ -4738,12 +4738,12 @@ export default function IconStudio() {
                   <div key={vid.id} className="flex items-center justify-between rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] p-2.5 gap-2">
                     <div className="min-w-0 flex-1 truncate">
                       <p className="font-bold text-foreground truncate text-xs">{vid.name}</p>
-                      <p className="text-[10px] text-[var(--text-secondary)]">{vid.res} • {vid.size}</p>
+                      <p className="text-[12px] text-[var(--text-secondary)]">{vid.res} • {vid.size}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => downloadBlob(vid.blob, vid.filename)}
-                      className="px-2.5 py-1 rounded-lg border border-primary/40 bg-primary/10 hover:bg-primary/25 text-primary font-bold text-[10px] shrink-0 transition cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg border border-primary/40 bg-primary/10 hover:bg-primary/25 text-primary font-bold text-[12px] shrink-0 transition cursor-pointer"
                       title="Download this video"
                     >
                       Download

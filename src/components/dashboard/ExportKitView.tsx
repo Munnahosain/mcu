@@ -179,7 +179,7 @@ export default function ExportKitView({ logo, mark, theme, brandName, onUploadCl
         style={{ backgroundColor: v.id === "white" ? "#8A8F98" : bg }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {logo && <img src={logo.src} alt="" draggable={false} style={{ maxWidth: "55%", maxHeight: "55%", objectFit: "contain", filter }} />}
-        <span className="absolute bottom-2 left-3 text-[11px] font-medium" style={{ color: v.id === "full" || v.id === "black" ? "#555" : "#fff" }}>{v.label}</span>
+        <span className="absolute bottom-2 left-3 text-[13px] font-medium" style={{ color: v.id === "full" || v.id === "black" ? "#555" : "#fff" }}>{v.label}</span>
       </div>
     );
   };
@@ -199,7 +199,7 @@ export default function ExportKitView({ logo, mark, theme, brandName, onUploadCl
       content: (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-foreground">Format preset</span>
+            <span className="text-[13px] font-semibold text-foreground">Format preset</span>
             <IconButton label="Reset preset" onClick={() => applyPreset("Full Kit")}>
               <RotateCcw className="h-3.5 w-3.5" />
             </IconButton>
@@ -220,7 +220,7 @@ export default function ExportKitView({ logo, mark, theme, brandName, onUploadCl
       content: (
         <div className="space-y-2">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[11px] font-semibold text-foreground">Color variations</span>
+            <span className="text-[13px] font-semibold text-foreground">Color variations</span>
             <IconButton label="Reset variations" onClick={() => setVariants({ full: true, inverted: true, black: true, white: true })}>
               <RotateCcw className="h-3.5 w-3.5" />
             </IconButton>
@@ -238,7 +238,7 @@ export default function ExportKitView({ logo, mark, theme, brandName, onUploadCl
       content: (
         <div className="space-y-2">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[11px] font-semibold text-foreground">Formats</span>
+            <span className="text-[13px] font-semibold text-foreground">Formats</span>
             <IconButton label="Reset formats" onClick={() => { setFmt({ svg: true, png: true, pdf: true }); setScales([1, 2, 3, 4]); }}>
               <RotateCcw className="h-3.5 w-3.5" />
             </IconButton>

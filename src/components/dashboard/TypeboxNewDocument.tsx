@@ -36,7 +36,7 @@ export default function TypeboxNewDocument({ initial, onCreate, onCancel }: {
               <button
                 key={p.id} type="button" data-preset={p.id} title={`${p.label} · ${p.width}×${p.height}`}
                 onClick={() => { setW(p.width); setH(p.height); }}
-                className={`flex flex-col items-center gap-1.5 rounded-[8px] border px-2 py-2 text-[11px] ${active ? "border-[var(--primary)] bg-[color-mix(in_srgb,var(--primary)_12%,transparent)] text-[var(--s-on-surface)]" : "border-[var(--s-outline-variant)] text-[var(--s-on-surface-variant)] hover:border-[var(--s-on-surface-variant)]"}`}
+                className={`flex flex-col items-center gap-1.5 rounded-[8px] border px-2 py-2 text-[13px] ${active ? "border-[var(--primary)] bg-[color-mix(in_srgb,var(--primary)_12%,transparent)] text-[var(--s-on-surface)]" : "border-[var(--s-outline-variant)] text-[var(--s-on-surface-variant)] hover:border-[var(--s-on-surface-variant)]"}`}
               >
                 <span className="flex h-9 items-center justify-center"><span className="block rounded-[2px] border border-current" style={{ width: Math.max(8, p.width * scale), height: Math.max(8, p.height * scale) }} /></span>
                 <span className="truncate">{p.label}</span>
@@ -45,12 +45,12 @@ export default function TypeboxNewDocument({ initial, onCreate, onCancel }: {
           })}
         </div>
         <div className="flex items-end gap-2">
-          <label className="flex-1 text-[11px] text-[var(--s-on-surface-variant)]">W
+          <label className="flex-1 text-[13px] text-[var(--s-on-surface-variant)]">W
             <input aria-label="Width" type="number" min={16} max={8000} value={w} className={input}
               onChange={(e) => { const v = Number(e.target.value); setW(v); if (linked) setH(Math.round(v / ratio)); }} />
           </label>
           <IconBtn icon={linked ? Link2 : Link2Off} title={linked ? "Ratio locked" : "Lock ratio"} active={linked} onClick={() => setLinked((v) => !v)} />
-          <label className="flex-1 text-[11px] text-[var(--s-on-surface-variant)]">H
+          <label className="flex-1 text-[13px] text-[var(--s-on-surface-variant)]">H
             <input aria-label="Height" type="number" min={16} max={8000} value={h} className={input}
               onChange={(e) => { const v = Number(e.target.value); setH(v); if (linked) setW(Math.round(v * ratio)); }} />
           </label>

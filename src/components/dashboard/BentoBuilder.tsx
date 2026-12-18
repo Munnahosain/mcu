@@ -740,7 +740,7 @@ ${rectangles}
           ) : (
           <div className="relative w-full h-full overflow-hidden transition-all duration-300"
              style={{ borderRadius: `${settings.radius}px`, backgroundColor: w.type === 'empty-light' ? COLORS.light : w.type === 'empty-med' ? COLORS.med : w.type === 'empty-dark' ? COLORS.dark : COLORS.accent }}>
-             <div className="w-full h-full flex items-center justify-center text-primary/10 font-bold uppercase tracking-widest text-[10px]">{w.type.includes('empty') ? '' : w.type}</div>
+             <div className="w-full h-full flex items-center justify-center text-primary/10 font-bold uppercase tracking-widest text-[12px]">{w.type.includes('empty') ? '' : w.type}</div>
           </div>
           )}
         </div>
@@ -807,7 +807,7 @@ ${rectangles}
                 className={`relative aspect-square rounded-[8px] border bg-white p-1.5 transition-colors ${c.role === "mark" ? "border-[var(--primary)]" : "border-[var(--s-outline-variant)] opacity-70"}`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={c.src} alt="" className="h-full w-full object-contain" />
-                <span className={`absolute bottom-0.5 left-0.5 rounded px-1 text-[10px] font-semibold ${c.role === "mark" ? "bg-[var(--primary)] text-white" : "bg-[var(--s-surface-container)] text-[var(--s-on-surface-variant)]"}`}>{c.role === "mark" ? "Mark" : "Text"}</span>
+                <span className={`absolute bottom-0.5 left-0.5 rounded px-1 text-[12px] font-semibold ${c.role === "mark" ? "bg-[var(--primary)] text-white" : "bg-[var(--s-surface-container)] text-[var(--s-on-surface-variant)]"}`}>{c.role === "mark" ? "Mark" : "Text"}</span>
               </button>
             ))}
           </div>
@@ -1050,7 +1050,7 @@ ${rectangles}
                 content: (
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold text-foreground">Grid &amp; canvas</span>
+                      <span className="text-[13px] font-semibold text-foreground">Grid &amp; canvas</span>
                       <IconButton
                         label="Reset layout"
                         onClick={() => {
@@ -1086,7 +1086,7 @@ ${rectangles}
                 content: (
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold text-foreground">Grid &amp; spacing</span>
+                      <span className="text-[13px] font-semibold text-foreground">Grid &amp; spacing</span>
                       <IconButton
                         label="Reset spacing"
                         onClick={() => {
@@ -1119,7 +1119,7 @@ ${rectangles}
                 content: (
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold text-foreground">Cell &amp; generation</span>
+                      <span className="text-[13px] font-semibold text-foreground">Cell &amp; generation</span>
                       <IconButton
                         label="Reset generation"
                         onClick={() => {

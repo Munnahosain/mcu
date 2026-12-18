@@ -238,7 +238,7 @@ export default function LockupView({
               content: (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-foreground">Layout</span>
+                    <span className="text-[13px] font-semibold text-foreground">Layout</span>
                     <IconButton label="Reset layout" onClick={() => { setLayout("horizontal"); setTextScale(55); setGap(28); setSurface("light"); }}>
                       <RotateCcw className="h-3.5 w-3.5" />
                     </IconButton>
@@ -271,7 +271,7 @@ export default function LockupView({
               content: (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-foreground">Balance & Clearspace</span>
+                    <span className="text-[13px] font-semibold text-foreground">Balance & Clearspace</span>
                     <IconButton label="Reset clearspace" onClick={() => { setShowClear(true); setClearPct(25); setSheet(false); }}>
                       <RotateCcw className="h-3.5 w-3.5" />
                     </IconButton>
@@ -293,13 +293,13 @@ export default function LockupView({
               content: (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-foreground">Typography</span>
+                    <span className="text-[13px] font-semibold text-foreground">Typography</span>
                     <IconButton label="Reset typography" onClick={resetType}>
                       <RotateCcw className="h-3.5 w-3.5" />
                     </IconButton>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="text-[11px] font-medium text-[var(--s-on-surface-variant)] w-12 shrink-0">Text</span>
+                    <span className="text-[13px] font-medium text-[var(--s-on-surface-variant)] w-12 shrink-0">Text</span>
                     <input value={brandName} onChange={(e) => setBrandName(e.target.value)}
                       className="min-w-0 flex-1 !rounded-md !border !border-[var(--s-outline-variant)] !bg-transparent !px-2.5 !py-1.5 !text-[12px] !text-[var(--s-on-surface)] outline-none focus:!border-primary/50" />
                   </div>

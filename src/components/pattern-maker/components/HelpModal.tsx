@@ -22,7 +22,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
               <h2 className="font-bold text-sm text-[#f5f7f8]">
                 Automatic Edge Stitching (Zero-Math Seamless Repeat)
               </h2>
-              <p className="text-[11px] text-[#aeb5bf]">
+              <p className="text-[13px] text-[#aeb5bf]">
                 How our 1:1 Artboard eliminates Adobe Illustrator&apos;s manual math
               </p>
             </div>
@@ -43,7 +43,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
               <div className="font-bold text-rose-400 text-xs flex items-center gap-1.5">
                 <span>In Adobe Illustrator</span>
               </div>
-              <p className="text-[11px] text-[#77808c]">
+              <p className="text-[13px] text-[#77808c]">
                 You must manually open Object &gt; Transform &gt; Move, type the exact width (+500px or -500px), click Copy, and re-calculate every single time you nudge a motif!
               </p>
             </div>
@@ -53,7 +53,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
                 <Sparkles className="w-3.5 h-3.5 text-[#18c98a]" />
                 <span>In This Pattern Studio</span>
               </div>
-              <p className="text-[11px] text-[#18c98a]/90">
+              <p className="text-[13px] text-[#18c98a]/90">
                 <strong>Zero Math Required!</strong> Move any shape over the border with your mouse. The protruding portion automatically flips to the opposite side in real time with continuous toroidal stitching.
               </p>
             </div>
@@ -66,7 +66,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
               <span>Illustrator-Style Mouse & Keyboard Controls</span>
             </h3>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[13px]">
               <div className="flex items-start gap-2">
                 <kbd className="bg-[#101114] px-1.5 py-0.5 rounded font-mono text-[#f5f7f8] border border-[#252a31]">
                   Mouse Drag
@@ -112,7 +112,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
               <Scissors className="w-3.5 h-3.5 text-[#18c98a]" />
               <span>Fabric Cutting & Customization Map</span>
             </h3>
-            <p className="text-[11px] text-[#aeb5bf] leading-relaxed">
+            <p className="text-[13px] text-[#aeb5bf] leading-relaxed">
               Switch to the <strong>Cutting Map</strong> tab at the top to see exact fabric bolt widths (44&quot;, 55&quot;, 60&quot; or 110cm, 140cm), total whole repeat counts, selvage margins, and print-ready 300 DPI specifications for digital textile printing.
             </p>
           </div>

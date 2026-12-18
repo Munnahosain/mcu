@@ -25,7 +25,7 @@ function Items({ items, close }: { items: MenuItem[]; close: () => void }) {
               <span className="inline-flex w-3.5 justify-center">{item.checked ? <Check width={12} height={12} /> : null}</span>
               {item.label}
             </span>
-            {item.submenu ? <ChevronRight width={12} height={12} /> : item.shortcut ? <span className="text-[11px] text-[var(--s-on-surface-variant)]">{item.shortcut}</span> : null}
+            {item.submenu ? <ChevronRight width={12} height={12} /> : item.shortcut ? <span className="text-[13px] text-[var(--s-on-surface-variant)]">{item.shortcut}</span> : null}
           </button>
           {item.submenu && sub === i ? (
             <div className="tb-pop absolute left-full top-0 z-[120] ml-0.5 max-h-[70vh] w-48 overflow-y-auto p-1" role="menu">

@@ -76,7 +76,7 @@ export default function GuidelinesView({ logo, theme, brandName, constructionSrc
       content: (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-foreground">Guide</span>
+            <span className="text-[13px] font-semibold text-foreground">Guide</span>
             <IconButton label="Reset guide" onClick={() => { setDark(true); setSeed(Math.floor(Math.random() * 1e9)); }}>
               <RotateCcw className="h-3.5 w-3.5" />
             </IconButton>

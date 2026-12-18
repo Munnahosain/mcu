@@ -83,7 +83,7 @@ export function RandomDesignSection({
         <button type="button" className="studio-hbtn w-full justify-center" onClick={() => onBatch(count, keepColors)} disabled={busy !== null}>
           {busy ?? `Download ${count} SVG designs (ZIP)`}
         </button>
-        <p className="text-[11px] text-[var(--text-muted)]">1 credit per design. Every file is different.</p>
+        <p className="text-[13px] text-[var(--text-muted)]">1 credit per design. Every file is different.</p>
       </div>
     </section>
   );
@@ -195,7 +195,7 @@ export function TextPathControls({
           <button type="button" className="studio-hbtn w-full justify-center" disabled={!selectedId} onClick={() => update({ objectId: selectedId })}>
             {selectedId ? `Use ${selectedName ?? "selected shape"}` : "Select a shape or pen path first"}
           </button>
-          <p className="text-[11px] text-[var(--text-muted)]">{t.objectId ? "Following the chosen path." : "Draw a pen path or shape, select it, then press the button."}</p>
+          <p className="text-[13px] text-[var(--text-muted)]">{t.objectId ? "Following the chosen path." : "Draw a pen path or shape, select it, then press the button."}</p>
           <StudioSlider label="Position" value={t.offset} min={0} max={100} step={1} suffix="%" onChange={(offset) => update({ offset })} />
           <label className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
             <span>Flip side</span>
@@ -226,7 +226,7 @@ export function PatternSection({
         <h2 className="text-base font-extrabold">Pattern maker</h2>
         <input type="checkbox" checked={t.enabled} onChange={(e) => update({ enabled: e.target.checked })} className="accent-[var(--primary)]" aria-label="Repeat design as pattern" />
       </label>
-      <p className="text-[11px] text-[var(--text-muted)]">Repeats everything on the artboard, shapes and pen paths included. Turn it off to edit shapes.</p>
+      <p className="text-[13px] text-[var(--text-muted)]">Repeats everything on the artboard, shapes and pen paths included. Turn it off to edit shapes.</p>
       {t.enabled && (
         <>
           <Field label="Layout">
@@ -320,7 +320,7 @@ export function TextLayersSection({
         <h2 className="text-base font-extrabold">Text layers</h2>
         <button onClick={add} className="text-xs font-bold text-primary hover:underline">Add text</button>
       </div>
-      {!layers.length && <p className="text-[11px] text-[var(--text-muted)]">Add more text, each with its own font, colour and style. Hold Alt and drag on the artboard to move the selected one.</p>}
+      {!layers.length && <p className="text-[13px] text-[var(--text-muted)]">Add more text, each with its own font, colour and style. Hold Alt and drag on the artboard to move the selected one.</p>}
       {layers.length > 0 && (
         <ul className="space-y-1">
           {layers.map((layer) => (
@@ -386,7 +386,7 @@ export function LiquifySection({
         <h2 className="text-base font-extrabold">Liquify brush</h2>
         <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} className="accent-[var(--primary)]" aria-label="Liquify brush" />
       </label>
-      <p className="text-[11px] text-[var(--text-muted)]">Drag on the artboard to push the artwork around like liquid. It bends the final result, text layers included, not shape objects.</p>
+      <p className="text-[13px] text-[var(--text-muted)]">Drag on the artboard to push the artwork around like liquid. It bends the final result, text layers included, not shape objects.</p>
       {on && (
         <>
           <Field label="Brush">

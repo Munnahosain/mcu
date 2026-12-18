@@ -213,7 +213,7 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
             ) : (
               <span
                 onDoubleClick={(e) => startEditing(node, e)}
-                className="truncate text-[11px] font-semibold tracking-tight text-foreground/90 group-hover:text-foreground"
+                className="truncate text-[13px] font-semibold tracking-tight text-foreground/90 group-hover:text-foreground"
                 title={`${node.name} (<${node.tagName}>)`}
               >
                 {node.name}
@@ -326,7 +326,7 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
         <div className="flex items-center gap-1.5">
           <Layers className="h-4 w-4 text-primary" />
           <span className="text-xs font-bold text-foreground tracking-wide uppercase">Layers</span>
-          <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-[var(--input-bg)] text-[var(--text-secondary)] border border-[var(--card-border)]">
+          <span className="text-[12px] font-extrabold px-1.5 py-0.5 rounded-full bg-[var(--input-bg)] text-[var(--text-secondary)] border border-[var(--card-border)]">
             {elements.length}
           </span>
         </div>
@@ -337,7 +337,7 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
             type="button"
             onClick={() => setExpandedGroups(Object.fromEntries(groupIds.map((id) => [id, !allGroupsExpanded])))}
             disabled={groupIds.length === 0}
-            className="text-[10px] text-[var(--text-muted)] hover:text-foreground px-2 py-0.5 rounded-lg hover:bg-[var(--hover-bg)] transition-colors font-medium"
+            className="text-[12px] text-[var(--text-muted)] hover:text-foreground px-2 py-0.5 rounded-lg hover:bg-[var(--hover-bg)] transition-colors font-medium"
             title={allGroupsExpanded ? 'Collapse all groups' : 'Expand all groups'}
           >
             {allGroupsExpanded ? 'Collapse' : 'Expand'}
@@ -365,10 +365,10 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
           <div className="flex items-start gap-2">
             <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
             <div className="space-y-1">
-              <p className="font-bold text-[11px] leading-tight text-amber-600 dark:text-amber-300">
+              <p className="font-bold text-[13px] leading-tight text-amber-600 dark:text-amber-300">
                 Single Vector Object
               </p>
-              <p className="text-[10px] leading-relaxed opacity-90">
+              <p className="text-[12px] leading-relaxed opacity-90">
                 This artwork is a single path, so it moves as one object. You can still animate its
                 position, scale, rotation, or use the <strong>Draw Path</strong> reveal preset.
               </p>
@@ -383,7 +383,7 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
           <div className="p-6 text-center text-[var(--text-muted)] text-xs flex flex-col items-center gap-2">
             <Layers className="h-8 w-8 text-[var(--text-muted)] opacity-50 stroke-[1.5]" />
             <p className="font-semibold">No layers detected</p>
-            <p className="text-[10px]">Upload an SVG to begin.</p>
+            <p className="text-[12px]">Upload an SVG to begin.</p>
           </div>
         ) : (
           elements.map((el) => renderNode(el, 0))
@@ -391,7 +391,7 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
       </div>
 
       {/* Footer Info */}
-      <div className="p-2.5 border-t border-[var(--card-border)] bg-[var(--card-bg)] text-[10px] text-[var(--text-muted)] flex items-center justify-between font-medium">
+      <div className="p-2.5 border-t border-[var(--card-border)] bg-[var(--card-bg)] text-[12px] text-[var(--text-muted)] flex items-center justify-between font-medium">
         <span>Double-click to rename</span>
         <span>Drag / Arrow to nudge</span>
       </div>

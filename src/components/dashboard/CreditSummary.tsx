@@ -126,7 +126,7 @@ export default function CreditSummary({ compact = false }: CreditSummaryProps) {
   if (!data) {
     const message = loading ? "Loading credits..." : "Credit balance unavailable";
     return compact ? (
-      <div className="my-2 mx-1 rounded-xl border border-foreground/[0.08] bg-foreground/[0.035] px-2.5 py-2.5 text-[10px] text-foreground/60" role="status">
+      <div className="my-2 mx-1 rounded-xl border border-foreground/[0.08] bg-foreground/[0.035] px-2.5 py-2.5 text-[12px] text-foreground/60" role="status">
         {message}
       </div>
     ) : (
@@ -147,7 +147,7 @@ export default function CreditSummary({ compact = false }: CreditSummaryProps) {
     return (
       <div className="my-2 mx-1 rounded-xl border border-foreground/[0.08] bg-foreground/[0.035] px-2.5 py-2.5">
         <div className="flex items-center justify-between gap-3">
-          <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-foreground/55 flex items-center gap-1">
+          <span className="text-[12px] font-bold uppercase tracking-[0.14em] text-foreground/55 flex items-center gap-1">
             <Coins className="h-3 w-3 text-primary" /> Credits
           </span>
           <span className="text-xs font-black text-primary">{credits.remaining.toLocaleString()} left</span>
@@ -161,7 +161,7 @@ export default function CreditSummary({ compact = false }: CreditSummaryProps) {
           />
         </div>
 
-        <div className="mt-1.5 flex justify-between gap-2 text-[10px] text-foreground/55">
+        <div className="mt-1.5 flex justify-between gap-2 text-[12px] text-foreground/55">
           <span>{credits.used.toLocaleString()} used</span>
           <span>{expiry}</span>
         </div>
@@ -177,12 +177,12 @@ export default function CreditSummary({ compact = false }: CreditSummaryProps) {
           <div className="flex items-center gap-2">
             <Coins className="h-4 w-4 text-primary" />
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-foreground/55">Credits remaining</p>
+              <p className="text-[12px] font-bold uppercase tracking-[0.16em] text-foreground/55">Credits remaining</p>
               <p className="text-lg font-black text-foreground">{credits.remaining.toLocaleString()}</p>
             </div>
           </div>
           <div className="min-w-40 flex-1">
-            <div className="mb-1 flex justify-between text-[10px] font-semibold text-foreground/55">
+            <div className="mb-1 flex justify-between text-[12px] font-semibold text-foreground/55">
               <span>{credits.used.toLocaleString()} used</span>
               <span>{credits.total.toLocaleString()} total</span>
             </div>

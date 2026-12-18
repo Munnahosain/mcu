@@ -51,7 +51,7 @@ function ExportMenu({ options, disabled, busy }: { options: ExportOption[]; disa
               return (
                 <div key={option.label}>
                   {startsGroup ? (
-                    <div className={`px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--s-on-surface-variant)] ${index === 0 ? "pt-1" : "mt-1.5 border-t border-[var(--s-outline-variant)] pt-2.5"}`}>
+                    <div className={`px-2.5 pb-1 text-[12px] font-semibold uppercase tracking-wider text-[var(--s-on-surface-variant)] ${index === 0 ? "pt-1" : "mt-1.5 border-t border-[var(--s-outline-variant)] pt-2.5"}`}>
                       {option.group}
                     </div>
                   ) : null}
@@ -63,7 +63,7 @@ function ExportMenu({ options, disabled, busy }: { options: ExportOption[]; disa
                     onClick={() => { setOpen(false); void option.onClick(); }}
                   >
                     <span className="block">{option.label}</span>
-                    {option.hint ? <span className="block text-[11px] font-normal text-[var(--s-on-surface-variant)]">{option.hint}</span> : null}
+                    {option.hint ? <span className="block text-[13px] font-normal text-[var(--s-on-surface-variant)]">{option.hint}</span> : null}
                   </button>
                 </div>
               );

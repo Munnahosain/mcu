@@ -8,6 +8,6 @@ export function EyeDropperButton({ onPick }: { onPick: (hex: string) => void }) 
   const pick = async () => {
     try { onPick((await new ((window as unknown as { EyeDropper: EyeDropperApi }).EyeDropper)().open()).sRGBHex); } catch { /* cancelled */ }
   };
-  return <button type="button" className="studio-hbtn !px-1.5 !py-0.5 !text-[10px]" onClick={pick} aria-label="Pick colour from screen">Pick</button>;
+  return <button type="button" className="studio-hbtn !px-1.5 !py-0.5 !text-[12px]" onClick={pick} aria-label="Pick colour from screen">Pick</button>;
 }
 

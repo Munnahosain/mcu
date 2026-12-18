@@ -372,7 +372,7 @@ export default function SettingsPage() {
                 <div className="flex items-center justify-between gap-4 px-4 py-3.5">
                   <div>
                     <span className="studio-label block !text-[var(--s-on-surface)]">Auto-save Tool Presets</span>
-                    <span className="text-[11px] text-[var(--s-on-surface-variant)]">Bento, Typebox and Trading restore their last settings when opened.</span>
+                    <span className="text-[13px] text-[var(--s-on-surface-variant)]">Bento, Typebox and Trading restore their last settings when opened.</span>
                   </div>
                   <Switch label="Auto-save tool presets" checked={autosave} onChange={(on) => { setAutosave(on); setAutosaveEnabled(on); }} />
                 </div>
@@ -470,12 +470,12 @@ export default function SettingsPage() {
                 <div className="space-y-3 px-4 py-3.5">
                   <div>
                     <div className="studio-label !text-[var(--s-on-surface)]">Latest version</div>
-                    <p className="mt-1 text-[11px] text-[var(--s-on-surface-variant)]">Check, download, and install updates here without leaving the app.</p>
+                    <p className="mt-1 text-[13px] text-[var(--s-on-surface-variant)]">Check, download, and install updates here without leaving the app.</p>
                   </div>
                   {isDesktopApp ? (
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-3">
-                        <p aria-live="polite" className={`text-[11px] ${desktopUpdate?.status === "error" ? "text-red-600" : desktopUpdate?.status === "not-available" ? "text-emerald-700 dark:text-emerald-300" : "text-[var(--s-on-surface-variant)]"}`}>
+                        <p aria-live="polite" className={`text-[13px] ${desktopUpdate?.status === "error" ? "text-red-600" : desktopUpdate?.status === "not-available" ? "text-emerald-700 dark:text-emerald-300" : "text-[var(--s-on-surface-variant)]"}`}>
                           {desktopUpdate?.status === "checking" ? "Checking GitHub releases…" :
                             desktopUpdate?.status === "available" ? `Version ${desktopUpdate.version} is available.` :
                             desktopUpdate?.status === "downloading" ? `Downloading update… ${desktopUpdate.percent}%` :
@@ -497,7 +497,7 @@ export default function SettingsPage() {
                       {desktopUpdate?.status === "downloading" && (
                         <div className="space-y-1.5" aria-label={`Update download progress ${desktopUpdate.percent}%`}>
                           <div className="h-2 overflow-hidden rounded-full bg-[var(--s-surface-container)]"><div className="h-full rounded-full bg-[var(--primary)] transition-[width] duration-300" style={{ width: `${desktopUpdate.percent}%` }} /></div>
-                          <div className="text-right font-mono text-[10px] text-[var(--s-on-surface-variant)]">{desktopUpdate.percent}%</div>
+                          <div className="text-right font-mono text-[12px] text-[var(--s-on-surface-variant)]">{desktopUpdate.percent}%</div>
                         </div>
                       )}
                     </div>
@@ -565,7 +565,7 @@ export default function SettingsPage() {
                 </div>
               )}
               {shortcutError && <p role="alert" className="px-4 py-2 text-xs text-red-500">{shortcutError}</p>}
-              <p className="px-4 py-2 text-[11px] text-[var(--s-on-surface-variant)]">Select a shortcut, then press a key combination. Press Esc to cancel.</p>
+              <p className="px-4 py-2 text-[13px] text-[var(--s-on-surface-variant)]">Select a shortcut, then press a key combination. Press Esc to cancel.</p>
             </section>
           )}
         </div>

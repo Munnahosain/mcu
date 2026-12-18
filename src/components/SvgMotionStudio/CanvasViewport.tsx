@@ -679,7 +679,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
 
       {/* Origin Corner */}
       {showRulers && (
-        <div className="absolute top-0 left-0 w-6 h-6 bg-[var(--card-bg)] border-r border-b border-[var(--card-border)] z-30 flex items-center justify-center text-[9px] text-[var(--text-muted)] font-mono font-bold">
+        <div className="absolute top-0 left-0 w-6 h-6 bg-[var(--card-bg)] border-r border-b border-[var(--card-border)] z-30 flex items-center justify-center text-[12px] text-[var(--text-muted)] font-mono font-bold">
           px
         </div>
       )}
@@ -731,13 +731,13 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
               <div className="absolute inset-0 pointer-events-none">
                 {/* Action Safe (90%) */}
                 <div className="absolute inset-[5%] border border-emerald-500/50 border-dashed rounded-sm">
-                  <span className="absolute top-1 left-2 text-[9px] text-emerald-500 font-mono tracking-wider font-bold">
+                  <span className="absolute top-1 left-2 text-[12px] text-emerald-500 font-mono tracking-wider font-bold">
                     ACTION SAFE (90%)
                   </span>
                 </div>
                 {/* Title Safe (80%) */}
                 <div className="absolute inset-[10%] border border-teal-500/50 border-dotted rounded-sm">
-                  <span className="absolute top-1 left-2 text-[9px] text-teal-500 font-mono tracking-wider font-bold">
+                  <span className="absolute top-1 left-2 text-[12px] text-teal-500 font-mono tracking-wider font-bold">
                     TITLE SAFE (80%)
                   </span>
                 </div>
@@ -754,7 +754,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
           <SvgMarkup svgRaw={project.svgRaw} wrapperRef={svgWrapperRef} renderScale={renderScale} />
 
           {isRegionCutMode && (
-            <div className="pointer-events-none absolute left-1/2 top-4 z-30 -translate-x-1/2 rounded-lg border border-primary/40 bg-[var(--card-bg)]/95 px-3 py-2 text-[11px] font-semibold text-primary shadow-lg">
+            <div className="pointer-events-none absolute left-1/2 top-4 z-30 -translate-x-1/2 rounded-lg border border-primary/40 bg-[var(--card-bg)]/95 px-3 py-2 text-[13px] font-semibold text-primary shadow-lg">
               Drag over the image to create a separate animation layer
             </div>
           )}
@@ -895,12 +895,12 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
         </div>
       </div>
 
-      <div className="group absolute inset-x-0 bottom-0 z-40 flex h-7 items-center gap-2 border-t border-[var(--card-border)] bg-[var(--card-bg)]/95 px-2 text-[10px] text-[var(--text-muted)] opacity-60 transition-opacity hover:opacity-100 focus-within:opacity-100 backdrop-blur-sm">
+      <div className="group absolute inset-x-0 bottom-0 z-40 flex h-7 items-center gap-2 border-t border-[var(--card-border)] bg-[var(--card-bg)]/95 px-2 text-[12px] text-[var(--text-muted)] opacity-60 transition-opacity hover:opacity-100 focus-within:opacity-100 backdrop-blur-sm">
         <label className="flex items-center gap-1">
           Magnification
           <select aria-label="Viewer magnification" value={['25', '50', '100', '200'].find((value) => Math.abs(zoom * 100 - Number(value)) < 3) ?? 'fit'}
             onChange={(event) => event.target.value === 'fit' ? handleFitToScreen() : setZoom(Number(event.target.value) / 100)}
-            className="motion-studio-select h-5 border border-[var(--card-border)] bg-[var(--input-bg)] px-1 text-[9px] text-foreground">
+            className="motion-studio-select h-5 border border-[var(--card-border)] bg-[var(--input-bg)] px-1 text-[12px] text-foreground">
             <option value="fit">Fit</option><option value="25">25%</option><option value="50">50%</option><option value="100">100%</option><option value="200">200%</option>
           </select>
         </label>
@@ -913,7 +913,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
             onChange={(event) => setTimeDraft(event.target.value)}
             onBlur={() => { const time = Number(timeDraft); if (Number.isFinite(time)) onSeek(Math.max(0, Math.min(project.document.duration, time))); setIsTimeEditing(false); }}
             onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); if (event.key === 'Escape') setIsTimeEditing(false); }}
-            className="w-16 border border-[var(--card-border)] bg-[var(--input-bg)] px-1 font-mono text-[9px] text-foreground" />
+            className="w-16 border border-[var(--card-border)] bg-[var(--input-bg)] px-1 font-mono text-[12px] text-foreground" />
         ) : (
           <button type="button" onClick={() => { setTimeDraft(String(project.currentTime)); setIsTimeEditing(true); }} aria-label="Edit current time"
             className="font-mono text-foreground">{`${Math.floor(project.currentTime / 60)}:${String(Math.floor(project.currentTime % 60)).padStart(2, '0')}`}</button>
@@ -921,7 +921,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
         <label className="flex items-center gap-1">
           Resolution
           <select value={quality === 'Auto' ? 'Full' : quality} onChange={(event) => onQualityChange(event.target.value as 'Full' | 'Half' | 'Third' | 'Quarter')} aria-label="Viewer resolution"
-            className="motion-studio-select h-5 border border-[var(--card-border)] bg-[var(--input-bg)] px-1 text-[9px] text-foreground">
+            className="motion-studio-select h-5 border border-[var(--card-border)] bg-[var(--input-bg)] px-1 text-[12px] text-foreground">
             {(['Full', 'Half', 'Third', 'Quarter'] as const).map((option) => <option key={option}>{option}</option>)}
           </select>
         </label>

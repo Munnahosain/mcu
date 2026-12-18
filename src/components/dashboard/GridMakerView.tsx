@@ -80,7 +80,7 @@ export default function GridMakerView({ logo, modeSwitch, logoSection }: {
       content: (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-foreground">Grid systems</span>
+            <span className="text-[13px] font-semibold text-foreground">Grid systems</span>
             <IconButton label="Reset grid" onClick={() => setId("square")}>
               <RotateCcw className="h-3.5 w-3.5" />
             </IconButton>
@@ -103,7 +103,7 @@ export default function GridMakerView({ logo, modeSwitch, logoSection }: {
       content: (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-foreground">Customize grid</span>
+            <span className="text-[13px] font-semibold text-foreground">Customize grid</span>
             <IconButton label="Reset grid options" onClick={() => setOpts(DEFAULT_GRID)}>
               <RotateCcw className="h-3.5 w-3.5" />
             </IconButton>
@@ -137,7 +137,7 @@ export default function GridMakerView({ logo, modeSwitch, logoSection }: {
       content: (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-foreground">Preview</span>
+            <span className="text-[13px] font-semibold text-foreground">Preview</span>
             <IconButton label="Reset preview" onClick={() => { setShowLogo(true); setLogoScale(60); setDark(false); }}>
               <RotateCcw className="h-3.5 w-3.5" />
             </IconButton>

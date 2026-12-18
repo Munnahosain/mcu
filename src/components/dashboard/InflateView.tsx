@@ -115,7 +115,7 @@ export default function InflateView({ logo, theme, onUploadClick, modeSwitch, lo
       content: (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-foreground">Inflate</span>
+            <span className="text-[13px] font-semibold text-foreground">Inflate</span>
             <IconButton label="Reset inflate" onClick={() => { setView("both"); setDepth(DEFAULT_INFLATE.depth); setLight(DEFAULT_INFLATE.light); setShine(DEFAULT_INFLATE.shine); setShadow(true); }}>
               <RotateCcw className="h-3.5 w-3.5" />
             </IconButton>
@@ -140,7 +140,7 @@ export default function InflateView({ logo, theme, onUploadClick, modeSwitch, lo
       content: (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-foreground">Color</span>
+            <span className="text-[13px] font-semibold text-foreground">Color</span>
             <IconButton label="Reset color" onClick={() => { setTint(null); setBg("white"); }}>
               <RotateCcw className="h-3.5 w-3.5" />
             </IconButton>
@@ -168,7 +168,7 @@ export default function InflateView({ logo, theme, onUploadClick, modeSwitch, lo
       content: (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-foreground">Export Size</span>
+            <span className="text-[13px] font-semibold text-foreground">Export Size</span>
             <IconButton label="Reset size" onClick={() => setSize(2048)}>
               <RotateCcw className="h-3.5 w-3.5" />
             </IconButton>

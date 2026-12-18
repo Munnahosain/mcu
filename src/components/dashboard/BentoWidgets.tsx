@@ -38,7 +38,7 @@ export const CalendarWidget = ({ onRemove }: WidgetProps) => {
             <div className="p-2 sm:p-2.5 icon-bg-primary rounded-xl">
               <Calendar className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
-            <span className="dashboard-muted text-[11px] sm:text-xs font-semibold uppercase tracking-wider">Calendar</span>
+            <span className="dashboard-muted text-[13px] sm:text-xs font-semibold uppercase tracking-wider">Calendar</span>
           </div>
           {onRemove && (
              <button onClick={onRemove} className="p-1.5 hover:bg-red-500/15 rounded-lg text-red-500 opacity-0 group-hover:opacity-100 transition-all duration-300">
@@ -56,7 +56,7 @@ export const CalendarWidget = ({ onRemove }: WidgetProps) => {
                <div key={i} className="flex items-center gap-2 sm:gap-3 p-2 sm:p-3 bg-white/8 backdrop-blur-sm rounded-xl sm:rounded-2xl border border-white/10 hover:border-orange-300 transition-all duration-300">
                   <div className={`w-1 h-6 sm:h-8 rounded-full ${e.type === 'stock' ? 'bg-blue-500' : 'bg-purple-500'}`} />
                   <div className="flex-1 min-w-0">
-                     <div className="dashboard-muted text-[10px] sm:text-xs font-semibold">{e.time}</div>
+                     <div className="dashboard-muted text-[12px] sm:text-xs font-semibold">{e.time}</div>
                      <div className="dashboard-soft text-xs sm:text-sm font-semibold truncate">{e.title}</div>
                   </div>
                </div>
@@ -84,7 +84,7 @@ export const ImageToolsWidget = ({ onRemove }: WidgetProps) => {
             <div className="p-2 sm:p-2.5 icon-bg-secondary rounded-xl">
               <Wand2 className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
-            <span className="dashboard-muted text-[11px] sm:text-xs font-semibold uppercase tracking-wider">Image Lab</span>
+            <span className="dashboard-muted text-[13px] sm:text-xs font-semibold uppercase tracking-wider">Image Lab</span>
           </div>
           {onRemove && (
              <button onClick={onRemove} className="p-1.5 hover:bg-red-500/15 rounded-lg text-red-500 opacity-0 group-hover:opacity-100 transition-all duration-300">
@@ -98,7 +98,7 @@ export const ImageToolsWidget = ({ onRemove }: WidgetProps) => {
               <div className="p-2 sm:p-2.5 icon-bg-secondary rounded-lg sm:rounded-xl group-hover/btn:scale-110 transition-transform duration-300">
                   <ImageIcon className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
-              <span className="dashboard-soft text-[9px] sm:text-[10px] font-semibold uppercase tracking-wide">BG Remover</span>
+              <span className="dashboard-soft text-[12px] sm:text-[12px] font-semibold uppercase tracking-wide">BG Remover</span>
            </button>
         </div>
       </div>
@@ -113,9 +113,9 @@ export const ASCIIWidget = ({ onRemove }: WidgetProps) => {
        <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <div className="p-1.5 bg-white/10 rounded-lg">
-            <span className="text-[10px] font-bold">#</span>
+            <span className="text-[12px] font-bold">#</span>
           </div>
-          <span className="text-[10px] font-bold uppercase tracking-widest opacity-50">ASCII Art</span>
+          <span className="text-[12px] font-bold uppercase tracking-widest opacity-50">ASCII Art</span>
         </div>
         {onRemove && (
            <button onClick={onRemove} className="p-1 hover:bg-white/10 rounded-lg text-gray-500 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -124,13 +124,13 @@ export const ASCIIWidget = ({ onRemove }: WidgetProps) => {
         )}
       </div>
       
-      <div className="flex-1 flex flex-col items-center justify-center text-[8px] leading-[6px] opacity-70">
+      <div className="flex-1 flex flex-col items-center justify-center text-[12px] leading-[6px] opacity-70">
         <pre>
 {`   _  __  ___  __  
   / |/ / / -_)/ _| 
  /_/|_|  \\__/ /_/   `}
         </pre>
-        <button className="mt-4 px-4 py-1.5 bg-white/10 hover:bg-white/20 rounded-full text-[10px] border border-white/10 transition-all">
+        <button className="mt-4 px-4 py-1.5 bg-white/10 hover:bg-white/20 rounded-full text-[12px] border border-white/10 transition-all">
           Generate
         </button>
       </div>
@@ -154,7 +154,7 @@ export const AnalyticsWidget = ({ onRemove }: WidgetProps) => {
             <div className="p-2 sm:p-2.5 icon-bg-success rounded-xl">
               <BarChart className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
-            <span className="dashboard-muted text-[11px] sm:text-xs font-semibold uppercase tracking-wider">Analytics</span>
+            <span className="dashboard-muted text-[13px] sm:text-xs font-semibold uppercase tracking-wider">Analytics</span>
           </div>
           {onRemove && (
              <button onClick={onRemove} className="p-1.5 hover:bg-red-500/15 rounded-lg text-red-500 opacity-0 group-hover:opacity-100 transition-all duration-300">
@@ -172,7 +172,7 @@ export const AnalyticsWidget = ({ onRemove }: WidgetProps) => {
               ))}
            </div>
            <div className="flex justify-between items-center px-1">
-              <span className="dashboard-muted text-[9px] sm:text-xs font-semibold">Total Sales</span>
+              <span className="dashboard-muted text-[12px] sm:text-xs font-semibold">Total Sales</span>
               <span className="text-xs sm:text-sm font-bold text-green-500">+12.4%</span>
            </div>
         </div>
@@ -197,7 +197,7 @@ export const NotesWidget = ({ onRemove }: WidgetProps) => {
             <div className="p-2 sm:p-2.5 icon-bg-warning rounded-xl">
               <StickyNote className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
-            <span className="dashboard-muted text-[11px] sm:text-xs font-semibold uppercase tracking-wider">Quick Notes</span>
+            <span className="dashboard-muted text-[13px] sm:text-xs font-semibold uppercase tracking-wider">Quick Notes</span>
           </div>
           {onRemove && (
              <button onClick={onRemove} className="p-1.5 hover:bg-red-500/15 rounded-lg text-red-500 opacity-0 group-hover:opacity-100 transition-all duration-300">

@@ -122,7 +122,7 @@ export default function GridRevealView({ parsed, status, error, hasLogo, detect,
       content: (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-foreground">Animation</span>
+            <span className="text-[13px] font-semibold text-foreground">Animation</span>
             <IconButton label="Reset animation" onClick={() => { setPreset("classic"); setT(0); setPlaying(true); }}>
               <RotateCcw className="h-3.5 w-3.5" />
             </IconButton>
@@ -145,7 +145,7 @@ export default function GridRevealView({ parsed, status, error, hasLogo, detect,
       content: (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-foreground">Timing</span>
+            <span className="text-[13px] font-semibold text-foreground">Timing</span>
             <IconButton label="Reset timing" onClick={() => { setDuration(3); setHold(1); setFps(24); setSize(1080); }}>
               <RotateCcw className="h-3.5 w-3.5" />
             </IconButton>
@@ -174,7 +174,7 @@ export default function GridRevealView({ parsed, status, error, hasLogo, detect,
       content: (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-foreground">Look</span>
+            <span className="text-[13px] font-semibold text-foreground">Look</span>
             <IconButton label="Reset look" onClick={() => setLook({ style: render.style, background: render.background === "transparent" ? "light" : render.background, accent: render.accent })}>
               <RotateCcw className="h-3.5 w-3.5" />
             </IconButton>

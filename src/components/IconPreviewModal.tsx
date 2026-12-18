@@ -24,7 +24,7 @@ interface IconPreviewModalProps {
 function Pane({ label, src, alt }: { label: string; src: string; alt: string }) {
   return (
     <figure className="flex min-w-0 flex-col gap-2">
-      <figcaption className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">{label}</figcaption>
+      <figcaption className="text-[13px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">{label}</figcaption>
       <div className="flex h-[min(58vh,520px)] items-center justify-center rounded-xl border border-[var(--card-border)] bg-white p-6">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={src} alt={alt} className="max-h-full max-w-full object-contain" />

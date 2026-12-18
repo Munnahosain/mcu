@@ -120,14 +120,14 @@ export function WorkspaceChrome({
             <div className="relative h-full" key={label}>
               <button type="button" aria-haspopup="menu" aria-expanded={openMenu === label}
                 onClick={() => setOpenMenu((open) => open === label ? null : label)}
-                className={`h-full px-2 text-[11px] transition-colors hover:text-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary ${openMenu === label ? 'text-primary' : 'text-foreground/80'}`}>
+                className={`h-full px-2 text-[13px] transition-colors hover:text-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary ${openMenu === label ? 'text-primary' : 'text-foreground/80'}`}>
                 {label}
               </button>
               {openMenu === label && (
                 <div role="menu" aria-label={`${label} menu`} className="absolute left-0 top-full z-[80] min-w-52 border border-[var(--card-border)] bg-[var(--card-bg)] p-1 shadow-2xl">
                   {menuActions[label].map(({ label: itemLabel, action }) => (
                     <button key={itemLabel} type="button" role="menuitem" onClick={() => { action(); setOpenMenu(null); }}
-                      className="block w-full whitespace-nowrap px-2.5 py-1.5 text-left text-[11px] text-foreground hover:bg-[var(--hover-bg)] hover:text-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary">
+                      className="block w-full whitespace-nowrap px-2.5 py-1.5 text-left text-[13px] text-foreground hover:bg-[var(--hover-bg)] hover:text-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary">
                       {itemLabel}
                     </button>
                   ))}
@@ -139,7 +139,7 @@ export function WorkspaceChrome({
         <label className="ml-auto flex h-6 w-44 items-center gap-1 border border-[var(--card-border)] bg-[var(--input-bg)] px-1.5 rounded-md">
           <Search className="h-3 w-3 shrink-0 text-[var(--text-muted)]" />
           <input value={helpSearch} onChange={(event) => { setHelpSearch(event.target.value); onFilterShortcuts(event.target.value); }}
-            aria-label="Search help and shortcuts" placeholder="Search help" className="min-w-0 flex-1 bg-transparent text-[10px] text-foreground outline-none placeholder:text-[var(--text-muted)]" />
+            aria-label="Search help and shortcuts" placeholder="Search help" className="min-w-0 flex-1 bg-transparent text-[12px] text-foreground outline-none placeholder:text-[var(--text-muted)]" />
         </label>
       </div>
       <div className="flex h-7 items-center gap-1 px-2">
@@ -158,14 +158,14 @@ export function WorkspaceChrome({
             </button>
           );
         })}
-        <label className="ml-2 flex items-center gap-1.5 text-[10px] text-[var(--text-secondary)]">
+        <label className="ml-2 flex items-center gap-1.5 text-[12px] text-[var(--text-secondary)]">
           <input type="checkbox" checked={snapping} onChange={onToggleSnapping} aria-label="Enable snapping" className="accent-primary" />
           <Magnet className="h-3.5 w-3.5" /> Snapping
         </label>
         <div className="ml-auto flex h-full items-center gap-3">
           {(['Default', 'Standard', 'Small screen'] as MotionWorkspace[]).map((tab) => (
             <button key={tab} type="button" aria-pressed={workspace === tab} onClick={() => setWorkspaceTab(tab)}
-              className={`h-full border-b-2 px-2 text-[10px] focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary ${workspace === tab ? 'border-primary text-primary font-bold' : 'border-transparent text-[var(--text-secondary)] hover:text-foreground'}`}>
+              className={`h-full border-b-2 px-2 text-[12px] focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary ${workspace === tab ? 'border-primary text-primary font-bold' : 'border-transparent text-[var(--text-secondary)] hover:text-foreground'}`}>
               {tab === 'Small screen' ? 'Small Screen' : tab}
             </button>
           ))}
@@ -177,8 +177,8 @@ export function WorkspaceChrome({
               <Menu className="h-3.5 w-3.5" />
             </button>
             {showWorkspaceMenu && <div className="absolute right-0 top-full z-[80] min-w-40 border border-[var(--card-border)] bg-[var(--card-bg)] p-1 shadow-xl">
-              <button type="button" onClick={() => { onSaveWorkspace(); setShowWorkspaceMenu(false); }} className="block w-full px-2 py-1.5 text-left text-[11px] text-foreground hover:text-primary hover:bg-[var(--hover-bg)]">Save Workspace</button>
-              <button type="button" onClick={() => { onResetWorkspace(); setShowWorkspaceMenu(false); }} className="block w-full px-2 py-1.5 text-left text-[11px] text-foreground hover:text-primary hover:bg-[var(--hover-bg)]">Reset Workspace</button>
+              <button type="button" onClick={() => { onSaveWorkspace(); setShowWorkspaceMenu(false); }} className="block w-full px-2 py-1.5 text-left text-[13px] text-foreground hover:text-primary hover:bg-[var(--hover-bg)]">Save Workspace</button>
+              <button type="button" onClick={() => { onResetWorkspace(); setShowWorkspaceMenu(false); }} className="block w-full px-2 py-1.5 text-left text-[13px] text-foreground hover:text-primary hover:bg-[var(--hover-bg)]">Reset Workspace</button>
             </div>}
           </div>
           <ChevronDown className="h-3 w-3 text-[var(--text-muted)]" />

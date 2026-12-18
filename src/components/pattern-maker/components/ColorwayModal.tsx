@@ -47,7 +47,7 @@ export const ColorwayModal: React.FC<ColorwayModalProps> = ({
             <div>
               <h2 className="text-base font-extrabold flex items-center gap-2">
                 Colorway Studio & Palette Harmonizer
-                <span className="text-[10px] font-bold uppercase tracking-wider text-primary border border-primary/30 bg-primary/10 rounded-full px-2 py-0.5">
+                <span className="text-[12px] font-bold uppercase tracking-wider text-primary border border-primary/30 bg-primary/10 rounded-full px-2 py-0.5">
                   Pro
                 </span>
               </h2>
@@ -109,7 +109,7 @@ export const ColorwayModal: React.FC<ColorwayModalProps> = ({
                     ))}
                   </div>
 
-                  <p className="text-[11px] text-[var(--text-muted)] leading-tight truncate">
+                  <p className="text-[13px] text-[var(--text-muted)] leading-tight truncate">
                     {theme.description}
                   </p>
 
@@ -119,7 +119,7 @@ export const ColorwayModal: React.FC<ColorwayModalProps> = ({
                         e.stopPropagation();
                         handleApply(theme, false);
                       }}
-                      className="flex-1 py-1.5 rounded-lg bg-primary/20 hover:bg-primary/30 text-primary text-[11px] font-bold transition flex items-center justify-center gap-1"
+                      className="flex-1 py-1.5 rounded-lg bg-primary/20 hover:bg-primary/30 text-primary text-[13px] font-bold transition flex items-center justify-center gap-1"
                     >
                       <Sparkles className="h-3 w-3" /> Apply
                     </button>
@@ -129,7 +129,7 @@ export const ColorwayModal: React.FC<ColorwayModalProps> = ({
                         handleApply(theme, true);
                       }}
                       title="Shuffle color assignment"
-                      className="px-2.5 py-1.5 rounded-lg border border-[var(--card-border)] hover:bg-[var(--card-bg)] text-[var(--text-secondary)] hover:text-foreground text-[11px] font-bold transition flex items-center justify-center gap-1"
+                      className="px-2.5 py-1.5 rounded-lg border border-[var(--card-border)] hover:bg-[var(--card-bg)] text-[var(--text-secondary)] hover:text-foreground text-[13px] font-bold transition flex items-center justify-center gap-1"
                     >
                       <Shuffle className="h-3 w-3" /> Shuffle
                     </button>
@@ -142,7 +142,7 @@ export const ColorwayModal: React.FC<ColorwayModalProps> = ({
 
         {/* Modal Footer */}
         <div className="border-t border-[var(--card-border)] p-3.5 bg-[var(--input-bg)] flex justify-between items-center text-xs">
-          <span className="text-[11px] text-[var(--text-muted)]">
+          <span className="text-[13px] text-[var(--text-muted)]">
             Tip: Press Ctrl+Z at any time to undo colorway changes.
           </span>
           <button

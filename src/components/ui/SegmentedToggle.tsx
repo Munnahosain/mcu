@@ -56,7 +56,7 @@ export function SegmentedToggle<T extends string | number>({
   const isGrid = rows > 1;
 
   const sizeStyles = {
-    sm: "!py-1.5 !px-2 !text-[11px]",
+    sm: "!py-1.5 !px-2 !text-[13px]",
     md: "!py-2 !px-3 !text-xs",
     lg: "!py-2.5 !px-4 !text-sm",
   }[size];

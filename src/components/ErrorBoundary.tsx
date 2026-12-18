@@ -58,7 +58,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
             <div className="bg-slate-950/80 rounded-xl p-4 border border-slate-800 mb-6 font-mono text-xs text-rose-300 overflow-x-auto max-h-60">
               <p className="font-semibold">{this.state.error?.message || 'Unknown error'}</p>
               {this.state.error?.stack && (
-                <pre className="mt-2 text-[11px] text-slate-400 whitespace-pre-wrap">
+                <pre className="mt-2 text-[13px] text-slate-400 whitespace-pre-wrap">
                   {this.state.error.stack}
                 </pre>
               )}

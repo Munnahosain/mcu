@@ -143,7 +143,7 @@ function PixelPreview({ src, size }: { src: string; size: number }) {
 }
 
 const Label = ({ children }: { children: ReactNode }) => (
-  <p className="mb-4 text-[11px] font-bold uppercase tracking-widest text-primary/50">{children}</p>
+  <p className="mb-4 text-[13px] font-bold uppercase tracking-widest text-primary/50">{children}</p>
 );
 
 export default function IconAuditView({
@@ -229,7 +229,7 @@ export default function IconAuditView({
           {(["ios", "android", "rounded", "avatar"] as IconShape[]).map((shape) => (
             <div key={shape} className="flex flex-col items-center gap-3">
               <IconTile src={logo.src} shape={shape} size={112} style={style} />
-              <span className="text-[11px] font-medium text-primary/60">{{ ios: "iOS", android: "Android", rounded: "Rounded", avatar: "Avatar" }[shape]}</span>
+              <span className="text-[13px] font-medium text-primary/60">{{ ios: "iOS", android: "Android", rounded: "Rounded", avatar: "Avatar" }[shape]}</span>
             </div>
           ))}
         </div>
@@ -245,7 +245,7 @@ export default function IconAuditView({
               ) : (
                 <div className="h-[60px] w-[60px] bg-white/15" style={{ borderRadius: 60 * IOS_RADIUS }} />
               )}
-              <span className="w-full truncate text-center text-[10px] text-white/80">{i === 1 ? brandName : ""}</span>
+              <span className="w-full truncate text-center text-[12px] text-white/80">{i === 1 ? brandName : ""}</span>
             </div>
           ))}
         </div>
@@ -260,7 +260,7 @@ export default function IconAuditView({
                 <div key={s} className="flex flex-col items-center gap-2">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={logo.src} alt="" width={s} height={s} style={{ width: s, height: s, objectFit: "contain" }} />
-                  <span className="text-[10px]" style={{ color: bg === "#FFFFFF" ? "#777" : "#999" }}>{s}</span>
+                  <span className="text-[12px]" style={{ color: bg === "#FFFFFF" ? "#777" : "#999" }}>{s}</span>
                 </div>
               ))}
             </div>
@@ -274,7 +274,7 @@ export default function IconAuditView({
           {[16, 32].map((s) => (
             <div key={s} className="flex flex-col items-center gap-2">
               <PixelPreview src={logo.src} size={s} />
-              <span className="text-[11px] text-primary/60">{s}px</span>
+              <span className="text-[13px] text-primary/60">{s}px</span>
             </div>
           ))}
           <div className="flex flex-col gap-2">
@@ -283,7 +283,7 @@ export default function IconAuditView({
               <img src={logo.src} alt="" width={16} height={16} style={{ width: 16, height: 16, objectFit: "contain" }} />
               <span className="truncate text-[12px] text-neutral-700">{brandName}</span>
             </div>
-            <span className="text-[11px] text-primary/60">Browser tab</span>
+            <span className="text-[13px] text-primary/60">Browser tab</span>
           </div>
         </div>
       </section>
@@ -306,13 +306,13 @@ export default function IconAuditView({
       content: (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-foreground">Icon style</span>
+            <span className="text-[13px] font-semibold text-foreground">Icon style</span>
             <IconButton label="Reset icon style" onClick={() => setStyle((s) => ({ ...s, bg: theme?.primary ?? "#111111", tone: "white", padding: 0.18 }))}>
               <RotateCcw className="h-3.5 w-3.5" />
             </IconButton>
           </div>
           <div className="flex items-start gap-3">
-            <span className="text-[11px] font-medium text-muted-foreground w-16 shrink-0 pt-1">Fill</span>
+            <span className="text-[13px] font-medium text-muted-foreground w-16 shrink-0 pt-1">Fill</span>
             <div className="flex flex-1 flex-wrap gap-1.5">
               {swatches.map((c) => (
                 <button key={c} type="button" aria-label={c} onClick={() => setStyle({ ...style, bg: c })}
@@ -340,7 +340,7 @@ export default function IconAuditView({
       content: (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-foreground">Corner sync</span>
+            <span className="text-[13px] font-semibold text-foreground">Corner sync</span>
             <IconButton label="Reset corner radius" onClick={() => setStyle((s) => ({ ...s, radius: 0.22 }))}>
               <RotateCcw className="h-3.5 w-3.5" />
             </IconButton>

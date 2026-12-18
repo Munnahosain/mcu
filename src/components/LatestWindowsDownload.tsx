@@ -83,7 +83,7 @@ export default function LatestWindowsDownload() {
       <section className="border-b border-foreground/10 bg-[linear-gradient(var(--card-border)_1px,transparent_1px),linear-gradient(90deg,var(--card-border)_1px,transparent_1px)] [background-size:40px_40px]">
         <div className="mx-auto w-full max-w-6xl px-4 pb-16 pt-28 sm:px-6 sm:pt-36 lg:px-8">
           <div className="max-w-2xl">
-            <span className="inline-flex items-center gap-2 rounded-md border border-foreground/10 bg-background px-3 py-1 font-mono text-[11px] text-foreground/70">
+            <span className="inline-flex items-center gap-2 rounded-md border border-foreground/10 bg-background px-3 py-1 font-mono text-[13px] text-foreground/70">
               <span className="h-1.5 w-1.5 rounded-full bg-primary" />
               Windows only · {loading ? "Loading release" : version !== "Latest release" ? version : fallbackTag}
             </span>
@@ -105,7 +105,7 @@ export default function LatestWindowsDownload() {
               <span className="min-w-0 truncate font-mono text-xs text-primary">{installerName}</span>
               <button type="button" onClick={copyInstallerUrl} className="shrink-0 rounded-md border border-foreground/10 bg-foreground/[0.04] px-3 py-1.5 text-xs font-semibold text-foreground/75 hover:text-primary">{copied ? "Copied" : "Copy"}</button>
             </div>
-            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 font-mono text-[11px] text-foreground/50">
+            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 font-mono text-[13px] text-foreground/50">
               {release?.published_at ? <span>Released {new Date(release.published_at).toLocaleDateString()}</span> : null}
               {!loading && !installer ? <span>Direct installer link for {fallbackTag}</span> : null}
             </div>
@@ -126,7 +126,7 @@ export default function LatestWindowsDownload() {
           {STUDIOS.filter((studio) => category === "All" || studio.category === category).map((studio) => (
             <div key={studio.name} className="rounded-lg border border-foreground/10 bg-foreground/[0.03] px-4 py-3">
               <div className="text-sm font-semibold">{studio.name}</div>
-              {studio.badge ? <div className="mt-1 font-mono text-[11px] text-foreground/50">{studio.badge}</div> : null}
+              {studio.badge ? <div className="mt-1 font-mono text-[13px] text-foreground/50">{studio.badge}</div> : null}
             </div>
           ))}
         </div>
@@ -140,7 +140,7 @@ export default function LatestWindowsDownload() {
             ["3", "Open MCUSTOCK AI", "The installer upgrades the existing app."],
           ].map(([step, title, detail]) => (
             <div key={step} className="rounded-lg border border-foreground/10 bg-foreground/[0.03] p-5">
-              <span className="font-mono text-[11px] font-bold text-primary">STEP {step}</span>
+              <span className="font-mono text-[13px] font-bold text-primary">STEP {step}</span>
               <h3 className="mt-2 text-base font-bold">{title}</h3>
               <p className="mt-1.5 text-sm leading-relaxed text-foreground/55">{detail}</p>
             </div>

@@ -25,7 +25,7 @@ interface TemplateGalleryProps {
   onClose: () => void;
 }
 
-const linkBtn = "rounded px-1 py-0.5 text-[10px] font-bold text-[var(--text-secondary)] hover:text-foreground";
+const linkBtn = "rounded px-1 py-0.5 text-[12px] font-bold text-[var(--text-secondary)] hover:text-foreground";
 
 export function TemplateGallery(props: TemplateGalleryProps) {
   const { builtins, customs, currentId, icons, featuredId, strokeStyle, strokeWidth, message } = props;
@@ -68,7 +68,7 @@ export function TemplateGallery(props: TemplateGalleryProps) {
           <img src={thumbs.get(tpl.id)} alt="" loading="lazy" className="block aspect-[5000/2600] w-full bg-white object-cover" />
         </button>
         <div className="flex items-center gap-1 px-2 py-1.5">
-          <span className="min-w-0 flex-1 truncate text-[11px] font-bold text-foreground">{tpl.name}</span>
+          <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-foreground">{tpl.name}</span>
           {!tpl.builtin && (
             <>
               <button type="button" className={linkBtn} onClick={() => props.onUpdate(tpl.id)} title="Replace this template with the current sheet">Update</button>
@@ -95,12 +95,12 @@ export function TemplateGallery(props: TemplateGalleryProps) {
         <div className="space-y-5 overflow-y-auto p-4">
           {groups.map(([group, list]) => (
             <section key={group}>
-              <h3 className="mb-2 text-[10px] font-black uppercase tracking-[0.14em] text-[var(--text-secondary)]">{group}</h3>
+              <h3 className="mb-2 text-[12px] font-black uppercase tracking-[0.14em] text-[var(--text-secondary)]">{group}</h3>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{list.map(card)}</div>
             </section>
           ))}
           <section>
-            <h3 className="mb-2 text-[10px] font-black uppercase tracking-[0.14em] text-[var(--text-secondary)]">My templates</h3>
+            <h3 className="mb-2 text-[12px] font-black uppercase tracking-[0.14em] text-[var(--text-secondary)]">My templates</h3>
             {customs.length ? (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{customs.map(card)}</div>
             ) : (
@@ -116,7 +116,7 @@ export function TemplateGallery(props: TemplateGalleryProps) {
             <button type="button" className={btnCls} onClick={() => fileRef.current?.click()}>Import template file</button>
             <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) props.onImport(file); event.target.value = ""; }} />
           </div>
-          {message && <p className="text-[11px] text-primary">
+          {message && <p className="text-[13px] text-primary">
             {message}
           </p>}
         </div>

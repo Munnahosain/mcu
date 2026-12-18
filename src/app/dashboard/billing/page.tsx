@@ -233,7 +233,7 @@ export default function BillingPage() {
             <AlertTriangle className="h-5 w-5 text-red-400 shrink-0" />
             <div>
               <p className="text-xs font-bold text-red-300">You&apos;ve used all your credits.</p>
-              <p className="text-[11px] text-red-200/70">Upgrade or buy credits to keep downloading. Creating and previewing still works.</p>
+              <p className="text-[13px] text-red-200/70">Upgrade or buy credits to keep downloading. Creating and previewing still works.</p>
             </div>
           </div>
           <Link
@@ -249,7 +249,7 @@ export default function BillingPage() {
             <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0" />
             <div>
               <p className="text-xs font-bold text-amber-300">You&apos;re running low on credits.</p>
-              <p className="text-[11px] text-amber-200/70">You have fewer than 20% of your credits remaining this cycle.</p>
+              <p className="text-[13px] text-amber-200/70">You have fewer than 20% of your credits remaining this cycle.</p>
             </div>
           </div>
           <Link
@@ -268,7 +268,7 @@ export default function BillingPage() {
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-foreground/50">Current Plan</span>
             <span
-              className={`rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${
+              className={`rounded-full px-2.5 py-0.5 text-[12px] font-black uppercase tracking-wider ${
                 isCancelled
                   ? "bg-amber-500/15 text-amber-400 border border-amber-500/30"
                   : (data.subscription?.status || "active") === "active"
@@ -346,7 +346,7 @@ export default function BillingPage() {
                 style={{ width: `${Math.min(100, usagePercent)}%` }}
               />
             </div>
-            <div className="flex justify-between text-[11px] text-foreground/50">
+            <div className="flex justify-between text-[13px] text-foreground/50">
               <span>{usedCredits.toLocaleString()} used</span>
               <span>{remainingCredits.toLocaleString()} left</span>
             </div>
@@ -407,7 +407,7 @@ export default function BillingPage() {
           <p className="text-xs text-foreground/50">Manual bKash submissions and verification results.</p>
         </div>
         {payments.length === 0 ? <p className="rounded-2xl border border-dashed border-foreground/10 p-8 text-center text-xs text-foreground/40">No payments submitted yet.</p> : (
-          <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-left text-xs"><thead className="text-[10px] uppercase tracking-wider text-foreground/50"><tr><th className="py-3">Payment ID</th><th>Plan</th><th>Amount</th><th>Provider</th><th>Date</th><th>Status</th></tr></thead><tbody>{payments.map((payment) => <tr key={payment.paymentId} className="border-t border-foreground/10"><td className="py-3 font-semibold">{payment.paymentId}</td><td>{payment.planNameSnapshot}</td><td>৳{payment.amount.toLocaleString()}</td><td>{payment.provider}</td><td>{new Date(payment.createdAt).toLocaleDateString()}</td><td><span className="rounded-full bg-primary/10 px-2 py-1 font-bold text-primary">{payment.status}</span>{payment.rejectionReason ? <p className="mt-1 max-w-[180px] text-[10px] text-red-400">{payment.rejectionReason}</p> : null}</td></tr>)}</tbody></table></div>
+          <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-left text-xs"><thead className="text-[12px] uppercase tracking-wider text-foreground/50"><tr><th className="py-3">Payment ID</th><th>Plan</th><th>Amount</th><th>Provider</th><th>Date</th><th>Status</th></tr></thead><tbody>{payments.map((payment) => <tr key={payment.paymentId} className="border-t border-foreground/10"><td className="py-3 font-semibold">{payment.paymentId}</td><td>{payment.planNameSnapshot}</td><td>৳{payment.amount.toLocaleString()}</td><td>{payment.provider}</td><td>{new Date(payment.createdAt).toLocaleDateString()}</td><td><span className="rounded-full bg-primary/10 px-2 py-1 font-bold text-primary">{payment.status}</span>{payment.rejectionReason ? <p className="mt-1 max-w-[180px] text-[12px] text-red-400">{payment.rejectionReason}</p> : null}</td></tr>)}</tbody></table></div>
         )}
       </div>
 
@@ -438,7 +438,7 @@ export default function BillingPage() {
           <div className="overflow-x-auto custom-scrollbar">
             <table className="w-full text-left text-xs border-collapse min-w-[640px]">
               <thead>
-                <tr className="border-b border-foreground/10 text-foreground/50 font-bold uppercase tracking-wider text-[10px]">
+                <tr className="border-b border-foreground/10 text-foreground/50 font-bold uppercase tracking-wider text-[12px]">
                   <th className="py-3 px-4">Date &amp; Time</th>
                   <th className="py-3 px-4">Type</th>
                   <th className="py-3 px-4">Description</th>
@@ -462,7 +462,7 @@ export default function BillingPage() {
                       </td>
                       <td className="py-3 px-4">
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                          className={`rounded-full px-2 py-0.5 text-[12px] font-bold uppercase tracking-wider ${
                             (tx.type || "").includes("grant") || (tx.type || "").includes("purchase") || (tx.type || "").includes("rollover")
                               ? "bg-primary/10 text-primary border border-primary/20"
                               : (tx.type || "").includes("refund")
