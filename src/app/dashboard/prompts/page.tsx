@@ -2,7 +2,19 @@
 
 import { AI_DEFAULT_MODELS } from "@/lib/ai-models";
 import { useState } from "react";
-import { FileImage, Settings2, Play, DownloadCloud, Trash2, ImageIcon, Plus, Wand2, Copy } from "@/components/ui/icon-compat";
+import {
+  FileImage,
+  SlidersHorizontal as Settings2,
+  Play,
+  Download as DownloadCloud,
+  Trash2,
+  FileImage as ImageIcon,
+  Plus,
+  Sparkles as Wand2,
+  Copy,
+  Check,
+} from "@/components/ui/kit-icons";
+import { SliderRow } from "@/components/ui/SettingsKit";
 import { motion, AnimatePresence } from "framer-motion";
 import { ensureAccessToken } from "@/lib/auth";
 import { getProviderModels, syncProviderKeys } from "@/lib/ai-settings";
@@ -10,7 +22,6 @@ import { prepareImageForUpload } from "@/lib/client-image";
 import { downloadText } from "@/lib/downloadHelper";
 import { itemId, payForDownload } from "@/lib/feature-credits";
 import { usePersistentState } from "@/lib/usePersistentState";
-import Icon from "@/components/ui/Icon";
 
 const PROMPT_IMAGES_KEY = "mcustock_prompt_images";
 
@@ -163,13 +174,13 @@ export default function PromptsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="mono-icons space-y-6">
       
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
            <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-             <span className="inline-flex flex-none items-center justify-center h-9 w-9 rounded-xl"><Icon name="wand2" palette="orange" className="h-5 w-5" /></span> Image Prompt Generator
+             <span className="inline-flex flex-none items-center justify-center h-9 w-9 rounded-xl bg-white/5 border border-white/10"><Wand2 className="h-5 w-5" /></span> Image Prompt Generator
            </h2>
         </div>
       </div>
@@ -203,21 +214,14 @@ export default function PromptsPage() {
             
             {/* Features Restored Container */}
             <div className="glass-card p-4 space-y-4">
-               {/* Prompt Slider */}
-               <div>
-                 <div className="flex justify-between items-center mb-2">
-                   <span className="text-xs font-semibold text-gray-400">PROMPT LENGTH</span>
-                   <span className="text-xs text-primary font-mono">{charLength}</span>
-                 </div>
-                 <input 
-                   type="range"
-                   min="100" max="600" step="10"
-                   value={charLength}
-                   onChange={(e) => setCharLength(parseInt(e.target.value))}
-                   className="liquid-slider w-full"
-                   style={{ "--range-progress": `${((charLength - 100) / (600 - 100)) * 100}%` } as React.CSSProperties}
-                 />
-               </div>
+               <SliderRow
+                 label="Prompt Length"
+                 value={charLength}
+                 min={100}
+                 max={600}
+                 step={10}
+                 onChange={setCharLength}
+               />
             </div>
 
             <button 
@@ -333,7 +337,7 @@ export default function PromptsPage() {
                                       className="absolute top-0 right-0 p-1 bg-white/10 hover:bg-white/20 rounded shadow-md text-gray-300 transition-colors opacity-0 group-hover:opacity-100"
                                       title="Copy Prompt"
                                   >
-                                      {copiedPrompt === img.prompt ? <Icon name="check-circle" palette="green" className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                                      {copiedPrompt === img.prompt ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                                   </button>
                               </div>
                           )}

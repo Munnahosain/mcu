@@ -14,18 +14,15 @@ import {
   RotateCcw,
   Save,
   Search,
-  Sliders,
   Star,
-  TrendingDown,
-  TrendingUp,
-} from "@/components/ui/icon-compat";
+} from "@/components/ui/kit-icons";
+import { ColorField, SliderRow } from "@/components/ui/SettingsKit";
 import { markets, MockMarketDataProvider } from "@/lib/trading/marketData";
 import { chartCategories, chartTemplates, defaultTemplate } from "@/lib/trading/chartTemplates";
 import { calculateIndicators, heikinAshi } from "@/lib/trading/indicators";
 import { buildChartSvg, downloadSvg } from "@/lib/trading/svgExporter";
 import StudioWorkspace from "@/components/studio/StudioWorkspace";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
-import Icon, { type IconName } from "@/components/ui/Icon";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import DataStudioSwitch from "@/components/dashboard/DataStudioSwitch";
 import { itemId, payForDownload } from "@/lib/feature-credits";
@@ -35,7 +32,7 @@ const chartWidth = 1000;
 const chartHeight = 520;
 const TRADING_SETTINGS_KEY = "mcustock-trading-settings";
 
-const CHART_TYPES: { id: ChartType; label: string; icon: IconName }[] = [
+const CHART_TYPES: { id: ChartType; label: string; icon: string }[] = [
   { id: "candlestick", label: "Candles", icon: "activity" },
   { id: "heikin-ashi", label: "Heikin Ashi", icon: "bar-chart3" },
   { id: "area", label: "Area", icon: "trending-up" },
@@ -1258,28 +1255,20 @@ function SettingsPanel({
           />
         </label>
 
-        <label className="flex items-center justify-between text-xs font-bold text-foreground/80 bg-foreground/[0.04] p-2.5 rounded-xl border border-foreground/10">
-          <span>Background</span>
-          <input
-            type="color"
-            value={template.background}
-            onChange={(e) => setTemplate({ ...template, background: e.target.value })}
-            className="h-7 w-10 rounded cursor-pointer border-0 bg-transparent"
-          />
-        </label>
+        <ColorField
+          label="Background"
+          value={template.background}
+          onChange={(background) => setTemplate({ ...template, background })}
+        />
 
-        <label className="flex items-center justify-between text-xs font-bold text-foreground/80 bg-foreground/[0.04] p-2.5 rounded-xl border border-foreground/10">
-          <span>Grid Opacity</span>
-          <input
-            type="range"
-            min="0.05"
-            max="0.6"
-            step="0.05"
-            value={template.gridOpacity}
-            onChange={(e) => setTemplate({ ...template, gridOpacity: Number(e.target.value) })}
-            className="w-20"
-          />
-        </label>
+        <SliderRow
+          label="Grid Opacity"
+          value={template.gridOpacity}
+          min={0.05}
+          max={0.6}
+          step={0.05}
+          onChange={(gridOpacity) => setTemplate({ ...template, gridOpacity })}
+        />
       </div>
 
       {/* Indicator Checkboxes */}
