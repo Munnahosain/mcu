@@ -84,7 +84,7 @@ export function IconButton({
       aria-pressed={active}
       className={`mono-icons flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-30 ${
         active
-          ? "border-primary/50 bg-primary/15 text-primary"
+          ? "border-[var(--text-muted)] bg-[var(--hover-bg)] text-foreground"
           : "border-transparent text-[var(--text-muted)] hover:bg-[var(--hover-bg)] hover:text-foreground"
       }`}
     >
@@ -111,7 +111,7 @@ export function ActionButton({
       disabled={disabled}
       title={label}
       aria-label={label}
-      className="mono-icons flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-[12px] font-semibold text-[var(--s-on-accent,#071b17)] transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40"
+      className="mono-icons flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-[12px] font-semibold text-[var(--brand-ink,#071b17)] transition-colors hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40"
     >
       {children}
     </button>
@@ -458,8 +458,8 @@ export function PresetChips({
             aria-pressed={active}
             className={`h-6 flex-1 rounded-md border font-mono text-[10px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
               active
-                ? "border-primary/50 bg-primary/15 text-primary"
-                : "border-[var(--card-border)] text-[var(--text-muted)] hover:border-primary/40 hover:text-foreground"
+                ? "border-[var(--text-muted)] bg-[var(--hover-bg)] text-foreground"
+                : "border-[var(--card-border)] text-[var(--text-muted)] hover:border-[var(--text-muted)] hover:text-foreground"
             }`}
           >
             {v}
@@ -607,7 +607,7 @@ export function TabbedPanel({
                 onKeyDown={(e) => handleKeyDown(e, index)}
                 className={`relative flex h-8 flex-1 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                   selected
-                    ? "border-primary/40 bg-primary/15 text-primary"
+                    ? "border-[var(--text-muted)] bg-[var(--hover-bg)] text-foreground"
                     : "border-transparent text-[var(--text-muted)] hover:bg-[var(--hover-bg)] hover:text-foreground"
                 }`}
               >
@@ -1142,7 +1142,7 @@ export function PresetThumbnails({
             className={`group flex flex-col overflow-hidden rounded-lg border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
               opt.active
                 ? "border-primary bg-primary/10 text-primary"
-                : "border-[var(--card-border)] bg-[var(--input-bg)]/50 text-[var(--text-secondary)] hover:border-primary/40 hover:text-foreground"
+                : "border-[var(--card-border)] bg-[var(--input-bg)]/50 text-[var(--text-secondary)] hover:border-[var(--text-muted)] hover:text-foreground"
             }`}
           >
             <div className="h-9 w-full overflow-hidden border-b border-[var(--card-border)]">
