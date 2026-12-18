@@ -328,7 +328,7 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
               <select
                 value={sortBy}
                 onChange={(e) => onSortByChange(e.target.value as 'order' | 'name' | 'size' | 'paths')}
-                className="bg-[var(--input-bg)] border border-[var(--card-border)] rounded-lg px-2 py-1 text-xs text-foreground focus:outline-none focus:border-primary"
+                className="!h-8 !rounded-lg !border !border-[var(--card-border)] !bg-[var(--input-bg)] !px-2 !py-1 !text-xs !text-foreground focus:outline-none focus:border-primary"
               >
                 <option value="order">Original Order</option>
                 <option value="name">Name</option>

@@ -23,6 +23,42 @@ const eslintConfig = defineConfig([
     },
   },
   {
+    files: [
+      "src/components/MotionStudio/**/*.{ts,tsx}",
+      "src/components/IconStudio/**/*.{ts,tsx}",
+      "src/components/GridStudio/**/*.{ts,tsx}",
+      "src/components/KnitStudio/**/*.{ts,tsx}",
+      "src/components/pattern-maker/components/{PropertiesPanel,Header}.tsx",
+      "src/components/pattern-maker/PatternMakerApp.tsx",
+      "src/components/dashboard/{StudioShell,StudioControls,PatternView,InflateView,LogoGridView,LockupView,GridMakerView,GridRevealView,IconAuditView,ExportKitView,GuidelinesView,BentoBuilder,TypeboxInspector,TypeboxDesignPanel,TradingStudio}.tsx",
+      "src/app/splitter/page.tsx",
+      "src/components/{ImageTracePanel,IconSlicePanel,WorkspaceToolbar}.tsx",
+      "src/components/presentation/StrokeControls.tsx",
+      "src/app/dashboard/{ascii,prompts}/page.tsx",
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@/components/ui/Icon",
+              message: "Use single-colour stroke icons from @/components/ui/kit-icons in studio panels (see docs/ui-rules.md).",
+            },
+            {
+              name: "@/components/ui/icon",
+              message: "Use single-colour stroke icons from @/components/ui/kit-icons in studio panels (see docs/ui-rules.md).",
+            },
+            {
+              name: "@/components/ui/icon-compat",
+              message: "Use single-colour stroke icons from @/components/ui/kit-icons in studio panels (see docs/ui-rules.md).",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ["**/*.cjs"],
     rules: {
       "@typescript-eslint/no-require-imports": "off",

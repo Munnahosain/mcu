@@ -1,9 +1,6 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Clapperboard, Code2, LoaderCircle,
-} from '@/components/ui/icon-compat';
 import { AI_DEFAULT_MODELS, AI_PROVIDERS } from '@/lib/ai-models';
 import { ensureAccessToken } from '@/lib/auth';
 import { itemId, payForDownload } from '@/lib/feature-credits';
@@ -15,7 +12,7 @@ import { stageSize } from './stage';
 import { KeyTrack } from './KeyTrack';
 import { injectMotionKit, stripMotionKit } from './motionKit';
 import { CustomizePanel } from './CustomizePanel';
-import { Camera, ChevronLeft, ChevronRight, Download, Film, Layers, Pause, Play, RefreshCw, Repeat, RotateCcw, SlidersHorizontal, Sparkles, Trash2, Upload, X, ZoomIn, ZoomOut } from '@/components/ui/kit-icons';
+import { Camera, ChevronLeft, ChevronRight, Code as Code2, Download, Film, Film as Clapperboard, Layers, Loader2 as LoaderCircle, Pause, Play, RefreshCw, Repeat, RotateCcw, SlidersHorizontal, Sparkles, Trash2, Upload, X, ZoomIn, ZoomOut } from '@/components/ui/kit-icons';
 import SegmentedToggle from '@/components/ui/SegmentedToggle';
 import Switch from '@/components/ui/Switch';
 import { ActionButton, ColorField, IconButton, InspectorFrame, LayerList, NumberInput, Row, SettingsSearch, SettingsSection, SliderRow, TextField, ToggleRow, TopBar, type SettingsSearchItem } from '@/components/ui/SettingsKit';
