@@ -454,21 +454,6 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'artboard' && (
-          <PropertiesPanel
-            elements={elements}
-            selectedElement={selectedElement}
-            selectedId={selectedId}
-            setSelectedId={setSelectedId}
-            onUpdateElement={handleUpdateElement}
-            onDuplicateElement={handleDuplicateElement}
-            onDeleteElement={handleDeleteElement}
-            onReorderElement={handleReorderElement}
-            settings={settings}
-            setSettings={setSettings}
-          />
-        )}
-
         {/* View Switcher based on Active Tab */}
         <main className="relative order-3 flex min-h-0 min-w-0 flex-1 overflow-hidden">
           {activeTab === 'artboard' && (
@@ -505,6 +490,21 @@ export default function App() {
             <MockupView elements={elements} settings={settings} />
           )}
         </main>
+
+        {activeTab === 'artboard' && (
+          <PropertiesPanel
+            elements={elements}
+            selectedElement={selectedElement}
+            selectedId={selectedId}
+            setSelectedId={setSelectedId}
+            onUpdateElement={handleUpdateElement}
+            onDuplicateElement={handleDuplicateElement}
+            onDeleteElement={handleDeleteElement}
+            onReorderElement={handleReorderElement}
+            settings={settings}
+            setSettings={setSettings}
+          />
+        )}
 
       </div>
 

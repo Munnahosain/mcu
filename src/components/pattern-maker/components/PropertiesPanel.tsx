@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   DesignElement,
   PatternSettings,
@@ -6,7 +6,11 @@ import {
   RepeatType,
 } from '../types';
 import {
-  Sliders,
+  Layers,
+  Move,
+  Palette,
+  LayoutGrid,
+  Download,
   FlipHorizontal,
   FlipVertical,
   Copy,
@@ -15,9 +19,27 @@ import {
   ChevronsDown,
   ChevronUp,
   ChevronDown,
-  CheckCircle2,
-  Lock,
-} from "@/components/ui/icon-compat";
+  Check,
+  RotateCcw,
+} from '@/components/ui/kit-icons';
+import {
+  ActionButton,
+  ColorField,
+  IconButton,
+  InspectorFrame,
+  LayerList,
+  NumberInput,
+  PresetChips,
+  Row,
+  SettingsSearch,
+  SettingsSection,
+  SliderRow,
+  ToggleRow,
+  type LayerListItem,
+  type SettingsSearchItem,
+  type TabbedPanelTab,
+} from '@/components/ui/SettingsKit';
+import { SegmentedToggle } from '@/components/ui/SegmentedToggle';
 import { isElementCrossingEdge } from '../utils/seamlessMath';
 
 interface PropertiesPanelProps {
@@ -33,28 +55,25 @@ interface PropertiesPanelProps {
   setSettings: React.Dispatch<React.SetStateAction<PatternSettings>>;
 }
 
-const TEXTILE_PALETTE = [
-  '#1b4332', // Forest Green
-  '#40916c', // Sage
-  '#2a9d8f', // Peacock Teal
-  '#0077b6', // Classic Indigo
-  '#3d405b', // Midnight Navy
-  '#f72585', // Hibiscus Pink
-  '#e63946', // Crimson Red
-  '#e76f51', // Terracotta
-  '#f4a261', // Ochre Amber
-  '#e9c46a', // Marigold Yellow
-  '#8338ec', // Royal Purple
-  '#bc6c25', // Caramel Brown
-  '#606c38', // Olive Khaki
-  '#ffffff', // Crisp White
-  '#1c1917', // Carbon Black
-];
+type InspectorTabId = 'layers' | 'position' | 'style' | 'layout' | 'output';
 
-function sliderProgress(value: number, minimum: number, maximum: number): React.CSSProperties {
-  const percentage = ((value - minimum) / (maximum - minimum)) * 100;
-  return { '--range-progress': `${Math.max(0, Math.min(100, percentage))}%` } as React.CSSProperties;
-}
+const TEXTILE_PALETTE = [
+  '#1b4332',
+  '#40916c',
+  '#2a9d8f',
+  '#0077b6',
+  '#3d405b',
+  '#f72585',
+  '#e63946',
+  '#e76f51',
+  '#f4a261',
+  '#e9c46a',
+  '#8338ec',
+  '#bc6c25',
+  '#606c38',
+  '#ffffff',
+  '#1c1917',
+];
 
 export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
   elements,
@@ -68,574 +87,480 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
   settings,
   setSettings,
 }) => {
+  const [activeTab, setActiveTab] = useState<InspectorTabId>('layers');
+
   const crossing = selectedElement
     ? isElementCrossingEdge(selectedElement, settings.artboardSize)
     : null;
-  const isCrossingAny = crossing && (crossing.left || crossing.right || crossing.top || crossing.bottom);
+  const isCrossingAny = Boolean(
+    crossing && (crossing.left || crossing.right || crossing.top || crossing.bottom)
+  );
+
+  const sortedElements = useMemo(
+    () => [...elements].sort((a, b) => b.zIndex - a.zIndex),
+    [elements]
+  );
+
+  const layerItems: LayerListItem[] = useMemo(
+    () =>
+      sortedElements.map((el) => ({
+        id: el.id,
+        name: el.name || el.type,
+        meta: el.type,
+        thumbnail: (
+          <div
+            className="h-7 w-7 rounded border border-[var(--card-border)] flex items-center justify-center text-[9px] font-mono uppercase"
+            style={{
+              backgroundColor: el.fill && el.fill !== 'none' ? el.fill : 'transparent',
+              color: el.fill === '#ffffff' ? '#1c1917' : '#f5f7f8',
+            }}
+          >
+            {el.type.slice(0, 2)}
+          </div>
+        ),
+      })),
+    [sortedElements]
+  );
+
+  const searchItems: SettingsSearchItem[] = useMemo(
+    () => [
+      { id: 'pm-layers', label: 'Layers', tabId: 'layers', tabLabel: 'Layers' },
+      { id: 'pm-x', label: 'X Position', tabId: 'position', tabLabel: 'Position' },
+      { id: 'pm-y', label: 'Y Position', tabId: 'position', tabLabel: 'Position' },
+      { id: 'pm-width', label: 'Width & Height', tabId: 'position', tabLabel: 'Position' },
+      { id: 'pm-rotation', label: 'Rotation & Flip', tabId: 'position', tabLabel: 'Position' },
+      { id: 'pm-fill', label: 'Fill Color & Palette', tabId: 'style', tabLabel: 'Style' },
+      { id: 'pm-stroke', label: 'Stroke / Outline', tabId: 'style', tabLabel: 'Style' },
+      { id: 'pm-opacity', label: 'Opacity', tabId: 'style', tabLabel: 'Style' },
+      { id: 'pm-tile-size', label: 'Artboard Tile Size', tabId: 'layout', tabLabel: 'Layout' },
+      { id: 'pm-repeat', label: 'Repeat Mode', tabId: 'layout', tabLabel: 'Layout' },
+      { id: 'pm-bg', label: 'Background & Transparency', tabId: 'layout', tabLabel: 'Layout' },
+      { id: 'pm-bolt', label: 'Fabric Bolt Width', tabId: 'output', tabLabel: 'Output' },
+      { id: 'pm-seam', label: 'Seam Allowance & Guide', tabId: 'output', tabLabel: 'Output' },
+      { id: 'pm-dpi', label: 'Export DPI', tabId: 'output', tabLabel: 'Output' },
+    ],
+    []
+  );
+
+  const resetPosition = () => {
+    if (!selectedElement) return;
+    onUpdateElement({
+      rotation: 0,
+      scaleX: Math.abs(selectedElement.scaleX),
+      scaleY: Math.abs(selectedElement.scaleY),
+    });
+  };
+
+  const resetStyle = () => {
+    if (!selectedElement) return;
+    onUpdateElement({ opacity: 1, strokeWidth: 0 });
+  };
+
+  const resetLayout = () => {
+    setSettings((prev) => ({
+      ...prev,
+      repeatType: 'grid',
+      backgroundTransparent: false,
+      backgroundColor: '#ffffff',
+    }));
+  };
+
+  const resetOutput = () => {
+    setSettings((prev) => ({
+      ...prev,
+      fabricBoltWidth: 140,
+      seamAllowance: 0,
+      showBleedGuide: false,
+      dpi: 300,
+    }));
+  };
+
+  const tabs: TabbedPanelTab[] = [
+    {
+      id: 'layers',
+      label: 'Layers',
+      icon: <Layers className="h-4 w-4" />,
+      badge: elements.length,
+      content: (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-foreground">
+              Layers ({elements.length})
+            </span>
+            {selectedElement && (
+              <div className="flex items-center gap-1">
+                <IconButton label="Duplicate layer" onClick={onDuplicateElement}>
+                  <Copy className="h-3.5 w-3.5" />
+                </IconButton>
+                <IconButton label="Delete layer" onClick={onDeleteElement}>
+                  <Trash2 className="h-3.5 w-3.5" />
+                </IconButton>
+              </div>
+            )}
+          </div>
+
+          <LayerList
+            items={layerItems}
+            selectedId={selectedId}
+            emptyState="No layers yet"
+            onSelect={(id) => setSelectedId(id)}
+            onDelete={(id) => {
+              setSelectedId(id);
+              onDeleteElement();
+            }}
+          />
+
+          {selectedElement && (
+            <SettingsSection title="Arrange" defaultOpen={false}>
+              <div className="grid grid-cols-4 gap-1">
+                <IconButton label="Bring to Front" onClick={() => onReorderElement('front')}>
+                  <ChevronsUp className="h-3.5 w-3.5" />
+                </IconButton>
+                <IconButton label="Bring Forward" onClick={() => onReorderElement('forward')}>
+                  <ChevronUp className="h-3.5 w-3.5" />
+                </IconButton>
+                <IconButton label="Send Backward" onClick={() => onReorderElement('backward')}>
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </IconButton>
+                <IconButton label="Send to Back" onClick={() => onReorderElement('back')}>
+                  <ChevronsDown className="h-3.5 w-3.5" />
+                </IconButton>
+              </div>
+            </SettingsSection>
+          )}
+        </div>
+      ),
+    },
+    {
+      id: 'position',
+      label: 'Position',
+      icon: <Move className="h-4 w-4" />,
+      content: selectedElement ? (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-foreground">Transform</span>
+            <IconButton label="Reset transform" onClick={resetPosition}>
+              <RotateCcw className="h-3.5 w-3.5" />
+            </IconButton>
+          </div>
+
+          {(selectedElement.groupName || selectedElement.sourceFormat) && (
+            <div className="rounded-md border border-primary/30 bg-primary/10 px-2.5 py-2 text-[11px]">
+              <div className="font-semibold text-primary">
+                {selectedElement.groupName || 'Imported vector'}
+              </div>
+              <div className="text-[10px] text-[var(--text-secondary)]">
+                {selectedElement.sourceFormat?.toUpperCase()} editable path
+              </div>
+            </div>
+          )}
+
+          {isCrossingAny && (
+            <div className="flex items-center gap-2 rounded-md border border-primary/30 bg-primary/10 px-2.5 py-2 text-[11px] text-primary">
+              <Check className="h-3.5 w-3.5 shrink-0" />
+              <span>Auto edge stitching active</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2">
+            <NumberInput
+              label="X"
+              value={Math.round(selectedElement.x)}
+              onChange={(v) => onUpdateElement({ x: v })}
+            />
+            <NumberInput
+              label="Y"
+              value={Math.round(selectedElement.y)}
+              onChange={(v) => onUpdateElement({ y: v })}
+            />
+            <NumberInput
+              label="W"
+              value={Math.round(selectedElement.width)}
+              min={10}
+              onChange={(v) => onUpdateElement({ width: Math.max(10, v) })}
+            />
+            <NumberInput
+              label="H"
+              value={Math.round(selectedElement.height)}
+              min={10}
+              onChange={(v) => onUpdateElement({ height: Math.max(10, v) })}
+            />
+          </div>
+
+          <SliderRow
+            label="Rotation"
+            value={selectedElement.rotation}
+            min={0}
+            max={360}
+            step={1}
+            unit="°"
+            onChange={(v) => onUpdateElement({ rotation: v })}
+          />
+
+          <div className="grid grid-cols-2 gap-1.5">
+            <ActionButton
+              label="Flip H"
+              onClick={() => onUpdateElement({ scaleX: selectedElement.scaleX * -1 })}
+            >
+              <FlipHorizontal className="h-3.5 w-3.5" />
+              <span>Flip H</span>
+            </ActionButton>
+            <ActionButton
+              label="Flip V"
+              onClick={() => onUpdateElement({ scaleY: selectedElement.scaleY * -1 })}
+            >
+              <FlipVertical className="h-3.5 w-3.5" />
+              <span>Flip V</span>
+            </ActionButton>
+          </div>
+        </div>
+      ) : (
+        <p className="py-6 text-center text-xs text-[var(--text-secondary)]">Select a layer</p>
+      ),
+    },
+    {
+      id: 'style',
+      label: 'Style',
+      icon: <Palette className="h-4 w-4" />,
+      content: selectedElement ? (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-foreground">Appearance</span>
+            <IconButton label="Reset style" onClick={resetStyle}>
+              <RotateCcw className="h-3.5 w-3.5" />
+            </IconButton>
+          </div>
+
+          <ColorField
+            label="Fill"
+            value={selectedElement.fill === 'none' ? '#ffffff' : selectedElement.fill}
+            onChange={(v) => onUpdateElement({ fill: v })}
+          />
+
+          <div className="grid grid-cols-8 gap-1">
+            {TEXTILE_PALETTE.map((col) => (
+              <button
+                key={col}
+                type="button"
+                title={col}
+                aria-label={`Fill ${col}`}
+                onClick={() => onUpdateElement({ fill: col })}
+                style={{ backgroundColor: col }}
+                className={`h-6 w-6 rounded border transition ${
+                  selectedElement.fill.toLowerCase() === col.toLowerCase()
+                    ? 'border-primary scale-105'
+                    : 'border-[var(--card-border)] hover:scale-105'
+                }`}
+              />
+            ))}
+          </div>
+
+          <SliderRow
+            label="Opacity"
+            value={Math.round(selectedElement.opacity * 100)}
+            min={10}
+            max={100}
+            step={5}
+            unit="%"
+            onChange={(v) => onUpdateElement({ opacity: v / 100 })}
+          />
+
+          <SettingsSection title="Advanced" defaultOpen={false}>
+            <ColorField
+              label="Stroke"
+              value={selectedElement.stroke === 'none' ? '#000000' : selectedElement.stroke}
+              onChange={(v) => onUpdateElement({ stroke: v })}
+            />
+            <SliderRow
+              label="Stroke width"
+              value={selectedElement.strokeWidth}
+              min={0}
+              max={16}
+              step={1}
+              unit="px"
+              onChange={(v) =>
+                onUpdateElement({
+                  strokeWidth: v,
+                  stroke: selectedElement.stroke === 'none' ? '#ffffff' : selectedElement.stroke,
+                })
+              }
+            />
+          </SettingsSection>
+        </div>
+      ) : (
+        <p className="py-6 text-center text-xs text-[var(--text-secondary)]">Select a layer</p>
+      ),
+    },
+    {
+      id: 'layout',
+      label: 'Layout',
+      icon: <LayoutGrid className="h-4 w-4" />,
+      content: (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-foreground">Artboard & Repeat</span>
+            <IconButton label="Reset layout" onClick={resetLayout}>
+              <RotateCcw className="h-3.5 w-3.5" />
+            </IconButton>
+          </div>
+
+          <Row label="Unit">
+            <SegmentedToggle<PhysicalUnit>
+              size="sm"
+              value={settings.physicalUnit}
+              options={[
+                { id: 'cm', label: 'CM' },
+                { id: 'inch', label: 'IN' },
+                { id: 'mm', label: 'MM' },
+              ]}
+              onChange={(u) =>
+                setSettings((prev) => ({
+                  ...prev,
+                  physicalUnit: u,
+                  physicalSize:
+                    u === 'inch' && prev.physicalUnit === 'cm'
+                      ? +(prev.physicalSize / 2.54).toFixed(1)
+                      : u === 'cm' && prev.physicalUnit === 'inch'
+                      ? +(prev.physicalSize * 2.54).toFixed(1)
+                      : prev.physicalSize,
+                }))
+              }
+            />
+          </Row>
+
+          <NumberInput
+            label={`Tile (${settings.physicalUnit})`}
+            value={settings.physicalSize}
+            min={2}
+            max={100}
+            step={0.5}
+            onChange={(v) =>
+              setSettings((prev) => ({
+                ...prev,
+                physicalSize: Math.min(100, Math.max(2, v)),
+              }))
+            }
+          />
+
+          <Row label="Repeat">
+            <SegmentedToggle<RepeatType>
+              size="sm"
+              value={settings.repeatType}
+              options={[
+                { id: 'grid', label: 'Grid' },
+                { id: 'half-drop', label: 'Drop' },
+                { id: 'half-brick', label: 'Brick' },
+              ]}
+              onChange={(val) =>
+                setSettings((prev) => ({ ...prev, repeatType: val }))
+              }
+            />
+          </Row>
+
+          <ToggleRow
+            label="Transparent"
+            checked={settings.backgroundTransparent}
+            onChange={(checked) =>
+              setSettings((prev) => ({ ...prev, backgroundTransparent: checked }))
+            }
+          />
+
+          {!settings.backgroundTransparent && (
+            <ColorField
+              label="Base color"
+              value={settings.backgroundColor}
+              onChange={(v) => setSettings((prev) => ({ ...prev, backgroundColor: v }))}
+            />
+          )}
+        </div>
+      ),
+    },
+    {
+      id: 'output',
+      label: 'Output',
+      icon: <Download className="h-4 w-4" />,
+      content: (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-foreground">Fabric & Print</span>
+            <IconButton label="Reset output" onClick={resetOutput}>
+              <RotateCcw className="h-3.5 w-3.5" />
+            </IconButton>
+          </div>
+
+          <PresetChips
+            label="Bolt width"
+            values={[110, 140, 150]}
+            current={settings.fabricBoltWidth}
+            unit={settings.physicalUnit}
+            onPick={(w) =>
+              setSettings((prev) => ({ ...prev, fabricBoltWidth: w }))
+            }
+          />
+
+          <PresetChips
+            label="Resolution"
+            values={[150, 300, 600]}
+            current={settings.dpi}
+            unit=" DPI"
+            onPick={(d) => setSettings((prev) => ({ ...prev, dpi: d }))}
+          />
+
+          <SettingsSection title="Advanced" defaultOpen={false}>
+            <SliderRow
+              label="Seam allowance"
+              value={Math.min(
+                settings.physicalUnit === 'inch' ? 2 : 5,
+                Math.max(0, settings.seamAllowance)
+              )}
+              min={0}
+              max={settings.physicalUnit === 'inch' ? 2 : 5}
+              step={settings.physicalUnit === 'inch' ? 0.25 : 0.5}
+              unit={` ${settings.physicalUnit}`}
+              onChange={(v) =>
+                setSettings((prev) => ({
+                  ...prev,
+                  seamAllowance: Math.min(
+                    settings.physicalUnit === 'inch' ? 2 : 5,
+                    Math.max(0, v)
+                  ),
+                }))
+              }
+            />
+            <ToggleRow
+              label="Seam guide"
+              checked={settings.showBleedGuide}
+              onChange={(checked) =>
+                setSettings((prev) => ({ ...prev, showBleedGuide: checked }))
+              }
+            />
+          </SettingsSection>
+        </div>
+      ),
+    },
+  ];
 
   return (
-    <aside className="flex h-full w-[clamp(260px,22vw,320px)] max-w-[30vw] shrink-0 flex-col overflow-y-auto border-r border-[var(--card-border)] bg-[var(--card-bg)] text-xs text-foreground select-none">
-      {/* Panel Header */}
-      <div className="p-3.5 border-b border-[#252a31] flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Sliders className="w-4 h-4 text-[#18c98a]" />
-          <span className="font-bold text-sm text-[#f5f7f8]">
-            {selectedElement ? 'Element Inspector' : 'Settings'}
-          </span>
-        </div>
-        {selectedElement && (
-          <span className="font-mono text-[10px] text-[#18c98a] bg-[#18c98a]/10 px-2 py-0.5 rounded border border-[#18c98a]/30">
-            {selectedElement.name || selectedElement.type}
-          </span>
-        )}
-      </div>
-
-      <div className="p-3.5 space-y-5">
-        <section className="space-y-2">
-          <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-[#77808c]">
-            <span>Layers</span>
-            <span>{elements.length}</span>
-          </div>
-          <div className="max-h-48 space-y-1 overflow-y-auto">
-            {[...elements].sort((a, b) => b.zIndex - a.zIndex).map((element) => (
-              <button
-                key={element.id}
-                type="button"
-                onClick={() => setSelectedId(element.id)}
-                className={`flex w-full min-w-0 items-center gap-2 rounded-md border px-2.5 py-2 text-left transition ${
-                  selectedId === element.id
-                    ? 'border-[#18c98a]/50 bg-[#18c98a]/10 text-[#18c98a]'
-                    : 'border-transparent bg-[#17191e] text-[#aeb5bf] hover:border-[#30363e] hover:text-[#f5f7f8]'
-                }`}
-              >
-                <span className="w-8 shrink-0 font-mono text-[9px] text-[#77808c]">{element.type}</span>
-                <span className="min-w-0 flex-1 truncate text-[11px]">{element.name || element.type}</span>
-              </button>
-            ))}
-            {elements.length === 0 && (
-              <p className="rounded-md bg-[#17191e] px-2.5 py-3 text-[11px] text-[#77808c]">No layers yet</p>
-            )}
-          </div>
-        </section>
-
-        {selectedElement ? (
-          <>
-            {/* Edge Wrapping Active Alert */}
-            {(selectedElement.groupName || selectedElement.sourceFormat) && (
-              <div className="rounded-lg border border-[#18c98a]/30 bg-[#18c98a]/10 p-2.5 space-y-1">
-                <div className="font-mono text-[10px] uppercase tracking-wider text-[#18c98a]">Imported Layer</div>
-                <div className="text-[11px] text-[#f5f7f8]">{selectedElement.groupName || 'Standalone vector'}</div>
-                <div className="text-[10px] text-[#aeb5bf]">
-                  {selectedElement.sourceFormat?.toUpperCase()} vector • editable path
-                </div>
-              </div>
-            )}
-
-            {/* Edge Wrapping Active Alert */}
-            {isCrossingAny && (
-              <div className="bg-[#18c98a]/10 border border-[#18c98a]/30 rounded-lg p-2.5 flex items-start gap-2">
-                <CheckCircle2 className="w-4 h-4 text-[#18c98a] shrink-0 mt-0.5" />
-                <div className="space-y-0.5">
-                  <div className="font-semibold text-[#18c98a] text-[11px]">
-                    Automatic Edge Stitching Active
-                  </div>
-                  <p className="text-[10px] text-[#aeb5bf] leading-relaxed">
-                    This shape extends beyond the artboard edge. The protruding portion is automatically flipped to the opposite edge with 0 math required!
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {/* Position & Dimensions */}
-            <div className="space-y-2">
-              <div className="font-mono text-[11px] text-[#77808c] uppercase tracking-wider font-semibold">
-                Transform
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="bg-[#17191e] rounded-md p-2 border border-[#252a31]">
-                  <label className="text-[10px] text-[#77808c] block mb-0.5">X Position</label>
-                  <input
-                    type="number"
-                    value={Math.round(selectedElement.x)}
-                    onChange={(e) => onUpdateElement({ x: Number(e.target.value) })}
-                    className="w-full bg-[#20242a] text-[#f5f7f8] font-mono text-xs px-2 py-1 rounded border border-[#30363e] focus:border-[#18c98a] focus:outline-none"
-                  />
-                </div>
-                <div className="bg-[#17191e] rounded-md p-2 border border-[#252a31]">
-                  <label className="text-[10px] text-[#77808c] block mb-0.5">Y Position</label>
-                  <input
-                    type="number"
-                    value={Math.round(selectedElement.y)}
-                    onChange={(e) => onUpdateElement({ y: Number(e.target.value) })}
-                    className="w-full bg-[#20242a] text-[#f5f7f8] font-mono text-xs px-2 py-1 rounded border border-[#30363e] focus:border-[#18c98a] focus:outline-none"
-                  />
-                </div>
-                <div className="bg-[#17191e] rounded-md p-2 border border-[#252a31]">
-                  <label className="text-[10px] text-[#77808c] block mb-0.5">Width</label>
-                  <input
-                    type="number"
-                    value={Math.round(selectedElement.width)}
-                    onChange={(e) =>
-                      onUpdateElement({ width: Math.max(10, Number(e.target.value)) })
-                    }
-                    className="w-full bg-[#20242a] text-[#f5f7f8] font-mono text-xs px-2 py-1 rounded border border-[#30363e] focus:border-[#18c98a] focus:outline-none"
-                  />
-                </div>
-                <div className="bg-[#17191e] rounded-md p-2 border border-[#252a31]">
-                  <label className="text-[10px] text-[#77808c] block mb-0.5">Height</label>
-                  <input
-                    type="number"
-                    value={Math.round(selectedElement.height)}
-                    onChange={(e) =>
-                      onUpdateElement({ height: Math.max(10, Number(e.target.value)) })
-                    }
-                    className="w-full bg-[#20242a] text-[#f5f7f8] font-mono text-xs px-2 py-1 rounded border border-[#30363e] focus:border-[#18c98a] focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              {/* Rotation & Flip Controls */}
-              <div className="bg-[#17191e] rounded-md p-2 border border-[#252a31] space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-[10px] text-[#77808c]">Rotation</label>
-                  <span className="font-mono text-[#18c98a] text-[11px]">
-                    {selectedElement.rotation}°
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="360"
-                  value={selectedElement.rotation}
-                  onChange={(e) => onUpdateElement({ rotation: Number(e.target.value) })}
-                  style={sliderProgress(selectedElement.rotation, 0, 360)}
-                  className="w-full accent-[#18c98a] cursor-pointer"
-                />
-
-                <div className="flex items-center gap-1.5 pt-1">
-                  <button
-                    onClick={() =>
-                      onUpdateElement({ scaleX: selectedElement.scaleX * -1 })
-                    }
-                    title="Flip Horizontally"
-                    className="flex-1 py-1.5 bg-[#20242a] hover:bg-[#2a2f36] text-[#aeb5bf] rounded flex items-center justify-center gap-1 text-[11px] transition"
-                  >
-                    <FlipHorizontal className="w-3.5 h-3.5" />
-                    <span>Flip H</span>
-                  </button>
-                  <button
-                    onClick={() =>
-                      onUpdateElement({ scaleY: selectedElement.scaleY * -1 })
-                    }
-                    title="Flip Vertically"
-                    className="flex-1 py-1.5 bg-[#20242a] hover:bg-[#2a2f36] text-[#aeb5bf] rounded flex items-center justify-center gap-1 text-[11px] transition"
-                  >
-                    <FlipVertical className="w-3.5 h-3.5" />
-                    <span>Flip V</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Colors & Appearance */}
-            <div className="space-y-2">
-              <div className="font-mono text-[11px] text-[#77808c] uppercase tracking-wider font-semibold">
-                Appearance
-              </div>
-
-              <div className="bg-[#17191e] rounded-md p-2.5 border border-[#252a31] space-y-2.5">
-                {/* Fill Color */}
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[10px] text-[#77808c]">Fill Color</span>
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        type="color"
-                        value={selectedElement.fill === 'none' ? '#ffffff' : selectedElement.fill}
-                        onChange={(e) => onUpdateElement({ fill: e.target.value })}
-                        className="w-5 h-5 rounded cursor-pointer border-0 p-0 bg-transparent"
-                      />
-                      <span className="font-mono text-[10px] text-[#aeb5bf]">
-                        {selectedElement.fill}
-                      </span>
-                    </div>
-                  </div>
-                  {/* Textile Palette Quick Picks */}
-                  <div className="grid grid-cols-8 gap-1 pt-1">
-                    {TEXTILE_PALETTE.map((col) => (
-                      <button
-                        key={col}
-                        onClick={() => onUpdateElement({ fill: col })}
-                        style={{ backgroundColor: col }}
-                        className={`w-6 h-6 rounded border transition ${
-                          selectedElement.fill.toLowerCase() === col.toLowerCase()
-                            ? 'border-[#18c98a] scale-110 shadow-sm'
-                            : 'border-[#252a31] hover:scale-105'
-                        }`}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                {/* Stroke Color & Width */}
-                <div className="pt-2 border-t border-[#252a31]">
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[10px] text-[#77808c]">Stroke / Outline</span>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="color"
-                        value={
-                          selectedElement.stroke === 'none'
-                            ? '#000000'
-                            : selectedElement.stroke
-                        }
-                        onChange={(e) => onUpdateElement({ stroke: e.target.value })}
-                        className="w-5 h-5 rounded cursor-pointer border-0 p-0 bg-transparent"
-                      />
-                      <span className="font-mono text-[10px] text-[#aeb5bf]">
-                        {selectedElement.strokeWidth}px
-                      </span>
-                    </div>
-                  </div>
-                  <input
-                    type="range"
-                    min="0"
-                    max="16"
-                    value={selectedElement.strokeWidth}
-                    onChange={(e) =>
-                      onUpdateElement({
-                        strokeWidth: Number(e.target.value),
-                        stroke: selectedElement.stroke === 'none' ? '#ffffff' : selectedElement.stroke,
-                      })
-                    }
-                    style={sliderProgress(selectedElement.strokeWidth, 0, 16)}
-                    className="w-full accent-[#18c98a] cursor-pointer"
-                  />
-                </div>
-
-                {/* Opacity */}
-                <div className="pt-2 border-t border-[#252a31]">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-[10px] text-[#77808c]">Opacity</span>
-                    <span className="font-mono text-[10px] text-[#aeb5bf]">
-                      {Math.round(selectedElement.opacity * 100)}%
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min="0.1"
-                    max="1"
-                    step="0.05"
-                    value={selectedElement.opacity}
-                    onChange={(e) =>
-                      onUpdateElement({ opacity: Number(e.target.value) })
-                    }
-                    style={sliderProgress(selectedElement.opacity, 0.1, 1)}
-                    className="w-full accent-[#18c98a] cursor-pointer"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Layer ordering and object actions */}
-            <div className="space-y-2">
-              <div className="grid grid-cols-4 gap-1.5 bg-[#17191e] p-2 rounded-md border border-[#252a31]">
-                <button
-                  onClick={() => onReorderElement('front')}
-                  title="Bring to Front"
-                  className="p-2 bg-[#20242a] hover:bg-[#2a2f36] text-[#aeb5bf] hover:text-[#f5f7f8] rounded flex flex-col items-center gap-1 transition"
-                >
-                  <ChevronsUp className="w-3.5 h-3.5" />
-                  <span className="text-[9px]">Front</span>
-                </button>
-                <button
-                  onClick={() => onReorderElement('forward')}
-                  title="Bring Forward"
-                  className="p-2 bg-[#20242a] hover:bg-[#2a2f36] text-[#aeb5bf] hover:text-[#f5f7f8] rounded flex flex-col items-center gap-1 transition"
-                >
-                  <ChevronUp className="w-3.5 h-3.5" />
-                  <span className="text-[9px]">Forward</span>
-                </button>
-                <button
-                  onClick={() => onReorderElement('backward')}
-                  title="Send Backward"
-                  className="p-2 bg-[#20242a] hover:bg-[#2a2f36] text-[#aeb5bf] hover:text-[#f5f7f8] rounded flex flex-col items-center gap-1 transition"
-                >
-                  <ChevronDown className="w-3.5 h-3.5" />
-                  <span className="text-[9px]">Back</span>
-                </button>
-                <button
-                  onClick={() => onReorderElement('back')}
-                  title="Send to Back"
-                  className="p-2 bg-[#20242a] hover:bg-[#2a2f36] text-[#aeb5bf] hover:text-[#f5f7f8] rounded flex flex-col items-center gap-1 transition"
-                >
-                  <ChevronsDown className="w-3.5 h-3.5" />
-                  <span className="text-[9px]">Bottom</span>
-                </button>
-              </div>
-
-              <div className="flex gap-2">
-                <button
-                  onClick={onDuplicateElement}
-                  className="flex-1 py-2 bg-[#17191e] hover:bg-[#20242a] text-[#f5f7f8] border border-[#252a31] rounded-md flex items-center justify-center gap-1.5 transition font-medium"
-                >
-                  <Copy className="w-3.5 h-3.5 text-[#18c98a]" />
-                  <span>Duplicate</span>
-                </button>
-                <button
-                  onClick={onDeleteElement}
-                  className="py-2 px-3 bg-rose-950/30 hover:bg-rose-900/50 text-rose-400 border border-rose-800/40 rounded-md flex items-center justify-center transition"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          </>
-        ) : (
-          /* Global Artboard & Fabric Dimensions (Map) */
-          <>
-            <div className="bg-[#17191e] p-3 rounded-lg border border-[#252a31] space-y-3">
-              <div className="flex items-center gap-2 text-[#18c98a] font-semibold text-xs">
-                <Lock className="w-3.5 h-3.5" />
-                <span>Artboard</span>
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-[10px] text-[#77808c]">Tile size</label>
-                  <div className="flex items-center gap-1">
-                    {(['cm', 'inch', 'mm'] as PhysicalUnit[]).map((u) => (
-                      <button
-                        key={u}
-                        onClick={() =>
-                          setSettings((prev) => ({
-                            ...prev,
-                            physicalUnit: u,
-                            physicalSize:
-                              u === 'inch' && prev.physicalUnit === 'cm'
-                                ? +(prev.physicalSize / 2.54).toFixed(1)
-                                : u === 'cm' && prev.physicalUnit === 'inch'
-                                ? +(prev.physicalSize * 2.54).toFixed(1)
-                                : prev.physicalSize,
-                          }))
-                        }
-                        className={`px-2 py-0.5 rounded text-[10px] uppercase font-mono transition ${
-                          settings.physicalUnit === u
-                            ? 'bg-[#18c98a] text-[#071b17] font-bold'
-                            : 'bg-[#20242a] text-[#aeb5bf] hover:text-[#f5f7f8]'
-                        }`}
-                      >
-                        {u}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    min="2"
-                    max="100"
-                    step="0.5"
-                    value={settings.physicalSize}
-                    onChange={(e) =>
-                      setSettings((prev) => ({
-                        ...prev,
-                        physicalSize: Math.min(100, Math.max(2, Number(e.target.value))),
-                      }))
-                    }
-                    className="w-24 bg-[#20242a] text-[#18c98a] font-bold font-mono text-sm px-2.5 py-1.5 rounded border border-[#30363e] focus:border-[#18c98a] focus:outline-none"
-                  />
-                  <span className="text-[#aeb5bf] font-mono text-xs">
-                    × {settings.physicalSize} {settings.physicalUnit}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Repeat Pattern Alignment Mode */}
-            <div className="space-y-2">
-              <div className="font-mono text-[11px] text-[#77808c] uppercase tracking-wider font-semibold">
-                Repeat
-              </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                {[
-                  { id: 'grid', label: 'Block Grid', desc: 'Standard 1:1' },
-                  { id: 'half-drop', label: 'Half-Drop', desc: 'Vertical 50%' },
-                  { id: 'half-brick', label: 'Half-Brick', desc: 'Horiz 50%' },
-                ].map((rep) => (
-                  <button
-                    key={rep.id}
-                    onClick={() =>
-                      setSettings((prev) => ({
-                        ...prev,
-                        repeatType: rep.id as RepeatType,
-                      }))
-                    }
-                    className={`p-2 rounded-md border text-center flex flex-col items-center transition ${
-                      settings.repeatType === rep.id
-                        ? 'bg-[#18c98a]/20 border-[#18c98a] text-[#18c98a]'
-                        : 'bg-[#17191e] border-[#252a31] text-[#aeb5bf] hover:text-[#f5f7f8]'
-                    }`}
-                  >
-                    <span className="font-semibold text-xs">{rep.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Fabric Bolt & Cutting Specifications */}
-            <div className="space-y-2">
-              <div className="font-mono text-[11px] text-[#77808c] uppercase tracking-wider font-semibold">
-                Fabric
-              </div>
-
-              <div className="bg-[#17191e] rounded-md p-3 border border-[#252a31] space-y-3">
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-[10px] text-[#77808c]">Bolt width</label>
-                    <span className="text-[10px] font-mono text-[#18c98a] font-semibold">
-                      {settings.fabricBoltWidth} {settings.physicalUnit}
-                    </span>
-                  </div>
-                  <div className="flex gap-1.5">
-                    {[110, 140, 150].map((w) => (
-                      <button
-                        key={w}
-                        onClick={() =>
-                          setSettings((prev) => ({
-                            ...prev,
-                            fabricBoltWidth: w,
-                          }))
-                        }
-                        className={`flex-1 py-1 rounded text-[10px] font-mono transition ${
-                          settings.fabricBoltWidth === w
-                            ? 'bg-[#20242a] text-[#18c98a] font-bold border border-[#18c98a]/40'
-                            : 'bg-[#101114] text-[#77808c] hover:text-[#f5f7f8]'
-                        }`}
-                      >
-                        {w}{settings.physicalUnit}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="pt-2 border-t border-[#252a31]">
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-[10px] text-[#77808c]">Seam allowance</label>
-                    <span className="text-[10px] font-mono text-rose-400 font-semibold">
-                      {settings.seamAllowance} {settings.physicalUnit}
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min="0"
-                    max={settings.physicalUnit === 'inch' ? 2 : 5}
-                    step={settings.physicalUnit === 'inch' ? 0.25 : 0.5}
-                    value={Math.min(settings.physicalUnit === 'inch' ? 2 : 5, Math.max(0, settings.seamAllowance))}
-                    onChange={(e) =>
-                      setSettings((prev) => ({
-                        ...prev,
-                        seamAllowance: Math.min(settings.physicalUnit === 'inch' ? 2 : 5, Math.max(0, Number(e.target.value))),
-                      }))
-                    }
-                    style={sliderProgress(settings.seamAllowance, 0, settings.physicalUnit === 'inch' ? 2 : 5)}
-                    className="w-full accent-rose-500 cursor-pointer"
-                  />
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-[10px] text-[#77808c]">Seam guide</span>
-                    <input
-                      type="checkbox"
-                      checked={settings.showBleedGuide}
-                      onChange={(e) =>
-                        setSettings((prev) => ({
-                          ...prev,
-                          showBleedGuide: e.target.checked,
-                        }))
-                      }
-                      className="accent-[#18c98a] rounded"
-                    />
-                  </div>
-                </div>
-
-                <div className="pt-2 border-t border-[#252a31]">
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-[10px] text-[#77808c]">DPI</label>
-                    <span className="text-[10px] font-mono text-[#aeb5bf]">
-                      {settings.dpi} DPI
-                    </span>
-                  </div>
-                  <div className="flex gap-1.5">
-                    {[150, 300, 600].map((d) => (
-                      <button
-                        key={d}
-                        onClick={() =>
-                          setSettings((prev) => ({
-                            ...prev,
-                            dpi: d,
-                          }))
-                        }
-                        className={`flex-1 py-1 rounded text-[10px] font-mono transition ${
-                          settings.dpi === d
-                            ? 'bg-[#18c98a] text-[#071b17] font-bold'
-                            : 'bg-[#101114] text-[#77808c] hover:text-[#f5f7f8]'
-                        }`}
-                      >
-                        {d} DPI
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Background Color & Transparency */}
-            <div className="space-y-2">
-              <div className="font-mono text-[11px] text-[#77808c] uppercase tracking-wider font-semibold">
-                Background
-              </div>
-              <div className="bg-[#17191e] rounded-md p-3 border border-[#252a31] space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-[10px] text-[#77808c]">Transparent</label>
-                  <input
-                    type="checkbox"
-                    checked={settings.backgroundTransparent}
-                    onChange={(e) =>
-                      setSettings((prev) => ({
-                        ...prev,
-                        backgroundTransparent: e.target.checked,
-                      }))
-                    }
-                    className="accent-[#18c98a] rounded"
-                  />
-                </div>
-
-                {!settings.backgroundTransparent && (
-                  <div className="pt-2 border-t border-[#252a31] flex items-center justify-between">
-                    <span className="text-[10px] text-[#77808c]">Base color</span>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="color"
-                        value={settings.backgroundColor}
-                        onChange={(e) =>
-                          setSettings((prev) => ({
-                            ...prev,
-                            backgroundColor: e.target.value,
-                          }))
-                        }
-                        className="w-6 h-6 rounded cursor-pointer border-0 p-0 bg-transparent"
-                      />
-                      <span className="font-mono text-[10px] text-[#aeb5bf]">
-                        {settings.backgroundColor}
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          </>
-        )}
-      </div>
-    </aside>
+    <div className="mono-icons order-4 flex h-full shrink-0">
+      <InspectorFrame
+        title={selectedElement ? selectedElement.name || selectedElement.type : 'Pattern Tile'}
+        subtitle={
+          selectedElement
+            ? selectedElement.type
+            : `${settings.physicalSize}${settings.physicalUnit}`
+        }
+        tabs={tabs}
+        activeTab={activeTab}
+        onTabChange={(id) => setActiveTab(id as InspectorTabId)}
+        headerActions={
+          <SettingsSearch
+            items={searchItems}
+            onNavigate={(item) => {
+              setActiveTab(item.tabId as InspectorTabId);
+            }}
+          />
+        }
+      />
+    </div>
   );
 };

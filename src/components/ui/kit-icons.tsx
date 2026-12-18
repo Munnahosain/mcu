@@ -92,7 +92,19 @@ export const AlignVerticalJustifyCenter = make(<><rect width="14" height="6" x="
 export const AlignVerticalJustifyEnd = make(<><rect width="14" height="6" x="5" y="2" rx="2" /><rect width="10" height="6" x="7" y="12" rx="2" /><path d="M2 22h20" /></>);
 export const AlignHorizontalDistributeCenter = make(<><rect width="6" height="14" x="4" y="5" rx="2" /><rect width="6" height="10" x="14" y="7" rx="2" /><path d="M17 22v-5" /><path d="M17 7V2" /><path d="M7 22v-3" /><path d="M7 5V2" /></>);
 export const AlignVerticalDistributeCenter = make(<><rect width="14" height="6" x="5" y="14" rx="2" /><rect width="10" height="6" x="7" y="4" rx="2" /><path d="M22 7h-5" /><path d="M7 7H2" /><path d="M22 17h-3" /><path d="M5 17H2" /></>);
+export const FlipHorizontal = make(<><path d="M8 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h3" /><path d="M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3" /><path d="M12 20v2" /><path d="M12 14v2" /><path d="M12 8v2" /><path d="M12 2v2" /></>);
+export const FlipVertical = make(<><path d="M21 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v3" /><path d="M21 16v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3" /><path d="M4 12H2" /><path d="M10 12H8" /><path d="M16 12h-2" /><path d="M22 12h-2" /></>);
+export const ChevronsUp = make(<><path d="m17 11-5-5-5 5" /><path d="m17 18-5-5-5 5" /></>);
+export const ChevronsDown = make(<><path d="m7 6 5 5 5-5" /><path d="m7 13 5 5 5-5" /></>);
+export const ChevronUp = make(<path d="m18 15-6-6-6 6" />);
+export const Scissors = make(<><circle cx="6" cy="6" r="3" /><path d="M8.12 8.12 12 12" /><path d="M20 4 8.12 15.88" /><circle cx="6" cy="18" r="3" /><path d="M14.8 14.8 20 20" /></>);
+export const Shirt = make(<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z" />);
+export const HelpCircle = make(<><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" /></>);
+export const Shuffle = make(<><path d="m18 14 4 4-4 4" /><path d="m18 2 4 4-4 4" /><path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22" /><path d="M2 6h1.972a4 4 0 0 1 3.6 2.2" /><path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45" /></>);
+export const ArrowLeft = make(<><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></>);
+export const LayoutGrid = make(<><rect width="7" height="7" x="3" y="3" rx="1" /><rect width="7" height="7" x="14" y="3" rx="1" /><rect width="7" height="7" x="14" y="14" rx="1" /><rect width="7" height="7" x="3" y="14" rx="1" /></>);
 
 export type IconGlyph = (props: SVGProps<SVGSVGElement> & { size?: number | string }) => ReactNode;
+
 
 
