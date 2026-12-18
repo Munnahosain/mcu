@@ -627,7 +627,7 @@ export function TabbedPanel({
         id={`${baseId}-panel-${activeTab.id}`}
         role="tabpanel"
         aria-labelledby={`${baseId}-tab-${activeTab.id}`}
-        className={`min-h-0 flex-1 overflow-y-auto ${contentClassName}`}
+        className={`min-h-0 flex-1 overflow-y-auto [&>div:not([class*='p-3']):not([class*='p-4']):not([class*='px-'])]:p-4 ${contentClassName}`}
       >
         {activeTab.content}
       </div>

@@ -1495,25 +1495,7 @@ export function LeftSidebar({
                 </label>
               </div>
 
-              <div className="space-y-2 pt-3 border-t border-[#3C4A41]">
-                <div className="font-display text-[14px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
-                  Data Source &amp; License
-                </div>
-                <div className="p-2.5 rounded-[10px] bg-[#1A211C] border border-[#3C4A41] space-y-2 text-[13px] text-[#BBCABE]">
-                  <div className="flex items-start gap-2">
-                    <Info className="w-4 h-4 text-[#47E49E] shrink-0 mt-0.5" />
-                    <span>
-                      Worldwide streets, alleys, landuse areas, buildings &amp; railways stream on GPU from OpenStreetMap via OpenFreeMap (ODbL).
-                    </span>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <Info className="w-4 h-4 text-[#FFC24D] shrink-0 mt-0.5" />
-                    <span>
-                      ODbL requires &ldquo;© OpenStreetMap contributors&rdquo; attribution for commercial/microstock use of OSM-derived maps.
-                    </span>
-                  </div>
-                </div>
-              </div>
+              <div className="pt-3 border-t border-[#3C4A41] text-[13px] text-[#859489]">© OpenStreetMap contributors · ODbL</div>
               <div className="space-y-2 pt-3 border-t border-[#3C4A41]">
                 <div className="font-display text-[14px] font-semibold tracking-[0.1px] text-[#DCE5DC]">
                   Saved Workspace

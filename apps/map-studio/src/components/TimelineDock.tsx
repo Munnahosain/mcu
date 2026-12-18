@@ -753,7 +753,6 @@ export function TimelineDock({
               <span>Auto-key</span>
             </label>
             <div className="ml-auto flex items-center gap-1.5">
-              <span className="text-[12px] text-[#859489] hidden md:inline">Ctrl + Scroll to zoom</span>
               <button type="button" className={toolBtn} onClick={() => zoomBy(1 / 1.6)} disabled={zoom <= MIN_ZOOM} title="Zoom out">
                 −
               </button>

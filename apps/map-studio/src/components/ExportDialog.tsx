@@ -194,7 +194,7 @@ export function ExportDialog({ open, busyLabel, error, options, onChange, onClos
           </div>
 
           <div className="space-y-1.5">
-            <span className="text-[13px] text-[#BBCABE] block">Artboard ratios (one file each, ZIP if more than one)</span>
+            <span className="text-[13px] text-[#BBCABE] block">Artboard ratios</span>
             <div className="grid grid-cols-4 gap-1">
               {RATIOS.map((r) => {
                 const on = options.ratios.includes(r);
