@@ -1,14 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
-import {
-  Link,
-  Unlink,
-  Trash2,
-  Copy,
-  FastForward,
-  Rewind,
-} from "@/components/ui/icon-compat";
+import { Link, Unlink, Trash2, Copy, FastForward, Rewind } from "@/components/ui/kit-icons";
 import SegmentedToggle from '@/components/ui/SegmentedToggle';
 import {
   ActionButton,
@@ -173,7 +166,7 @@ export const Inspector: React.FC<InspectorProps> = ({
   }
 
   const asideClass =
-    'svg-motion-inspector w-80 border-l border-[var(--card-border)] bg-[var(--card-bg)] text-foreground flex flex-col h-full min-h-0 select-none z-10 shrink-0 transition-colors';
+    'mono-icons svg-motion-inspector w-80 border-l border-[var(--card-border)] bg-[var(--card-bg)] text-foreground flex flex-col h-full min-h-0 select-none z-10 shrink-0 transition-colors';
 
   /* ================================================================ */
   /* Document settings (nothing selected)                              */

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { ChevronDown, RotateCcw } from "@/components/ui/icon-compat";
+import { ChevronDown, RotateCcw } from "@/components/ui/kit-icons";
 import Switch from "@/components/ui/Switch";
 
 /**
@@ -33,7 +33,7 @@ export function SettingsSection({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <section className="border-b border-[var(--card-border)] last:border-b-0">
+    <section className="mono-icons border-b border-[var(--card-border)] last:border-b-0">
       <div className="flex h-9 items-center gap-1 pl-3 pr-2">
         <button
           type="button"
@@ -82,7 +82,7 @@ export function IconButton({
       title={label}
       aria-label={label}
       aria-pressed={active}
-      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-30 ${
+      className={`mono-icons flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-30 ${
         active
           ? "border-primary/50 bg-primary/15 text-primary"
           : "border-transparent text-[var(--text-muted)] hover:bg-[var(--hover-bg)] hover:text-foreground"
@@ -111,7 +111,7 @@ export function ActionButton({
       disabled={disabled}
       title={label}
       aria-label={label}
-      className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-[12px] font-semibold text-[var(--s-on-accent,#071b17)] transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40"
+      className="mono-icons flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-[12px] font-semibold text-[var(--s-on-accent,#071b17)] transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40"
     >
       {children}
     </button>
@@ -214,7 +214,7 @@ export function NumberInput({
         step={step}
         aria-label={label}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full min-w-0 bg-transparent text-right font-mono text-xs font-semibold outline-none"
+        className="w-full min-w-0 !h-auto !appearance-none !rounded-none !border-0 !bg-transparent !p-0 text-right font-mono text-xs font-semibold !shadow-none outline-none !ring-0"
       />
       {unit && <span className="text-[10px] text-[var(--text-muted)]">{unit}</span>}
     </label>
@@ -283,7 +283,7 @@ export function ScrubNumber({
             event.currentTarget.blur();
           }
         }}
-        className={`min-w-0 bg-transparent text-right font-mono text-xs font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary ${className}`}
+        className={`min-w-0 !h-auto !appearance-none !rounded-none !border-0 !bg-transparent !p-0 text-right font-mono text-xs font-semibold text-foreground !shadow-none outline-none !ring-0 ${className}`}
       />
     );
   }

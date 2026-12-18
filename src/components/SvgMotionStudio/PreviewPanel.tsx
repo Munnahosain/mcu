@@ -1,15 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
-import {
-  ChevronFirst,
-  ChevronLast,
-  ChevronLeft,
-  ChevronRight,
-  Pause,
-  Play,
-  Repeat,
-} from "@/components/ui/icon-compat";
+import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Pause, Play, Repeat } from "@/components/ui/kit-icons";
 import SegmentedToggle from '@/components/ui/SegmentedToggle';
 import { IconButton } from '@/components/ui/SettingsKit';
 import { ProjectState } from './types';
@@ -150,7 +142,7 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
   };
 
   return (
-    <section className={`flex min-h-0 flex-col overflow-hidden bg-[var(--card-bg)] text-foreground ${embedded ? 'h-full flex-1' : 'h-[272px] min-h-[272px] max-h-[272px] shrink-0 border-b border-[var(--card-border)]'}`}>
+    <section className={`mono-icons flex min-h-0 flex-col overflow-hidden bg-[var(--card-bg)] text-foreground ${embedded ? 'h-full flex-1' : 'h-[272px] min-h-[272px] max-h-[272px] shrink-0 border-b border-[var(--card-border)]'}`}>
       {!embedded && (
       <div className="flex h-10 shrink-0 items-center justify-between border-b border-[var(--card-border)] pl-3 pr-2">
         <span className="text-[12px] font-semibold text-foreground">Preview</span>
