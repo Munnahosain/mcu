@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useId, useRef, useState } from "react";
-import { ChevronDown, Eye, EyeOff, GripVertical, RotateCcw, Trash2 } from "@/components/ui/kit-icons";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import { ChevronDown, Eye, EyeOff, GripVertical, MoreHorizontal, Redo2, RotateCcw, Save, Search, Trash2, Undo2, X } from "@/components/ui/kit-icons";
 import Switch from "@/components/ui/Switch";
 
 /**
@@ -795,4 +795,365 @@ export function LayerList({
     </div>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* InspectorFrame (header + tabs + pinned primary + narrow sheet)     */
+/* ------------------------------------------------------------------ */
+
+export function InspectorFrame({
+  title,
+  subtitle,
+  tabs,
+  activeTab,
+  defaultTab,
+  onTabChange,
+  headerActions,
+  footer,
+  className = "",
+}: {
+  title: string;
+  subtitle?: string;
+  tabs: TabbedPanelTab[];
+  activeTab?: string;
+  defaultTab?: string;
+  onTabChange?: (id: string) => void;
+  headerActions?: React.ReactNode;
+  footer?: React.ReactNode;
+  className?: string;
+}) {
+  const [sheetOpen, setSheetOpen] = useState(false);
+
+  return (
+    <>
+      {/* Narrow-screen bottom sheet trigger */}
+      <div className="mono-icons fixed bottom-3 right-3 z-40 md:hidden">
+        <button
+          type="button"
+          onClick={() => setSheetOpen((v) => !v)}
+          aria-expanded={sheetOpen}
+          aria-label={sheetOpen ? "Close inspector" : `Open ${title} inspector`}
+          className="flex h-10 items-center gap-2 rounded-full border border-[var(--card-border)] bg-[var(--card-bg)] px-4 text-xs font-semibold text-foreground shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          <span>{title}</span>
+        </button>
+      </div>
+
+      {/* Desktop aside / Narrow-screen bottom sheet */}
+      <aside
+        className={`mono-icons flex min-h-0 flex-col overflow-hidden border border-[var(--card-border)] bg-[var(--card-bg)] ${
+          sheetOpen
+            ? "fixed inset-x-2 bottom-2 z-50 max-h-[75vh] rounded-2xl shadow-2xl md:static md:max-h-none md:rounded-lg md:shadow-none"
+            : "hidden md:flex md:rounded-lg"
+        } ${className}`}
+      >
+        <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-[var(--card-border)] px-3">
+          <div className="flex min-w-0 items-center gap-2">
+            {subtitle && (
+              <span className="rounded bg-[var(--input-bg)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                {subtitle}
+              </span>
+            )}
+            <span className="truncate text-[12px] font-semibold text-foreground">{title}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            {headerActions}
+            <button
+              type="button"
+              onClick={() => setSheetOpen(false)}
+              aria-label="Close inspector"
+              className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--hover-bg)] hover:text-foreground md:hidden"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+
+        <TabbedPanel
+          tabs={tabs}
+          activeId={activeTab}
+          defaultTab={defaultTab}
+          onChange={onTabChange}
+          className="min-h-0 flex-1 text-xs"
+        />
+
+        {footer && (
+          <div className="shrink-0 border-t border-[var(--card-border)] p-3">
+            {footer}
+          </div>
+        )}
+      </aside>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* TopBar (max 4 visible actions + 1 overflow menu)                   */
+/* ------------------------------------------------------------------ */
+
+export interface TopBarOverflowItem {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+}
+
+export function TopBar({
+  title,
+  titleSlot,
+  onUndo,
+  canUndo = false,
+  onRedo,
+  canRedo = false,
+  onSave,
+  saveLabel = "Save",
+  overflowItems = [],
+  primaryAction,
+  className = "",
+}: {
+  title: string;
+  titleSlot?: React.ReactNode;
+  onUndo?: () => void;
+  canUndo?: boolean;
+  onRedo?: () => void;
+  canRedo?: boolean;
+  onSave?: () => void;
+  saveLabel?: string;
+  overflowItems?: TopBarOverflowItem[];
+  primaryAction?: React.ReactNode;
+  className?: string;
+}) {
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  return (
+    <header className={`mono-icons flex min-h-14 shrink-0 items-center gap-2 border-b border-[var(--card-border)] bg-[var(--card-bg)] px-3 sm:px-4 ${className}`}>
+      <div className="min-w-0 flex-1">
+        <div className="text-[11px] font-semibold tracking-wide text-[var(--text-muted)]">{title}</div>
+        {titleSlot}
+      </div>
+      <div className="ml-auto flex items-center gap-1">
+        {onUndo && (
+          <IconButton label="Undo" disabled={!canUndo} onClick={onUndo}>
+            <Undo2 className="h-4 w-4" />
+          </IconButton>
+        )}
+        {onRedo && (
+          <IconButton label="Redo" disabled={!canRedo} onClick={onRedo}>
+            <Redo2 className="h-4 w-4" />
+          </IconButton>
+        )}
+        {onSave && (
+          <IconButton label={saveLabel} onClick={onSave}>
+            <Save className="h-4 w-4" />
+          </IconButton>
+        )}
+        {overflowItems.length > 0 && (
+          <div
+            className="relative"
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setMenuOpen(false);
+            }}
+          >
+            <button
+              type="button"
+              aria-expanded={menuOpen}
+              aria-haspopup="menu"
+              aria-label="More actions"
+              title="More actions"
+              onClick={() => setMenuOpen((v) => !v)}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-transparent text-[var(--text-muted)] transition-colors hover:bg-[var(--hover-bg)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <MoreHorizontal className="h-4 w-4" />
+            </button>
+            {menuOpen && (
+              <div role="menu" className="absolute right-0 top-full z-50 mt-1 w-52 rounded-lg border border-[var(--card-border)] bg-[var(--card-bg)] p-1 shadow-xl">
+                {overflowItems.map((item) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    role="menuitem"
+                    disabled={item.disabled}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      item.onClick();
+                    }}
+                    className="block w-full rounded-md px-2.5 py-1.5 text-left text-[11px] text-foreground hover:bg-[var(--input-bg)] disabled:opacity-40"
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        {primaryAction}
+      </div>
+    </header>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* SettingsSearch (Ctrl+K)                                            */
+/* ------------------------------------------------------------------ */
+
+export interface SettingsSearchItem {
+  id: string;
+  label: string;
+  tabId: string;
+  tabLabel: string;
+  keywords?: string;
+}
+
+export function SettingsSearch({
+  items,
+  onNavigate,
+}: {
+  items: SettingsSearchItem[];
+  onNavigate: (item: SettingsSearchItem) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setOpen((v) => !v);
+        setQuery("");
+      }
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    if (open) window.setTimeout(() => inputRef.current?.focus(), 20);
+  }, [open]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return items.slice(0, 12);
+    return items
+      .filter((item) => `${item.label} ${item.tabLabel} ${item.keywords ?? ""}`.toLowerCase().includes(q))
+      .slice(0, 12);
+  }, [items, query]);
+
+  const pick = (item: SettingsSearchItem) => {
+    setOpen(false);
+    onNavigate(item);
+    window.setTimeout(() => {
+      const target =
+        document.querySelector<HTMLElement>(`[aria-label="${CSS.escape(item.label)}"]`) ??
+        document.querySelector<HTMLElement>(`[data-setting-id="${CSS.escape(item.id)}"]`);
+      target?.focus();
+      target?.scrollIntoView({ block: "nearest" });
+    }, 60);
+  };
+
+  return (
+    <>
+      <IconButton label="Search settings (Ctrl+K)" onClick={() => { setQuery(""); setOpen(true); }}>
+        <Search className="h-3.5 w-3.5" />
+      </IconButton>
+
+      {open && (
+        <div
+          className="mono-icons fixed inset-0 z-[100] flex items-start justify-center bg-black/50 p-4 pt-20"
+          onClick={() => setOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-label="Search settings"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md overflow-hidden rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] shadow-2xl"
+          >
+            <div className="flex items-center gap-2 border-b border-[var(--card-border)] px-3 py-2">
+              <Search className="h-4 w-4 text-[var(--text-muted)]" />
+              <input
+                ref={inputRef}
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && filtered[0]) pick(filtered[0]);
+                }}
+                placeholder="Jump to a setting (e.g. blur, zoom, fps)…"
+                aria-label="Search settings"
+                className="w-full !h-7 !border-0 !bg-transparent !p-0 text-xs text-foreground !shadow-none outline-none !ring-0"
+              />
+              <kbd className="rounded border border-[var(--card-border)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                ESC
+              </kbd>
+            </div>
+            <div className="max-h-72 overflow-y-auto p-1.5">
+              {filtered.length === 0 ? (
+                <div className="px-3 py-6 text-center text-xs text-[var(--text-muted)]">No matching settings</div>
+              ) : (
+                filtered.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => pick(item)}
+                    className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-foreground hover:bg-[var(--hover-bg)] focus-visible:bg-[var(--hover-bg)] focus-visible:outline-none"
+                  >
+                    <span className="truncate font-medium">{item.label}</span>
+                    <span className="shrink-0 rounded bg-[var(--input-bg)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                      {item.tabLabel}
+                    </span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* PresetThumbnails                                                   */
+/* ------------------------------------------------------------------ */
+
+export function PresetThumbnails({
+  label,
+  options,
+}: {
+  label: string;
+  options: Array<{
+    id: string;
+    label: string;
+    active?: boolean;
+    preview: React.ReactNode;
+    onClick: () => void;
+  }>;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <span className="text-[12px] text-[var(--text-secondary)]">{label}</span>
+      <div className="grid grid-cols-3 gap-1.5">
+        {options.map((opt) => (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={opt.onClick}
+            aria-pressed={opt.active}
+            className={`group flex flex-col overflow-hidden rounded-lg border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+              opt.active
+                ? "border-primary bg-primary/10 text-primary"
+                : "border-[var(--card-border)] bg-[var(--input-bg)]/50 text-[var(--text-secondary)] hover:border-primary/40 hover:text-foreground"
+            }`}
+          >
+            <div className="h-9 w-full overflow-hidden border-b border-[var(--card-border)]">
+              {opt.preview}
+            </div>
+            <span className="truncate px-1.5 py-1 text-[10px] font-medium">{opt.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 
