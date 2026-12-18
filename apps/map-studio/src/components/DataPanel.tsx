@@ -222,11 +222,6 @@ export function DataPanel({ dataLayer, worldCountries, onChange, onReplace, onCl
               </option>
             ))}
           </select>
-          {regionSet !== 'world' && (
-            <span className="block text-[12px] leading-snug text-[#859489]">
-              Match rows by name (e.g. Chattogram, Rajshahi). Boundaries: geoBoundaries, CC BY 4.0.
-            </span>
-          )}
         </label>
         <div className="grid grid-cols-2 gap-1.5">
           <button

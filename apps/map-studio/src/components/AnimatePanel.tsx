@@ -596,11 +596,11 @@ export function AnimatePanel({
                 onChange={(e) => onToggleAutoKey(e.target.checked)}
                 className="accent-[#16C784] cursor-pointer"
               />
-              <span>Auto-key: save a keyframe when I move the map</span>
+              <span>Auto-key</span>
             </label>
 
             <div className="pt-1 space-y-1">
-              <div className="text-[13px] text-[#859489]">2D / 3D transition at playhead</div>
+              <div className="text-[13px] text-[#859489]">2D / 3D</div>
               <div className="grid grid-cols-2 gap-1">
                 <button
                   type="button"
@@ -620,7 +620,7 @@ export function AnimatePanel({
             </div>
 
             <div className="pt-1 space-y-1.5">
-              <div className="text-[13px] text-[#859489]">Camera presets (replace camera keyframes and follow clips)</div>
+              <div className="text-[13px] text-[#859489]">Camera presets</div>
               <select
                 value={presetTargetValue}
                 onChange={(e) => setPresetTarget(e.target.value)}

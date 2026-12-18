@@ -6068,9 +6068,9 @@ html body .toggle-thumb {
   bottom: auto;
   width: calc((100% - 10px) / var(--cols, var(--options, 2)));
   height: calc((100% - 10px) / var(--rows, 1));
-  background: linear-gradient(180deg, var(--primary, #0fae74), var(--primary-hover, #0c9a66));
+  background: var(--primary, #0fae74);
   border-radius: 999px;
-  box-shadow: 0 4px 10px color-mix(in srgb, var(--primary, #0fae74) 35%, transparent);
+  box-shadow: none;
   transition: transform var(--toggle-dur) var(--toggle-ease) !important;
   will-change: transform;
   pointer-events: none;
@@ -8056,9 +8056,3 @@ input[type="radio"] { accent-color: var(--primary); }
 /* Settings panels: neutral single-colour glyphs instead of the per-icon rainbow palette. */
 .mono-icons svg[data-icon] [data-tone="body"] { fill: currentColor; }
 .mono-icons svg[data-icon] [data-tone="detail"] { fill: currentColor; opacity: 0.4; }
-/* Settings panels: segmented toggles use the app's neutral surface (no mint gradient/glow). */
-.mono-icons .toggle-thumb { background: var(--card-bg, #fff) !important; box-shadow: 0 0 0 1px var(--card-border) !important; }
-html body .mono-icons button.toggle-option.active,
-html body .mono-icons button.toggle-option[aria-selected="true"],
-html.dark body .mono-icons button.toggle-option.active,
-:is(.dark *) .mono-icons button.toggle-option.active { color: var(--foreground) !important; }

@@ -24,6 +24,9 @@ import {
   Check,
 } from "@/components/ui/kit-icons";
 import { SliderRow } from "@/components/ui/SettingsKit";
+import SegmentedToggle from "@/components/ui/SegmentedToggle";
+
+type RasterTab = "image" | "adjust" | "style" | "color" | "output";
 import { motion, AnimatePresence } from "framer-motion";
 import { itemId, payForDownload } from "@/lib/feature-credits";
 import { usePersistentState } from "@/lib/usePersistentState";
@@ -114,6 +117,7 @@ export default function RetroRasterStudioPage() {
     export: true,
   });
 
+  const [rasterTab, setRasterTab] = useState<RasterTab>("image");
   const toggleSection = (id: string) => {
     setOpenSections(prev => ({ ...prev, [id]: !prev[id] }));
   };
@@ -679,7 +683,19 @@ export default function RetroRasterStudioPage() {
         }
         inspectorChip={modeLabel}
         inspector={
-          <div className="retro-raster-studio space-y-3">
+          <div className="retro-raster-studio space-y-3 p-4">
+            <SegmentedToggle<RasterTab>
+              ariaLabel="Settings section"
+              columns={activeStudioMode === "ascii" ? 3 : 5}
+              value={activeStudioMode === "ascii" && (rasterTab === "style" || rasterTab === "color") ? "adjust" : rasterTab}
+              onChange={setRasterTab}
+              options={[
+                { id: "image", label: "Image" },
+                { id: "adjust", label: "Adjust" },
+                ...(activeStudioMode === "ascii" ? [] : [{ id: "style" as const, label: "Style" }, { id: "color" as const, label: "Color" }]),
+                { id: "output", label: "Output" },
+              ]}
+            />
             <div className="grid grid-cols-3 gap-2 md:hidden">
               {(["halftone", "dither", "ascii"] as StudioMode[]).map((mode) => (
                 <button key={mode} type="button" className="studio-row-btn text-center" data-active={activeStudioMode === mode} onClick={() => setActiveStudioMode(mode)}>
@@ -688,19 +704,20 @@ export default function RetroRasterStudioPage() {
               ))}
             </div>
             {/* Section: Import Image */}
-            <div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
+            {rasterTab === "image" && (
+<div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
               <button
-                onClick={() => toggleSection("import")}
-                className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 hover:text-white transition"
+                
+                className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 cursor-default"
               >
                 <div className="flex items-center gap-2">
                   <Upload size={14} className="text-[#16c784]" />
                   <span>Import Image</span>
                 </div>
-                {openSections.import ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                
               </button>
 
-              {openSections.import && (
+              {true && (
                 <div className="p-3 border-t border-[#252a31] space-y-3">
                   {/* Image preview box */}
                   <div
@@ -795,24 +812,26 @@ export default function RetroRasterStudioPage() {
                 </div>
               )}
             </div>
+)}
 
             {/* --- HALFTONE SPECIFIC CONTROLS --- */}
             {activeStudioMode === "halftone" && (
               <>
                 {/* Canvas & Adjustments */}
-                <div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
+                {rasterTab === "adjust" && (
+<div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
                   <button
-                    onClick={() => toggleSection("adjustments")}
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 hover:text-white transition"
+                    
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 cursor-default"
                   >
                     <div className="flex items-center gap-2">
                       <Sliders size={14} className="text-[#16c784]" />
                       <span>Canvas & Adjustments</span>
                     </div>
-                    {openSections.adjustments ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                    
                   </button>
 
-                  {openSections.adjustments && (
+                  {true && (
                     <div className="p-3 border-t border-[#252a31] space-y-3 text-xs">
                       {/* Algorithm */}
                       <div className="space-y-1">
@@ -854,21 +873,23 @@ export default function RetroRasterStudioPage() {
                     </div>
                   )}
                 </div>
+)}
 
                 {/* Grid Settings */}
-                <div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
+                {rasterTab === "style" && (
+<div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
                   <button
-                    onClick={() => toggleSection("grid")}
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 hover:text-white transition"
+                    
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 cursor-default"
                   >
                     <div className="flex items-center gap-2">
                       <Grid3X3 size={14} className="text-[#16c784]" />
                       <span>Grid Settings</span>
                     </div>
-                    {openSections.grid ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                    
                   </button>
 
-                  {openSections.grid && (
+                  {true && (
                     <div className="p-3 border-t border-[#252a31] space-y-3 text-xs">
                       {/* Grid Type */}
                       <div className="space-y-1">
@@ -892,21 +913,23 @@ export default function RetroRasterStudioPage() {
                     </div>
                   )}
                 </div>
+)}
 
                 {/* Sampling & Channels */}
-                <div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
+                {rasterTab === "style" && (
+<div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
                   <button
-                    onClick={() => toggleSection("sampling")}
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 hover:text-white transition"
+                    
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 cursor-default"
                   >
                     <div className="flex items-center gap-2">
                       <Layers size={14} className="text-[#16c784]" />
                       <span>Sampling & Channels</span>
                     </div>
-                    {openSections.sampling ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                    
                   </button>
 
-                  {openSections.sampling && (
+                  {true && (
                     <div className="p-3 border-t border-[#252a31] space-y-3 text-xs">
                       <div className="space-y-1">
                         <label className="text-[13px] text-gray-400">Channel</label>
@@ -938,21 +961,23 @@ export default function RetroRasterStudioPage() {
                     </div>
                   )}
                 </div>
+)}
 
                 {/* Dots & Patterns */}
-                <div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
+                {rasterTab === "style" && (
+<div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
                   <button
-                    onClick={() => toggleSection("dots")}
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 hover:text-white transition"
+                    
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 cursor-default"
                   >
                     <div className="flex items-center gap-2">
                       <CircleDot size={14} className="text-[#16c784]" />
                       <span>Dots & Patterns</span>
                     </div>
-                    {openSections.dots ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                    
                   </button>
 
-                  {openSections.dots && (
+                  {true && (
                     <div className="p-3 border-t border-[#252a31] space-y-3 text-xs">
                       <div className="space-y-1">
                         <label className="text-[13px] text-gray-400">Style</label>
@@ -989,21 +1014,23 @@ export default function RetroRasterStudioPage() {
                     </div>
                   )}
                 </div>
+)}
 
                 {/* Colors & Palette */}
-                <div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
+                {rasterTab === "color" && (
+<div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
                   <button
-                    onClick={() => toggleSection("palette")}
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 hover:text-white transition"
+                    
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 cursor-default"
                   >
                     <div className="flex items-center gap-2">
                       <Palette size={14} className="text-[#16c784]" />
                       <span>Colors & Palette</span>
                     </div>
-                    {openSections.palette ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                    
                   </button>
 
-                  {openSections.palette && (
+                  {true && (
                     <div className="p-3 border-t border-[#252a31] space-y-3 text-xs">
                       <div className="flex items-center gap-3">
                         <div className="flex flex-col gap-1 items-center">
@@ -1043,21 +1070,23 @@ export default function RetroRasterStudioPage() {
                     </div>
                   )}
                 </div>
+)}
 
                 {/* Export */}
-                <div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
+                {rasterTab === "output" && (
+<div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
                   <button
-                    onClick={() => toggleSection("export")}
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 hover:text-white transition"
+                    
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 cursor-default"
                   >
                     <div className="flex items-center gap-2">
                       <Download size={14} className="text-[#16c784]" />
                       <span>Export</span>
                     </div>
-                    {openSections.export ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                    
                   </button>
 
-                  {openSections.export && (
+                  {true && (
                     <div className="p-3 border-t border-[#252a31] space-y-2.5 text-xs">
                       <div className="space-y-1">
                         <label className="text-[13px] text-gray-400">PNG Scale</label>
@@ -1100,6 +1129,7 @@ export default function RetroRasterStudioPage() {
                     </div>
                   )}
                 </div>
+)}
               </>
             )}
 
@@ -1107,19 +1137,20 @@ export default function RetroRasterStudioPage() {
             {activeStudioMode === "dither" && (
               <>
                 {/* Image Adjustments */}
-                <div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
+                {rasterTab === "adjust" && (
+<div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
                   <button
-                    onClick={() => toggleSection("adjustments")}
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 hover:text-white transition"
+                    
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 cursor-default"
                   >
                     <div className="flex items-center gap-2">
                       <Sliders size={14} className="text-[#16c784]" />
                       <span>Image Adjustments</span>
                     </div>
-                    {openSections.adjustments ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                    
                   </button>
 
-                  {openSections.adjustments && (
+                  {true && (
                     <div className="p-3 border-t border-[#252a31] space-y-2.5 text-xs">
                       <SliderRow label="Highlights" value={ditherOptions.highlights} min={-100} max={100} step={1} onChange={(highlights) => setDitherOptions(p => ({ ...p, highlights }))} />
                       <SliderRow label="Midtones" value={ditherOptions.midtones} min={-100} max={100} step={1} onChange={(midtones) => setDitherOptions(p => ({ ...p, midtones }))} />
@@ -1140,21 +1171,23 @@ export default function RetroRasterStudioPage() {
                     </div>
                   )}
                 </div>
+)}
 
                 {/* Algorithm */}
-                <div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
+                {rasterTab === "style" && (
+<div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
                   <button
-                    onClick={() => toggleSection("algorithm")}
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 hover:text-white transition"
+                    
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 cursor-default"
                   >
                     <div className="flex items-center gap-2">
                       <Cpu size={14} className="text-[#16c784]" />
                       <span>Algorithm</span>
                     </div>
-                    {openSections.algorithm ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                    
                   </button>
 
-                  {openSections.algorithm && (
+                  {true && (
                     <div className="p-3 border-t border-[#252a31] space-y-2.5 text-xs">
                       {/* Method */}
                       <div className="space-y-1">
@@ -1184,21 +1217,23 @@ export default function RetroRasterStudioPage() {
                     </div>
                   )}
                 </div>
+)}
 
                 {/* Image Effects */}
-                <div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
+                {rasterTab === "style" && (
+<div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
                   <button
-                    onClick={() => toggleSection("effects")}
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 hover:text-white transition"
+                    
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 cursor-default"
                   >
                     <div className="flex items-center gap-2">
                       <Sparkles size={14} className="text-[#16c784]" />
                       <span>Image Effects</span>
                     </div>
-                    {openSections.effects ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                    
                   </button>
 
-                  {openSections.effects && (
+                  {true && (
                     <div className="p-3 border-t border-[#252a31] space-y-2.5 text-xs">
                       <SliderRow label="Blur" value={ditherOptions.blur} min={0} max={20} step={1} onChange={(blur) => setDitherOptions(p => ({ ...p, blur }))} />
                       <SliderRow label="Grain" value={ditherOptions.grain} min={0} max={100} step={1} onChange={(grain) => setDitherOptions(p => ({ ...p, grain }))} />
@@ -1207,21 +1242,23 @@ export default function RetroRasterStudioPage() {
                     </div>
                   )}
                 </div>
+)}
 
                 {/* Colors & Palette */}
-                <div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
+                {rasterTab === "color" && (
+<div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
                   <button
-                    onClick={() => toggleSection("palette")}
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 hover:text-white transition"
+                    
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 cursor-default"
                   >
                     <div className="flex items-center gap-2">
                       <Palette size={14} className="text-[#16c784]" />
                       <span>Colors & Palette</span>
                     </div>
-                    {openSections.palette ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                    
                   </button>
 
-                  {openSections.palette && (
+                  {true && (
                     <div className="p-3 border-t border-[#252a31] space-y-3 text-xs">
                       <div className="space-y-1">
                         <label className="text-[13px] text-gray-400">Color Palette</label>
@@ -1275,21 +1312,23 @@ export default function RetroRasterStudioPage() {
                     </div>
                   )}
                 </div>
+)}
 
                 {/* Export */}
-                <div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
+                {rasterTab === "output" && (
+<div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
                   <button
-                    onClick={() => toggleSection("export")}
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 hover:text-white transition"
+                    
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 cursor-default"
                   >
                     <div className="flex items-center gap-2">
                       <Download size={14} className="text-[#16c784]" />
                       <span>Export</span>
                     </div>
-                    {openSections.export ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                    
                   </button>
 
-                  {openSections.export && (
+                  {true && (
                     <div className="p-3 border-t border-[#252a31] space-y-2.5 text-xs">
                       <div className="space-y-1">
                         <label className="text-[13px] text-gray-400">PNG Scale</label>
@@ -1332,6 +1371,7 @@ export default function RetroRasterStudioPage() {
                     </div>
                   )}
                 </div>
+)}
               </>
             )}
 
@@ -1339,19 +1379,20 @@ export default function RetroRasterStudioPage() {
             {activeStudioMode === "ascii" && (
               <>
                 {/* Settings Section */}
-                <div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
+                {rasterTab === "adjust" && (
+<div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
                   <button
-                    onClick={() => toggleSection("adjustments")}
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 hover:text-white transition"
+                    
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 cursor-default"
                   >
                     <div className="flex items-center gap-2">
                       <Terminal size={14} className="text-[#16c784]" />
                       <span>Grid & Characters</span>
                     </div>
-                    {openSections.adjustments ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                    
                   </button>
 
-                  {openSections.adjustments && (
+                  {true && (
                     <div className="p-3 border-t border-[#252a31] space-y-3 text-xs">
                       <SliderRow label="Grid width" value={asciiOptions.gridWidth} min={10} max={400} step={1} onChange={(gridWidth) => setAsciiOptions(p => ({ ...p, gridWidth }))} />
                       <SliderRow label="Font size" value={asciiOptions.fontSize} min={5} max={20} step={1} unit="px" onChange={(fontSize) => setAsciiOptions(p => ({ ...p, fontSize }))} />
@@ -1412,21 +1453,23 @@ export default function RetroRasterStudioPage() {
                     </div>
                   )}
                 </div>
+)}
 
                 {/* ASCII Export */}
-                <div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
+                {rasterTab === "output" && (
+<div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
                   <button
-                    onClick={() => toggleSection("export")}
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 hover:text-white transition"
+                    
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 cursor-default"
                   >
                     <div className="flex items-center gap-2">
                       <Download size={14} className="text-[#16c784]" />
                       <span>Export</span>
                     </div>
-                    {openSections.export ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                    
                   </button>
 
-                  {openSections.export && (
+                  {true && (
                     <div className="p-3 border-t border-[#252a31] space-y-2 text-xs">
                       <div className="space-y-1">
                         <label className="text-[13px] text-gray-400">PNG Scale</label>
@@ -1483,6 +1526,7 @@ export default function RetroRasterStudioPage() {
                     </div>
                   )}
                 </div>
+)}
               </>
             )}
           </div>
