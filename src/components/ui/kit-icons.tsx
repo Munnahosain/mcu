@@ -77,4 +77,22 @@ export const Type = make(<><polyline points="4 7 4 4 20 4 20 7" /><line x1="9" x
 export const Maximize2 = make(<><polyline points="15 3 21 3 21 9" /><polyline points="9 21 3 21 3 15" /><line x1="21" x2="14" y1="3" y2="10" /><line x1="3" x2="10" y1="21" y2="14" /></>);
 export const Lock = make(<><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></>);
 export const Unlock = make(<><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 9.9-1" /></>);
+export const FileArchive = make(<><path d="M10 12v-1" /><path d="M10 18v-2" /><path d="M10 7V6" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M15.5 22H18a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v16a2 2 0 0 0 .274 1.01" /><circle cx="10" cy="20" r="2" /></>);
+export const Loader2 = make(<path d="M21 12a9 9 0 1 1-6.219-8.56" />);
+export const Gauge = make(<><path d="m12 14 4-4" /><path d="M3.34 19a10 10 0 1 1 17.32 0" /></>);
+export const Crosshair = make(<><circle cx="12" cy="12" r="10" /><line x1="22" x2="18" y1="12" y2="12" /><line x1="6" x2="2" y1="12" y2="12" /><line x1="12" x2="12" y1="6" y2="2" /><line x1="12" x2="12" y1="22" y2="18" /></>);
+export const MousePointer2 = make(<path d="M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z" />);
+export const RotateCw = make(<><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /></>);
+export const Scaling = make(<><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M14 15H9v-5" /><path d="M16 3h5v5" /><path d="M21 3 9 15" /></>);
+export const AlignHorizontalJustifyStart = make(<><rect width="6" height="14" x="6" y="5" rx="2" /><rect width="6" height="10" x="16" y="7" rx="2" /><path d="M2 2v20" /></>);
+export const AlignHorizontalJustifyCenter = make(<><rect width="6" height="14" x="2" y="5" rx="2" /><rect width="6" height="10" x="16" y="7" rx="2" /><path d="M12 2v20" /></>);
+export const AlignHorizontalJustifyEnd = make(<><rect width="6" height="14" x="2" y="5" rx="2" /><rect width="6" height="10" x="12" y="7" rx="2" /><path d="M22 2v20" /></>);
+export const AlignVerticalJustifyStart = make(<><rect width="14" height="6" x="5" y="6" rx="2" /><rect width="10" height="6" x="7" y="16" rx="2" /><path d="M2 2h20" /></>);
+export const AlignVerticalJustifyCenter = make(<><rect width="14" height="6" x="5" y="2" rx="2" /><rect width="10" height="6" x="7" y="16" rx="2" /><path d="M2 12h20" /></>);
+export const AlignVerticalJustifyEnd = make(<><rect width="14" height="6" x="5" y="2" rx="2" /><rect width="10" height="6" x="7" y="12" rx="2" /><path d="M2 22h20" /></>);
+export const AlignHorizontalDistributeCenter = make(<><rect width="6" height="14" x="4" y="5" rx="2" /><rect width="6" height="10" x="14" y="7" rx="2" /><path d="M17 22v-5" /><path d="M17 7V2" /><path d="M7 22v-3" /><path d="M7 5V2" /></>);
+export const AlignVerticalDistributeCenter = make(<><rect width="14" height="6" x="5" y="14" rx="2" /><rect width="10" height="6" x="7" y="4" rx="2" /><path d="M22 7h-5" /><path d="M7 7H2" /><path d="M22 17h-3" /><path d="M5 17H2" /></>);
+
+export type IconGlyph = (props: SVGProps<SVGSVGElement> & { size?: number | string }) => ReactNode;
+
 

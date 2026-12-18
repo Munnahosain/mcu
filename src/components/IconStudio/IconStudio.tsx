@@ -11,11 +11,13 @@ import {
   useState,
 } from "react";
 import {
+  Camera,
   Check,
   FileArchive,
+  Layers,
   Loader2,
   Palette,
-  Play,
+  RotateCcw,
   Sparkles,
   Sun,
   Trash2,
@@ -39,7 +41,8 @@ import {
   AlignHorizontalDistributeCenter,
   AlignVerticalDistributeCenter,
   type IconGlyph,
-} from "@/components/ui/icon-compat";
+} from "@/components/ui/kit-icons";
+import { IconButton, InspectorFrame, SettingsSearch, SettingsSection, ToggleRow, type SettingsSearchItem } from "@/components/ui/SettingsKit";
 import * as THREE from "three";
 import { useRouter } from "next/navigation";
 import { SVGLoader } from "three/examples/jsm/loaders/SVGLoader.js";
@@ -2746,6 +2749,7 @@ export default function IconStudio() {
     zoom: 1,
   });
   const [advancedTransform, setAdvancedTransform] = useState(false);
+  const [inspectorTab, setInspectorTab] = useState<"layers" | "color" | "position" | "light" | "material" | "output">("layers");
   const [hexDraft, setHexDraft] = useState(defaultControls.color);
   const [bgHexDraft, setBgHexDraft] = useState(defaultControls.bgColor);
   const [error, setError] = useState("");
@@ -3112,7 +3116,9 @@ export default function IconStudio() {
   };
 
   const layerStyleActionsRef = useRef({ copy: copyLayerStyle, paste: pasteLayerStyle, hasCopied: false });
-  layerStyleActionsRef.current = { copy: copyLayerStyle, paste: pasteLayerStyle, hasCopied: copiedLayerStyle !== null };
+  useEffect(() => {
+    layerStyleActionsRef.current = { copy: copyLayerStyle, paste: pasteLayerStyle, hasCopied: copiedLayerStyle !== null };
+  });
 
   const removeAsset = (id: string, event?: React.MouseEvent) => {
     if (event) {
@@ -3779,1020 +3785,814 @@ export default function IconStudio() {
       }
       inspectorChip="3D Mesh"
       inspector={
-        <div className="studio-legacy">
-
-          {/* VIEWPORT & SCENE CONTROLS */}
-          <section className="studio-viewport-section space-y-3 rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 shadow-lg">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-extrabold text-foreground">Viewport & Scene</h2>
-              <span className="text-[10px] font-bold text-primary">{activeSceneAssets.length} in scene</span>
-            </div>
-
-            <div className="grid grid-cols-4 gap-1.5">
-              <button type="button" onClick={() => stepHistory(-1)} disabled={!historyState.canUndo} className="rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-1 py-2 text-[10px] font-bold text-[var(--text-secondary)] hover:text-foreground disabled:opacity-40">Undo</button>
-              <button type="button" onClick={() => stepHistory(1)} disabled={!historyState.canRedo} className="rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-1 py-2 text-[10px] font-bold text-[var(--text-secondary)] hover:text-foreground disabled:opacity-40">Redo</button>
-              <button type="button" onClick={() => previewRef.current?.frameObject()} disabled={!selectedAsset} className="rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-1 py-2 text-[10px] font-bold text-[var(--text-secondary)] hover:text-foreground disabled:opacity-40">Frame</button>
-              <button type="button" onClick={centerAndAlignObject} disabled={!selectedAsset} className="rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-1 py-2 text-[10px] font-bold text-[var(--text-secondary)] hover:text-foreground disabled:opacity-40">Center</button>
-            </div>
-
-            <div className="space-y-1.5">
-              <span className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--text-secondary)]">
-                Align selected layers
-              </span>
-              <div className="grid grid-cols-3 gap-1">
-                {([
-                  ["left", "Align left", AlignHorizontalJustifyStart],
-                  ["centerX", "Align center horizontally", AlignHorizontalJustifyCenter],
-                  ["right", "Align right", AlignHorizontalJustifyEnd],
-                  ["top", "Align top", AlignVerticalJustifyStart],
-                  ["centerY", "Align center vertically", AlignVerticalJustifyCenter],
-                  ["bottom", "Align bottom", AlignVerticalJustifyEnd],
-                  ["distributeX", "Distribute horizontally", AlignHorizontalDistributeCenter],
-                  ["distributeY", "Distribute vertically", AlignVerticalDistributeCenter],
-                ] as [LayerAlignment, string, IconGlyph][]).map(([alignment, label, AlignmentIcon]) => (
-                  <button
-                    key={alignment}
-                    type="button"
-                    onClick={() => void alignSelectedAssets(alignment)}
-                    disabled={selectedIds.length < (alignment.startsWith("distribute") ? 3 : 2)}
-                    className="flex h-9 items-center justify-center rounded-md border border-[var(--card-border)] bg-[var(--input-bg)] text-[var(--text-secondary)] hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
-                    title={label}
-                    aria-label={label}
-                  >
-                    <AlignmentIcon size={16} />
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--text-secondary)]">Viewport Tool</span>
-              <div className="grid grid-cols-5 gap-1.5">
-                {([
-                  ["select", "Select", MousePointer2],
-                  ["translate", "Move", Move],
-                  ["rotate", "Rotate", RotateCw],
-                  ["scale", "Scale", Scaling],
-                  ["light", "Light", Sun],
-                ] as [ViewportTool, string, IconGlyph][]).map(([tool, label, ToolIcon]) => (
-                  <button
-                    key={tool}
-                    type="button"
-                    data-active={viewportTool === tool}
-                    onClick={() => setActiveViewportTool(tool)}
-                    disabled={!selectedAsset || (tool === "light" && !controls.lightingEnabled)}
-                    className="studio-hbtn flex h-9 w-full items-center justify-center px-1"
-                    title={tool === "light"
-                      ? activeCustomLightId
-                        ? "Use the X, Y, or Z handle to move the selected light"
-                        : "Drag the key light around the object"
-                      : label}
-                    aria-label={label}
-                  >
-                    <ToolIcon size={16} />
-                  </button>
-                ))}
-              </div>
-              {viewportTool === "light" ? (
-                <p className="mt-1.5 text-[10px] text-[var(--text-secondary)]">
-                  {activeCustomLightId
-                    ? "Drag an X, Y, or Z axis to position the selected light."
-                    : "Drag the amber handle to move the key light."}
-                </p>
-              ) : null}
-            </div>
-
-            <div>
-              <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--text-secondary)]">Camera View</span>
-              <div className="grid grid-cols-4 gap-1.5">
-                {([
-                  ["iso", "Iso"],
-                  ["front", "Front"],
-                  ["top", "Top"],
-                  ["side", "Side"],
-                ] as const).map(([view, label]) => (
-                  <button
-                    key={view}
-                    type="button"
-                    data-active={cameraState.view === view}
-                    onClick={() => setViewPreset(view)}
-                    disabled={!selectedAsset}
-                    className="rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-1 py-2 text-[10px] font-bold text-[var(--text-secondary)] hover:text-foreground disabled:opacity-40"
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <div className="mt-2 grid grid-cols-2 gap-1.5">
-                <label className="flex items-center justify-between gap-2 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-2 py-1.5 text-[10px] font-bold text-[var(--text-secondary)]">
-                  Frame ratio
-                  <select
-                    value={controls.frameRatio}
-                    onChange={(event) => updateControl("frameRatio", event.target.value as CameraFrameRatio)}
-                    className="min-w-0 bg-transparent text-foreground outline-none"
-                    aria-label="Export frame ratio"
-                  >
-                    {(["1:1", "4:3", "16:9", "9:16"] as CameraFrameRatio[]).map((ratio) => (
-                      <option key={ratio} value={ratio}>{ratio}</option>
-                    ))}
-                  </select>
-                </label>
-                <span className="self-center text-[9px] text-[var(--text-muted)]">PNG / WebP export</span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                data-active={guidesVisible}
-                onClick={() => setViewportGuides(!guidesVisible)}
-                disabled={!selectedAsset}
-                className="studio-hbtn justify-center text-[10px]"
-              >
-                Grid & Axes
-              </button>
-              <button
-                type="button"
-                data-active={anchorsVisible}
-                onClick={() => setAnchorsVisible((visible) => !visible)}
-                disabled={!selectedAsset}
-                className="studio-hbtn justify-center text-[10px]"
-                aria-pressed={anchorsVisible}
-              >
-                Anchor Pivots
-              </button>
-              <button
-                type="button"
-                data-active={cameraFrameVisible}
-                onClick={() => setCameraFrameVisible((visible) => !visible)}
-                disabled={!selectedAsset}
-                aria-pressed={cameraFrameVisible}
-                className="studio-hbtn justify-center text-[10px]"
-              >
-                Camera
-              </button>
-              <button
-                type="button"
-                data-active={controls.fastPreview}
-                onClick={() => updateControl("fastPreview", !controls.fastPreview)}
-                className="studio-hbtn justify-center text-[10px]"
-              >
-                Fast Preview
-              </button>
-              <button
-                type="button"
-                onClick={() => void copyImageToClipboard()}
-                disabled={!selectedAsset}
-                className="studio-hbtn justify-center text-[10px]"
-              >
-                {copySuccess ? "Copied!" : "Copy PNG"}
-              </button>
-            </div>
-          </section>
-
-          {/* SHAPE LIBRARY */}
-          <section className="space-y-3 rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 shadow-lg">
-            <h2 className="text-sm font-extrabold text-foreground">Add 3D Shape</h2>
-            <div className="grid grid-cols-4 gap-1.5">
-              {([
-                ["square", "Square"],
-                ["circle", "Circle"],
-                ["rounded-square", "Round"],
-                ["ring", "Ring"],
-              ] as const).map(([shape, label]) => (
-                <button
-                  key={shape}
-                  type="button"
-                  onClick={() => addShape(shape)}
-                  className="rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-1 py-2 text-[10px] font-bold text-[var(--text-secondary)] hover:border-primary/50 hover:text-primary"
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </section>
-
-          {/* LOADED ASSETS */}
-          <section className="studio-loaded-assets-section rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 space-y-2.5 shadow-lg">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="whitespace-nowrap text-sm font-extrabold text-foreground">Loaded Assets</h2>
-                <p className="text-xs text-[var(--text-secondary)]">
-                  {assets.length}/{MAX_FILES} loaded · {selectedIds.length} selected · {previewIds.length} in preview
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                <input
-                  ref={viewportFileInputRef}
-                  type="file"
-                  accept=".svg,image/svg+xml"
-                  multiple
-                  className="sr-only"
-                  onChange={(event) => {
-                    const files = event.target.files ? Array.from(event.target.files) : [];
-                    event.target.value = "";
-                    if (files.length) void addAssets(files);
-                  }}
-                  aria-label="Add SVG assets"
-                />
-                <button
-                  type="button"
-                  onClick={() => viewportFileInputRef.current?.click()}
-                  disabled={assets.length >= MAX_FILES || batch.running}
-                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-primary/30 bg-primary/10 px-2.5 py-1.5 text-[11px] font-bold text-primary hover:bg-primary/20 transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-40"
-                  title="Add SVGs to the asset list"
-                >
-                  <Upload className="h-3.5 w-3.5" />
-                  Add SVGs
-                </button>
-                {assets.length > 0 && (
-                <button
-                  type="button"
-                  onClick={clearAssets}
-                  disabled={batch.running}
-                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-red-500/25 bg-red-500/10 px-2.5 py-1.5 text-[11px] font-bold text-red-600 hover:bg-red-500/20 hover:border-red-500/40 dark:border-red-400/30 dark:bg-red-500/15 dark:text-red-300 dark:hover:bg-red-500/25 transition-all duration-150 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
-                  title="Remove all loaded SVGs"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Clear All
-                </button>
-                )}
-              </div>
-            </div>
-
-            {assets.length > 0 && (
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between px-1 text-xs">
-                  <span className="min-w-0 truncate text-[11px] font-bold text-[var(--text-secondary)]" title={selectedAsset?.name}>
-                    Editing: {selectedAsset?.name || "none"}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (selectedIds.length === assets.length) {
-                          setSelectedIds([]);
-                        } else {
-                          setSelectedIds(assets.map((a) => a.id));
-                        }
-                      }}
-                      className="text-[11px] font-bold text-primary hover:underline cursor-pointer"
-                    >
-                      {selectedIds.length === assets.length ? "Deselect all" : "Select all"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPreviewIds(
-                        previewIds.length === assets.length ? [] : assets.map((asset) => asset.id)
-                      )}
-                      className="text-[11px] font-bold text-[var(--text-secondary)] hover:text-primary cursor-pointer"
-                    >
-                      {previewIds.length === assets.length ? "Clear preview" : "Preview all"}
-                    </button>
+        <InspectorFrame
+          className="h-full border-0 bg-transparent"
+          title={selectedAsset?.name || "3D Scene"}
+          subtitle={selectedAsset ? "Layer" : "Scene"}
+          activeTab={inspectorTab}
+          onTabChange={(id) => setInspectorTab(id as typeof inspectorTab)}
+          headerActions={
+            <SettingsSearch
+              items={[
+                { id: "icon-assets", label: "Loaded Assets", tabId: "layers", tabLabel: "Layers", keywords: "svg upload shape" },
+                { id: "icon-viewport-tool", label: "Viewport Tool", tabId: "layers", tabLabel: "Layers", keywords: "select move rotate scale light" },
+                { id: "icon-color-mode", label: "Color mode", tabId: "color", tabLabel: "Color", keywords: "svg custom tint hex" },
+                { id: "icon-bg-alpha", label: "Transparent background", tabId: "color", tabLabel: "Color", keywords: "alpha background color" },
+                { id: "icon-depth", label: "Depth (Thickness)", tabId: "position", tabLabel: "Position", keywords: "extrusion bevel" },
+                { id: "icon-bevel", label: "Bevel Sharpness", tabId: "position", tabLabel: "Position", keywords: "edge smooth" },
+                { id: "icon-lighting", label: "Lighting enabled", tabId: "light", tabLabel: "Light", keywords: "studio softbox rim warm cyber shadow" },
+                { id: "icon-material", label: "3D Material", tabId: "material", tabLabel: "Material", keywords: "clay chrome glass matte" },
+                { id: "icon-texture", label: "Surface Texture", tabId: "material", tabLabel: "Material", keywords: "grain brushed carbon linen" },
+                { id: "icon-roughness", label: "Surface Roughness", tabId: "material", tabLabel: "Material", keywords: "matte gloss brightness" },
+                { id: "icon-camera-view", label: "Camera View", tabId: "output", tabLabel: "Output", keywords: "iso front top side ratio" },
+                { id: "icon-animation", label: "Kinetic animation", tabId: "output", tabLabel: "Output", keywords: "turntable floating wobble pulse" },
+                { id: "icon-resolution", label: "Export resolution", tabId: "output", tabLabel: "Output", keywords: "1K 2K 4K 8K video fps" },
+              ] satisfies SettingsSearchItem[]}
+              onNavigate={(item) => setInspectorTab(item.tabId as typeof inspectorTab)}
+            />
+          }
+          tabs={[
+            {
+              id: "layers",
+              label: "Layers",
+              icon: <Layers className="h-4 w-4" />,
+              badge: assets.length || undefined,
+              content: (
+                <div className="space-y-3 p-3">
+                  <div className="flex items-center justify-between gap-1">
+                    <div className="flex items-center gap-1">
+                      <IconButton label="Undo" disabled={!historyState.canUndo} onClick={() => stepHistory(-1)}>
+                        <Undo2 className="h-3.5 w-3.5" />
+                      </IconButton>
+                      <IconButton label="Redo" disabled={!historyState.canRedo} onClick={() => stepHistory(1)}>
+                        <Redo2 className="h-3.5 w-3.5" />
+                      </IconButton>
+                      <button type="button" onClick={() => previewRef.current?.frameObject()} disabled={!selectedAsset} className="h-7 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-2 text-[11px] font-medium text-[var(--text-secondary)] hover:text-foreground disabled:opacity-40">Frame</button>
+                      <button type="button" onClick={centerAndAlignObject} disabled={!selectedAsset} className="h-7 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-2 text-[11px] font-medium text-[var(--text-secondary)] hover:text-foreground disabled:opacity-40">Center</button>
+                    </div>
+                    <span className="font-mono text-[10px] text-[var(--text-muted)]">{activeSceneAssets.length} active</span>
                   </div>
-                </div>
 
-                <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1 custom-scrollbar">
-                  {assets.map((asset) => {
-                    const isSelected = selectedIds.includes(asset.id);
-                    const isInPreview = previewIds.includes(asset.id);
-                    const isActive = selectedId === asset.id;
-
-                    return (
-                      <div
-                        key={asset.id}
-                        onClick={(event) => handleAssetSelect(asset.id, event)}
-                        onContextMenu={(event) => openAssetContextMenu(asset.id, event)}
-                        className={`flex w-full items-center gap-2.5 rounded-xl border p-2 text-left transition-all duration-150 cursor-pointer select-none ${
-                          isActive
-                            ? "border-amber-400 bg-amber-400/10 ring-1 ring-amber-400/40 shadow-sm"
-                            : isSelected
-                            ? "border-primary bg-primary/15 shadow-sm"
-                            : "border-[var(--card-border)] bg-[var(--input-bg)] hover:border-primary/30"
-                        }`}
+                  <div className="grid grid-cols-5 gap-1">
+                    {([
+                      ["select", "Select", MousePointer2],
+                      ["translate", "Move", Move],
+                      ["rotate", "Rotate", RotateCw],
+                      ["scale", "Scale", Scaling],
+                      ["light", "Light", Sun],
+                    ] as [ViewportTool, string, IconGlyph][]).map(([tool, label, ToolIcon]) => (
+                      <button
+                        key={tool}
+                        type="button"
+                        data-active={viewportTool === tool}
+                        onClick={() => setActiveViewportTool(tool)}
+                        disabled={!selectedAsset || (tool === "light" && !controls.lightingEnabled)}
+                        className="studio-hbtn flex h-8 w-full items-center justify-center px-1"
+                        title={tool === "light"
+                          ? activeCustomLightId
+                            ? "Use the X, Y, or Z handle to move the selected light"
+                            : "Drag the key light around the object"
+                          : label}
+                        aria-label={label}
                       >
-                        {/* Preview membership is separate from row selection. */}
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            togglePreviewAsset(asset.id);
-                          }}
-                          className={`h-4 w-4 rounded border flex items-center justify-center transition-colors shrink-0 ${
-                            isInPreview
-                              ? "bg-primary border-primary text-black"
-                              : "border-[var(--card-border)] bg-[var(--input-bg)] hover:border-primary"
-                          }`}
-                          aria-label={`Toggle ${asset.name} in preview`}
-                          aria-pressed={isInPreview}
-                        >
-                          {isInPreview && <Check className="h-3 w-3 stroke-[3]" />}
-                        </button>
+                        <ToolIcon className="h-4 w-4" />
+                      </button>
+                    ))}
+                  </div>
+                  {viewportTool === "light" ? (
+                    <p className="text-[10px] text-[var(--text-secondary)]">
+                      {activeCustomLightId ? "Drag an X, Y, or Z axis to position the selected light." : "Drag the amber handle to move the key light."}
+                    </p>
+                  ) : null}
 
-                        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/90 p-1 shrink-0">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={asset.preview} alt="" className="max-h-full max-w-full object-contain" />
-                        </span>
-                        <span className="min-w-0 flex-1 truncate text-xs font-bold text-foreground">{asset.name}</span>
-                        {isActive && (
-                          <span className="shrink-0 rounded-md bg-amber-400/15 px-1.5 py-1 text-[9px] font-bold text-amber-700 dark:text-amber-300">
-                            Editing
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            setAssets((current) => current.map((item) =>
-                              item.id === asset.id
-                                ? { ...item, role: item.role === "template" ? "foreground" : "template" }
-                                : item
-                            ));
-                          }}
-                          className={`shrink-0 rounded-md border px-1.5 py-1 text-[9px] font-bold ${
-                            asset.role === "template"
-                              ? "border-primary bg-primary/15 text-primary"
-                              : "border-[var(--card-border)] text-[var(--text-secondary)]"
-                          }`}
-                          title={asset.role === "template"
-                            ? "Use as a fixed Base in every separate batch export"
-                            : "Export this Template as an individual batch target"}
-                        >
-                          {asset.role === "template" ? "Base" : "Template"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(event) => removeAsset(asset.id, event)}
-                          className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-red-500/20 hover:text-red-400 transition-colors shrink-0"
-                          aria-label={`Remove ${asset.name}`}
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-            {assetContextMenu ? (
-              <>
-                <button
-                  type="button"
-                  className="fixed inset-0 z-40 cursor-default"
-                  aria-label="Close layer actions"
-                  onClick={() => setAssetContextMenu(null)}
-                />
-                <div
-                  role="menu"
-                  className="fixed z-50 min-w-48 rounded-lg border border-[var(--card-border)] bg-[var(--card-bg)] p-1.5 shadow-xl"
-                  style={{ left: assetContextMenu.x, top: assetContextMenu.y }}
-                  onClick={(event) => event.stopPropagation()}
-                >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => copyLayerStyle(assetContextMenu.assetId)}
-                    className="block w-full rounded-md px-2.5 py-2 text-left text-xs font-semibold text-foreground hover:bg-primary/10"
-                  >
-                    Copy Layer Style
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    disabled={!copiedLayerStyle}
-                    onClick={pasteLayerStyle}
-                    className="block w-full rounded-md px-2.5 py-2 text-left text-xs font-semibold text-foreground hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    Paste Style to Selected
-                  </button>
-                </div>
-              </>
-            ) : null}
-          </section>
-
-          {/* 3D KINETIC ANIMATIONS & VIDEO DURATION */}
-          <section className="rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 space-y-2.5 shadow-lg">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-extrabold flex items-center gap-2 text-foreground">
-                <Play className="h-4 w-4 text-primary" /> 3D Kinetic Animations
-              </h2>
-              <span className="text-[10px] font-bold text-primary uppercase">{controls.animation}</span>
-            </div>
-
-            {/* Animation Kind Buttons */}
-            <SegmentedToggle<AnimationKind>
-              options={(
-                [
-                  ["none", "Static Pose"],
-                  ["turntable", "360° Turntable"],
-                  ["floating", "Floating Hover"],
-                  ["wobble", "3D Wobble"],
-                  ["pulse", "Heartbeat Pulse"],
-                  ["swing", "45° Swing"],
-                  ["orbit", "Orbit Drift"],
-                  ["tilt", "Tilt Reveal"],
-                  ["bob", "Soft Bob"],
-                ] as [AnimationKind, string][]
-              ).map(([id, label]) => ({ id, label }))}
-              value={controls.animation}
-              onChange={(val) => updateControl("animation", val)}
-              columns={3}
-              size="sm"
-              className="w-full"
-              ariaLabel="Kinetic animation"
-            />
-
-            {/* Stock video duration & Microstock specifications */}
-            <div className="pt-3 border-t border-[var(--card-border)] space-y-3">
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--text-secondary)]">Video Resolution</span>
-                </div>
-                <SegmentedToggle<VideoResolution>
-                  options={[
-                    { id: "1080p", label: "1080p FHD" },
-                    { id: "4K", label: "4K UHD" },
-                    { id: "1:1", label: "1:1 Square" },
-                    { id: "9:16", label: "9:16 Reel" },
-                    { id: "720p", label: "720p Draft" },
-                  ]}
-                  value={controls.videoResolution}
-                  onChange={(val) => updateControl("videoResolution", val)}
-                  size="sm"
-                  className="w-full"
-                  ariaLabel="Video resolution"
-                />
-              </div>
-
-              <div>
-                <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--text-secondary)]">Frame Rate (FPS)</span>
-                <SegmentedToggle<VideoFPS>
-                  options={[
-                    { id: 24, label: "24 FPS (Cinema)" },
-                    { id: 30, label: "30 FPS (Standard)" },
-                    { id: 60, label: "60 FPS (Ultra)" },
-                  ]}
-                  value={controls.videoFps}
-                  onChange={(val) => updateControl("videoFps", val)}
-                  size="sm"
-                  className="w-full"
-                  ariaLabel="Video frame rate"
-                />
-              </div>
-
-              <Slider
-                label="Video Duration (5–60s)"
-                min={5}
-                max={60}
-                step={1}
-                suffix="s"
-                value={controls.videoDuration}
-                onChange={(v) => updateControl("videoDuration", v)}
-              />
-
-            </div>
-
-            {/* Speed Multiplier */}
-            {controls.animation !== "none" && (
-              <div className="flex items-center justify-between pt-1 border-t border-[var(--card-border)]">
-                <span className="text-xs font-bold text-[var(--text-secondary)] flex items-center gap-1.5">
-                  <Gauge className="h-3.5 w-3.5 text-primary" /> Speed:
-                </span>
-                <SegmentedToggle<number>
-                  options={[0.5, 1, 1.5, 2].map((spd) => ({ id: spd, label: `${spd}x` }))}
-                  value={controls.animSpeed}
-                  onChange={(val) => updateControl("animSpeed", val)}
-                  size="sm"
-                  className="w-[210px]"
-                  ariaLabel="Animation speed"
-                />
-              </div>
-            )}
-
-            {controls.animation !== "none" && activeSceneAssets.some((asset) => asset.role === "template") ? (
-              <div className="space-y-1 pt-1 border-t border-[var(--card-border)]">
-                <label className="flex items-center gap-2 text-xs font-bold text-[var(--text-secondary)] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={controls.moveBase}
-                    onChange={(event) => updateControl("moveBase", event.target.checked)}
-                    className="accent-primary cursor-pointer h-3.5 w-3.5 rounded"
-                  />
-                  <span>Move Base with the icon</span>
-                </label>
-                {!controls.moveBase ? (
-                  <p className="text-[10px] leading-snug text-[var(--text-secondary)]">
-                    The Base stays still while the other layers animate. Turn this on to move them together.
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
-          </section>
-
-          {/* BACKGROUND COLOR & ALPHA */}
-          <section className="rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 space-y-2.5 shadow-lg">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-extrabold flex items-center gap-2 text-foreground">
-                <Palette className="h-4 w-4 text-primary" /> Background Color
-              </h2>
-              <label className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-secondary)] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={controls.alpha}
-                  onChange={(e) => updateControl("alpha", e.target.checked)}
-                  className="accent-primary cursor-pointer h-3.5 w-3.5 rounded"
-                />
-                <span>Transparent</span>
-              </label>
-            </div>
-
-            {/* Background Color Presets */}
-            <div className="grid grid-cols-4 gap-1.5">
-              {presetBgColors.map(([label, color]) => (
-                <button
-                  key={color}
-                  onClick={() => updateBgColor(color)}
-                  className={`flex items-center gap-1.5 rounded-xl px-2 py-1.5 text-[11px] font-bold transition-all border ${
-                    !controls.alpha && controls.bgColor.toLowerCase() === color.toLowerCase()
-                      ? "border-primary bg-primary/20 text-primary shadow-sm"
-                      : "border-[var(--card-border)] bg-[var(--input-bg)] text-[var(--text-secondary)] hover:text-foreground"
-                  }`}
-                >
-                  <span className="h-3 w-3 rounded-full border border-white/20 shrink-0" style={{ backgroundColor: color }} />
-                  <span className="truncate">{label}</span>
-                </button>
-              ))}
-            </div>
-
-            {/* Custom Hex Picker */}
-            <div className="flex gap-2">
-              <input
-                type="color"
-                value={controls.bgColor}
-                onChange={(e) => updateBgColor(e.target.value)}
-                className="h-10 w-12 rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] p-1 cursor-pointer"
-                aria-label="Custom background color"
-              />
-              <input
-                value={bgHexDraft}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  setBgHexDraft(next);
-                  const hex = sanitizeHex(next);
-                  if (hex) updateBgColor(hex);
-                }}
-                onBlur={() => setBgHexDraft(sanitizeHex(bgHexDraft) || controls.bgColor)}
-                placeholder="Hex #101116"
-                className="h-10 min-w-0 flex-1 rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] px-3 text-xs font-mono font-bold uppercase outline-none focus:border-primary"
-              />
-            </div>
-          </section>
-
-          {/* 3D POSITION, ROTATION & SCALE */}
-          <section className="space-y-3 rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 shadow-lg">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-extrabold flex items-center gap-2 text-foreground">
-                <Move className="h-4 w-4 text-primary" /> Position & Transform
-              </h2>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setAdvancedTransform((value) => !value)}
-                  className="text-[11px] font-bold text-[var(--text-secondary)] hover:text-primary"
-                >
-                  {advancedTransform ? "Basic" : "Advanced"}
-                </button>
-                <button
-                  onClick={centerAndAlignObject}
-                  className="flex items-center gap-1 text-[11px] font-bold text-primary hover:underline"
-                  title="Reset X, Y, Z to center"
-                >
-                  <Crosshair className="h-3.5 w-3.5" /> Center
-                </button>
-              </div>
-            </div>
-
-            {!advancedTransform ? (
-              <div className="space-y-3">
-                <div className="grid grid-cols-5 gap-1.5">
-                  {[50, 75, 100, 150, 200].map((size) => (
-                    <button
-                      key={size}
-                      type="button"
-                      onClick={() => updateControl("scale", size)}
-                      className={`rounded-xl border py-1.5 text-[11px] font-bold transition-colors ${
-                        controls.scale === size
-                          ? "border-primary bg-primary/15 text-primary"
-                          : "border-[var(--card-border)] bg-[var(--input-bg)] text-[var(--text-secondary)] hover:text-foreground"
-                      }`}
-                    >
-                      {size}%
-                    </button>
-                  ))}
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  {([
-                    ["X", "posX", -150, 150],
-                    ["Y", "posY", -150, 150],
-                    ["Z", "posZ", -150, 150],
-                  ] as const).map(([axis, key, min, max]) => (
-                    <label key={axis} className="rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] px-2 py-1.5">
-                      <span className="block text-[9px] font-bold text-[var(--text-secondary)]">{axis}</span>
-                      <input
-                        type="number"
-                        min={min}
-                        max={max}
-                        value={controls[key]}
-                        onChange={(event) => updateControl(key, THREE.MathUtils.clamp(Number(event.target.value) || 0, min, max))}
-                        className="mt-0.5 w-full bg-transparent text-xs font-bold text-foreground outline-none"
-                      />
-                    </label>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-
-            {advancedTransform ? (
-            <>
-            {/* Quick Pose Presets */}
-            <div className="grid grid-cols-4 gap-1.5">
-              <button
-                onClick={() => setControls((c) => ({ ...c, rotX: 0, rotY: 0, rotZ: 0 }))}
-                className="rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] py-1.5 text-[11px] font-bold text-[var(--text-secondary)] hover:text-foreground"
-              >
-                Front
-              </button>
-              <button
-                onClick={() => setControls((c) => ({ ...c, rotX: -22, rotY: 34, rotZ: 0 }))}
-                className="rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] py-1.5 text-[11px] font-bold text-[var(--text-secondary)] hover:text-foreground"
-              >
-                Hero
-              </button>
-              <button
-                onClick={() => setControls((c) => ({ ...c, rotX: -36, rotY: 48, rotZ: 0 }))}
-                className="rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] py-1.5 text-[11px] font-bold text-[var(--text-secondary)] hover:text-foreground"
-              >
-                Isometric
-              </button>
-              <button
-                onClick={() => setControls((c) => ({ ...c, rotX: -28, rotY: -52, rotZ: 0 }))}
-                className="rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] py-1.5 text-[11px] font-bold text-[var(--text-secondary)] hover:text-foreground"
-              >
-                Iso Side
-              </button>
-              <button
-                onClick={() => setControls((c) => ({ ...c, rotX: -88, rotY: 0, rotZ: 0 }))}
-                className="rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] py-1.5 text-[11px] font-bold text-[var(--text-secondary)] hover:text-foreground"
-              >
-                Top
-              </button>
-              <button
-                onClick={() => setControls((c) => ({ ...c, rotX: 0, rotY: 90, rotZ: 0 }))}
-                className="rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] py-1.5 text-[11px] font-bold text-[var(--text-secondary)] hover:text-foreground"
-              >
-                Side
-              </button>
-              <button
-                onClick={() => setControls((c) => ({ ...c, rotX: 26, rotY: 56, rotZ: 0 }))}
-                className="rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] py-1.5 text-[11px] font-bold text-[var(--text-secondary)] hover:text-foreground"
-              >
-                Low
-              </button>
-              <button
-                onClick={() => setControls((c) => ({ ...c, rotX: -14, rotY: -150, rotZ: 0 }))}
-                className="rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] py-1.5 text-[11px] font-bold text-[var(--text-secondary)] hover:text-foreground"
-              >
-                Back
-              </button>
-            </div>
-
-            <Slider label="Position X (Horizontal)" min={-150} max={150} value={controls.posX} onChange={(v) => updateControl("posX", v)} />
-            <Slider label="Position Y (Vertical)" min={-150} max={150} value={controls.posY} onChange={(v) => updateControl("posY", v)} />
-            <Slider label="Position Z (Distance)" min={-150} max={150} value={controls.posZ} onChange={(v) => updateControl("posZ", v)} />
-            <Slider label="Rotation Pitch (X)" min={-180} max={180} suffix="°" value={controls.rotX} onChange={(v) => updateControl("rotX", v)} />
-            <Slider label="Rotation Yaw (Y)" min={-180} max={180} suffix="°" value={controls.rotY} onChange={(v) => updateControl("rotY", v)} />
-            <Slider label="Rotation Roll (Z)" min={-180} max={180} suffix="°" value={controls.rotZ} onChange={(v) => updateControl("rotZ", v)} />
-            <Slider label="Size Scale" min={30} max={250} suffix="%" value={controls.scale} onChange={(v) => updateControl("scale", v)} />
-            </>
-            ) : null}
-          </section>
-
-          {/* 3D MATERIAL SELECTION */}
-          <section className="rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 space-y-2.5 shadow-lg">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-extrabold flex items-center gap-2 text-foreground">
-                <Sparkles className="h-4 w-4 text-primary" /> 3D Material
-              </h2>
-              <span className="text-[10px] font-bold text-primary uppercase">{materialLabels[controls.material]}</span>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              {(Object.keys(materialLabels) as MaterialKind[]).map((kind) => (
-                <button
-                  key={kind}
-                  type="button"
-                  onClick={() => updateControl("material", kind)}
-                  aria-pressed={controls.material === kind}
-                  title={materialDescriptions[kind]}
-                  className={`flex min-w-0 items-center gap-2 rounded-xl border p-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                    controls.material === kind
-                      ? "border-primary bg-primary/10"
-                      : "border-[var(--card-border)] bg-[var(--input-bg)] hover:border-primary/40"
-                  }`}
-                >
-                  <span
-                    className="h-8 w-8 shrink-0 rounded-lg border border-black/10 shadow-sm"
-                    style={{ background: materialSwatches[kind] }}
-                    aria-hidden="true"
-                  />
-                  <span className="min-w-0">
-                    <span className="block truncate text-[11px] font-bold text-foreground">{materialLabels[kind]}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <section className="space-y-3 rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 shadow-lg">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-extrabold text-foreground">Surface Texture</h2>
-              <span className="text-[10px] font-bold text-primary">{textureLabels[controls.texture]}</span>
-            </div>
-            <div className="grid grid-cols-3 gap-1.5">
-              {(["none", "grain", "brushed", "carbon", "linen"] as TextureKind[]).map((texture) => (
-                <button
-                  key={texture}
-                  type="button"
-                  onClick={() => updateControl("texture", texture)}
-                  aria-pressed={controls.texture === texture}
-                  className={`rounded-lg border px-2 py-2 text-[10px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                    controls.texture === texture
-                      ? "border-primary bg-primary/10 text-primary"
-                      : "border-[var(--card-border)] bg-[var(--input-bg)] text-[var(--text-secondary)] hover:border-primary/40"
-                  }`}
-                >
-                  {textureLabels[texture]}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => textureUploadRef.current?.click()}
-                aria-pressed={controls.texture === "image"}
-                className={`rounded-lg border px-2 py-2 text-[10px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                  controls.texture === "image"
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "border-[var(--card-border)] bg-[var(--input-bg)] text-[var(--text-secondary)] hover:border-primary/40"
-                }`}
-              >
-                {controls.texture === "image" ? "Replace image" : "Image upload"}
-              </button>
-              <input
-                ref={textureUploadRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                className="sr-only"
-                onChange={handleTextureUpload}
-                aria-label="Upload surface texture image"
-              />
-            </div>
-            <Slider label="Texture Scale" min={1} max={8} step={0.25} value={controls.textureScale} onChange={(value) => updateControl("textureScale", value)} />
-          </section>
-
-          {/* COLOR MANAGEMENT */}
-          <section className="rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 space-y-3 shadow-lg">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-extrabold flex items-center gap-2 text-foreground">
-                <Palette className="h-4 w-4 text-primary" /> Colors
-              </h2>
-              <SegmentedToggle<ColorMode>
-                options={[
-                  { id: "svg", label: "SVG Native", ariaLabel: "Preserve SVG colors" },
-                  { id: "custom", label: "Custom", ariaLabel: "Custom color tint" },
-                ]}
-                value={controls.colorMode}
-                onChange={(val) => updateControl("colorMode", val)}
-                size="sm"
-                className="w-auto min-w-[200px]"
-                ariaLabel="Color mode"
-              />
-            </div>
-
-            {controls.colorMode !== "svg" ? (
-              <div className="space-y-3">
-                <div className="grid grid-cols-4 gap-1.5">
-                  {presetColors.map(([label, color]) => (
-                    <button
-                      key={color}
-                      onClick={() => updateColor(color)}
-                      className={`flex items-center gap-1.5 rounded-xl px-2 py-1.5 text-[11px] font-bold transition-all border ${
-                        controls.color === color
-                          ? "border-primary bg-primary/20 text-primary shadow-sm"
-                          : "border-[var(--card-border)] bg-[var(--input-bg)] text-[var(--text-secondary)] hover:text-foreground"
-                      }`}
-                    >
-                      <span className="h-3 w-3 rounded-full border border-white/20 shrink-0" style={{ backgroundColor: color }} />
-                      <span className="truncate">{label}</span>
-                    </button>
-                  ))}
-                </div>
-                <div className="flex gap-2">
-                  <input
-                    type="color"
-                    value={controls.color}
-                    onChange={(event) => updateColor(event.target.value)}
-                    className="h-10 w-12 rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] p-1 cursor-pointer"
-                    aria-label="Custom color picker"
-                  />
-                  <input
-                    value={hexDraft}
-                    onChange={(event) => {
-                      const next = event.target.value;
-                      setHexDraft(next);
-                      const hex = sanitizeHex(next);
-                      if (hex) updateColor(hex);
-                    }}
-                    onBlur={() => setHexDraft(sanitizeHex(hexDraft) || controls.color)}
-                    className="h-10 min-w-0 flex-1 rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] px-3 text-xs font-mono font-bold uppercase outline-none focus:border-primary"
-                    aria-label="HEX color"
-                  />
-                </div>
-              </div>
-            ) : null}
-          </section>
-
-          {/* EXTRUSION & BEVEL */}
-          <section className="space-y-3 rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 shadow-lg">
-            <h2 className="text-sm font-extrabold text-foreground">Extrusion & Bevel Smoothing</h2>
-            <Slider label="Depth (Thickness)" min={1} max={60} value={controls.depth} onChange={(value) => updateControl("depth", value)} />
-            <Slider label="Bevel Sharpness" min={0} max={20} step={0.1} value={controls.bevel} onChange={(value) => updateControl("bevel", value)} />
-            <Slider label="Surface Roughness" min={0} max={100} suffix="%" value={controls.roughness} onChange={(value) => updateControl("roughness", value)} />
-            <Slider label="Brightness" min={50} max={180} suffix="%" value={controls.brightness} onChange={(value) => updateControl("brightness", value)} />
-          </section>
-
-          {/* STUDIO LIGHTING */}
-          <section className="space-y-2 rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 shadow-lg">
-            <h2 className="text-sm font-extrabold flex items-center gap-2 text-foreground">
-              <Sun className="h-4 w-4 text-primary" /> Studio Lighting
-            </h2>
-            <label className="flex items-center justify-between gap-3 border-b border-[var(--card-border)] pb-2 text-xs font-bold text-[var(--text-secondary)]">
-              <span>Lighting enabled</span>
-              <input
-                type="checkbox"
-                checked={controls.lightingEnabled}
-                onChange={(event) => {
-                  if (!event.target.checked && viewportTool === "light") setActiveViewportTool("select");
-                  updateControl("lightingEnabled", event.target.checked);
-                }}
-                className="accent-primary h-4 w-4 rounded"
-              />
-            </label>
-            <SegmentedToggle<LightingPreset>
-              options={(
-                [
-                  ["studio", "Studio Soft"],
-                  ["softbox", "Clean Apple"],
-                  ["rim", "Neon Rim"],
-                  ["warm", "Warm Sun"],
-                  ["cyber", "Cyber Dark"],
-                ] as [LightingPreset, string][]
-              ).map(([id, label]) => ({ id, label }))}
-              value={controls.lighting}
-              onChange={(val) => updateControl("lighting", val)}
-              columns={3}
-              size="sm"
-              className="w-full"
-              ariaLabel="Studio lighting"
-            />
-            <div className="space-y-2 border-t border-[var(--card-border)] pt-3">
-              <div className="grid grid-cols-3 gap-2">
-                {([
-                  ["keyLightEnabled", "Key"],
-                  ["fillLightEnabled", "Fill"],
-                  ["rimLightEnabled", "Rim"],
-                ] as const).map(([key, label]) => (
-                  <label key={key} className="flex items-center justify-center gap-1.5 rounded-md border border-[var(--card-border)] px-2 py-1.5 text-[10px] font-bold text-[var(--text-secondary)]">
-                    <input
-                      type="checkbox"
-                      checked={controls[key]}
-                      onChange={(event) => updateControl(key, event.target.checked)}
-                      className="accent-primary h-3.5 w-3.5"
-                    />
-                    {label}
-                  </label>
-                ))}
-              </div>
-              <Slider label="Key Light Power" min={0} max={500} suffix="%" value={controls.keyLightPower} onChange={(value) => updateControl("keyLightPower", value)} />
-              <Slider label="Fill Light Power" min={0} max={500} suffix="%" value={controls.fillLightPower} onChange={(value) => updateControl("fillLightPower", value)} />
-              <Slider label="Rim Light Power" min={0} max={500} suffix="%" value={controls.rimLightPower} onChange={(value) => updateControl("rimLightPower", value)} />
-              <Slider label="Key Azimuth" min={-180} max={180} suffix="°" value={controls.keyLightAzimuth} onChange={(value) => updateControl("keyLightAzimuth", value)} />
-              <Slider label="Key Elevation" min={-60} max={60} suffix="°" value={controls.keyLightElevation} onChange={(value) => updateControl("keyLightElevation", value)} />
-              <Slider label="Key Shadow Softness" min={0} max={12} step={0.5} value={controls.keyLightSoftness} onChange={(value) => updateControl("keyLightSoftness", value)} />
-            </div>
-            <div className="space-y-2 border-t border-[var(--card-border)] pt-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--text-secondary)]">
-                  Extra directional lights ({controls.customLights.length}/3)
-                </span>
-                <button
-                  type="button"
-                  onClick={addCustomLight}
-                  disabled={controls.customLights.length >= 3}
-                  className="rounded-md border border-[var(--card-border)] px-2 py-1 text-[10px] font-bold text-primary disabled:opacity-40"
-                >
-                  Add Light
-                </button>
-              </div>
-              {controls.customLights.map((light, index) => (
-                <div key={light.id} className="space-y-2 rounded-lg border border-[var(--card-border)] p-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <label className="flex items-center gap-1.5 text-[11px] font-bold text-foreground">
+                    <span className="text-[11px] font-semibold text-foreground">Loaded Assets ({assets.length}/{MAX_FILES})</span>
+                    <div className="flex items-center gap-1">
                       <input
-                        type="checkbox"
-                        checked={light.enabled !== false}
+                        ref={viewportFileInputRef}
+                        type="file"
+                        accept=".svg,image/svg+xml"
+                        multiple
+                        className="sr-only"
                         onChange={(event) => {
-                          if (!event.target.checked && activeCustomLightId === light.id) {
-                            setActiveViewportTool("light");
-                          }
-                          updateCustomLight(light.id, { enabled: event.target.checked });
+                          const files = event.target.files ? Array.from(event.target.files) : [];
+                          event.target.value = "";
+                          if (files.length) void addAssets(files);
                         }}
-                        className="accent-primary h-3.5 w-3.5"
-                        aria-label={`Enable light ${index + 1}`}
-                      />
-                      Light {index + 1}
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="color"
-                        value={light.color}
-                        onChange={(event) => updateCustomLight(light.id, { color: event.target.value })}
-                        aria-label={`Light ${index + 1} color`}
-                        className="h-6 w-8 cursor-pointer rounded border-0 bg-transparent p-0"
+                        aria-label="Add SVG assets"
                       />
                       <button
                         type="button"
-                        data-active={activeCustomLightId === light.id}
-                        onClick={() => setActiveViewportTool("light", light.id)}
-                        disabled={!selectedAsset || !controls.lightingEnabled || light.enabled === false}
-                        className="studio-hbtn flex items-center gap-1 px-2 py-1 text-[10px] disabled:cursor-not-allowed disabled:opacity-40"
-                        aria-pressed={activeCustomLightId === light.id}
-                        aria-label={`Position light ${index + 1} in viewport`}
-                        title="Select this light to show its X, Y, and Z controls"
+                        onClick={() => viewportFileInputRef.current?.click()}
+                        disabled={assets.length >= MAX_FILES || batch.running}
+                        className="inline-flex h-7 items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 px-2 text-[11px] font-semibold text-primary hover:bg-primary/20 disabled:opacity-40"
+                        title="Add SVGs to the asset list"
                       >
-                        <Move className="h-3 w-3" />
-                        Position
+                        <Upload className="h-3.5 w-3.5" />
+                        Add
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (activeCustomLightId === light.id) setActiveViewportTool("light");
-                          updateControl("customLights", controls.customLights.filter((item) => item.id !== light.id));
-                        }}
-                        className="text-[10px] font-bold text-red-400 hover:text-red-300"
-                        aria-label={`Remove light ${index + 1}`}
-                      >
-                        Remove
-                      </button>
+                      {assets.length > 0 && (
+                        <IconButton label="Remove all loaded SVGs" disabled={batch.running} onClick={clearAssets}>
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </IconButton>
+                      )}
                     </div>
                   </div>
-                  <Slider label="Power" min={0} max={500} suffix="%" value={light.power} onChange={(value) => updateCustomLight(light.id, { power: value })} />
-                  <Slider label="Azimuth" min={-180} max={180} suffix="°" value={light.azimuth} onChange={(value) => updateCustomLight(light.id, { azimuth: value })} />
-                  <Slider label="Elevation" min={-60} max={60} suffix="°" value={light.elevation} onChange={(value) => updateCustomLight(light.id, { elevation: value })} />
-                  <Slider label="Shadow Softness" min={0} max={12} step={0.5} value={light.softness} onChange={(value) => updateCustomLight(light.id, { softness: value })} />
-                </div>
-              ))}
-            </div>
-            <label className="flex items-center gap-2 text-xs font-bold text-[var(--text-secondary)] pt-1 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={controls.showShadow}
-                onChange={(e) => updateControl("showShadow", e.target.checked)}
-                className="accent-primary cursor-pointer h-4 w-4 rounded"
-              />
-              <span>Live Directional & Ground Shadows</span>
-            </label>
-            <label className="flex items-center gap-2 text-xs font-bold text-[var(--text-secondary)] pt-1 cursor-pointer border-t border-[var(--card-border)] pt-3">
-              <input
-                type="checkbox"
-                checked={Boolean(controls.exportShadow ?? true)}
-                onChange={(e) => updateControl("exportShadow", e.target.checked)}
-                className="accent-primary cursor-pointer h-4 w-4 rounded"
-              />
-              <span>Export shadow in transparent PNG/WebP</span>
-            </label>
-          </section>
 
-          {/* EXPORT RESOLUTION */}
-          <section className="space-y-3 rounded-[20px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 shadow-lg">
-            <h2 className="text-sm font-extrabold text-foreground">Export Resolution</h2>
-            <SegmentedToggle<Resolution>
-              options={(["1K", "2K", "4K", "8K"] as Resolution[])}
-              value={controls.resolution}
-              onChange={(val) => updateControl("resolution", val)}
-              size="sm"
-              className="w-full"
-              ariaLabel="Export resolution"
-            />
-          </section>
-        </div>
+                  {assets.length === 0 ? (
+                    <div className="rounded-lg border border-dashed border-[var(--card-border)] px-3 py-4 text-center text-[11px] text-[var(--text-muted)]">
+                      Add an SVG or 3D shape to start
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-[10px]">
+                        <span className="text-[var(--text-muted)]">{selectedIds.length} selected · {previewIds.length} in preview</span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedIds(selectedIds.length === assets.length ? [] : assets.map((a) => a.id))}
+                            className="font-semibold text-primary hover:underline"
+                          >
+                            {selectedIds.length === assets.length ? "Deselect" : "Select all"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPreviewIds(previewIds.length === assets.length ? [] : assets.map((asset) => asset.id))}
+                            className="font-semibold text-[var(--text-secondary)] hover:text-primary"
+                          >
+                            {previewIds.length === assets.length ? "Hide all" : "Show all"}
+                          </button>
+                        </div>
+                      </div>
+                      <div className="max-h-52 space-y-1 overflow-y-auto pr-0.5">
+                        {assets.map((asset) => {
+                          const isSelected = selectedIds.includes(asset.id);
+                          const isInPreview = previewIds.includes(asset.id);
+                          const isActive = selectedId === asset.id;
+                          return (
+                            <div
+                              key={asset.id}
+                              onClick={(event) => handleAssetSelect(asset.id, event)}
+                              onContextMenu={(event) => openAssetContextMenu(asset.id, event)}
+                              className={`flex w-full cursor-pointer select-none items-center gap-2 rounded-lg border p-1.5 text-left transition-colors ${
+                                isActive
+                                  ? "border-primary bg-primary/10"
+                                  : isSelected
+                                  ? "border-primary/50 bg-primary/5"
+                                  : "border-[var(--card-border)] bg-[var(--input-bg)]/60 hover:border-primary/30"
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); togglePreviewAsset(asset.id); }}
+                                className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
+                                  isInPreview ? "border-primary bg-primary text-black" : "border-[var(--card-border)] bg-[var(--input-bg)]"
+                                }`}
+                                aria-label={`Toggle ${asset.name} in preview`}
+                                aria-pressed={isInPreview}
+                              >
+                                {isInPreview && <Check className="h-3 w-3" />}
+                              </button>
+                              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-white/90 p-0.5">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={asset.preview} alt="" className="max-h-full max-w-full object-contain" />
+                              </span>
+                              <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-foreground">{asset.name}</span>
+                              <button
+                                type="button"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  setAssets((current) => current.map((item) =>
+                                    item.id === asset.id ? { ...item, role: item.role === "template" ? "foreground" : "template" } : item
+                                  ));
+                                }}
+                                className={`shrink-0 rounded border px-1.5 py-0.5 text-[9px] font-semibold ${
+                                  asset.role === "template" ? "border-primary bg-primary/15 text-primary" : "border-[var(--card-border)] text-[var(--text-secondary)]"
+                                }`}
+                                title={asset.role === "template" ? "Use as a fixed Base in every separate batch export" : "Export this Template as an individual batch target"}
+                              >
+                                {asset.role === "template" ? "Base" : "Tpl"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(event) => removeAsset(asset.id, event)}
+                                className="shrink-0 rounded p-1 text-[var(--text-muted)] hover:bg-red-500/15 hover:text-red-400"
+                                aria-label={`Remove ${asset.name}`}
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {assetContextMenu ? (
+                    <>
+                      <button type="button" className="fixed inset-0 z-40 cursor-default" aria-label="Close layer actions" onClick={() => setAssetContextMenu(null)} />
+                      <div role="menu" className="fixed z-50 min-w-44 rounded-lg border border-[var(--card-border)] bg-[var(--card-bg)] p-1 shadow-xl" style={{ left: assetContextMenu.x, top: assetContextMenu.y }} onClick={(event) => event.stopPropagation()}>
+                        <button type="button" role="menuitem" onClick={() => copyLayerStyle(assetContextMenu.assetId)} className="block w-full rounded-md px-2.5 py-1.5 text-left text-xs text-foreground hover:bg-primary/10">Copy Layer Style</button>
+                        <button type="button" role="menuitem" disabled={!copiedLayerStyle} onClick={pasteLayerStyle} className="block w-full rounded-md px-2.5 py-1.5 text-left text-xs text-foreground hover:bg-primary/10 disabled:opacity-40">Paste Style to Selected</button>
+                      </div>
+                    </>
+                  ) : null}
+
+                  <div className="space-y-1.5 border-t border-[var(--card-border)] pt-2">
+                    <span className="block text-[11px] font-medium text-[var(--text-secondary)]">Add 3D Shape</span>
+                    <div className="grid grid-cols-4 gap-1">
+                      {([
+                        ["square", "Square"],
+                        ["circle", "Circle"],
+                        ["rounded-square", "Round"],
+                        ["ring", "Ring"],
+                      ] as const).map(([shape, label]) => (
+                        <button key={shape} type="button" onClick={() => addShape(shape)} className="rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-1 py-1.5 text-[10px] font-medium text-[var(--text-secondary)] hover:border-primary/50 hover:text-primary">
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <SettingsSection title="Advanced" defaultOpen={false}>
+                    <span className="block text-[11px] text-[var(--text-secondary)]">Align selected layers</span>
+                    <div className="grid grid-cols-4 gap-1">
+                      {([
+                        ["left", "Align left", AlignHorizontalJustifyStart],
+                        ["centerX", "Align center horizontally", AlignHorizontalJustifyCenter],
+                        ["right", "Align right", AlignHorizontalJustifyEnd],
+                        ["distributeX", "Distribute horizontally", AlignHorizontalDistributeCenter],
+                        ["top", "Align top", AlignVerticalJustifyStart],
+                        ["centerY", "Align center vertically", AlignVerticalJustifyCenter],
+                        ["bottom", "Align bottom", AlignVerticalJustifyEnd],
+                        ["distributeY", "Distribute vertically", AlignVerticalDistributeCenter],
+                      ] as [LayerAlignment, string, IconGlyph][]).map(([alignment, label, AlignmentIcon]) => (
+                        <button
+                          key={alignment}
+                          type="button"
+                          onClick={() => void alignSelectedAssets(alignment)}
+                          disabled={selectedIds.length < (alignment.startsWith("distribute") ? 3 : 2)}
+                          className="flex h-8 items-center justify-center rounded-md border border-[var(--card-border)] bg-[var(--input-bg)] text-[var(--text-secondary)] hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+                          title={label}
+                          aria-label={label}
+                        >
+                          <AlignmentIcon className="h-4 w-4" />
+                        </button>
+                      ))}
+                    </div>
+                  </SettingsSection>
+                </div>
+              ),
+            },
+            {
+              id: "color",
+              label: "Color",
+              icon: <Palette className="h-4 w-4" />,
+              content: (
+                <div className="space-y-3 p-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-foreground">Colors</span>
+                    <IconButton
+                      label="Reset colors"
+                      onClick={() => {
+                        updateControl("colorMode", defaultControls.colorMode);
+                        updateControl("alpha", defaultControls.alpha);
+                        updateBgColor(defaultControls.bgColor);
+                      }}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                    </IconButton>
+                  </div>
+
+                  <SegmentedToggle<ColorMode>
+                    options={[
+                      { id: "svg", label: "SVG Native", ariaLabel: "Preserve SVG colors" },
+                      { id: "custom", label: "Custom", ariaLabel: "Custom color tint" },
+                    ]}
+                    value={controls.colorMode}
+                    onChange={(val) => updateControl("colorMode", val)}
+                    size="sm"
+                    className="w-full"
+                    ariaLabel="Color mode"
+                  />
+
+                  {controls.colorMode !== "svg" ? (
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-4 gap-1">
+                        {presetColors.map(([label, color]) => (
+                          <button
+                            key={color}
+                            type="button"
+                            onClick={() => updateColor(color)}
+                            className={`flex items-center gap-1 rounded-lg border px-1.5 py-1 text-[10px] font-medium transition-colors ${
+                              controls.color === color ? "border-primary bg-primary/15 text-primary" : "border-[var(--card-border)] bg-[var(--input-bg)] text-[var(--text-secondary)] hover:text-foreground"
+                            }`}
+                          >
+                            <span className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/20" style={{ backgroundColor: color }} />
+                            <span className="truncate">{label}</span>
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex gap-1.5">
+                        <input type="color" value={controls.color} onChange={(event) => updateColor(event.target.value)} className="!h-8 !w-10 cursor-pointer !rounded-lg !border !border-[var(--card-border)] !bg-[var(--input-bg)] !p-0.5" aria-label="Custom color picker" />
+                        <input
+                          value={hexDraft}
+                          onChange={(event) => {
+                            const next = event.target.value;
+                            setHexDraft(next);
+                            const hex = sanitizeHex(next);
+                            if (hex) updateColor(hex);
+                          }}
+                          onBlur={() => setHexDraft(sanitizeHex(hexDraft) || controls.color)}
+                          className="!h-8 min-w-0 flex-1 !rounded-lg !border !border-[var(--card-border)] !bg-[var(--input-bg)] !px-2.5 font-mono text-xs uppercase text-foreground outline-none focus-visible:!border-primary"
+                          aria-label="HEX color"
+                        />
+                      </div>
+                    </div>
+                  ) : null}
+
+                  <div className="space-y-2 border-t border-[var(--card-border)] pt-2.5">
+                    <ToggleRow label="Transparent background" checked={controls.alpha} onChange={(checked) => updateControl("alpha", checked)} />
+                    <div className="grid grid-cols-4 gap-1">
+                      {presetBgColors.map(([label, color]) => (
+                        <button
+                          key={color}
+                          type="button"
+                          onClick={() => updateBgColor(color)}
+                          className={`flex items-center gap-1 rounded-lg border px-1.5 py-1 text-[10px] font-medium transition-colors ${
+                            !controls.alpha && controls.bgColor.toLowerCase() === color.toLowerCase()
+                              ? "border-primary bg-primary/15 text-primary"
+                              : "border-[var(--card-border)] bg-[var(--input-bg)] text-[var(--text-secondary)] hover:text-foreground"
+                          }`}
+                        >
+                          <span className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/20" style={{ backgroundColor: color }} />
+                          <span className="truncate">{label}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex gap-1.5">
+                      <input type="color" value={controls.bgColor} onChange={(e) => updateBgColor(e.target.value)} className="!h-8 !w-10 cursor-pointer !rounded-lg !border !border-[var(--card-border)] !bg-[var(--input-bg)] !p-0.5" aria-label="Custom background color" />
+                      <input
+                        value={bgHexDraft}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          setBgHexDraft(next);
+                          const hex = sanitizeHex(next);
+                          if (hex) updateBgColor(hex);
+                        }}
+                        onBlur={() => setBgHexDraft(sanitizeHex(bgHexDraft) || controls.bgColor)}
+                        placeholder="#101116"
+                        className="!h-8 min-w-0 flex-1 !rounded-lg !border !border-[var(--card-border)] !bg-[var(--input-bg)] !px-2.5 font-mono text-xs uppercase text-foreground outline-none focus-visible:!border-primary"
+                        aria-label="Background HEX color"
+                      />
+                    </div>
+                  </div>
+                </div>
+              ),
+            },
+            {
+              id: "position",
+              label: "Position",
+              icon: <Move className="h-4 w-4" />,
+              content: (
+                <div className="space-y-3 p-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-foreground">Position & Geometry</span>
+                    <div className="flex items-center gap-1">
+                      <IconButton label="Center object" onClick={centerAndAlignObject}>
+                        <Crosshair className="h-3.5 w-3.5" />
+                      </IconButton>
+                      <IconButton
+                        label="Reset position & depth"
+                        onClick={() => {
+                          centerAndAlignObject();
+                          setControls((c) => ({ ...c, rotX: defaultControls.rotX, rotY: defaultControls.rotY, rotZ: defaultControls.rotZ, scale: defaultControls.scale, depth: defaultControls.depth, bevel: defaultControls.bevel }));
+                        }}
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                      </IconButton>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-5 gap-1">
+                    {[50, 75, 100, 150, 200].map((size) => (
+                      <button
+                        key={size}
+                        type="button"
+                        onClick={() => updateControl("scale", size)}
+                        className={`rounded-lg border py-1 text-[10px] font-semibold transition-colors ${
+                          controls.scale === size ? "border-primary bg-primary/15 text-primary" : "border-[var(--card-border)] bg-[var(--input-bg)] text-[var(--text-secondary)] hover:text-foreground"
+                        }`}
+                      >
+                        {size}%
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {([
+                      ["X", "posX", -150, 150],
+                      ["Y", "posY", -150, 150],
+                      ["Z", "posZ", -150, 150],
+                    ] as const).map(([axis, key, min, max]) => (
+                      <label key={axis} className="rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-2 py-1">
+                        <span className="block text-[9px] font-semibold text-[var(--text-muted)]">{axis}</span>
+                        <input
+                          type="number"
+                          min={min}
+                          max={max}
+                          value={controls[key]}
+                          onChange={(event) => updateControl(key, THREE.MathUtils.clamp(Number(event.target.value) || 0, min, max))}
+                          className="w-full !border-0 !bg-transparent !p-0 font-mono text-xs font-semibold text-foreground !shadow-none outline-none"
+                        />
+                      </label>
+                    ))}
+                  </div>
+
+                  <Slider label="Depth (Thickness)" min={1} max={60} value={controls.depth} onChange={(value) => updateControl("depth", value)} />
+                  <Slider label="Bevel Sharpness" min={0} max={20} step={0.1} value={controls.bevel} onChange={(value) => updateControl("bevel", value)} />
+
+                  <SettingsSection title="Advanced" defaultOpen={false}>
+                    <div className="grid grid-cols-4 gap-1">
+                      {([
+                        ["Front", 0, 0, 0],
+                        ["Hero", -22, 34, 0],
+                        ["Iso", -36, 48, 0],
+                        ["Iso Side", -28, -52, 0],
+                        ["Top", -88, 0, 0],
+                        ["Side", 0, 90, 0],
+                        ["Low", 26, 56, 0],
+                        ["Back", -14, -150, 0],
+                      ] as const).map(([label, rotX, rotY, rotZ]) => (
+                        <button key={label} type="button" onClick={() => setControls((c) => ({ ...c, rotX, rotY, rotZ }))} className="rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] py-1 text-[10px] font-medium text-[var(--text-secondary)] hover:text-foreground">
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <Slider label="Position X" min={-150} max={150} value={controls.posX} onChange={(v) => updateControl("posX", v)} />
+                    <Slider label="Position Y" min={-150} max={150} value={controls.posY} onChange={(v) => updateControl("posY", v)} />
+                    <Slider label="Position Z" min={-150} max={150} value={controls.posZ} onChange={(v) => updateControl("posZ", v)} />
+                    <Slider label="Rotation Pitch (X)" min={-180} max={180} suffix="°" value={controls.rotX} onChange={(v) => updateControl("rotX", v)} />
+                    <Slider label="Rotation Yaw (Y)" min={-180} max={180} suffix="°" value={controls.rotY} onChange={(v) => updateControl("rotY", v)} />
+                    <Slider label="Rotation Roll (Z)" min={-180} max={180} suffix="°" value={controls.rotZ} onChange={(v) => updateControl("rotZ", v)} />
+                    <Slider label="Size Scale" min={30} max={250} suffix="%" value={controls.scale} onChange={(v) => updateControl("scale", v)} />
+                  </SettingsSection>
+                </div>
+              ),
+            },
+            {
+              id: "light",
+              label: "Light",
+              icon: <Sun className="h-4 w-4" />,
+              content: (
+                <div className="space-y-3 p-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-foreground">Light</span>
+                    <IconButton
+                      label="Reset lighting"
+                      onClick={() => setControls((c) => ({
+                        ...c,
+                        lightingEnabled: defaultControls.lightingEnabled,
+                        lighting: defaultControls.lighting,
+                        keyLightEnabled: defaultControls.keyLightEnabled,
+                        fillLightEnabled: defaultControls.fillLightEnabled,
+                        rimLightEnabled: defaultControls.rimLightEnabled,
+                        keyLightPower: defaultControls.keyLightPower,
+                        fillLightPower: defaultControls.fillLightPower,
+                        rimLightPower: defaultControls.rimLightPower,
+                        keyLightAzimuth: defaultControls.keyLightAzimuth,
+                        keyLightElevation: defaultControls.keyLightElevation,
+                        keyLightSoftness: defaultControls.keyLightSoftness,
+                        showShadow: defaultControls.showShadow,
+                      }))}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                    </IconButton>
+                  </div>
+
+                  <ToggleRow
+                    label="Lighting enabled"
+                    checked={controls.lightingEnabled}
+                    onChange={(checked) => {
+                      if (!checked && viewportTool === "light") setActiveViewportTool("select");
+                      updateControl("lightingEnabled", checked);
+                    }}
+                  />
+
+                  <SegmentedToggle<LightingPreset>
+                    options={([
+                      ["studio", "Studio Soft"],
+                      ["softbox", "Clean Apple"],
+                      ["rim", "Neon Rim"],
+                      ["warm", "Warm Sun"],
+                      ["cyber", "Cyber Dark"],
+                    ] as [LightingPreset, string][]).map(([id, label]) => ({ id, label }))}
+                    value={controls.lighting}
+                    onChange={(val) => updateControl("lighting", val)}
+                    columns={3}
+                    size="sm"
+                    className="w-full"
+                    ariaLabel="Studio lighting"
+                  />
+
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {([
+                      ["keyLightEnabled", "Key"],
+                      ["fillLightEnabled", "Fill"],
+                      ["rimLightEnabled", "Rim"],
+                    ] as const).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={controls[key]}
+                        onClick={() => updateControl(key, !controls[key])}
+                        className={`rounded-lg border py-1 text-[10px] font-semibold transition-colors ${
+                          controls[key] ? "border-primary bg-primary/15 text-primary" : "border-[var(--card-border)] bg-[var(--input-bg)] text-[var(--text-secondary)]"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <Slider label="Key Light Power" min={0} max={500} suffix="%" value={controls.keyLightPower} onChange={(value) => updateControl("keyLightPower", value)} />
+                  <Slider label="Fill Light Power" min={0} max={500} suffix="%" value={controls.fillLightPower} onChange={(value) => updateControl("fillLightPower", value)} />
+                  <Slider label="Rim Light Power" min={0} max={500} suffix="%" value={controls.rimLightPower} onChange={(value) => updateControl("rimLightPower", value)} />
+
+                  <SettingsSection title="Advanced" defaultOpen={false}>
+                    <Slider label="Key Azimuth" min={-180} max={180} suffix="°" value={controls.keyLightAzimuth} onChange={(value) => updateControl("keyLightAzimuth", value)} />
+                    <Slider label="Key Elevation" min={-60} max={60} suffix="°" value={controls.keyLightElevation} onChange={(value) => updateControl("keyLightElevation", value)} />
+                    <Slider label="Key Shadow Softness" min={0} max={12} step={0.5} value={controls.keyLightSoftness} onChange={(value) => updateControl("keyLightSoftness", value)} />
+                    <ToggleRow label="Live Ground Shadows" checked={controls.showShadow} onChange={(checked) => updateControl("showShadow", checked)} />
+                    <ToggleRow label="Export shadow in PNG/WebP" checked={Boolean(controls.exportShadow ?? true)} onChange={(checked) => updateControl("exportShadow", checked)} />
+
+                    <div className="space-y-2 border-t border-[var(--card-border)] pt-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-semibold text-[var(--text-secondary)]">Extra lights ({controls.customLights.length}/3)</span>
+                        <button type="button" onClick={addCustomLight} disabled={controls.customLights.length >= 3} className="rounded border border-[var(--card-border)] px-2 py-0.5 text-[10px] font-semibold text-primary disabled:opacity-40">
+                          Add Light
+                        </button>
+                      </div>
+                      {controls.customLights.map((light, index) => (
+                        <div key={light.id} className="space-y-2 rounded-lg border border-[var(--card-border)] p-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <ToggleRow
+                              label={`Light ${index + 1}`}
+                              checked={light.enabled !== false}
+                              onChange={(checked) => {
+                                if (!checked && activeCustomLightId === light.id) setActiveViewportTool("light");
+                                updateCustomLight(light.id, { enabled: checked });
+                              }}
+                            />
+                            <div className="flex items-center gap-1.5">
+                              <input type="color" value={light.color} onChange={(event) => updateCustomLight(light.id, { color: event.target.value })} aria-label={`Light ${index + 1} color`} className="!h-6 !w-7 cursor-pointer !rounded !border-0 !bg-transparent !p-0" />
+                              <IconButton label={`Position light ${index + 1} in viewport`} active={activeCustomLightId === light.id} disabled={!selectedAsset || !controls.lightingEnabled || light.enabled === false} onClick={() => setActiveViewportTool("light", light.id)}>
+                                <Move className="h-3.5 w-3.5" />
+                              </IconButton>
+                              <IconButton
+                                label={`Remove light ${index + 1}`}
+                                onClick={() => {
+                                  if (activeCustomLightId === light.id) setActiveViewportTool("light");
+                                  updateControl("customLights", controls.customLights.filter((item) => item.id !== light.id));
+                                }}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </IconButton>
+                            </div>
+                          </div>
+                          <Slider label="Power" min={0} max={500} suffix="%" value={light.power} onChange={(value) => updateCustomLight(light.id, { power: value })} />
+                          <Slider label="Azimuth" min={-180} max={180} suffix="°" value={light.azimuth} onChange={(value) => updateCustomLight(light.id, { azimuth: value })} />
+                          <Slider label="Elevation" min={-60} max={60} suffix="°" value={light.elevation} onChange={(value) => updateCustomLight(light.id, { elevation: value })} />
+                          <Slider label="Shadow Softness" min={0} max={12} step={0.5} value={light.softness} onChange={(value) => updateCustomLight(light.id, { softness: value })} />
+                        </div>
+                      ))}
+                    </div>
+                  </SettingsSection>
+                </div>
+              ),
+            },
+            {
+              id: "material",
+              label: "Material",
+              icon: <Sparkles className="h-4 w-4" />,
+              content: (
+                <div className="space-y-3 p-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-foreground">3D Material</span>
+                    <IconButton
+                      label="Reset material"
+                      onClick={() => setControls((c) => ({ ...c, material: defaultControls.material, texture: defaultControls.texture, textureScale: defaultControls.textureScale, roughness: defaultControls.roughness, brightness: defaultControls.brightness }))}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                    </IconButton>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(Object.keys(materialLabels) as MaterialKind[]).map((kind) => (
+                      <button
+                        key={kind}
+                        type="button"
+                        onClick={() => updateControl("material", kind)}
+                        aria-pressed={controls.material === kind}
+                        title={materialDescriptions[kind]}
+                        className={`flex min-w-0 items-center gap-2 rounded-lg border p-1.5 text-left transition-colors ${
+                          controls.material === kind ? "border-primary bg-primary/10" : "border-[var(--card-border)] bg-[var(--input-bg)] hover:border-primary/40"
+                        }`}
+                      >
+                        <span className="h-6 w-6 shrink-0 rounded border border-black/10" style={{ background: materialSwatches[kind] }} aria-hidden="true" />
+                        <span className="truncate text-[11px] font-medium text-foreground">{materialLabels[kind]}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="space-y-2 border-t border-[var(--card-border)] pt-2">
+                    <span className="block text-[11px] font-medium text-[var(--text-secondary)]">Surface Texture</span>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(["none", "grain", "brushed", "carbon", "linen"] as TextureKind[]).map((texture) => (
+                        <button
+                          key={texture}
+                          type="button"
+                          onClick={() => updateControl("texture", texture)}
+                          aria-pressed={controls.texture === texture}
+                          className={`rounded-lg border px-2 py-1.5 text-[10px] font-medium transition-colors ${
+                            controls.texture === texture ? "border-primary bg-primary/10 text-primary" : "border-[var(--card-border)] bg-[var(--input-bg)] text-[var(--text-secondary)] hover:border-primary/40"
+                          }`}
+                        >
+                          {textureLabels[texture]}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => textureUploadRef.current?.click()}
+                        aria-pressed={controls.texture === "image"}
+                        className={`rounded-lg border px-2 py-1.5 text-[10px] font-medium transition-colors ${
+                          controls.texture === "image" ? "border-primary bg-primary/10 text-primary" : "border-[var(--card-border)] bg-[var(--input-bg)] text-[var(--text-secondary)] hover:border-primary/40"
+                        }`}
+                      >
+                        {controls.texture === "image" ? "Replace" : "Image"}
+                      </button>
+                      <input ref={textureUploadRef} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={handleTextureUpload} aria-label="Upload surface texture image" />
+                    </div>
+                    <Slider label="Texture Scale" min={1} max={8} step={0.25} value={controls.textureScale} onChange={(value) => updateControl("textureScale", value)} />
+                  </div>
+
+                  <SettingsSection title="Advanced" defaultOpen={false}>
+                    <Slider label="Surface Roughness" min={0} max={100} suffix="%" value={controls.roughness} onChange={(value) => updateControl("roughness", value)} />
+                    <Slider label="Brightness" min={50} max={180} suffix="%" value={controls.brightness} onChange={(value) => updateControl("brightness", value)} />
+                  </SettingsSection>
+                </div>
+              ),
+            },
+            {
+              id: "output",
+              label: "Output",
+              icon: <Camera className="h-4 w-4" />,
+              content: (
+                <div className="space-y-3 p-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-foreground">Camera & Output</span>
+                    <IconButton
+                      label="Reset camera & output"
+                      onClick={() => {
+                        setViewPreset("iso");
+                        updateControl("frameRatio", defaultControls.frameRatio);
+                        updateControl("resolution", defaultControls.resolution);
+                        updateControl("animation", defaultControls.animation);
+                      }}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                    </IconButton>
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-1">
+                    {([
+                      ["iso", "Iso"],
+                      ["front", "Front"],
+                      ["top", "Top"],
+                      ["side", "Side"],
+                    ] as const).map(([view, label]) => (
+                      <button
+                        key={view}
+                        type="button"
+                        data-active={cameraState.view === view}
+                        onClick={() => setViewPreset(view)}
+                        disabled={!selectedAsset}
+                        className="rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-1 py-1.5 text-[10px] font-semibold text-[var(--text-secondary)] hover:text-foreground disabled:opacity-40"
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-[var(--text-secondary)]">Frame ratio</span>
+                    <select
+                      value={controls.frameRatio}
+                      onChange={(event) => updateControl("frameRatio", event.target.value as CameraFrameRatio)}
+                      className="!h-8 w-28 !rounded-lg !border !border-[var(--card-border)] !bg-[var(--input-bg)] !px-2 !py-0 text-xs text-foreground !shadow-none outline-none"
+                      aria-label="Export frame ratio"
+                    >
+                      {(["1:1", "4:3", "16:9", "9:16"] as CameraFrameRatio[]).map((ratio) => (
+                        <option key={ratio} value={ratio}>{ratio}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-1">
+                    <button type="button" data-active={guidesVisible} onClick={() => setViewportGuides(!guidesVisible)} disabled={!selectedAsset} className="studio-hbtn justify-center text-[10px]">Grid</button>
+                    <button type="button" data-active={anchorsVisible} onClick={() => setAnchorsVisible((visible) => !visible)} disabled={!selectedAsset} className="studio-hbtn justify-center text-[10px]" aria-pressed={anchorsVisible}>Pivots</button>
+                    <button type="button" data-active={cameraFrameVisible} onClick={() => setCameraFrameVisible((visible) => !visible)} disabled={!selectedAsset} aria-pressed={cameraFrameVisible} className="studio-hbtn justify-center text-[10px]">Frame</button>
+                    <button type="button" data-active={controls.fastPreview} onClick={() => updateControl("fastPreview", !controls.fastPreview)} className="studio-hbtn justify-center text-[10px]">Fast</button>
+                    <button type="button" onClick={() => void copyImageToClipboard()} disabled={!selectedAsset} className="studio-hbtn col-span-2 justify-center text-[10px]">{copySuccess ? "Copied!" : "Copy PNG"}</button>
+                  </div>
+
+                  <div className="space-y-1.5 border-t border-[var(--card-border)] pt-2">
+                    <span className="block text-[11px] font-medium text-[var(--text-secondary)]">Export Resolution</span>
+                    <SegmentedToggle<Resolution>
+                      options={(["1K", "2K", "4K", "8K"] as Resolution[])}
+                      value={controls.resolution}
+                      onChange={(val) => updateControl("resolution", val)}
+                      size="sm"
+                      className="w-full"
+                      ariaLabel="Export resolution"
+                    />
+                  </div>
+
+                  <div className="space-y-2 border-t border-[var(--card-border)] pt-2">
+                    <span className="block text-[11px] font-medium text-[var(--text-secondary)]">Kinetic Animation</span>
+                    <SegmentedToggle<AnimationKind>
+                      options={([
+                        ["none", "Static"],
+                        ["turntable", "Turntable"],
+                        ["floating", "Float"],
+                        ["wobble", "Wobble"],
+                        ["pulse", "Pulse"],
+                        ["swing", "Swing"],
+                        ["orbit", "Orbit"],
+                        ["tilt", "Tilt"],
+                        ["bob", "Bob"],
+                      ] as [AnimationKind, string][]).map(([id, label]) => ({ id, label }))}
+                      value={controls.animation}
+                      onChange={(val) => updateControl("animation", val)}
+                      columns={3}
+                      size="sm"
+                      className="w-full"
+                      ariaLabel="Kinetic animation"
+                    />
+                    {controls.animation !== "none" && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex items-center gap-1 text-[11px] text-[var(--text-secondary)]"><Gauge className="h-3.5 w-3.5" /> Speed</span>
+                        <SegmentedToggle<number>
+                          options={[0.5, 1, 1.5, 2].map((spd) => ({ id: spd, label: `${spd}x` }))}
+                          value={controls.animSpeed}
+                          onChange={(val) => updateControl("animSpeed", val)}
+                          size="sm"
+                          className="w-40"
+                          ariaLabel="Animation speed"
+                        />
+                      </div>
+                    )}
+                    {controls.animation !== "none" && activeSceneAssets.some((asset) => asset.role === "template") && (
+                      <ToggleRow label="Move Base with icon" checked={controls.moveBase} onChange={(checked) => updateControl("moveBase", checked)} />
+                    )}
+                  </div>
+
+                  <SettingsSection title="Advanced" defaultOpen={false}>
+                    <span className="block text-[11px] text-[var(--text-secondary)]">Video Resolution</span>
+                    <SegmentedToggle<VideoResolution>
+                      options={[
+                        { id: "1080p", label: "1080p" },
+                        { id: "4K", label: "4K" },
+                        { id: "1:1", label: "1:1" },
+                        { id: "9:16", label: "9:16" },
+                        { id: "720p", label: "720p" },
+                      ]}
+                      value={controls.videoResolution}
+                      onChange={(val) => updateControl("videoResolution", val)}
+                      size="sm"
+                      className="w-full"
+                      ariaLabel="Video resolution"
+                    />
+                    <span className="block text-[11px] text-[var(--text-secondary)]">Frame Rate (FPS)</span>
+                    <SegmentedToggle<VideoFPS>
+                      options={[
+                        { id: 24, label: "24" },
+                        { id: 30, label: "30" },
+                        { id: 60, label: "60" },
+                      ]}
+                      value={controls.videoFps}
+                      onChange={(val) => updateControl("videoFps", val)}
+                      size="sm"
+                      className="w-full"
+                      ariaLabel="Video frame rate"
+                    />
+                    <Slider label="Video Duration" min={5} max={60} step={1} suffix="s" value={controls.videoDuration} onChange={(v) => updateControl("videoDuration", v)} />
+                  </SettingsSection>
+                </div>
+              ),
+            },
+          ]}
+        />
       }
       canvas={
         <div className="flex h-full min-h-0 w-full min-w-0 flex-col">
