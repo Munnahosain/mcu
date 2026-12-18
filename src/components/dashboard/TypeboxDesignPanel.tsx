@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import StudioSlider from "@/components/dashboard/TypeboxSlider";
+import { NumberInput, SliderRow } from "@/components/ui/SettingsKit";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import GradientEditor from "@/components/dashboard/TypeboxGradientEditor";
 import { EyeDropperButton } from "@/components/dashboard/EyeDropperButton";
@@ -254,29 +255,23 @@ const NUMBER_INPUT = "w-full bg-[var(--input-bg)] border border-[var(--card-bord
 /** Cell size plus how far the cells drift apart. Equal width and height stay linked. */
 export function PixelControls({ value, onChange }: { value: PixelSettings; onChange: (patch: Partial<PixelSettings>) => void }) {
   const linked = value.cellW === value.cellH;
-  const size = (key: "cellW" | "cellH") => (event: React.ChangeEvent<HTMLInputElement>) => {
-    const next = Math.min(400, Math.max(2, parseInt(event.target.value) || 2));
+  const setSize = (key: "cellW" | "cellH") => (nextRaw: number) => {
+    const next = Math.min(400, Math.max(2, Math.round(nextRaw) || 2));
     onChange(linked ? { cellW: next, cellH: next } : { [key]: next });
   };
   return (
     <div className="space-y-3">
       <div className="flex justify-end">
-        <button onClick={() => onChange({ seed: Math.random() * 1000 })} className="text-xs font-bold text-primary hover:underline">Shuffle</button>
+        <button type="button" onClick={() => onChange({ seed: Math.random() * 1000 })} className="text-xs font-bold text-primary hover:underline">Shuffle</button>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Cell width (px)">
-          <input type="number" value={value.cellW} onChange={size("cellW")} className={NUMBER_INPUT} />
-        </Field>
-        <Field label="Cell height (px)">
-          <input type="number" value={value.cellH} onChange={size("cellH")} className={NUMBER_INPUT} />
-        </Field>
+        <NumberInput label="Cell W" value={value.cellW} min={2} max={400} unit="px" onChange={setSize("cellW")} />
+        <NumberInput label="Cell H" value={value.cellH} min={2} max={400} unit="px" onChange={setSize("cellH")} />
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        <StudioSlider label="Gap" value={value.gap} min={0} max={40} step={0.5} suffix="px" onChange={(gap) => onChange({ gap })} />
-        <StudioSlider label="Shift" value={value.shift} min={0} max={80} step={1} suffix="px" onChange={(shift) => onChange({ shift })} />
-        <StudioSlider label="Turn" value={value.rotate} min={0} max={45} step={1} suffix="°" onChange={(rotate) => onChange({ rotate })} />
-        <StudioSlider label="Fade" value={value.fade} min={0} max={80} step={1} suffix="%" onChange={(fade) => onChange({ fade })} />
-      </div>
+      <SliderRow label="Gap" value={value.gap} min={0} max={40} step={0.5} unit="px" onChange={(gap) => onChange({ gap })} />
+      <SliderRow label="Shift" value={value.shift} min={0} max={80} step={1} unit="px" onChange={(shift) => onChange({ shift })} />
+      <SliderRow label="Turn" value={value.rotate} min={0} max={45} step={1} unit="°" onChange={(rotate) => onChange({ rotate })} />
+      <SliderRow label="Fade" value={value.fade} min={0} max={80} step={1} unit="%" onChange={(fade) => onChange({ fade })} />
     </div>
   );
 }

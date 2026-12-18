@@ -17,6 +17,8 @@ import { EyeDropperButton } from "@/components/dashboard/EyeDropperButton";
 import { PatternControls, PixelControls } from "@/components/dashboard/TypeboxDesignPanel";
 import TypeboxLayers from "@/components/dashboard/TypeboxLayers";
 import { Group, IconBtn, IconChoice, IconSlider, Swatch } from "@/components/dashboard/TypeboxUi";
+import { IconButton, SettingsSearch, SettingsSection, TabbedPanel, type SettingsSearchItem, type TabbedPanelTab } from "@/components/ui/SettingsKit";
+import { Layers as KitLayers, LayoutGrid as KitLayoutGrid, Palette as KitPalette, RotateCcw as KitRotateCcw, Sparkles as KitSparkles } from "@/components/ui/kit-icons";
 import LocalFontPicker from "@/components/ui/LocalFontPicker";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 
@@ -154,55 +156,57 @@ export default function TypeboxInspector({ textRef, ...p }: InspectorProps) {
         {sel.type === "rectangle" ? <IconSlider icon={Square} title="Corner radius" value={sel.radius ?? 0} min={0} max={Math.max(1, Math.round(Math.min(Math.abs(sel.width), Math.abs(sel.height)) / 2))} onStart={beginEdit} onChange={(radius) => edit(() => ({ radius }), false)} /> : null}
       </Group>
 
-      {!isLine && sel.type !== "image" && sel.type !== "text" ? (
-        <Group icon={Layers} title="Shadow and split" action={<div className="flex gap-1">
-          <IconBtn icon={Copy} title="Shadow" active={!!sel.shadow} onClick={() => edit((o) => ({ shadow: o.shadow ? undefined : { x: 12, y: 12, color: "#000000", opacity: 0.35 } }))} />
-          <IconBtn icon={Grid3x3} title="Pixel split" active={!!sel.split} disabled={sel.fill === "none"} onClick={() => edit((o) => ({ split: o.split ? undefined : { cellW: 20, cellH: 20, gap: 0, shift: 0, rotate: 0, fade: 0, seed: 1 } }))} />
-        </div>}>
-          {sel.shadow ? (
-            <>
-              <IconSlider icon={MoveHorizontal} title="Shadow X" value={sel.shadow.x} min={-80} max={80} onStart={beginEdit} onChange={(x) => edit((o) => ({ shadow: o.shadow && { ...o.shadow, x } }), false)} />
-              <IconSlider icon={MoveVertical} title="Shadow Y" value={sel.shadow.y} min={-80} max={80} onStart={beginEdit} onChange={(y) => edit((o) => ({ shadow: o.shadow && { ...o.shadow, y } }), false)} />
-              <div className="flex items-center gap-2">
-                <Swatch title="Shadow colour" value={sel.shadow.color} onStart={beginEdit} onChange={(color) => edit((o) => ({ shadow: o.shadow && { ...o.shadow, color } }), false)} />
-                <div className="min-w-0 flex-1"><IconSlider icon={Percent} title="Shadow strength" value={sel.shadow.opacity} min={0.05} max={1} step={0.05} onStart={beginEdit} onChange={(opacity) => edit((o) => ({ shadow: o.shadow && { ...o.shadow, opacity } }), false)} /></div>
-              </div>
-            </>
-          ) : null}
-          {sel.split ? <PixelControls value={sel.split} onChange={(patch) => edit((o) => ({ split: o.split && { ...o.split, ...patch } }), false)} /> : null}
-        </Group>
-      ) : null}
+      <SettingsSection title="Advanced" defaultOpen={false}>
+        {!isLine && sel.type !== "image" && sel.type !== "text" ? (
+          <Group icon={Layers} title="Shadow and split" action={<div className="flex gap-1">
+            <IconBtn icon={Copy} title="Shadow" active={!!sel.shadow} onClick={() => edit((o) => ({ shadow: o.shadow ? undefined : { x: 12, y: 12, color: "#000000", opacity: 0.35 } }))} />
+            <IconBtn icon={Grid3x3} title="Pixel split" active={!!sel.split} disabled={sel.fill === "none"} onClick={() => edit((o) => ({ split: o.split ? undefined : { cellW: 20, cellH: 20, gap: 0, shift: 0, rotate: 0, fade: 0, seed: 1 } }))} />
+          </div>}>
+            {sel.shadow ? (
+              <>
+                <IconSlider icon={MoveHorizontal} title="Shadow X" value={sel.shadow.x} min={-80} max={80} onStart={beginEdit} onChange={(x) => edit((o) => ({ shadow: o.shadow && { ...o.shadow, x } }), false)} />
+                <IconSlider icon={MoveVertical} title="Shadow Y" value={sel.shadow.y} min={-80} max={80} onStart={beginEdit} onChange={(y) => edit((o) => ({ shadow: o.shadow && { ...o.shadow, y } }), false)} />
+                <div className="flex items-center gap-2">
+                  <Swatch title="Shadow colour" value={sel.shadow.color} onStart={beginEdit} onChange={(color) => edit((o) => ({ shadow: o.shadow && { ...o.shadow, color } }), false)} />
+                  <div className="min-w-0 flex-1"><IconSlider icon={Percent} title="Shadow strength" value={sel.shadow.opacity} min={0.05} max={1} step={0.05} onStart={beginEdit} onChange={(opacity) => edit((o) => ({ shadow: o.shadow && { ...o.shadow, opacity } }), false)} /></div>
+                </div>
+              </>
+            ) : null}
+            {sel.split ? <PixelControls value={sel.split} onChange={(patch) => edit((o) => ({ split: o.split && { ...o.split, ...patch } }), false)} /> : null}
+          </Group>
+        ) : null}
 
-      {sel.type === "image" ? (
-        <Group icon={Shapes} title="Trace to vector" action={<IconBtn icon={Shapes} title="Trace to vector (needed for SVG output)" active={!!sel.vector} onClick={() => edit((o) => ({ vector: !o.vector }))} />}>
-          {sel.vector ? (
-            <>
-              <IconSlider icon={Spline} title="Smoothness" value={fullLook(sel).trace.smoothness} min={0} max={100} onChange={(smoothness) => editLook((l) => ({ trace: { ...l.trace, smoothness } }))} />
-              <IconSlider icon={Diamond} title="Corner sharpness" value={fullLook(sel).trace.corners} min={0} max={100} onChange={(corners) => editLook((l) => ({ trace: { ...l.trace, corners } }))} />
-              <IconSlider icon={Palette} title="Colours" value={fullLook(sel).trace.colors} min={2} max={12} onChange={(colors) => editLook((l) => ({ trace: { ...l.trace, colors } }))} />
-            </>
-          ) : null}
-        </Group>
-      ) : null}
+        {sel.type === "image" ? (
+          <Group icon={Shapes} title="Trace to vector" action={<IconBtn icon={Shapes} title="Trace to vector (needed for SVG output)" active={!!sel.vector} onClick={() => edit((o) => ({ vector: !o.vector }))} />}>
+            {sel.vector ? (
+              <>
+                <IconSlider icon={Spline} title="Smoothness" value={fullLook(sel).trace.smoothness} min={0} max={100} onChange={(smoothness) => editLook((l) => ({ trace: { ...l.trace, smoothness } }))} />
+                <IconSlider icon={Diamond} title="Corner sharpness" value={fullLook(sel).trace.corners} min={0} max={100} onChange={(corners) => editLook((l) => ({ trace: { ...l.trace, corners } }))} />
+                <IconSlider icon={Palette} title="Colours" value={fullLook(sel).trace.colors} min={2} max={12} onChange={(colors) => editLook((l) => ({ trace: { ...l.trace, colors } }))} />
+              </>
+            ) : null}
+          </Group>
+        ) : null}
 
-      <Group icon={Shapes} title="Arrange and combine">
-        <div className="grid grid-cols-6 gap-1">
-          <IconBtn icon={ArrowUpToLine} title="Bring to front" onClick={() => p.onOrder("front")} className="!w-full" />
-          <IconBtn icon={ArrowUp} title="Bring forward" onClick={() => p.onOrder("forward")} className="!w-full" />
-          <IconBtn icon={ArrowDown} title="Send backward" onClick={() => p.onOrder("backward")} className="!w-full" />
-          <IconBtn icon={ArrowDownToLine} title="Send to back" onClick={() => p.onOrder("back")} className="!w-full" />
-          <IconBtn icon={GroupIcon} title="Group" disabled={!multi} onClick={p.onGroup} className="!w-full" />
-          <IconBtn icon={Ungroup} title="Ungroup" disabled={!chosen.some((o) => o.groupId)} onClick={p.onUngroup} className="!w-full" />
-        </div>
-        <div className="grid grid-cols-6 gap-1">
-          {BOOLS.map(([op, icon, title]) => <IconBtn key={op} icon={icon} title={title} disabled={chosen.length !== 2 || chosen.some((o) => o.type === "text" || o.type === "image")} onClick={() => p.onBoolean(op)} className="!w-full" />)}
-          <IconBtn icon={Spline} title="Convert to editable path" disabled={sel.type === "path" || sel.type === "text" || sel.type === "image"} onClick={p.onToPath} className="!w-full" />
-          <IconBtn icon={Copy} title="Duplicate" onClick={p.onDuplicate} className="!w-full" />
-        </div>
-      </Group>
+        <Group icon={Shapes} title="Arrange and combine">
+          <div className="grid grid-cols-6 gap-1">
+            <IconBtn icon={ArrowUpToLine} title="Bring to front" onClick={() => p.onOrder("front")} className="!w-full" />
+            <IconBtn icon={ArrowUp} title="Bring forward" onClick={() => p.onOrder("forward")} className="!w-full" />
+            <IconBtn icon={ArrowDown} title="Send backward" onClick={() => p.onOrder("backward")} className="!w-full" />
+            <IconBtn icon={ArrowDownToLine} title="Send to back" onClick={() => p.onOrder("back")} className="!w-full" />
+            <IconBtn icon={GroupIcon} title="Group" disabled={!multi} onClick={p.onGroup} className="!w-full" />
+            <IconBtn icon={Ungroup} title="Ungroup" disabled={!chosen.some((o) => o.groupId)} onClick={p.onUngroup} className="!w-full" />
+          </div>
+          <div className="grid grid-cols-6 gap-1">
+            {BOOLS.map(([op, icon, title]) => <IconBtn key={op} icon={icon} title={title} disabled={chosen.length !== 2 || chosen.some((o) => o.type === "text" || o.type === "image")} onClick={() => p.onBoolean(op)} className="!w-full" />)}
+            <IconBtn icon={Spline} title="Convert to editable path" disabled={sel.type === "path" || sel.type === "text" || sel.type === "image"} onClick={p.onToPath} className="!w-full" />
+            <IconBtn icon={Copy} title="Duplicate" onClick={p.onDuplicate} className="!w-full" />
+          </div>
+        </Group>
+      </SettingsSection>
     </>
   ) : (
-    <div className="flex h-28 items-center justify-center text-[var(--s-on-surface-variant)]" aria-label="Nothing selected"><Square width={20} height={20} strokeWidth={1.3} className="opacity-40" /></div>
+    <div className="flex h-28 items-center justify-center text-[12px] text-[var(--s-on-surface-variant)]" aria-label="Nothing selected">Select a layer</div>
   );
 
   const effects = sel && look ? (
@@ -268,27 +272,29 @@ export default function TypeboxInspector({ textRef, ...p }: InspectorProps) {
         {effect === "pixel" ? <PixelControls value={look.pixel} onChange={(patch) => lookPatch("pixel", patch)} /> : null}
       </Group>
 
-      <Group icon={Waves} title="Distortion">
-        <ThemedSelect value={look.warp.type} options={WARPS} onChange={(v) => lookPatch("warp", { type: v as WarpType })} ariaLabel="Distortion" />
-        {look.warp.type !== "none" ? (
-          <>
-            <IconSlider icon={SlidersHorizontal} title="Amount" value={look.warp.amount} min={-100} max={100} onChange={(amount) => lookPatch("warp", { amount })} />
-            <IconSlider icon={Waves} title="Frequency" value={look.warp.frequency} min={0.5} max={4} step={0.1} onChange={(frequency) => lookPatch("warp", { frequency })} />
-          </>
-        ) : null}
-      </Group>
+      <SettingsSection title="Advanced" defaultOpen={false}>
+        <Group icon={Waves} title="Distortion">
+          <ThemedSelect value={look.warp.type} options={WARPS} onChange={(v) => lookPatch("warp", { type: v as WarpType })} ariaLabel="Distortion" />
+          {look.warp.type !== "none" ? (
+            <>
+              <IconSlider icon={SlidersHorizontal} title="Amount" value={look.warp.amount} min={-100} max={100} onChange={(amount) => lookPatch("warp", { amount })} />
+              <IconSlider icon={Waves} title="Frequency" value={look.warp.frequency} min={0.5} max={4} step={0.1} onChange={(frequency) => lookPatch("warp", { frequency })} />
+            </>
+          ) : null}
+        </Group>
 
-      <Group icon={Layers} title="Depth">
-        <ThemedSelect value={look.depth.type} options={DEPTHS} onChange={(v) => lookPatch("depth", { type: v as DepthType })} ariaLabel="Depth" />
-        {look.depth.type !== "none" ? (
-          <>
-            <IconSlider icon={MoveHorizontal} title="Distance" value={look.depth.distance} min={2} max={80} onChange={(distance) => lookPatch("depth", { distance })} />
-            {look.depth.type !== "outline" ? <IconSlider icon={RotateCw} title="Direction" value={look.depth.angle} min={0} max={360} suffix="°" onChange={(angle) => lookPatch("depth", { angle })} /> : null}
-            {look.depth.type === "echo" || look.depth.type === "outline" ? <IconSlider icon={Copy} title="Copies" value={look.depth.copies} min={1} max={8} onChange={(copies) => lookPatch("depth", { copies })} /> : null}
-            <Swatch title="Depth colour" value={look.depth.color} onChange={(color) => lookPatch("depth", { color })} />
-          </>
-        ) : null}
-      </Group>
+        <Group icon={Layers} title="Depth">
+          <ThemedSelect value={look.depth.type} options={DEPTHS} onChange={(v) => lookPatch("depth", { type: v as DepthType })} ariaLabel="Depth" />
+          {look.depth.type !== "none" ? (
+            <>
+              <IconSlider icon={MoveHorizontal} title="Distance" value={look.depth.distance} min={2} max={80} onChange={(distance) => lookPatch("depth", { distance })} />
+              {look.depth.type !== "outline" ? <IconSlider icon={RotateCw} title="Direction" value={look.depth.angle} min={0} max={360} suffix="°" onChange={(angle) => lookPatch("depth", { angle })} /> : null}
+              {look.depth.type === "echo" || look.depth.type === "outline" ? <IconSlider icon={Copy} title="Copies" value={look.depth.copies} min={1} max={8} onChange={(copies) => lookPatch("depth", { copies })} /> : null}
+              <Swatch title="Depth colour" value={look.depth.color} onChange={(color) => lookPatch("depth", { color })} />
+            </>
+          ) : null}
+        </Group>
+      </SettingsSection>
 
       <Group icon={Palette} title="Colouring">
         <IconChoice<PaintMode> value={look.paint.mode} onChange={(mode) => lookPatch("paint", { mode })} options={[{ id: "solid", icon: Droplet, title: "One colour" }, { id: "palette", icon: Palette, title: "Three colours" }, ...(sel.type === "text" ? [] : [{ id: "source" as PaintMode, icon: Brush, title: "Original colours" }])]} />
@@ -301,7 +307,7 @@ export default function TypeboxInspector({ textRef, ...p }: InspectorProps) {
       </Group>
     </>
   ) : (
-    <div className="flex h-28 items-center justify-center text-[var(--s-on-surface-variant)]" aria-label="Select a layer to apply effects"><Wand2 width={20} height={20} strokeWidth={1.3} className="opacity-40" /></div>
+    <div className="flex h-28 items-center justify-center text-[12px] text-[var(--s-on-surface-variant)]" aria-label="Select a layer to apply effects">Select a layer</div>
   );
 
   const doc = (
@@ -331,17 +337,86 @@ export default function TypeboxInspector({ textRef, ...p }: InspectorProps) {
     </>
   );
 
+  const searchItems: SettingsSearchItem[] = [
+    { id: "tb-pos", label: "Position, size & rotation", tabId: "appearance", tabLabel: "Style" },
+    { id: "tb-fill", label: "Fill, stroke & opacity", tabId: "appearance", tabLabel: "Style" },
+    { id: "tb-shadow", label: "Shadow & pixel split", tabId: "appearance", tabLabel: "Style" },
+    { id: "tb-effect", label: "Fill style & effects", tabId: "effects", tabLabel: "Effects" },
+    { id: "tb-warp", label: "Distortion & depth", tabId: "effects", tabLabel: "Effects" },
+    { id: "tb-layers", label: "Layers", tabId: "layers", tabLabel: "Layers" },
+    { id: "tb-artboard", label: "Artboard size & background", tabId: "document", tabLabel: "Layout" },
+    { id: "tb-backdrop", label: "Backdrop", tabId: "document", tabLabel: "Layout" },
+  ];
+
+  const tabs: TabbedPanelTab[] = [
+    {
+      id: "appearance",
+      label: "Style",
+      icon: <KitPalette className="h-4 w-4" />,
+      content: (
+        <div className="space-y-2">
+          {sel ? (
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold text-foreground">{sel.name || "Layer"}</span>
+              <IconButton label="Reset appearance" onClick={() => edit(() => ({ opacity: 1, rotation: 0, shadow: undefined, split: undefined }))}>
+                <KitRotateCcw className="h-3.5 w-3.5" />
+              </IconButton>
+            </div>
+          ) : null}
+          {appearance}
+        </div>
+      ),
+    },
+    {
+      id: "effects",
+      label: "Effects",
+      icon: <KitSparkles className="h-4 w-4" />,
+      content: (
+        <div className="space-y-2">
+          {sel ? (
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold text-foreground">Effects</span>
+              <IconButton label="Reset effects" onClick={() => editLook(() => ({ activeEffect: "type", warp: { type: "none", amount: 0, frequency: 1 }, depth: { type: "none", distance: 12, angle: 45, copies: 3, color: "#000000" } }))}>
+                <KitRotateCcw className="h-3.5 w-3.5" />
+              </IconButton>
+            </div>
+          ) : null}
+          {effects}
+        </div>
+      ),
+    },
+    {
+      id: "layers",
+      label: "Layers",
+      icon: <KitLayers className="h-4 w-4" />,
+      content: <TypeboxLayers objects={objects} selectedIds={selectedIds} onSelect={p.onSelect} onChange={p.onChangeAll} onMove={p.onMoveLayer} />,
+    },
+    {
+      id: "document",
+      label: "Layout",
+      icon: <KitLayoutGrid className="h-4 w-4" />,
+      content: (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-foreground">Document</span>
+            <IconButton label="Reset document" onClick={() => p.setDoc({ artboardWidth: 1080, artboardHeight: 1080, exportScale: 2, backdrop: { ...state.backdrop, type: "none" } })}>
+              <KitRotateCcw className="h-3.5 w-3.5" />
+            </IconButton>
+          </div>
+          {doc}
+        </div>
+      ),
+    },
+  ];
+
+  void TABS;
+
   return (
-    <div className="flex min-h-0 flex-col" data-typebox-inspector>
-      <div className="sticky top-0 z-10 flex items-center justify-between gap-1 border-b border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] px-2 py-1.5">
-        <div className="flex gap-0.5" role="tablist">
-          {TABS.map(([id, icon, title]) => <IconBtn key={id} icon={icon} title={title} active={p.tab === id} onClick={() => p.setTab(id)} />)}
-        </div>
-        <div className="flex gap-0.5">
-          <IconBtn icon={Undo2} title="Undo (Ctrl+Z)" disabled={!p.canUndo} onClick={p.onUndo} />
-          <IconBtn icon={Redo2} title="Redo (Ctrl+Shift+Z)" disabled={!p.canRedo} onClick={p.onRedo} />
-          <IconBtn icon={Trash2} title="Delete" danger disabled={!selectedIds.length} onClick={p.onDelete} />
-        </div>
+    <div className="mono-icons flex min-h-0 flex-col" data-typebox-inspector>
+      <div className="flex items-center justify-end gap-0.5 border-b border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] px-2 py-1">
+        <IconBtn icon={Undo2} title="Undo (Ctrl+Z)" disabled={!p.canUndo} onClick={p.onUndo} />
+        <IconBtn icon={Redo2} title="Redo (Ctrl+Shift+Z)" disabled={!p.canRedo} onClick={p.onRedo} />
+        <IconBtn icon={Trash2} title="Delete" danger disabled={!selectedIds.length} onClick={p.onDelete} />
       </div>
       {selectedIds.length > 0 && p.tab !== "document" ? (
         <div className="flex flex-wrap items-center gap-0.5 border-b border-[var(--s-outline-variant)] px-2 py-1.5" aria-label="Align">
@@ -350,10 +425,12 @@ export default function TypeboxInspector({ textRef, ...p }: InspectorProps) {
           <IconBtn icon={AlignVerticalSpaceBetween} title="Space evenly down" disabled={selectedIds.length < 3} onClick={() => p.onDistribute("y")} />
         </div>
       ) : null}
-      {p.tab === "appearance" ? appearance : null}
-      {p.tab === "effects" ? effects : null}
-      {p.tab === "layers" ? <TypeboxLayers objects={objects} selectedIds={selectedIds} onSelect={p.onSelect} onChange={p.onChangeAll} onMove={p.onMoveLayer} /> : null}
-      {p.tab === "document" ? doc : null}
+      <TabbedPanel
+        tabs={tabs}
+        activeId={p.tab}
+        onChange={(tabId) => p.setTab(tabId as InspectorTab)}
+        headerRight={<SettingsSearch items={searchItems} onNavigate={(item) => p.setTab(item.tabId as InspectorTab)} />}
+      />
     </div>
   );
 }
