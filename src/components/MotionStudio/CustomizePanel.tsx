@@ -3,18 +3,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { RotateCcw, Trash2, X } from '@/components/ui/kit-icons';
 import SegmentedToggle from '@/components/ui/SegmentedToggle';
-import { ColorField, IconButton, SettingsSection, SliderRow, ToggleRow } from '@/components/ui/SettingsKit';
+import { ColorField, IconButton, PresetThumbnails, SettingsSection, SliderRow, ToggleRow } from '@/components/ui/SettingsKit';
 import { DEFAULT_LOOK, readLook, readParams, setLook, setParam, type SceneLook, autoKey, keyValuesAt, readColors, readKeys, readScene, replaceColor, setKeys, type Keyframe, setBackground, setLayerStyle, setSpeed, setText, type LayerStyle, type SceneBackground } from './sceneCustomize';
 
 const TABS = ['Controls', 'Look', 'Colors', 'Text', 'Layers', 'Motion', 'Speed', 'Background'] as const;
 type Tab = (typeof TABS)[number];
-const LOOK_SLIDERS: Array<{ key: keyof SceneLook; name: string; min: number; max: number; step: number; unit: string }> = [
+const LOOK_PRIMARY: Array<{ key: keyof SceneLook; name: string; min: number; max: number; step: number; unit: string }> = [
   { key: 'zoom', name: 'Zoom', min: 0.5, max: 3, step: 0.05, unit: '×' },
   { key: 'x', name: 'Move left/right', min: -50, max: 50, step: 1, unit: '%' },
   { key: 'y', name: 'Move up/down', min: -50, max: 50, step: 1, unit: '%' },
   { key: 'rotate', name: 'Rotate', min: -180, max: 180, step: 1, unit: '°' },
   { key: 'brightness', name: 'Brightness', min: 0.4, max: 1.8, step: 0.05, unit: '×' },
   { key: 'contrast', name: 'Contrast', min: 0.4, max: 2, step: 0.05, unit: '×' },
+];
+const LOOK_ADVANCED: Array<{ key: keyof SceneLook; name: string; min: number; max: number; step: number; unit: string }> = [
   { key: 'saturate', name: 'Saturation', min: 0, max: 3, step: 0.05, unit: '×' },
   { key: 'hue', name: 'Hue shift', min: -180, max: 180, step: 1, unit: '°' },
   { key: 'blur', name: 'Blur', min: 0, max: 12, step: 0.5, unit: 'px' },
@@ -41,10 +43,13 @@ type Props = {
   duration: number;
   currentTime: number;
   disabled: boolean;
+  selectedLayerId?: string | null;
+  onSelectLayer?: (id: string) => void;
   onChange: (html: string) => void;
   onSpeed: (html: string, duration: number) => void;
   onFocusLayer: (id: string | null) => void;
   onSeek: (time: number) => void;
+  requestedTab?: { tab: Tab; seq: number } | null;
 };
 
 /** Holds a draft and reports it once the user pauses, so dragging does not reload the preview on every step. */
@@ -75,15 +80,25 @@ function LiveColor({ label, value, onCommit }: { label: string; value: string; o
 
 function LiveText({ label, value, placeholder, type = 'text', className = '', onCommit }: { label: string; value: string; placeholder?: string; type?: 'text' | 'number'; className?: string; onCommit: (value: string) => void }) {
   const [draft, setDraft, flush] = useDraft(value, onCommit);
-  return <input type={type} aria-label={label} placeholder={placeholder} value={draft} onChange={(event) => setDraft(event.target.value)} onBlur={flush} onKeyDown={(event) => { if (event.key === 'Enter') flush(); }} className={`h-8 min-w-0 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-2.5 text-xs text-foreground outline-none focus-visible:border-primary ${className}`} />;
+  return <input type={type} aria-label={label} placeholder={placeholder} value={draft} onChange={(event) => setDraft(event.target.value)} onBlur={flush} onKeyDown={(event) => { if (event.key === 'Enter') flush(); }} className={`!h-8 min-w-0 !rounded-lg !border !border-[var(--card-border)] !bg-[var(--input-bg)] !px-2.5 !py-0 !text-xs !text-foreground !shadow-none outline-none focus-visible:!border-primary ${className}`} />;
 }
 
 const hint = 'text-[11px] leading-snug text-[var(--text-muted)]';
-const select = 'h-8 w-full min-w-0 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-2 text-xs text-foreground outline-none focus-visible:border-primary';
+const select = '!h-8 w-full min-w-0 !rounded-lg !border !border-[var(--card-border)] !bg-[var(--input-bg)] !px-2 !py-0 !text-xs !text-foreground !shadow-none outline-none focus-visible:!border-primary';
 
-function CustomizeBody({ html, duration, currentTime, disabled, onChange, onSpeed, onFocusLayer, onSeek }: Props) {
+function CustomizeBody({ html, duration, currentTime, disabled, selectedLayerId, onSelectLayer, onChange, onSpeed, onFocusLayer, onSeek, requestedTab }: Props) {
   const [tab, setTab] = useState<Tab>('Look');
-  const [layerId, setLayerId] = useState('');
+  const [seenSeq, setSeenSeq] = useState<number | null>(null);
+  if (requestedTab && requestedTab.seq !== seenSeq) {
+    setSeenSeq(requestedTab.seq);
+    if (tab !== requestedTab.tab) setTab(requestedTab.tab);
+  }
+  const [localLayerId, setLocalLayerId] = useState('');
+  const layerId = selectedLayerId !== undefined && selectedLayerId !== null ? selectedLayerId : localLayerId;
+  const setLayerId = (next: string) => {
+    setLocalLayerId(next);
+    onSelectLayer?.(next);
+  };
   const scene = useMemo(() => readScene(html), [html]);
   const look = useMemo(() => tab === 'Look' ? readLook(html) : DEFAULT_LOOK, [html, tab]);
   const params = useMemo(() => tab === 'Controls' ? readParams(html) : [], [html, tab]);
@@ -114,7 +129,7 @@ function CustomizeBody({ html, duration, currentTime, disabled, onChange, onSpee
   );
 
   return (
-    <fieldset disabled={disabled} className="min-w-0 space-y-3 disabled:opacity-60">
+    <fieldset disabled={disabled} className="mono-icons min-w-0 space-y-3 p-3 disabled:opacity-60">
       <SegmentedToggle<Tab> options={TABS.map((name) => ({ id: name, label: name }))} value={tab} onChange={setTab} columns={4} size="sm" className="w-full" ariaLabel="Customize section" />
 
       {tab === 'Controls' && (params.length ? <div className="space-y-3">
@@ -122,8 +137,40 @@ function CustomizeBody({ html, duration, currentTime, disabled, onChange, onSpee
       </div> : <p className={hint}>No controls in this scene. Use Look.</p>)}
 
       {tab === 'Look' && <div className="space-y-3">
-        <div className="flex items-center justify-end"><IconButton label="Reset look" onClick={() => onChange(setLook(html, null))}><RotateCcw className="h-3.5 w-3.5" /></IconButton></div>
-        {LOOK_SLIDERS.map((item) => <LiveSlider key={item.key} label={item.name} min={item.min} max={item.max} step={item.step} unit={item.unit} value={look[item.key]} onCommit={(value) => onChange(setLook(html, { ...look, [item.key]: value }))} />)}
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-medium text-[var(--text-secondary)]">Look presets</span>
+          <IconButton label="Reset look" onClick={() => onChange(setLook(html, null))}><RotateCcw className="h-3.5 w-3.5" /></IconButton>
+        </div>
+        <PresetThumbnails
+          label="Tone"
+          options={[
+            {
+              id: 'warm',
+              label: 'Warm',
+              active: look.hue === -12 && look.saturate === 1.2,
+              preview: <div className="h-full w-full" style={{ background: 'linear-gradient(135deg, #f59e0b 0%, #ef4444 100%)' }} />,
+              onClick: () => onChange(setLook(html, { ...look, saturate: 1.2, hue: -12, contrast: 1.08, brightness: 1.04 })),
+            },
+            {
+              id: 'cool',
+              label: 'Cool',
+              active: look.hue === 18 && look.saturate === 1.1,
+              preview: <div className="h-full w-full" style={{ background: 'linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%)' }} />,
+              onClick: () => onChange(setLook(html, { ...look, saturate: 1.1, hue: 18, contrast: 1.1, brightness: 1.0 })),
+            },
+            {
+              id: 'mono',
+              label: 'Mono',
+              active: look.saturate === 0,
+              preview: <div className="h-full w-full" style={{ background: 'linear-gradient(135deg, #18181b 0%, #a1a1aa 100%)' }} />,
+              onClick: () => onChange(setLook(html, { ...look, saturate: 0, contrast: 1.25, brightness: 1.02 })),
+            },
+          ]}
+        />
+        {LOOK_PRIMARY.map((item) => <LiveSlider key={item.key} label={item.name} min={item.min} max={item.max} step={item.step} unit={item.unit} value={look[item.key]} onCommit={(value) => onChange(setLook(html, { ...look, [item.key]: value }))} />)}
+        <SettingsSection title="Advanced" defaultOpen={false}>
+          {LOOK_ADVANCED.map((item) => <LiveSlider key={item.key} label={item.name} min={item.min} max={item.max} step={item.step} unit={item.unit} value={look[item.key]} onCommit={(value) => onChange(setLook(html, { ...look, [item.key]: value }))} />)}
+        </SettingsSection>
       </div>}
 
       {tab === 'Colors' && (colors.length ? <div className="space-y-2">{colors.map((color) => <LiveColor key={color} label={`Replace ${color}`} value={color} onCommit={(value) => onChange(replaceColor(html, color, value))} />)}</div>
@@ -185,9 +232,5 @@ function CustomizeBody({ html, duration, currentTime, disabled, onChange, onSpee
 }
 
 export function CustomizePanel(props: Props) {
-  return (
-    <SettingsSection title="Customize" defaultOpen>
-      <CustomizeBody {...props} />
-    </SettingsSection>
-  );
+  return <CustomizeBody {...props} />;
 }

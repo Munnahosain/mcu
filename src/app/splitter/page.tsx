@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Box, Check, Download, RotateCcw, Sparkles } from "@/components/ui/icon-compat";
+import { Box, Check, Download, RotateCcw, Sparkles } from "@/components/ui/kit-icons";
 import { useRouter } from "next/navigation";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ImageTracePanel } from "@/components/ImageTracePanel";
@@ -341,7 +341,7 @@ function SplitterWorkspace() {
     return icon ? makePreview(icon) : null;
   }, [displayIcons]);
 
-  return <div className="mx-auto w-full max-w-[1200px] space-y-4 pb-8 text-foreground" data-compact-ui>
+  return <div className="mono-icons mx-auto w-full max-w-[1200px] space-y-4 pb-8 text-foreground" data-compact-ui>
     <input ref={inputRef} type="file" accept=".svg,.eps,.ai,image/svg+xml,application/postscript" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) handleFile(file); event.currentTarget.value = ""; }} />
     <input ref={imageInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif,.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) handleFile(file); event.currentTarget.value = ""; }} />
     {document && viewMode === "tiles" && <WorkspaceToolbar totalCount={icons.length} selectedCount={selectedIcons.length} onSelectAll={() => setIcons((current) => current.map((icon) => ({ ...icon, selected: true })))} onDeselectAll={() => setIcons((current) => current.map((icon) => ({ ...icon, selected: false })))} onOpenInStudio={openSelectedInStudio} onPrepareFor3D={() => void prepareSelectedFor3D()} onExportSelected={() => void exportSelected()} onExportAll={() => void exportSelected(true)} onReprocess={() => { if (sourceImage) { setDocument(null); setIcons([]); if (!session) void sliceImage(sourceImage); } else if (document) void loadFile(new File([document.rawContent], document.filename)); }} onManualSplit={() => setShowManual(true)} onGridSplit={applyGrid} searchQuery={search} onSearchChange={setSearch} filterMode={filter} onFilterModeChange={setFilter} sortBy={sort} onSortByChange={setSort} />}
@@ -371,7 +371,7 @@ function SplitterWorkspace() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] p-0.5" role="tablist" aria-label="View">{(["tiles", "presentation"] as const).map((mode) => <button key={mode} type="button" role="tab" aria-selected={viewMode === mode} onClick={() => setViewMode(mode)} className={`rounded-md px-3 py-1.5 text-xs font-bold capitalize transition-colors ${viewMode === mode ? "bg-primary text-[#071b17]" : "text-[var(--text-secondary)] hover:text-foreground"}`}>{mode}</button>)}</div>
-            {viewMode === "tiles" && <><input value={prefix} onChange={(event) => setPrefix(event.target.value.replace(/[^a-z0-9-_]/gi, "-"))} aria-label="Filename prefix" className="h-9 w-24 border border-[var(--card-border)] bg-[var(--input-bg)] text-xs text-foreground" /><select value={format} onChange={(event) => setFormat(event.target.value as ExportFormat)} aria-label="Export format" className="h-9 w-20 border border-[var(--card-border)] text-xs"><option value="svg">SVG</option><option value="eps">EPS</option><option value="png">PNG</option><option value="jpg">JPG</option><option value="webp">WebP</option><option value="pdf">PDF</option></select></>}
+            {viewMode === "tiles" && <><input value={prefix} onChange={(event) => setPrefix(event.target.value.replace(/[^a-z0-9-_]/gi, "-"))} aria-label="Filename prefix" className="!h-9 !w-24 !rounded-lg !border !border-[var(--card-border)] !bg-[var(--input-bg)] !px-2.5 !py-0 !text-xs !text-foreground" /><select value={format} onChange={(event) => setFormat(event.target.value as ExportFormat)} aria-label="Export format" className="!h-9 !w-20 !rounded-lg !border !border-[var(--card-border)] !bg-[var(--input-bg)] !px-2 !py-0 !text-xs !text-foreground"><option value="svg">SVG</option><option value="eps">EPS</option><option value="png">PNG</option><option value="jpg">JPG</option><option value="webp">WebP</option><option value="pdf">PDF</option></select></>}
             <button type="button" onClick={() => setShowTraceSettings((open) => !open)} aria-expanded={showTraceSettings} className={`rounded-lg border px-3 py-2 text-xs font-bold hover:border-primary ${showTraceSettings ? "border-primary text-primary" : "border-[var(--card-border)] text-foreground"}`}>Settings</button>
             <button type="button" onClick={clearWorkspace} className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--card-border)] px-3 py-2 text-xs font-bold text-foreground hover:border-primary" title="Clear workspace"><RotateCcw className="h-3.5 w-3.5" />Clear</button>
           </div>

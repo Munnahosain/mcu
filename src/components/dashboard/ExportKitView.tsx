@@ -4,12 +4,14 @@ import { inlineSvgImages } from "@/lib/inline-svg-images";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import JSZip from "jszip";
+import { IconButton, SettingsSearch, TabbedPanel, ToggleRow, type SettingsSearchItem, type TabbedPanelTab } from "@/components/ui/SettingsKit";
+import { Box, Download, Palette, RotateCcw } from "@/components/ui/kit-icons";
 import { itemId, payForDownload } from "@/lib/feature-credits";
 import type { BrandLogo, BrandTheme } from "./bentoLogo";
-import { CollapsibleSection, SidebarSwitch } from "./StudioControls";
 import StudioShell, { EmptyLogoPrompt, downloadHref } from "./StudioShell";
 
 type Variant = "full" | "inverted" | "black" | "white";
+type ExportKitTab = "presets" | "color" | "output";
 const VARIANTS: { id: Variant; label: string }[] = [
   { id: "full", label: "Full Color" },
   { id: "inverted", label: "Inverted" },
@@ -106,8 +108,7 @@ export default function ExportKitView({ logo, mark, theme, brandName, onUploadCl
   modeSwitch: ReactNode;
   logoSection: ReactNode;
 }) {
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
-  const toggle = (name: string) => setCollapsed((p) => ({ ...p, [name]: !p[name] }));
+  const [activeTab, setActiveTab] = useState<ExportKitTab>("presets");
   const [variants, setVariants] = useState<Record<Variant, boolean>>({ full: true, inverted: true, black: true, white: true });
   const [scales, setScales] = useState<number[]>([1, 2, 3, 4]);
   const [fmt, setFmt] = useState({ svg: true, png: true, pdf: true });
@@ -184,6 +185,82 @@ export default function ExportKitView({ logo, mark, theme, brandName, onUploadCl
     );
   };
 
+  const searchItems: SettingsSearchItem[] = useMemo(() => [
+    { id: "ek-preset", label: "Format preset", tabId: "presets", tabLabel: "Presets" },
+    { id: "ek-variants", label: "Color variations", tabId: "color", tabLabel: "Color" },
+    { id: "ek-formats", label: "Export formats (SVG / PNG / PDF)", tabId: "output", tabLabel: "Output" },
+    { id: "ek-scales", label: "PNG scales (1x–4x)", tabId: "output", tabLabel: "Output" },
+  ], []);
+
+  const tabs: TabbedPanelTab[] = [
+    {
+      id: "presets",
+      label: "Presets",
+      icon: <Box className="h-4 w-4" />,
+      content: (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-foreground">Format preset</span>
+            <IconButton label="Reset preset" onClick={() => applyPreset("Full Kit")}>
+              <RotateCcw className="h-3.5 w-3.5" />
+            </IconButton>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {Object.keys(PRESETS).map((name) => (
+              <button key={name} type="button" onClick={() => applyPreset(name)}
+                className={`rounded-[8px] border px-2 py-2 text-[12px] font-medium transition-colors ${preset === name ? "border-[var(--primary)] text-[var(--primary)]" : "border-[var(--s-outline-variant)] text-[var(--s-on-surface-variant)]"}`}>{name}</button>
+            ))}
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: "color",
+      label: "Color",
+      icon: <Palette className="h-4 w-4" />,
+      content: (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-[11px] font-semibold text-foreground">Color variations</span>
+            <IconButton label="Reset variations" onClick={() => setVariants({ full: true, inverted: true, black: true, white: true })}>
+              <RotateCcw className="h-3.5 w-3.5" />
+            </IconButton>
+          </div>
+          {VARIANTS.map((v) => (
+            <ToggleRow key={v.id} label={v.label} checked={variants[v.id]} onChange={(c) => setVariants((p) => ({ ...p, [v.id]: c }))} />
+          ))}
+        </div>
+      ),
+    },
+    {
+      id: "output",
+      label: "Output",
+      icon: <Download className="h-4 w-4" />,
+      content: (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-[11px] font-semibold text-foreground">Formats</span>
+            <IconButton label="Reset formats" onClick={() => { setFmt({ svg: true, png: true, pdf: true }); setScales([1, 2, 3, 4]); }}>
+              <RotateCcw className="h-3.5 w-3.5" />
+            </IconButton>
+          </div>
+          <ToggleRow label="SVG" checked={fmt.svg} onChange={(c) => setFmt((p) => ({ ...p, svg: c }))} />
+          <ToggleRow label="PNG" checked={fmt.png} onChange={(c) => setFmt((p) => ({ ...p, png: c }))} />
+          <ToggleRow label="PDF" checked={fmt.pdf} onChange={(c) => setFmt((p) => ({ ...p, pdf: c }))} />
+          {fmt.png && (
+            <div className="pt-2 grid grid-cols-4 gap-2">
+              {SCALES.map((s) => (
+                <button key={s} type="button" onClick={() => setScales((p) => (p.includes(s) ? p.filter((x) => x !== s) : [...p, s].sort()))}
+                  className={`rounded-[8px] border py-1.5 text-[12px] font-medium ${scales.includes(s) ? "border-[var(--primary)] text-[var(--primary)]" : "border-[var(--s-outline-variant)] text-[var(--s-on-surface-variant)]"}`}>{s}x</button>
+              ))}
+            </div>
+          )}
+          <p className="studio-hud-label pt-1 !whitespace-normal">PNG/PDF are RGB exports. AI/EPS (CMYK) are not generated; open the SVG in Illustrator for print vectors.</p>
+        </div>
+      ),
+    },
+  ];
+
   return (
     <StudioShell
       modeSwitch={modeSwitch}
@@ -204,39 +281,12 @@ export default function ExportKitView({ logo, mark, theme, brandName, onUploadCl
     >
       {logoSection}
       {logo && (
-        <>
-          <CollapsibleSection title="Format preset" isCollapsed={!!collapsed["Preset"]} onToggle={() => toggle("Preset")}>
-            <div className="grid grid-cols-3 gap-2">
-              {Object.keys(PRESETS).map((name) => (
-                <button key={name} type="button" onClick={() => applyPreset(name)}
-                  className={`rounded-[8px] border px-2 py-2 text-[12px] font-medium transition-colors ${preset === name ? "border-[var(--primary)] text-[var(--primary)]" : "border-[var(--s-outline-variant)] text-[var(--s-on-surface-variant)]"}`}>{name}</button>
-              ))}
-            </div>
-          </CollapsibleSection>
-          <CollapsibleSection title="Color variation" isCollapsed={!!collapsed["Variation"]} onToggle={() => toggle("Variation")}>
-            <div className="space-y-1">
-              {VARIANTS.map((v) => (
-                <SidebarSwitch key={v.id} label={v.label} checked={variants[v.id]} onChange={(c) => setVariants((p) => ({ ...p, [v.id]: c }))} />
-              ))}
-            </div>
-          </CollapsibleSection>
-          <CollapsibleSection title="Formats" isCollapsed={!!collapsed["Formats"]} onToggle={() => toggle("Formats")}>
-            <div className="space-y-1">
-              <SidebarSwitch label="SVG" checked={fmt.svg} onChange={(c) => setFmt((p) => ({ ...p, svg: c }))} />
-              <SidebarSwitch label="PNG" checked={fmt.png} onChange={(c) => setFmt((p) => ({ ...p, png: c }))} />
-              <SidebarSwitch label="PDF" checked={fmt.pdf} onChange={(c) => setFmt((p) => ({ ...p, pdf: c }))} />
-            </div>
-            {fmt.png && (
-              <div className="mt-3 grid grid-cols-4 gap-2">
-                {SCALES.map((s) => (
-                  <button key={s} type="button" onClick={() => setScales((p) => (p.includes(s) ? p.filter((x) => x !== s) : [...p, s].sort()))}
-                    className={`rounded-[8px] border py-1.5 text-[12px] font-medium ${scales.includes(s) ? "border-[var(--primary)] text-[var(--primary)]" : "border-[var(--s-outline-variant)] text-[var(--s-on-surface-variant)]"}`}>{s}x</button>
-                ))}
-              </div>
-            )}
-            <p className="studio-hud-label mt-3 !whitespace-normal">PNG/PDF are RGB exports. AI/EPS (CMYK) are not generated; open the SVG in Illustrator for print vectors.</p>
-          </CollapsibleSection>
-        </>
+        <TabbedPanel
+          tabs={tabs}
+          activeId={activeTab}
+          onChange={(tabId) => setActiveTab(tabId as ExportKitTab)}
+          headerRight={<SettingsSearch items={searchItems} onNavigate={(item) => setActiveTab(item.tabId as ExportKitTab)} />}
+        />
       )}
     </StudioShell>
   );

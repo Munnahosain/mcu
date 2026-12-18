@@ -4,10 +4,11 @@ import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import * as htmlToImage from "html-to-image";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
+import { ActionButton, IconButton, TabbedPanel, type TabbedPanelTab } from "@/components/ui/SettingsKit";
+import { LayoutGrid, RotateCcw } from "@/components/ui/kit-icons";
 import { itemId, payForDownload } from "@/lib/feature-credits";
 import { PAGE_H, PAGE_W, buildGuidePages } from "@/lib/brand-guide";
 import type { BrandLogo, BrandTheme } from "./bentoLogo";
-import { CollapsibleSection } from "./StudioControls";
 import StudioShell, { EmptyLogoPrompt, downloadHref } from "./StudioShell";
 
 export default function GuidelinesView({ logo, theme, brandName, constructionSrc, sketchSrc, onUploadClick, modeSwitch, logoSection }: {
@@ -20,8 +21,7 @@ export default function GuidelinesView({ logo, theme, brandName, constructionSrc
   modeSwitch: ReactNode;
   logoSection: ReactNode;
 }) {
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
-  const toggle = (name: string) => setCollapsed((p) => ({ ...p, [name]: !p[name] }));
+  const [activeTab, setActiveTab] = useState("layout");
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e9));
   const [dark, setDark] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
@@ -68,6 +68,36 @@ export default function GuidelinesView({ logo, theme, brandName, constructionSrc
     }
   };
 
+  const tabs: TabbedPanelTab[] = [
+    {
+      id: "layout",
+      label: "Layout",
+      icon: <LayoutGrid className="h-4 w-4" />,
+      content: (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-foreground">Guide</span>
+            <IconButton label="Reset guide" onClick={() => { setDark(true); setSeed(Math.floor(Math.random() * 1e9)); }}>
+              <RotateCcw className="h-3.5 w-3.5" />
+            </IconButton>
+          </div>
+          <ActionButton label="New layout" onClick={() => setSeed(Math.floor(Math.random() * 1e9))}>
+            New layout
+          </ActionButton>
+          <SegmentedToggle<string>
+            options={[{ id: "dark", label: "Dark" }, { id: "light", label: "Light" }]}
+            value={dark ? "dark" : "light"}
+            onChange={(v) => setDark(v === "dark")}
+            size="md"
+            className="w-full"
+            ariaLabel="Guide theme"
+          />
+          <p className="studio-hud-label !whitespace-normal">Every click on New layout picks a different layout for each page. Brand name, logo and colours come from the Logo section.</p>
+        </div>
+      ),
+    },
+  ];
+
   return (
     <StudioShell
       modeSwitch={modeSwitch}
@@ -92,20 +122,11 @@ export default function GuidelinesView({ logo, theme, brandName, constructionSrc
     >
       {logoSection}
       {logo && (
-        <CollapsibleSection title="Guide" isCollapsed={!!collapsed["Guide"]} onToggle={() => toggle("Guide")}>
-          <div className="space-y-4">
-            <button type="button" className="studio-btn-primary w-full" onClick={() => setSeed(Math.floor(Math.random() * 1e9))}>New layout</button>
-            <SegmentedToggle<string>
-              options={[{ id: "dark", label: "Dark" }, { id: "light", label: "Light" }]}
-              value={dark ? "dark" : "light"}
-              onChange={(v) => setDark(v === "dark")}
-              size="md"
-              className="w-full"
-              ariaLabel="Guide theme"
-            />
-            <p className="studio-hud-label !whitespace-normal">Every click on New layout picks a different layout for each page. Brand name, logo and colours come from the Logo section.</p>
-          </div>
-        </CollapsibleSection>
+        <TabbedPanel
+          tabs={tabs}
+          activeId={activeTab}
+          onChange={setActiveTab}
+        />
       )}
     </StudioShell>
   );

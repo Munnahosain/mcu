@@ -18,7 +18,10 @@ import {
 import type { ParseStatus } from "@/lib/logo-construction/useParsedLogo";
 import { logoToDataUrl, type LogoParts } from "@/lib/logo-construction/parts";
 import { DETAIL_PRESETS, DEFAULT_DETAIL, type DetailLevel } from "@/lib/logo-construction/presets";
-import { CollapsibleSection, CompactSidebarSlider, SidebarSwitch } from "./StudioControls";
+import { IconButton, SettingsSearch, SettingsSection, SliderRow, TabbedPanel, ToggleRow, type SettingsSearchItem, type TabbedPanelTab } from "@/components/ui/SettingsKit";
+import { Layers, LayoutGrid, Palette, RotateCcw, SlidersHorizontal } from "@/components/ui/kit-icons";
+
+type LogoGridTab = "layers" | "layout" | "style" | "effects";
 
 const ACCENTS = ["#2F6BFF", "#E5484D", "#12A594", "#F59E0B", "#8E4EC6", "#111111"];
 
@@ -63,9 +66,8 @@ export default function LogoGridView({
   modeSwitch: ReactNode;
   logoSection: ReactNode;
 }) {
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [activeTab, setActiveTab] = useState<LogoGridTab>("layers");
   const [detail, setDetail] = useState<DetailLevel>(DEFAULT_DETAIL);
-  const toggle = (name: string) => setCollapsed((p) => ({ ...p, [name]: !p[name] }));
   const [zoom, setZoom] = useState(1);
   const [editParts, setEditParts] = useState(false);
   const [hoverPart, setHoverPart] = useState<number | null>(null);
@@ -205,121 +207,197 @@ export default function LogoGridView({
         </div>
       }
       inspector={
-        <>
+        <div className="mono-icons">
           <div className="space-y-3 p-4">
             <span className="studio-section-title block">Studio Mode</span>
             {modeSwitch}
           </div>
-                          {logoSection}
-
-              <CollapsibleSection title="Detail" isCollapsed={!!collapsed["Detail"]} onToggle={() => toggle("Detail")}>
-                <SegmentedToggle<DetailLevel>
-                  options={(Object.keys(DETAIL_PRESETS) as DetailLevel[]).map((id) => ({ id, label: DETAIL_PRESETS[id].label }))}
-                  value={detail}
-                  onChange={(id) => {
-                    setDetail(id);
-                    setDetect(DETAIL_PRESETS[id].detect);
-                    setRender((current) => ({ ...current, ...DETAIL_PRESETS[id].render }));
-                  }}
-                  size="md"
-                  className="w-full"
-                  ariaLabel="Construction detail"
-                />
-                <p className="studio-hud-label mt-2 !whitespace-normal">Essential keeps only the key guides. Full draws every anchor, handle and line.</p>
-              </CollapsibleSection>
-
-              <CollapsibleSection title="Layers" isCollapsed={!!collapsed["Layers"]} onToggle={() => toggle("Layers")}>
-                <div className="space-y-1">
-                  {LAYER_LABELS.map(({ key, label }) => (
-                    <SidebarSwitch
-                      key={key}
-                      label={label}
-                      checked={render.layers[key]}
-                      disabled={render.style === "pencil" && (key === "anchors" || key === "handles")}
-                      onChange={(v) => setLayer(key, v)}
-                    />
-                  ))}
-                </div>
-              </CollapsibleSection>
-
-              <CollapsibleSection title="Logo display" isCollapsed={!!collapsed["Logo display"]} onToggle={() => toggle("Logo display")}>
-                <div className="space-y-4">
-                  <SegmentedToggle<RenderOptions["logoDisplay"]>
-                    options={[{ id: "filled", label: "Filled" }, { id: "faded", label: "Faded" }, { id: "outline", label: "Outline" }, { id: "hidden", label: "Hidden" }]}
-                    value={render.logoDisplay}
-                    onChange={(v) => setRender({ ...render, logoDisplay: v })}
-                    columns={2}
-                    size="md"
-                    className="w-full"
-                    ariaLabel="Logo display"
-                  />
-                  <SegmentedToggle<RenderOptions["logoColor"]>
-                    options={[{ id: "original", label: "Original colors" }, { id: "mono", label: "Mono" }]}
-                    value={render.logoColor}
-                    onChange={(v) => setRender({ ...render, logoColor: v })}
-                    size="md"
-                    className="w-full"
-                    ariaLabel="Logo color"
-                  />
-                </div>
-              </CollapsibleSection>
-
-              <CollapsibleSection title="Detection" isCollapsed={!!collapsed["Detection"]} onToggle={() => toggle("Detection")}>
-                <div className="space-y-6">
-                  <CompactSidebarSlider label="Circle fit" value={detect.circleTolerance} min={0} max={100} step={1} onChange={(v) => setDetect({ ...detect, circleTolerance: v })} tooltip="Low finds only true arcs; high fits circles to softer curves." />
-                  <CompactSidebarSlider label="Max circles" value={detect.maxCircles} min={0} max={40} step={1} onChange={(v) => setDetect({ ...detect, maxCircles: v })} />
-                  <CompactSidebarSlider label="Grid filter" value={detect.gridSensitivity} min={1} max={4} step={1} onChange={(v) => setDetect({ ...detect, gridSensitivity: v })} tooltip="Higher keeps only lines shared by several edges." />
-                </div>
-              </CollapsibleSection>
-
-              <CollapsibleSection title="Clearspace" isCollapsed={!!collapsed["Clearspace"]} onToggle={() => toggle("Clearspace")}>
-                <div className="space-y-6">
-                  <SegmentedToggle<RenderOptions["clearspaceBasis"]>
-                    options={[{ id: "height", label: "x = height" }, { id: "width", label: "x = width" }]}
-                    value={render.clearspaceBasis}
-                    onChange={(v) => setRender({ ...render, clearspaceBasis: v, layers: { ...render.layers, clearspace: true } })}
-                    size="md"
-                    className="w-full"
-                    ariaLabel="Clearspace basis"
-                  />
-                  <CompactSidebarSlider label="Size" value={Math.round(render.clearspaceRatio * 100)} min={5} max={50} step={1} onChange={(v) => setRender({ ...render, clearspaceRatio: v / 100, layers: { ...render.layers, clearspace: true } })} tooltip={`x = ${Math.round(render.clearspaceRatio * 100)}% of the logo ${render.clearspaceBasis}`} />
-                </div>
-              </CollapsibleSection>
-
-              <CollapsibleSection title="Style" isCollapsed={!!collapsed["Style"]} onToggle={() => toggle("Style")}>
-                <div className="space-y-6">
-                  <SegmentedToggle<RenderOptions["style"]>
-                    options={[{ id: "clean", label: "Clean" }, { id: "pencil", label: "Pencil sketch" }]}
-                    value={render.style}
-                    onChange={(v) => setRender({ ...render, style: v })}
-                    size="md"
-                    className="w-full"
-                    ariaLabel="Style"
-                  />
-                  <SegmentedToggle<RenderOptions["background"]>
-                    options={[{ id: "light", label: "Light" }, { id: "dark", label: "Dark" }, { id: "transparent", label: "None" }]}
-                    value={render.background}
-                    onChange={(v) => setRender({ ...render, background: v })}
-                    size="md"
-                    className="w-full"
-                    ariaLabel="Background"
-                  />
-                  {render.style === "clean" && (
-                    <div className="flex items-center gap-4">
-                      <span className="text-[13px] font-medium text-primary/60 w-20 shrink-0">Color</span>
-                      <div className="flex flex-1 items-center gap-2">
-                        {ACCENTS.map((c) => (
-                          <button key={c} aria-label={c} onClick={() => setRender({ ...render, accent: c })}
-                            className={`h-6 w-6 rounded-full border-2 transition-transform ${render.accent === c ? "border-primary scale-110" : "border-transparent"}`}
-                            style={{ backgroundColor: c }} />
-                        ))}
-                      </div>
+          {logoSection}
+          <TabbedPanel
+            activeId={activeTab}
+            onChange={(id) => setActiveTab(id as LogoGridTab)}
+            headerRight={
+              <SettingsSearch
+                items={[
+                  { id: "lg-detail", label: "Construction detail", tabId: "layers", tabLabel: "Layers" },
+                  { id: "lg-layers", label: "Guide layers", tabId: "layers", tabLabel: "Layers" },
+                  { id: "lg-clearspace", label: "Clearspace basis & size", tabId: "layout", tabLabel: "Layout" },
+                  { id: "lg-display", label: "Logo display & color", tabId: "style", tabLabel: "Style" },
+                  { id: "lg-style", label: "Render style & stroke", tabId: "style", tabLabel: "Style" },
+                  { id: "lg-detect", label: "Circle & grid detection", tabId: "effects", tabLabel: "Effects" },
+                ] satisfies SettingsSearchItem[]}
+                onNavigate={(item) => setActiveTab(item.tabId as LogoGridTab)}
+              />
+            }
+            tabs={[
+              {
+                id: "layers",
+                label: "Layers",
+                icon: <Layers className="h-4 w-4" />,
+                content: (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-foreground">Detail & Layers</span>
+                      <IconButton
+                        label="Reset layers"
+                        onClick={() => {
+                          setDetail(DEFAULT_DETAIL);
+                          setDetect(DETAIL_PRESETS[DEFAULT_DETAIL].detect);
+                          setRender((current) => ({ ...current, ...DETAIL_PRESETS[DEFAULT_DETAIL].render }));
+                        }}
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                      </IconButton>
                     </div>
-                  )}
-                  <CompactSidebarSlider label="Stroke" value={render.strokeWidth} min={0.5} max={3} step={0.1} onChange={(v) => setRender({ ...render, strokeWidth: v })} />
-                </div>
-              </CollapsibleSection>
-        </>
+                    <SegmentedToggle<DetailLevel>
+                      options={(Object.keys(DETAIL_PRESETS) as DetailLevel[]).map((id) => ({ id, label: DETAIL_PRESETS[id].label }))}
+                      value={detail}
+                      onChange={(id) => {
+                        setDetail(id);
+                        setDetect(DETAIL_PRESETS[id].detect);
+                        setRender((current) => ({ ...current, ...DETAIL_PRESETS[id].render }));
+                      }}
+                      size="md"
+                      className="w-full"
+                      ariaLabel="Construction detail"
+                    />
+                    <div className="space-y-1">
+                      {LAYER_LABELS.map(({ key, label }) => {
+                        const isDisabled = render.style === "pencil" && (key === "anchors" || key === "handles");
+                        return (
+                          <div key={key} className={isDisabled ? "pointer-events-none opacity-40" : undefined}>
+                            <ToggleRow
+                              label={label}
+                              checked={render.layers[key]}
+                              onChange={(v) => setLayer(key, v)}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                id: "layout",
+                label: "Layout",
+                icon: <LayoutGrid className="h-4 w-4" />,
+                content: (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-foreground">Clearspace</span>
+                      <IconButton
+                        label="Reset clearspace"
+                        onClick={() => setRender((current) => ({ ...current, clearspaceBasis: "height", clearspaceRatio: 0.25 }))}
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                      </IconButton>
+                    </div>
+                    <SegmentedToggle<RenderOptions["clearspaceBasis"]>
+                      options={[{ id: "height", label: "x = height" }, { id: "width", label: "x = width" }]}
+                      value={render.clearspaceBasis}
+                      onChange={(v) => setRender({ ...render, clearspaceBasis: v, layers: { ...render.layers, clearspace: true } })}
+                      size="md"
+                      className="w-full"
+                      ariaLabel="Clearspace basis"
+                    />
+                    <SliderRow
+                      label="Size"
+                      value={Math.round(render.clearspaceRatio * 100)}
+                      min={5}
+                      max={50}
+                      step={1}
+                      unit="%"
+                      onChange={(v) => setRender({ ...render, clearspaceRatio: v / 100, layers: { ...render.layers, clearspace: true } })}
+                    />
+                  </div>
+                ),
+              },
+              {
+                id: "style",
+                label: "Style",
+                icon: <Palette className="h-4 w-4" />,
+                content: (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-foreground">Display & Style</span>
+                      <IconButton
+                        label="Reset style"
+                        onClick={() => setRender((current) => ({ ...current, logoDisplay: "filled", logoColor: "original", style: "clean", background: "light", strokeWidth: 1 }))}
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                      </IconButton>
+                    </div>
+                    <SegmentedToggle<RenderOptions["logoDisplay"]>
+                      options={[{ id: "filled", label: "Filled" }, { id: "faded", label: "Faded" }, { id: "outline", label: "Outline" }, { id: "hidden", label: "Hidden" }]}
+                      value={render.logoDisplay}
+                      onChange={(v) => setRender({ ...render, logoDisplay: v })}
+                      columns={2}
+                      size="md"
+                      className="w-full"
+                      ariaLabel="Logo display"
+                    />
+                    <SegmentedToggle<RenderOptions["logoColor"]>
+                      options={[{ id: "original", label: "Original colors" }, { id: "mono", label: "Mono" }]}
+                      value={render.logoColor}
+                      onChange={(v) => setRender({ ...render, logoColor: v })}
+                      size="md"
+                      className="w-full"
+                      ariaLabel="Logo color"
+                    />
+                    <SegmentedToggle<RenderOptions["style"]>
+                      options={[{ id: "clean", label: "Clean" }, { id: "pencil", label: "Pencil sketch" }]}
+                      value={render.style}
+                      onChange={(v) => setRender({ ...render, style: v })}
+                      size="md"
+                      className="w-full"
+                      ariaLabel="Style"
+                    />
+                    <SegmentedToggle<RenderOptions["background"]>
+                      options={[{ id: "light", label: "Light" }, { id: "dark", label: "Dark" }, { id: "transparent", label: "None" }]}
+                      value={render.background}
+                      onChange={(v) => setRender({ ...render, background: v })}
+                      size="md"
+                      className="w-full"
+                      ariaLabel="Background"
+                    />
+                    {render.style === "clean" && (
+                      <div className="flex items-center gap-3">
+                        <span className="text-[11px] font-medium text-[var(--s-on-surface-variant)] w-14 shrink-0">Color</span>
+                        <div className="flex flex-1 items-center gap-1.5">
+                          {ACCENTS.map((c) => (
+                            <button key={c} type="button" aria-label={c} onClick={() => setRender({ ...render, accent: c })}
+                              className={`h-6 w-6 rounded-full border-2 transition-transform ${render.accent === c ? "border-primary scale-110" : "border-transparent"}`}
+                              style={{ backgroundColor: c }} />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    <SliderRow label="Stroke" value={render.strokeWidth} min={0.5} max={3} step={0.1} onChange={(v) => setRender({ ...render, strokeWidth: v })} />
+                  </div>
+                ),
+              },
+              {
+                id: "effects",
+                label: "Detection",
+                icon: <SlidersHorizontal className="h-4 w-4" />,
+                content: (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-foreground">Detection</span>
+                      <IconButton label="Reset detection" onClick={() => setDetect(DETAIL_PRESETS[detail].detect)}>
+                        <RotateCcw className="h-3.5 w-3.5" />
+                      </IconButton>
+                    </div>
+                    <SliderRow label="Circle fit" value={detect.circleTolerance} min={0} max={100} step={1} onChange={(v) => setDetect({ ...detect, circleTolerance: v })} />
+                    <SliderRow label="Max circles" value={detect.maxCircles} min={0} max={40} step={1} onChange={(v) => setDetect({ ...detect, maxCircles: v })} />
+                    <SliderRow label="Grid filter" value={detect.gridSensitivity} min={1} max={4} step={1} onChange={(v) => setDetect({ ...detect, gridSensitivity: v })} />
+                  </div>
+                ),
+              },
+            ] satisfies TabbedPanelTab[]}
+          />
+        </div>
       }
     />
   );

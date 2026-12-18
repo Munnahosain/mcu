@@ -25,7 +25,8 @@ import {
   BOARD_FONT,
 } from "./bentoLogo";
 import { ensureLockupFonts } from "./lockupType";
-import { CollapsibleSection, CompactSidebarSlider } from "./StudioControls";
+import { IconButton, SettingsSearch, SettingsSection, SliderRow, TabbedPanel, type SettingsSearchItem, type TabbedPanelTab } from "@/components/ui/SettingsKit";
+import { LayoutGrid, Move, RotateCcw, SlidersHorizontal } from "@/components/ui/kit-icons";
 import StudioWorkspace, { StudioActiveContext } from "@/components/studio/StudioWorkspace";
 import LogoGridView from "./LogoGridView";
 import { isAutosaveEnabled } from "@/lib/studio-prefs";
@@ -288,15 +289,7 @@ export default function BentoBuilder({ active = true }: { active?: boolean }) {
     setWidgets((prev) => prev.map((w) => (w.id === id ? { ...w, content } : w)));
   };
 
-  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({
-    "Logo": false,
-    "Cell content": false,
-    "Grid style": false,
-    "Dimensions": false,
-    "Grid layout": false,
-    "Spacing & corners": false,
-    "Advanced": false
-  });
+  const [bentoTab, setBentoTab] = useState<"layout" | "position" | "customize">("layout");
 
   const isEditing = true;
   const [zoom, setZoom] = useState(1);
@@ -328,9 +321,6 @@ export default function BentoBuilder({ active = true }: { active?: boolean }) {
     setSettings(prev => ({ ...prev, [key]: value }));
   };
 
-  const toggleSection = (name: string) => {
-    setCollapsedSections(prev => ({ ...prev, [name]: !prev[name] }));
-  };
 
   const generateRandomGrid = (overrideSettings?: typeof settings) => {
     const activeSettings = overrideSettings || settings;
@@ -762,7 +752,7 @@ ${rectangles}
   const selectedWidget = selectedId ? widgets.find(w => w.id === selectedId) : undefined;
 
   const logoSection = (
-  <CollapsibleSection title="Logo" isCollapsed={collapsedSections["Logo"]} onToggle={() => toggleSection("Logo")}>
+  <SettingsSection title="Logo" defaultOpen={true}>
     <div className="space-y-3">
       <input
         ref={logoInputRef}
@@ -835,7 +825,7 @@ ${rectangles}
         </div>
       )}
     </div>
-  </CollapsibleSection>
+  </SettingsSection>
   );
 
   const modeSwitch = (
@@ -1029,7 +1019,7 @@ ${rectangles}
         </div>
       }
       inspector={
-        <>
+        <div className="mono-icons">
           <div className="space-y-3 p-4">
             <span className="studio-section-title block">Studio Mode</span>
             {modeSwitch}
@@ -1037,67 +1027,144 @@ ${rectangles}
 
           {logoSection}
 
-          {logo && (
-            <CollapsibleSection title="Cell content" isCollapsed={collapsedSections["Cell content"]} onToggle={() => toggleSection("Cell content")}>
-              {selectedWidget ? (
-                <SegmentedToggle<CellContent>
-                  options={CELL_CONTENT_OPTIONS}
-                  value={selectedWidget.content ?? 'empty'}
-                  onChange={(val) => setCellContent(selectedWidget.id, val)}
-                  columns={2}
-                  size="md"
-                  className="w-full"
-                  ariaLabel="Cell content"
-                />
-              ) : (
-                <p className="studio-hud-label !whitespace-normal">Click a cell on the canvas to change what it shows.</p>
-              )}
-            </CollapsibleSection>
-          )}
-
-          <CollapsibleSection title="Grid style" isCollapsed={collapsedSections["Grid style"]} onToggle={() => toggleSection("Grid style")}>
-            <SegmentedToggle<string>
-              options={GRID_STYLES}
-              value={settings.gridStyle}
-              onChange={(val) => updateSetting('gridStyle', val)}
-              columns={2}
-              size="md"
-              className="w-full"
-              ariaLabel="Grid style"
-            />
-          </CollapsibleSection>
-
-          <CollapsibleSection title="Dimensions" isCollapsed={collapsedSections["Dimensions"]} onToggle={() => toggleSection("Dimensions")}>
-            <div className="space-y-3">
-              <CompactSidebarSlider label="Width" value={settings.canvasWidth} min={200} max={1200} step={10} onChange={(v) => updateSetting('canvasWidth', v)} />
-              <CompactSidebarSlider label="Height" value={settings.canvasHeight} min={200} max={1200} step={10} onChange={(v) => updateSetting('canvasHeight', v)} />
-            </div>
-          </CollapsibleSection>
-
-          <CollapsibleSection title="Grid layout" isCollapsed={collapsedSections["Grid layout"]} onToggle={() => toggleSection("Grid layout")}>
-            <div className="space-y-3">
-              <CompactSidebarSlider label="Columns" value={settings.cols} min={1} max={12} step={1} onChange={(v) => updateSetting('cols', v)} />
-              <CompactSidebarSlider label="Rows" value={settings.rows} min={1} max={12} step={1} onChange={(v) => updateSetting('rows', v)} />
-            </div>
-          </CollapsibleSection>
-
-          <CollapsibleSection title="Spacing & corners" isCollapsed={collapsedSections["Spacing & corners"]} onToggle={() => toggleSection("Spacing & corners")}>
-            <div className="space-y-3">
-              <CompactSidebarSlider label="Gap" value={settings.gap} min={0} max={40} step={1} onChange={(v) => updateSetting('gap', v)} />
-              <CompactSidebarSlider label="Margins" value={settings.margins} min={0} max={60} step={1} onChange={(v) => updateSetting('margins', v)} />
-              <CompactSidebarSlider label="Radius" value={settings.radius} min={0} max={60} step={1} onChange={(v) => updateSetting('radius', v)} />
-            </div>
-          </CollapsibleSection>
-
-          <CollapsibleSection title="Advanced" isCollapsed={collapsedSections["Advanced"]} onToggle={() => toggleSection("Advanced")}>
-            <div className="space-y-3">
-              <CompactSidebarSlider label="Complexity" value={settings.complexity} min={0} max={100} step={1} onChange={(v) => updateSetting('complexity', v)} />
-              <CompactSidebarSlider label="Horizontal bias" value={settings.hBias} min={0} max={100} step={1} onChange={(v) => updateSetting('hBias', v)} />
-              <CompactSidebarSlider label="Max col span" value={settings.maxColSpan} min={1} max={12} step={1} onChange={(v) => updateSetting('maxColSpan', v)} />
-              <CompactSidebarSlider label="Max row span" value={settings.maxRowSpan} min={1} max={12} step={1} onChange={(v) => updateSetting('maxRowSpan', v)} />
-            </div>
-          </CollapsibleSection>
-        </>
+          <TabbedPanel
+            activeId={bentoTab}
+            onChange={(tabId) => setBentoTab(tabId as "layout" | "position" | "customize")}
+            headerRight={
+              <SettingsSearch
+                items={[
+                  { id: "bb-style", label: "Grid style", tabId: "layout", tabLabel: "Layout" },
+                  { id: "bb-width", label: "Canvas width & height", tabId: "layout", tabLabel: "Layout" },
+                  { id: "bb-cols", label: "Columns & rows", tabId: "position", tabLabel: "Position" },
+                  { id: "bb-gap", label: "Gap, margins & radius", tabId: "position", tabLabel: "Position" },
+                  ...(logo ? [{ id: "bb-cell", label: "Cell content", tabId: "customize", tabLabel: "Customize" }] : []),
+                  { id: "bb-adv", label: "Complexity, bias & span", tabId: "customize", tabLabel: "Customize" },
+                ] satisfies SettingsSearchItem[]}
+                onNavigate={(item) => setBentoTab(item.tabId as "layout" | "position" | "customize")}
+              />
+            }
+            tabs={[
+              {
+                id: "layout",
+                label: "Layout",
+                icon: <LayoutGrid className="h-4 w-4" />,
+                content: (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-foreground">Grid &amp; canvas</span>
+                      <IconButton
+                        label="Reset layout"
+                        onClick={() => {
+                          setSettings((prev) => ({
+                            ...prev,
+                            gridStyle: DEFAULT_SETTINGS.gridStyle,
+                            canvasWidth: DEFAULT_SETTINGS.canvasWidth,
+                            canvasHeight: DEFAULT_SETTINGS.canvasHeight,
+                          }));
+                        }}
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                      </IconButton>
+                    </div>
+                    <SegmentedToggle<string>
+                      options={GRID_STYLES}
+                      value={settings.gridStyle}
+                      onChange={(val) => updateSetting('gridStyle', val)}
+                      columns={2}
+                      size="md"
+                      className="w-full"
+                      ariaLabel="Grid style"
+                    />
+                    <SliderRow label="Width" value={settings.canvasWidth} min={200} max={1200} step={10} unit="px" onChange={(v) => updateSetting('canvasWidth', v)} />
+                    <SliderRow label="Height" value={settings.canvasHeight} min={200} max={1200} step={10} unit="px" onChange={(v) => updateSetting('canvasHeight', v)} />
+                  </div>
+                ),
+              },
+              {
+                id: "position",
+                label: "Position",
+                icon: <Move className="h-4 w-4" />,
+                content: (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-foreground">Grid &amp; spacing</span>
+                      <IconButton
+                        label="Reset spacing"
+                        onClick={() => {
+                          setWidgets((prev) => adjustLayoutForGridSize(prev, DEFAULT_SETTINGS.cols, DEFAULT_SETTINGS.rows));
+                          setSettings((prev) => ({
+                            ...prev,
+                            cols: DEFAULT_SETTINGS.cols,
+                            rows: DEFAULT_SETTINGS.rows,
+                            gap: DEFAULT_SETTINGS.gap,
+                            margins: DEFAULT_SETTINGS.margins,
+                            radius: DEFAULT_SETTINGS.radius,
+                          }));
+                        }}
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                      </IconButton>
+                    </div>
+                    <SliderRow label="Columns" value={settings.cols} min={1} max={12} step={1} onChange={(v) => updateSetting('cols', v)} />
+                    <SliderRow label="Rows" value={settings.rows} min={1} max={12} step={1} onChange={(v) => updateSetting('rows', v)} />
+                    <SliderRow label="Gap" value={settings.gap} min={0} max={40} step={1} unit="px" onChange={(v) => updateSetting('gap', v)} />
+                    <SliderRow label="Margins" value={settings.margins} min={0} max={60} step={1} unit="px" onChange={(v) => updateSetting('margins', v)} />
+                    <SliderRow label="Radius" value={settings.radius} min={0} max={60} step={1} unit="px" onChange={(v) => updateSetting('radius', v)} />
+                  </div>
+                ),
+              },
+              {
+                id: "customize",
+                label: "Customize",
+                icon: <SlidersHorizontal className="h-4 w-4" />,
+                content: (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-foreground">Cell &amp; generation</span>
+                      <IconButton
+                        label="Reset generation"
+                        onClick={() => {
+                          const next = {
+                            ...settings,
+                            complexity: DEFAULT_SETTINGS.complexity,
+                            hBias: DEFAULT_SETTINGS.hBias,
+                            maxColSpan: DEFAULT_SETTINGS.maxColSpan,
+                            maxRowSpan: DEFAULT_SETTINGS.maxRowSpan,
+                          };
+                          setSettings(next);
+                          generateRandomGrid(next);
+                        }}
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                      </IconButton>
+                    </div>
+                    {logo ? (
+                      selectedWidget ? (
+                        <SegmentedToggle<CellContent>
+                          options={CELL_CONTENT_OPTIONS}
+                          value={selectedWidget.content ?? 'empty'}
+                          onChange={(val) => setCellContent(selectedWidget.id, val)}
+                          columns={2}
+                          size="md"
+                          className="w-full"
+                          ariaLabel="Cell content"
+                        />
+                      ) : (
+                        <p className="studio-hud-label !whitespace-normal">Select a cell on the canvas to change its content.</p>
+                      )
+                    ) : null}
+                    <SettingsSection title="Advanced" defaultOpen={false}>
+                      <SliderRow label="Complexity" value={settings.complexity} min={0} max={100} step={1} onChange={(v) => updateSetting('complexity', v)} />
+                      <SliderRow label="Horizontal bias" value={settings.hBias} min={0} max={100} step={1} onChange={(v) => updateSetting('hBias', v)} />
+                      <SliderRow label="Max col span" value={settings.maxColSpan} min={1} max={12} step={1} onChange={(v) => updateSetting('maxColSpan', v)} />
+                      <SliderRow label="Max row span" value={settings.maxRowSpan} min={1} max={12} step={1} onChange={(v) => updateSetting('maxRowSpan', v)} />
+                    </SettingsSection>
+                  </div>
+                ),
+              },
+            ] satisfies TabbedPanelTab[]}
+          />
+        </div>
       }
     />
   );

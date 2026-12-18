@@ -13,6 +13,7 @@
     "icon:windows": "node scripts/create-windows-icon.cjs",
     "start": "next start",
     "lint": "eslint --quiet",
+    "lint:ui": "node scripts/check-ui-rules.mjs",
     "test": "node --experimental-strip-types --test src/server/credits/wallet.test.mjs src/lib/typebox/vector.test.mjs src/lib/typebox/paths.test.mjs src/lib/typebox/vector-files.test.mjs src/lib/typebox/svg-path.test.mjs src/lib/typebox/compose.test.mjs"
   },
   "dependencies": {

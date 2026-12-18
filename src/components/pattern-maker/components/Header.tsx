@@ -25,7 +25,7 @@ import {
   ArrowLeft,
   Palette,
   Shuffle,
-} from "@/components/ui/icon-compat";
+} from "@/components/ui/kit-icons";
 import Link from 'next/link';
 
 interface HeaderProps {

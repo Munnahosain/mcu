@@ -1,33 +1,41 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import {
   Activity,
+  ArrowLeftRight,
+  Box,
+  Circle,
   Code,
   Copy,
-  Download,
-  Eye,
-  EyeOff,
-  Home,
+  Crosshair,
+  FileText,
+  Grid,
   Layers,
+  LayoutGrid,
   Lock,
-  Unlock,
-  Move,
   Palette,
-  RefreshCw,
+  RotateCcw,
+  Ruler,
   Save,
-  Search,
-  Sliders,
   Sparkles,
+  Unlock,
   Upload,
-  ZoomIn,
-  ZoomOut,
   X,
-  ArrowLeftRight,
-} from "@/components/ui/icon-compat";
+  Zap,
+  type IconGlyph,
+} from "@/components/ui/kit-icons";
 import { motion, AnimatePresence } from "framer-motion";
-import Icon, { type IconName } from "@/components/ui/Icon";
+import {
+  IconButton,
+  NumberInput,
+  SettingsSearch,
+  SettingsSection,
+  SliderRow,
+  TabbedPanel,
+  ToggleRow,
+  type SettingsSearchItem,
+} from "@/components/ui/SettingsKit";
 import { usePersistentState } from "@/lib/usePersistentState";
 import StudioWorkspace from "@/components/studio/StudioWorkspace";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
@@ -45,16 +53,16 @@ import {
   generateCssGridCode,
 } from "@/lib/grid/engine";
 
-const GRID_TYPE_ITEMS: { id: GridType; label: string; desc: string; icon: IconName }[] = [
-  { id: "smart", label: "Smart Grid", desc: "Adaptive modular system with auto-harmony", icon: "sparkles" },
-  { id: "golden", label: "Golden Ratio", desc: "Phi 1.618 logarithmic spiral & whirling squares", icon: "circle" },
-  { id: "fibonacci", label: "Fibonacci", desc: "Harmonic recursive progression arcs", icon: "ruler" },
-  { id: "thirds", label: "Rule of Thirds", desc: "3×3 power grid with 4 focal vertices", icon: "crosshair" },
-  { id: "modular", label: "Modular Grid", desc: "Custom rows, columns, and gutter tracks", icon: "grid" },
-  { id: "columns", label: "Column System", desc: "12 / 16-column editorial web framework", icon: "layout" },
-  { id: "isometric", label: "Isometric Mesh", desc: "30° isometric lattice for 3D & iconography", icon: "box" },
-  { id: "diagonal", label: "Dynamic Symmetry", desc: "Root harmonics and reciprocal diagonals", icon: "zap" },
-  { id: "baseline", label: "Baseline Grid", desc: "Typographic vertical rhythm guides", icon: "file-text" },
+const GRID_TYPE_ITEMS: { id: GridType; label: string; desc: string; Icon: IconGlyph }[] = [
+  { id: "smart", label: "Smart Grid", desc: "Adaptive modular system with auto-harmony", Icon: Sparkles },
+  { id: "golden", label: "Golden Ratio", desc: "Phi 1.618 logarithmic spiral & whirling squares", Icon: Circle },
+  { id: "fibonacci", label: "Fibonacci", desc: "Harmonic recursive progression arcs", Icon: Ruler },
+  { id: "thirds", label: "Rule of Thirds", desc: "3×3 power grid with 4 focal vertices", Icon: Crosshair },
+  { id: "modular", label: "Modular Grid", desc: "Custom rows, columns, and gutter tracks", Icon: Grid },
+  { id: "columns", label: "Column System", desc: "12 / 16-column editorial web framework", Icon: LayoutGrid },
+  { id: "isometric", label: "Isometric Mesh", desc: "30° isometric lattice for 3D & iconography", Icon: Box },
+  { id: "diagonal", label: "Dynamic Symmetry", desc: "Root harmonics and reciprocal diagonals", Icon: Zap },
+  { id: "baseline", label: "Baseline Grid", desc: "Typographic vertical rhythm guides", Icon: FileText },
 ];
 
 const ASPECT_RATIO_PRESETS = [
@@ -257,6 +265,28 @@ export default function GridStudio() {
   const [toast, setToast] = useState<string | null>(null);
   const [showCodeModal, setShowCodeModal] = useState(false);
   const [savedGrids, setSavedGrids] = useState<{ id: string; seed: string; width: number; height: number; config: GridConfig; layoutIndex?: number; createdAt: string }[]>([]);
+  const [inspectorTab, setInspectorTab] = useState<"create" | "layout" | "effects" | "style" | "analyze">("create");
+
+  const searchItems: SettingsSearchItem[] = useMemo(
+    () => [
+      { id: "grid-system", label: "Grid System", tabId: "create", tabLabel: "Create", keywords: "smart golden fibonacci thirds modular columns isometric diagonal baseline" },
+      { id: "saved-presets", label: "Saved Presets", tabId: "create", tabLabel: "Create", keywords: "save bookmark preset" },
+      { id: "aspect-ratio", label: "Aspect Ratio & Size", tabId: "layout", tabLabel: "Layout", keywords: "width height dimensions 16:9 1:1 lock flip" },
+      { id: "columns", label: "Columns", tabId: "layout", tabLabel: "Layout", keywords: "tracks geometry" },
+      { id: "rows", label: "Rows", tabId: "layout", tabLabel: "Layout", keywords: "tracks geometry" },
+      { id: "margin", label: "Margin", tabId: "layout", tabLabel: "Layout", keywords: "padding safe area" },
+      { id: "gutter", label: "Gutter", tabId: "layout", tabLabel: "Layout", keywords: "spacing gap" },
+      { id: "overlays-basic", label: "Grid Overlays", tabId: "effects", tabLabel: "Effects", keywords: "columns rows margins thirds focal" },
+      { id: "overlays-advanced", label: "Harmonic Spirals & Baseline", tabId: "effects", tabLabel: "Effects", keywords: "golden fibonacci diagonals baseline phi" },
+      { id: "palettes", label: "Color Palettes", tabId: "style", tabLabel: "Style", keywords: "theme color" },
+      { id: "opacity", label: "Opacity", tabId: "style", tabLabel: "Style", keywords: "alpha transparency" },
+      { id: "line-width", label: "Line Width", tabId: "style", tabLabel: "Style", keywords: "stroke thickness" },
+      { id: "background", label: "Canvas Background", tabId: "style", tabLabel: "Style", keywords: "dark light clear transparent" },
+      { id: "composition-score", label: "Composition Score", tabId: "analyze", tabLabel: "Analyze", keywords: "harmony hierarchy balance phi" },
+      { id: "layout-blueprint", label: "Layout Blueprint", tabId: "analyze", tabLabel: "Analyze", keywords: "zones rules focal" },
+    ],
+    []
+  );
 
   // Reference image state (Analyze mode)
   const [referenceImg, setReferenceImg] = useState<string | null>(null);
@@ -665,446 +695,364 @@ export default function GridStudio() {
         }
         inspectorChip="Smart Grid"
         inspector={
-          <div className="studio-legacy">
-          
-          {/* 1. AI COMPOSITION SCORE & METRICS (TOP PRIORITY) */}
-          <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-4 space-y-3 shadow-lg">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-xs font-extrabold uppercase tracking-widest text-primary flex items-center gap-2">
-                  <Activity className="h-3.5 w-3.5" /> AI Composition Score
-                </h2>
-              </div>
-              <div className="h-11 w-11 rounded-2xl border border-primary/30 bg-primary/10 flex items-center justify-center text-primary font-black text-lg shadow-inner">
-                {scores.overallScore}
-              </div>
-            </div>
-
-            {/* Score Progress Bars */}
-            <div className="space-y-2.5 pt-2 border-t border-foreground/10">
-              <ScoreProgress label="Visual Hierarchy" value={scores.hierarchy} />
-              <ScoreProgress label="Golden Ratio (Phi)" value={scores.goldenMatch} accent />
-              <ScoreProgress label="Rule of Thirds" value={scores.thirdsMatch} />
-              <ScoreProgress label="Equilibrium / Balance" value={scores.balance} />
-              <ScoreProgress label="Alignment Rhythm" value={scores.alignment} />
-              <ScoreProgress label="Negative Space" value={scores.negativeSpace} />
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-[#f5c451]/25 bg-[var(--card-bg)] p-4 space-y-3 shadow-lg">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-xs font-extrabold uppercase tracking-widest text-[#f5c451] flex items-center gap-2">
-                <Sparkles className="h-3.5 w-3.5" /> Layout Blueprint
-              </h2>
-              <span className="text-[9px] font-mono text-foreground/40">
-                {layoutBlueprint.name.toUpperCase()} · {layoutIndex + 1}/{LAYOUT_VARIANTS_PER_ORIENTATION}
-              </span>
-            </div>
-            <details className="group">
-              <summary className="cursor-pointer select-none text-[11px] font-semibold text-foreground/60">Layout details</summary>
-              <div className="mt-2 space-y-3">
-            <p className="text-xs leading-relaxed text-foreground/70">{layoutBlueprint.summary}</p>
-            <ol className="space-y-2 border-t border-foreground/10 pt-3">
-              {layoutBlueprint.rules.map((rule, index) => (
-                <li key={rule} className="flex gap-2 text-[11px] leading-relaxed text-foreground/70">
-                  <span className="font-mono font-bold text-[#f5c451]">0{index + 1}</span>
-                  <span>{rule}</span>
-                </li>
-              ))}
-            </ol>
-            <div className="space-y-1.5 border-t border-foreground/10 pt-3">
-              {layoutBlueprint.zones.map((zone) => (
-                <div key={zone.label} className="space-y-0.5 text-[10px]">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-foreground/75">{zone.label}</span>
-                    <span className="font-mono text-foreground/45">
-                      X {zone.x}% · Y {zone.y}% · W {zone.width}% · H {zone.height}%
-                    </span>
-                  </div>
-                  <p className="font-mono text-[9px] text-foreground/40">
-                    {Math.round((width * zone.x) / 100)}, {Math.round((height * zone.y) / 100)} px ·{" "}
-                    {Math.round((width * zone.width) / 100)} × {Math.round((height * zone.height) / 100)} px
-                  </p>
-                </div>
-              ))}
-            </div>
-            <div className="border-t border-foreground/10 pt-3 text-[10px] text-foreground/55">
-              Focal point: <span className="font-mono text-primary">X {config.focalX}% · Y {config.focalY}%</span>
-              <span className="ml-1">· {focalPointIsAligned ? "centered on visual zone" : "dragged from suggested position"}</span>
-            </div>
-              </div>
-            </details>
-          </div>
-
-          {/* 2. SAVED PRESETS */}
-          <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-4 space-y-3 shadow-lg">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xs font-extrabold uppercase tracking-widest text-primary flex items-center gap-2">
-                <Save className="h-3.5 w-3.5" /> Saved Presets ({savedGrids.length})
-              </h2>
-              <button
-                onClick={handleSaveGrid}
-                className="px-2.5 py-1 rounded-lg border border-primary/30 bg-primary/10 text-primary text-[11px] font-bold hover:bg-primary/20 transition-all"
-              >
-                + Save Current
-              </button>
-            </div>
-
-            {savedGrids.length > 0 ? (
-              <div className="space-y-2 max-h-48 overflow-y-auto pr-1 custom-scrollbar">
-                {savedGrids.map((g) => (
-                  <div
-                    key={g.id}
-                    onClick={() => handleRestoreGrid(g)}
-                    className="flex items-center justify-between p-2 rounded-xl border border-foreground/10 bg-foreground/[0.03] hover:border-primary/40 hover:bg-foreground/[0.06] transition-all cursor-pointer"
-                  >
-                    <div className="min-w-0">
-                      <span className="block truncate text-xs font-bold text-primary">
-                        {g.seed} ({g.config.type})
-                      </span>
-                      <span className="text-[10px] text-foreground/50">
-                        {g.width}×{g.height} · {g.config.columns}C/{g.config.rows}R
-                      </span>
-                    </div>
-                    <span className="text-[10px] font-bold text-foreground/40 shrink-0">
-                      {g.createdAt}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-foreground/45 italic text-center py-2">
-                No saved grids yet. Click Save Current to bookmark.
-              </p>
-            )}
-          </div>
-
-          {/* 3. GRID SYSTEM SELECTOR */}
-          <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-4 space-y-3 shadow-lg">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xs font-extrabold uppercase tracking-widest text-primary flex items-center gap-2">
-                <Layers className="h-3.5 w-3.5" /> Grid System
-              </h2>
-              <span className="text-[10px] font-bold text-foreground/50 font-mono">{config.type.toUpperCase()}</span>
-            </div>
-
-            <SegmentedToggle<GridType>
-              options={GRID_TYPE_ITEMS.map((item) => ({
-                id: item.id,
-                label: item.label,
-                icon: <Icon name={item.icon} className="h-4 w-4" />,
-                ariaLabel: item.desc,
-              }))}
-              value={config.type}
-              onChange={(val) => {
-                updateConfig("type", val);
-                handleGenerateNew(val);
-              }}
-              columns={3}
-              size="sm"
-              className="w-full"
-              ariaLabel="Grid system"
+          <div className="mono-icons space-y-2.5">
+            <SettingsSearch
+              items={searchItems}
+              onNavigate={(item) => setInspectorTab(item.tabId as typeof inspectorTab)}
             />
-          </div>
+            <TabbedPanel
+              activeId={inspectorTab}
+              onChange={(id) => setInspectorTab(id as typeof inspectorTab)}
+              headerRight={
+                <IconButton label="Reset Grid" onClick={handleReset}>
+                  <RotateCcw className="h-3.5 w-3.5" />
+                </IconButton>
+              }
+              tabs={[
+                {
+                  id: "create",
+                  label: "Create",
+                  icon: <Grid className="h-4 w-4" />,
+                  content: (
+                    <div className="space-y-3 pt-1">
+                      <SettingsSection
+                        title="Grid System"
+                        onReset={() => {
+                          updateConfig("type", "smart");
+                          handleGenerateNew("smart");
+                        }}
+                      >
+                        <SegmentedToggle<GridType>
+                          options={GRID_TYPE_ITEMS.map(({ id, label, desc, Icon: ItemIcon }) => ({
+                            id,
+                            label,
+                            icon: <ItemIcon className="h-4 w-4" />,
+                            ariaLabel: desc,
+                          }))}
+                          value={config.type}
+                          onChange={(val) => {
+                            updateConfig("type", val);
+                            handleGenerateNew(val);
+                          }}
+                          columns={3}
+                          size="sm"
+                          className="w-full"
+                          ariaLabel="Grid system"
+                        />
+                      </SettingsSection>
 
-          {/* 4. ASPECT RATIO & DIMENSIONS */}
-          <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-4 space-y-3 shadow-lg">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xs font-extrabold uppercase tracking-widest text-primary flex items-center gap-2">
-                <Sliders className="h-3.5 w-3.5" /> Ratio & Dimensions
-              </h2>
-              <span className="text-[10px] font-bold text-foreground/50 font-mono">
-                {(width / height).toFixed(2)}:1
-              </span>
-            </div>
+                      <SettingsSection title={`Saved Presets (${savedGrids.length})`} defaultOpen={savedGrids.length > 0}>
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            onClick={handleSaveGrid}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/20 transition-colors"
+                          >
+                            <Save className="h-3.5 w-3.5" />
+                            Save Current
+                          </button>
+                        </div>
+                        {savedGrids.length > 0 ? (
+                          <div className="max-h-44 space-y-1.5 overflow-y-auto pr-1 custom-scrollbar">
+                            {savedGrids.map((g) => (
+                              <button
+                                key={g.id}
+                                type="button"
+                                onClick={() => handleRestoreGrid(g)}
+                                className="flex w-full items-center justify-between rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-2.5 py-1.5 text-left hover:border-primary/40 transition-colors"
+                              >
+                                <span className="min-w-0 truncate text-xs font-semibold text-primary">
+                                  {g.seed} ({g.config.type})
+                                </span>
+                                <span className="shrink-0 font-mono text-[10px] text-[var(--text-muted)]">
+                                  {g.width}×{g.height}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="py-1 text-center text-[11px] text-[var(--text-muted)]">No saved grids yet</p>
+                        )}
+                      </SettingsSection>
+                    </div>
+                  ),
+                },
+                {
+                  id: "layout",
+                  label: "Layout",
+                  icon: <LayoutGrid className="h-4 w-4" />,
+                  content: (
+                    <div className="space-y-3 pt-1">
+                      <SettingsSection
+                        title="Canvas Size"
+                        onReset={() => {
+                          handleApplyRatio(1080, 1080, "Square");
+                          setIsAspectLocked(false);
+                        }}
+                      >
+                        <div className="flex flex-wrap gap-1.5">
+                          {ASPECT_RATIO_PRESETS.map((p) => {
+                            const isActive = width === p.w && height === p.h;
+                            return (
+                              <button
+                                key={p.label}
+                                type="button"
+                                onClick={() => handleApplyRatio(p.w, p.h, p.name)}
+                                className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors ${
+                                  isActive
+                                    ? "border-primary bg-primary/15 text-primary"
+                                    : "border-[var(--card-border)] text-[var(--text-secondary)] hover:border-primary/40 hover:text-foreground"
+                                }`}
+                              >
+                                {p.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <div className="flex items-end gap-1.5">
+                          <div className="flex-1">
+                            <NumberInput
+                              label="Width"
+                              value={Number(widthInput) || width}
+                              min={1}
+                              max={8192}
+                              unit="px"
+                              onChange={(v) => handleWidthChange(String(v))}
+                            />
+                          </div>
+                          <IconButton
+                            label={isAspectLocked ? "Unlock Aspect Ratio" : "Lock Aspect Ratio"}
+                            active={isAspectLocked}
+                            onClick={() => setIsAspectLocked((prev) => !prev)}
+                          >
+                            {isAspectLocked ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}
+                          </IconButton>
+                          <div className="flex-1">
+                            <NumberInput
+                              label="Height"
+                              value={Number(heightInput) || height}
+                              min={1}
+                              max={8192}
+                              unit="px"
+                              onChange={(v) => handleHeightChange(String(v))}
+                            />
+                          </div>
+                          <IconButton label="Swap Width & Height" onClick={handleFlipOrientation}>
+                            <ArrowLeftRight className="h-3.5 w-3.5" />
+                          </IconButton>
+                        </div>
+                      </SettingsSection>
 
-            {/* Aspect Ratio Quick Pills */}
-            <div className="flex flex-wrap gap-1.5">
-              {ASPECT_RATIO_PRESETS.map((p) => {
-                const isActive = width === p.w && height === p.h;
-                return (
-                  <button
-                    key={p.label}
-                    onClick={() => handleApplyRatio(p.w, p.h, p.name)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border ${
-                      isActive
-                        ? "border-primary bg-primary text-background shadow-sm"
-                        : "border-foreground/10 bg-foreground/[0.04] text-foreground/70 hover:border-primary/40 hover:text-foreground"
-                    }`}
-                  >
-                    {p.label} <span className="opacity-70 text-[10px]">({p.name})</span>
-                  </button>
-                );
-              })}
-            </div>
+                      <SettingsSection
+                        title="Geometry & Tracks"
+                        onReset={() => {
+                          const d = createDefaultConfig(config.type, config.seed);
+                          updateConfig("columns", d.columns);
+                          updateConfig("rows", d.rows);
+                          updateConfig("margin", d.margin);
+                          updateConfig("gutter", d.gutter);
+                        }}
+                      >
+                        <SliderRow
+                          label="Columns"
+                          value={config.columns}
+                          min={1}
+                          max={32}
+                          step={1}
+                          onChange={(val) => updateConfig("columns", val)}
+                        />
+                        <SliderRow
+                          label="Rows"
+                          value={config.rows}
+                          min={1}
+                          max={24}
+                          step={1}
+                          onChange={(val) => updateConfig("rows", val)}
+                        />
+                        <SliderRow
+                          label="Margin"
+                          value={config.margin}
+                          min={0}
+                          max={30}
+                          step={1}
+                          unit="%"
+                          onChange={(val) => updateConfig("margin", val)}
+                        />
+                        <SliderRow
+                          label="Gutter"
+                          value={config.gutter}
+                          min={0}
+                          max={60}
+                          step={2}
+                          unit="px"
+                          onChange={(val) => updateConfig("gutter", val)}
+                        />
+                      </SettingsSection>
+                    </div>
+                  ),
+                },
+                {
+                  id: "effects",
+                  label: "Effects",
+                  icon: <Layers className="h-4 w-4" />,
+                  content: (
+                    <div className="space-y-3 pt-1">
+                      <SettingsSection
+                        title="Grid Overlays"
+                        onReset={() => {
+                          const d = createDefaultConfig(config.type, config.seed);
+                          updateConfig("showColumns", d.showColumns);
+                          updateConfig("showRows", d.showRows);
+                          updateConfig("showMargins", d.showMargins);
+                          updateConfig("showThirds", d.showThirds);
+                          updateConfig("showFocal", d.showFocal);
+                          updateConfig("showGoldenSpiral", d.showGoldenSpiral);
+                          updateConfig("showFibonacciSpiral", d.showFibonacciSpiral);
+                          updateConfig("showDiagonals", d.showDiagonals);
+                          updateConfig("showBaseline", d.showBaseline);
+                        }}
+                      >
+                        <ToggleRow label="Columns & Tracks" checked={config.showColumns} onChange={(v) => updateConfig("showColumns", v)} />
+                        <ToggleRow label="Rows & Guides" checked={config.showRows} onChange={(v) => updateConfig("showRows", v)} />
+                        <ToggleRow label="Margin Boundaries" checked={config.showMargins} onChange={(v) => updateConfig("showMargins", v)} />
+                        <ToggleRow label="Rule of Thirds (3×3)" checked={config.showThirds} onChange={(v) => updateConfig("showThirds", v)} />
+                        <ToggleRow label="Focal Target Point" checked={config.showFocal} onChange={(v) => updateConfig("showFocal", v)} />
+                      </SettingsSection>
 
-            {/* Width, Height, Lock & Flip */}
-            <div className="pt-2 border-t border-foreground/10 flex items-center gap-2">
-              <div className="flex-1">
-                <label className="text-[10px] text-foreground/50 font-bold block mb-1">Width (px)</label>
-                <input
-                  type="number"
-                  min="1"
-                  value={widthInput}
-                  onChange={(e) => handleWidthChange(e.target.value)}
-                  className="w-full h-8 px-2.5 rounded-lg bg-foreground/[0.06] border border-foreground/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary"
-                />
-              </div>
+                      <SettingsSection title="Advanced" defaultOpen={false}>
+                        <ToggleRow label="Golden Ratio Spiral (Phi)" checked={config.showGoldenSpiral} onChange={(v) => updateConfig("showGoldenSpiral", v)} />
+                        <ToggleRow label="Fibonacci Spiral" checked={config.showFibonacciSpiral} onChange={(v) => updateConfig("showFibonacciSpiral", v)} />
+                        <ToggleRow label="Dynamic Diagonals" checked={config.showDiagonals} onChange={(v) => updateConfig("showDiagonals", v)} />
+                        <ToggleRow label="Typographic Baseline" checked={config.showBaseline} onChange={(v) => updateConfig("showBaseline", v)} />
+                      </SettingsSection>
+                    </div>
+                  ),
+                },
+                {
+                  id: "style",
+                  label: "Style",
+                  icon: <Palette className="h-4 w-4" />,
+                  content: (
+                    <div className="space-y-3 pt-1">
+                      <SettingsSection
+                        title="Color & Stroke"
+                        onReset={() => {
+                          const d = createDefaultConfig(config.type, config.seed);
+                          updateConfig("gridColor", d.gridColor);
+                          updateConfig("accentColor", d.accentColor);
+                          updateConfig("bgColor", d.bgColor);
+                          updateConfig("opacity", d.opacity);
+                          updateConfig("lineWidth", d.lineWidth);
+                          updateConfig("bgMode", d.bgMode);
+                        }}
+                      >
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {GRID_COLOR_PALETTES.map((pal) => (
+                            <button
+                              key={pal.name}
+                              type="button"
+                              onClick={() => {
+                                updateConfig("gridColor", pal.grid);
+                                updateConfig("accentColor", pal.accent);
+                                updateConfig("bgColor", pal.bg);
+                              }}
+                              className="flex items-center gap-1.5 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-2 py-1.5 text-left hover:border-primary/40 transition-colors"
+                            >
+                              <span
+                                className="h-3.5 w-3.5 shrink-0 rounded-full border border-white/20"
+                                style={{ background: pal.grid }}
+                              />
+                              <span className="truncate text-[10px] font-semibold">{pal.name}</span>
+                            </button>
+                          ))}
+                        </div>
+                        <SegmentedToggle<BgMode>
+                          options={([
+                            { id: "dark", label: "Dark" },
+                            { id: "transparent", label: "Clear" },
+                            { id: "light", label: "Light" },
+                          ] as const)}
+                          value={config.bgMode}
+                          onChange={(val) => updateConfig("bgMode", val)}
+                          size="sm"
+                          className="w-full"
+                          ariaLabel="Canvas background"
+                        />
+                        <SliderRow
+                          label="Opacity"
+                          value={Math.round(config.opacity * 100)}
+                          min={10}
+                          max={100}
+                          step={5}
+                          unit="%"
+                          onChange={(val) => updateConfig("opacity", val / 100)}
+                        />
+                        <SliderRow
+                          label="Line Width"
+                          value={config.lineWidth}
+                          min={0.5}
+                          max={5}
+                          step={0.5}
+                          unit="px"
+                          onChange={(val) => updateConfig("lineWidth", val)}
+                        />
+                      </SettingsSection>
+                    </div>
+                  ),
+                },
+                {
+                  id: "analyze",
+                  label: "Analyze",
+                  icon: <Activity className="h-4 w-4" />,
+                  content: (
+                    <div className="space-y-3 pt-1">
+                      <SettingsSection title="Composition Score">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-[var(--text-secondary)]">Overall Harmony</span>
+                          <span className="rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1 font-mono text-sm font-bold text-primary">
+                            {scores.overallScore}%
+                          </span>
+                        </div>
+                        <div className="space-y-2 pt-1">
+                          <ScoreProgress label="Visual Hierarchy" value={scores.hierarchy} />
+                          <ScoreProgress label="Golden Ratio (Phi)" value={scores.goldenMatch} accent />
+                          <ScoreProgress label="Rule of Thirds" value={scores.thirdsMatch} />
+                          <ScoreProgress label="Equilibrium / Balance" value={scores.balance} />
+                          <ScoreProgress label="Alignment Rhythm" value={scores.alignment} />
+                          <ScoreProgress label="Negative Space" value={scores.negativeSpace} />
+                        </div>
+                      </SettingsSection>
 
-              {/* Aspect Ratio Lock button */}
-              <div className="pt-4 flex flex-col items-center">
-                <button
-                  onClick={() => setIsAspectLocked((prev) => !prev)}
-                  title={isAspectLocked ? "Unlock Aspect Ratio" : "Lock Aspect Ratio"}
-                  className={`p-1.5 rounded-lg border transition-colors ${
-                    isAspectLocked
-                      ? "border-primary bg-primary/20 text-primary"
-                      : "border-foreground/10 bg-foreground/5 text-foreground/40 hover:text-foreground"
-                  }`}
-                >
-                  {isAspectLocked ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}
-                </button>
-              </div>
-
-              <div className="flex-1">
-                <label className="text-[10px] text-foreground/50 font-bold block mb-1">Height (px)</label>
-                <input
-                  type="number"
-                  min="1"
-                  value={heightInput}
-                  onChange={(e) => handleHeightChange(e.target.value)}
-                  className="w-full h-8 px-2.5 rounded-lg bg-foreground/[0.06] border border-foreground/10 text-xs font-bold text-foreground focus:outline-none focus:border-primary"
-                />
-              </div>
-
-              {/* Flip Orientation */}
-              <div className="pt-4">
-                <button
-                  onClick={handleFlipOrientation}
-                  title="Swap Width & Height"
-                  className="p-1.5 rounded-lg border border-foreground/10 bg-foreground/5 hover:bg-foreground/10 text-foreground/60 hover:text-foreground transition-colors"
-                >
-                  <ArrowLeftRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* 3. GEOMETRY & TRACKS */}
-          <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-4 space-y-3 shadow-lg">
-            <h2 className="text-xs font-extrabold uppercase tracking-widest text-primary flex items-center gap-2">
-              <Sliders className="h-3.5 w-3.5" /> Geometry & Tracks
-            </h2>
-
-            {/* Columns & Rows */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <GridControlSlider
-                label="Columns"
-                value={config.columns}
-                min={1}
-                max={32}
-                step={1}
-                onChange={(val) => updateConfig("columns", val)}
-              />
-              <GridControlSlider
-                label="Rows"
-                value={config.rows}
-                min={1}
-                max={24}
-                step={1}
-                onChange={(val) => updateConfig("rows", val)}
-              />
-            </div>
-
-            {/* Margins & Gutters */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-              <GridControlSlider
-                label="Margin"
-                value={config.margin}
-                min={0}
-                max={30}
-                step={1}
-                suffix="%"
-                onChange={(val) => updateConfig("margin", val)}
-              />
-              <GridControlSlider
-                label="Gutter"
-                value={config.gutter}
-                min={0}
-                max={60}
-                step={2}
-                suffix="px"
-                onChange={(val) => updateConfig("gutter", val)}
-              />
-            </div>
-          </div>
-
-          {/* 4. HARMONIC OVERLAYS */}
-          <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-4 space-y-3 shadow-lg">
-            <h2 className="text-xs font-extrabold uppercase tracking-widest text-primary flex items-center gap-2">
-              <Activity className="h-3.5 w-3.5" /> Harmonic Overlays
-            </h2>
-
-            <div className="space-y-2 text-xs font-semibold">
-              <label className="flex items-center justify-between p-2 rounded-xl hover:bg-foreground/[0.03] cursor-pointer transition-colors">
-                <span>Columns & Tracks</span>
-                <input
-                  type="checkbox"
-                  checked={config.showColumns}
-                  onChange={(e) => updateConfig("showColumns", e.target.checked)}
-                  className="accent-primary h-4 w-4 rounded cursor-pointer"
-                />
-              </label>
-
-              <label className="flex items-center justify-between p-2 rounded-xl hover:bg-foreground/[0.03] cursor-pointer transition-colors">
-                <span>Rows & Horizontal Guides</span>
-                <input
-                  type="checkbox"
-                  checked={config.showRows}
-                  onChange={(e) => updateConfig("showRows", e.target.checked)}
-                  className="accent-primary h-4 w-4 rounded cursor-pointer"
-                />
-              </label>
-
-              <label className="flex items-center justify-between p-2 rounded-xl hover:bg-foreground/[0.03] cursor-pointer transition-colors">
-                <span>Margin Boundaries</span>
-                <input
-                  type="checkbox"
-                  checked={config.showMargins}
-                  onChange={(e) => updateConfig("showMargins", e.target.checked)}
-                  className="accent-primary h-4 w-4 rounded cursor-pointer"
-                />
-              </label>
-
-              <label className="flex items-center justify-between p-2 rounded-xl hover:bg-foreground/[0.03] cursor-pointer transition-colors">
-                <span className="text-[#f5c451]">Golden Ratio Spiral (Phi)</span>
-                <input
-                  type="checkbox"
-                  checked={config.showGoldenSpiral}
-                  onChange={(e) => updateConfig("showGoldenSpiral", e.target.checked)}
-                  className="accent-[#f5c451] h-4 w-4 rounded cursor-pointer"
-                />
-              </label>
-
-              <label className="flex items-center justify-between p-2 rounded-xl hover:bg-foreground/[0.03] cursor-pointer transition-colors">
-                <span>Fibonacci Spiral</span>
-                <input
-                  type="checkbox"
-                  checked={config.showFibonacciSpiral}
-                  onChange={(e) => updateConfig("showFibonacciSpiral", e.target.checked)}
-                  className="accent-primary h-4 w-4 rounded cursor-pointer"
-                />
-              </label>
-
-              <label className="flex items-center justify-between p-2 rounded-xl hover:bg-foreground/[0.03] cursor-pointer transition-colors">
-                <span>Rule of Thirds (3×3)</span>
-                <input
-                  type="checkbox"
-                  checked={config.showThirds}
-                  onChange={(e) => updateConfig("showThirds", e.target.checked)}
-                  className="accent-primary h-4 w-4 rounded cursor-pointer"
-                />
-              </label>
-
-              <label className="flex items-center justify-between p-2 rounded-xl hover:bg-foreground/[0.03] cursor-pointer transition-colors">
-                <span>Dynamic Diagonals</span>
-                <input
-                  type="checkbox"
-                  checked={config.showDiagonals}
-                  onChange={(e) => updateConfig("showDiagonals", e.target.checked)}
-                  className="accent-primary h-4 w-4 rounded cursor-pointer"
-                />
-              </label>
-
-              <label className="flex items-center justify-between p-2 rounded-xl hover:bg-foreground/[0.03] cursor-pointer transition-colors">
-                <span className="text-primary font-bold">Focal Target Point</span>
-                <input
-                  type="checkbox"
-                  checked={config.showFocal}
-                  onChange={(e) => updateConfig("showFocal", e.target.checked)}
-                  className="accent-primary h-4 w-4 rounded cursor-pointer"
-                />
-              </label>
-
-              <label className="flex items-center justify-between p-2 rounded-xl hover:bg-foreground/[0.03] cursor-pointer transition-colors">
-                <span>Typographic Baseline</span>
-                <input
-                  type="checkbox"
-                  checked={config.showBaseline}
-                  onChange={(e) => updateConfig("showBaseline", e.target.checked)}
-                  className="accent-primary h-4 w-4 rounded cursor-pointer"
-                />
-              </label>
-            </div>
-          </div>
-
-          {/* 5. VISUAL PALETTES & STYLES */}
-          <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-4 space-y-3 shadow-lg">
-            <h2 className="text-xs font-extrabold uppercase tracking-widest text-primary flex items-center gap-2">
-              <Palette className="h-3.5 w-3.5" /> Visual Style
-            </h2>
-
-            {/* Preset Color Themes */}
-            <div className="grid grid-cols-3 gap-1.5">
-              {GRID_COLOR_PALETTES.map((pal) => (
-                <button
-                  key={pal.name}
-                  onClick={() => {
-                    updateConfig("gridColor", pal.grid);
-                    updateConfig("accentColor", pal.accent);
-                    updateConfig("bgColor", pal.bg);
-                  }}
-                  className="flex items-center gap-1.5 p-2 rounded-xl border border-foreground/10 bg-foreground/[0.03] hover:border-primary/40 text-left transition-all"
-                >
-                  <span
-                    className="h-4 w-4 rounded-full shrink-0 border border-white/20 shadow-sm"
-                    style={{ background: pal.grid }}
-                  />
-                  <span className="text-[10px] font-bold truncate">{pal.name}</span>
-                </button>
-              ))}
-            </div>
-
-            {/* Opacity & Stroke Width with GridControlSlider */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
-              <GridControlSlider
-                label="Opacity"
-                value={Math.round(config.opacity * 100)}
-                min={10}
-                max={100}
-                step={5}
-                suffix="%"
-                onChange={(val) => updateConfig("opacity", val / 100)}
-              />
-              <GridControlSlider
-                label="Line Width"
-                value={config.lineWidth}
-                min={0.5}
-                max={5}
-                step={0.5}
-                suffix="px"
-                onChange={(val) => updateConfig("lineWidth", val)}
-              />
-            </div>
-
-            {/* Background Style Switcher */}
-            <div className="pt-2 border-t border-foreground/10 flex items-center justify-between text-xs">
-              <span className="text-foreground/70 font-bold">Background:</span>
-              <SegmentedToggle<BgMode>
-                options={([
-                  { id: "dark", label: "Dark" },
-                  { id: "transparent", label: "Clear" },
-                  { id: "light", label: "Light" },
-                ] as const)}
-                value={config.bgMode}
-                onChange={(val) => updateConfig("bgMode", val)}
-                size="sm"
-                className="w-auto min-w-[210px]"
-                ariaLabel="Canvas background"
-              />
-            </div>
-          </div>
-
+                      <SettingsSection title={`Blueprint · ${layoutBlueprint.name}`} defaultOpen={false}>
+                        <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{layoutBlueprint.summary}</p>
+                        <ol className="space-y-1.5 border-t border-[var(--card-border)] pt-2">
+                          {layoutBlueprint.rules.map((rule, index) => (
+                            <li key={rule} className="flex gap-2 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                              <span className="font-mono font-semibold text-primary">0{index + 1}</span>
+                              <span>{rule}</span>
+                            </li>
+                          ))}
+                        </ol>
+                        <div className="space-y-1 border-t border-[var(--card-border)] pt-2 text-[10px]">
+                          {layoutBlueprint.zones.map((zone) => (
+                            <div key={zone.label} className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-foreground">{zone.label}</span>
+                              <span className="font-mono text-[var(--text-muted)]">
+                                {zone.x}%, {zone.y}% · {zone.width}×{zone.height}%
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="border-t border-[var(--card-border)] pt-2 text-[10px] text-[var(--text-muted)]">
+                          Focal: <span className="font-mono text-primary">{config.focalX}%, {config.focalY}%</span>
+                          <span> · {focalPointIsAligned ? "centered on visual zone" : "custom"}</span>
+                        </div>
+                      </SettingsSection>
+                    </div>
+                  ),
+                },
+              ]}
+            />
           </div>
         }
         canvas={
@@ -1182,7 +1130,7 @@ export default function GridStudio() {
                       <select
                         value={refBlendMode}
                         onChange={(e) => setRefBlendMode(e.target.value as "screen" | "multiply" | "overlay" | "normal")}
-                        className="h-8 px-2.5 rounded-lg bg-foreground/[0.06] border border-foreground/10 text-xs font-bold"
+                        className="!h-8 !px-2.5 !rounded-lg !bg-foreground/[0.06] !border !border-foreground/10 !text-xs !font-bold"
                       >
                         <option value="screen">Blend: Screen</option>
                         <option value="overlay">Blend: Overlay</option>
@@ -1339,74 +1287,6 @@ function ScoreProgress({ label, value, accent }: { label: string; value: number;
         <div
           className={`h-full rounded-full transition-all duration-300 ${accent ? "bg-[#f5c451]" : "bg-primary"}`}
           style={{ width: `${value}%` }}
-        />
-      </div>
-    </div>
-  );
-}
-
-function GridControlSlider({
-  label,
-  value,
-  min,
-  max,
-  step = 1,
-  suffix = "",
-  onChange,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step?: number;
-  suffix?: string;
-  onChange: (val: number) => void;
-}) {
-  const safeVal = typeof value === "number" && !isNaN(value) ? value : min;
-  const progress = `${Math.min(100, Math.max(0, ((safeVal - min) / (max - min)) * 100))}%`;
-
-  const handleDecrement = () => {
-    onChange(Math.max(min, Number((safeVal - step).toFixed(2))));
-  };
-
-  const handleIncrement = () => {
-    onChange(Math.min(max, Number((safeVal + step).toFixed(2))));
-  };
-
-  return (
-    <div className="space-y-1.5 p-2.5 rounded-xl border border-foreground/[0.08] bg-foreground/[0.02]">
-      <div className="flex items-center justify-between text-xs">
-        <span className="text-[11px] font-bold text-foreground/75 uppercase tracking-wider">{label}</span>
-        <div className="flex items-center gap-1.5">
-          <button
-            onClick={handleDecrement}
-            className="h-5 w-5 flex items-center justify-center rounded bg-foreground/10 hover:bg-foreground/20 text-[11px] font-bold text-foreground/80 transition-colors"
-            title="Decrease"
-          >
-            -
-          </button>
-          <span className="font-mono font-black text-primary text-xs min-w-[36px] text-center">
-            {safeVal}{suffix}
-          </span>
-          <button
-            onClick={handleIncrement}
-            className="h-5 w-5 flex items-center justify-center rounded bg-foreground/10 hover:bg-foreground/20 text-[11px] font-bold text-foreground/80 transition-colors"
-            title="Increase"
-          >
-            +
-          </button>
-        </div>
-      </div>
-      <div className="relative flex items-center pt-1">
-        <input
-          type="range"
-          min={min}
-          max={max}
-          step={step}
-          value={safeVal}
-          onChange={(e) => onChange(Number(e.target.value))}
-          style={{ "--range-progress": progress } as React.CSSProperties}
-          className="w-full h-2 accent-primary cursor-pointer rounded-lg bg-foreground/15"
         />
       </div>
     </div>

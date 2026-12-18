@@ -7,9 +7,12 @@ import SegmentedToggle from "@/components/ui/SegmentedToggle";
 import LocalFontPicker from "@/components/ui/LocalFontPicker";
 import { itemId, payForDownload } from "@/lib/feature-credits";
 import type { BrandLogo, BrandTheme } from "./bentoLogo";
-import { CollapsibleSection, CompactSidebarSlider, SidebarSwitch } from "./StudioControls";
+import { IconButton, SettingsSearch, SettingsSection, SliderRow, TabbedPanel, ToggleRow, type SettingsSearchItem, type TabbedPanelTab } from "@/components/ui/SettingsKit";
+import { LayoutGrid, Move, Palette, RotateCcw } from "@/components/ui/kit-icons";
 import StudioShell, { EmptyLogoPrompt, downloadHref } from "./StudioShell";
 import { LOCKUP_FONTS, ensureLockupFonts, matchWeight, opticalKerning, waitForFont } from "./lockupType";
+
+type LockupTab = "layout" | "position" | "style";
 
 type Layout = "horizontal" | "stacked" | "wordmark";
 type Surface = "light" | "dark" | "brand";
@@ -41,8 +44,7 @@ export default function LockupView({
   modeSwitch: ReactNode;
   logoSection: ReactNode;
 }) {
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
-  const toggle = (name: string) => setCollapsed((p) => ({ ...p, [name]: !p[name] }));
+  const [activeTab, setActiveTab] = useState<LockupTab>("layout");
   const [layout, setLayout] = useState<Layout>("horizontal");
   const [font, setFont] = useState(LOCKUP_FONTS[0]);
   const [weight, setWeight] = useState(700);
@@ -212,81 +214,122 @@ export default function LockupView({
       {logoSection}
 
       {logo && (
-        <>
-          <CollapsibleSection title="Logo balance" isCollapsed={!!collapsed["Balance"]} onToggle={() => toggle("Balance")}>
-            <div className="space-y-5">
-              <div className="grid grid-cols-2 gap-2">
-                <button type="button" className="studio-hbtn !h-10" onClick={hBalance}>H-Balance</button>
-                <button type="button" className="studio-hbtn !h-10" onClick={vBalance}>V-Balance</button>
-              </div>
-              <p className="studio-hud-label !whitespace-normal">Optical 1.618 φ. H-Balance sets text and gap beside the logo; V-Balance stacks it with the wordmark φ times the logo width.</p>
-            </div>
-          </CollapsibleSection>
-
-          <CollapsibleSection title="Clearspace" isCollapsed={!!collapsed["Clearspace"]} onToggle={() => toggle("Clearspace")}>
-            <div className="space-y-5">
-              <SidebarSwitch label="Show clearspace" checked={showClear} onChange={setShowClear} />
-              <CompactSidebarSlider label="x size" value={clearPct} min={10} max={50} step={1} onChange={setClearPct} tooltip={`x = ${clearPct}% of the logo height`} />
-              <SidebarSwitch label="Show both layouts" checked={sheet} onChange={setSheet} />
-            </div>
-          </CollapsibleSection>
-
-          <CollapsibleSection title="Layout" isCollapsed={!!collapsed["Layout"]} onToggle={() => toggle("Layout")}>
-            <div className="space-y-6">
-              <SegmentedToggle<Layout>
-                options={[{ id: "horizontal", label: "Horizontal" }, { id: "stacked", label: "Stacked" }, { id: "wordmark", label: "Wordmark" }]}
-                value={layout}
-                onChange={setLayout}
-                size="md"
-                className="w-full"
-                ariaLabel="Lockup layout"
-              />
-              <CompactSidebarSlider label="Text size" value={textScale} min={20} max={100} step={1} onChange={setTextScale} />
-              {layout !== "wordmark" && <CompactSidebarSlider label="Gap" value={gap} min={0} max={80} step={1} onChange={setGap} />}
-              <SegmentedToggle<Surface>
-                options={[{ id: "light", label: "Light" }, { id: "dark", label: "Dark" }, { id: "brand", label: "Brand" }]}
-                value={surface}
-                onChange={setSurface}
-                size="md"
-                className="w-full"
-                ariaLabel="Surface"
-              />
-            </div>
-          </CollapsibleSection>
-
-          <CollapsibleSection title="Typography" isCollapsed={!!collapsed["Typography"]} onToggle={() => toggle("Typography")}>
-            <div className="space-y-6">
-              <div className="flex items-center gap-4">
-                <span className="text-[13px] font-medium text-primary/60 w-20 shrink-0">Text</span>
-                <input value={brandName} onChange={(e) => setBrandName(e.target.value)}
-                  className="min-w-0 flex-1 rounded-[10px] border border-primary/20 bg-transparent px-3 py-2 text-[13px] text-primary outline-none focus:border-primary/50" />
-              </div>
-              <LocalFontPicker
-                value={font.family}
-                onChange={(family) => {
-                  const preset = LOCKUP_FONTS.find((item) => item.family === family);
-                  setFont(preset || { family, css: "", min: 100, max: 900 });
-                  setWeight((current) => Math.min(preset?.max ?? 900, Math.max(preset?.min ?? 100, current)));
-                }}
-                builtInOptions={LOCKUP_FONTS.map((item) => ({ value: item.family, label: item.family }))}
-                className="w-full"
-                ariaLabel="Font family"
-              />
-              <CompactSidebarSlider label={`Weight ${safeWeight}`} value={safeWeight} min={font.min} max={font.max} step={100} onChange={setWeight} />
-              <button onClick={runMatch} disabled={matching}
-                className="dashboard-liquid-ghost w-full py-3 rounded-[12px] text-[13px] font-bold text-primary hover:bg-primary/5 transition-colors disabled:opacity-40">
-                {matching ? "Matching..." : "Match logo weight"}
-              </button>
-              <CompactSidebarSlider label="Tracking" value={tracking} min={-10} max={30} step={1} onChange={setTracking} tooltip={`${(tracking / 100).toFixed(2)} em`} />
-              <SidebarSwitch label="Optical kerning" checked={optical} onChange={setOptical} />
-              <div className="grid grid-cols-2 gap-2">
-                <button type="button" className="studio-hbtn !h-10" onClick={autoKern}>Auto Kern</button>
-                <button type="button" className="studio-hbtn !h-10" onClick={resetType}>Reset</button>
-              </div>
-              {surface === "light" && theme && <SidebarSwitch label="Brand-colored text" checked={brandText} onChange={setBrandText} />}
-            </div>
-          </CollapsibleSection>
-        </>
+        <TabbedPanel
+          activeId={activeTab}
+          onChange={(id) => setActiveTab(id as LockupTab)}
+          headerRight={
+            <SettingsSearch
+              items={[
+                { id: "lk-layout", label: "Lockup layout & surface", tabId: "layout", tabLabel: "Layout" },
+                { id: "lk-size", label: "Text size & gap", tabId: "layout", tabLabel: "Layout" },
+                { id: "lk-balance", label: "H-Balance / V-Balance", tabId: "position", tabLabel: "Position" },
+                { id: "lk-clear", label: "Clearspace & both layouts", tabId: "position", tabLabel: "Position" },
+                { id: "lk-text", label: "Brand text & font", tabId: "style", tabLabel: "Style" },
+                { id: "lk-weight", label: "Weight, tracking & kerning", tabId: "style", tabLabel: "Style" },
+              ] satisfies SettingsSearchItem[]}
+              onNavigate={(item) => setActiveTab(item.tabId as LockupTab)}
+            />
+          }
+          tabs={[
+            {
+              id: "layout",
+              label: "Layout",
+              icon: <LayoutGrid className="h-4 w-4" />,
+              content: (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-foreground">Layout</span>
+                    <IconButton label="Reset layout" onClick={() => { setLayout("horizontal"); setTextScale(55); setGap(28); setSurface("light"); }}>
+                      <RotateCcw className="h-3.5 w-3.5" />
+                    </IconButton>
+                  </div>
+                  <SegmentedToggle<Layout>
+                    options={[{ id: "horizontal", label: "Horizontal" }, { id: "stacked", label: "Stacked" }, { id: "wordmark", label: "Wordmark" }]}
+                    value={layout}
+                    onChange={setLayout}
+                    size="md"
+                    className="w-full"
+                    ariaLabel="Lockup layout"
+                  />
+                  <SliderRow label="Text size" value={textScale} min={20} max={100} step={1} unit="%" onChange={setTextScale} />
+                  {layout !== "wordmark" && <SliderRow label="Gap" value={gap} min={0} max={80} step={1} unit="%" onChange={setGap} />}
+                  <SegmentedToggle<Surface>
+                    options={[{ id: "light", label: "Light" }, { id: "dark", label: "Dark" }, { id: "brand", label: "Brand" }]}
+                    value={surface}
+                    onChange={setSurface}
+                    size="md"
+                    className="w-full"
+                    ariaLabel="Surface"
+                  />
+                </div>
+              ),
+            },
+            {
+              id: "position",
+              label: "Position",
+              icon: <Move className="h-4 w-4" />,
+              content: (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-foreground">Balance & Clearspace</span>
+                    <IconButton label="Reset clearspace" onClick={() => { setShowClear(true); setClearPct(25); setSheet(false); }}>
+                      <RotateCcw className="h-3.5 w-3.5" />
+                    </IconButton>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" className="studio-hbtn !h-9" onClick={hBalance}>H-Balance</button>
+                    <button type="button" className="studio-hbtn !h-9" onClick={vBalance}>V-Balance</button>
+                  </div>
+                  <ToggleRow label="Show clearspace" checked={showClear} onChange={setShowClear} />
+                  <SliderRow label="x size" value={clearPct} min={10} max={50} step={1} unit="%" onChange={setClearPct} />
+                  <ToggleRow label="Show both layouts" checked={sheet} onChange={setSheet} />
+                </div>
+              ),
+            },
+            {
+              id: "style",
+              label: "Style",
+              icon: <Palette className="h-4 w-4" />,
+              content: (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-foreground">Typography</span>
+                    <IconButton label="Reset typography" onClick={resetType}>
+                      <RotateCcw className="h-3.5 w-3.5" />
+                    </IconButton>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="text-[11px] font-medium text-[var(--s-on-surface-variant)] w-12 shrink-0">Text</span>
+                    <input value={brandName} onChange={(e) => setBrandName(e.target.value)}
+                      className="min-w-0 flex-1 !rounded-md !border !border-[var(--s-outline-variant)] !bg-transparent !px-2.5 !py-1.5 !text-[12px] !text-[var(--s-on-surface)] outline-none focus:!border-primary/50" />
+                  </div>
+                  <LocalFontPicker
+                    value={font.family}
+                    onChange={(family) => {
+                      const preset = LOCKUP_FONTS.find((item) => item.family === family);
+                      setFont(preset || { family, css: "", min: 100, max: 900 });
+                      setWeight((current) => Math.min(preset?.max ?? 900, Math.max(preset?.min ?? 100, current)));
+                    }}
+                    builtInOptions={LOCKUP_FONTS.map((item) => ({ value: item.family, label: item.family }))}
+                    className="w-full"
+                    ariaLabel="Font family"
+                  />
+                  <SliderRow label={`Weight ${safeWeight}`} value={safeWeight} min={font.min} max={font.max} step={100} onChange={setWeight} />
+                  <button type="button" onClick={runMatch} disabled={matching}
+                    className="dashboard-liquid-ghost w-full py-2 rounded-lg text-[12px] font-semibold text-primary hover:bg-primary/5 transition-colors disabled:opacity-40">
+                    {matching ? "Matching..." : "Match logo weight"}
+                  </button>
+                  <SettingsSection title="Advanced" defaultOpen={false}>
+                    <SliderRow label="Tracking" value={tracking} min={-10} max={30} step={1} onChange={setTracking} />
+                    <ToggleRow label="Optical kerning" checked={optical} onChange={setOptical} />
+                    <button type="button" className="studio-hbtn !h-9 w-full" onClick={autoKern}>Auto Kern</button>
+                    {surface === "light" && theme && <ToggleRow label="Brand-colored text" checked={brandText} onChange={setBrandText} />}
+                  </SettingsSection>
+                </div>
+              ),
+            },
+          ] satisfies TabbedPanelTab[]}
+        />
       )}
     </StudioShell>
   );

@@ -1,6 +1,8 @@
 "use client";
 
-import { RotateCcw } from "@/components/ui/icon-compat";
+import { RotateCcw } from "@/components/ui/kit-icons";
+import { ColorField, SliderRow } from "@/components/ui/SettingsKit";
+import Switch from "@/components/ui/Switch";
 import type { ReactNode } from "react";
 import { DEFAULT_TRACE_OPTIONS, type TraceBackground, type TraceMode, type TraceOptions } from "@/services/imageVectorizer";
 
@@ -42,20 +44,14 @@ function Row({ label, right, children }: { label: string; right?: ReactNode; chi
 
 function Slider({ value, min, max, onChange, disabled, label }: { value: number; min: number; max: number; onChange: (v: number) => void; disabled?: boolean; label: string }) {
   return (
-    <div className="flex items-center gap-3">
-      <input type="range" aria-label={label} min={min} max={max} value={value} disabled={disabled} onChange={(event) => onChange(Number(event.target.value))} className="h-1.5 w-full cursor-pointer accent-[var(--primary,#16c784)] disabled:opacity-40" />
-      <span className="w-9 text-right font-mono text-[11px] font-bold text-foreground">{value}</span>
+    <div className={disabled ? "pointer-events-none opacity-40" : undefined}>
+      <SliderRow label={label} value={value} min={min} max={max} step={1} onChange={onChange} />
     </div>
   );
 }
 
 function AutoToggle({ auto, onChange, disabled }: { auto: boolean; onChange: (auto: boolean) => void; disabled?: boolean }) {
-  return (
-    <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-bold text-[var(--text-secondary)]">
-      <input type="checkbox" checked={auto} disabled={disabled} onChange={(event) => onChange(event.target.checked)} className="h-3.5 w-3.5 accent-[var(--primary,#16c784)]" />
-      Auto
-    </label>
-  );
+  return <Switch label="Auto" checked={auto} disabled={disabled} onChange={onChange} />;
 }
 
 export function ImageTracePanel({ options, onChange, disabled }: ImageTracePanelProps) {
@@ -63,7 +59,7 @@ export function ImageTracePanel({ options, onChange, disabled }: ImageTracePanel
   const multicolor = options.mode === "multicolor";
 
   return (
-    <div data-compact-ui className="rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-4 shadow-xl">
+    <div data-compact-ui className="mono-icons rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-4 shadow-xl">
       <div className="mb-4 flex items-center justify-between gap-2">
         <div className="text-sm font-black text-foreground">Icon trace settings</div>
         <button
@@ -95,15 +91,11 @@ export function ImageTracePanel({ options, onChange, disabled }: ImageTracePanel
           <Row
             label="Fill colour"
             right={
-              <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-bold text-[var(--text-secondary)]">
-                <input type="checkbox" checked={options.fill == null} disabled={disabled} onChange={(event) => set("fill", event.target.checked ? null : "#000000")} className="h-3.5 w-3.5 accent-[var(--primary,#16c784)]" />
-                Keep original
-              </label>
+              <Switch label="Keep original" checked={options.fill == null} disabled={disabled} onChange={(checked) => set("fill", checked ? null : "#000000")} />
             }
           >
-            <div className="flex items-center gap-2">
-              <input type="color" aria-label="Fill colour" value={options.fill ?? "#000000"} disabled={disabled || options.fill == null} onChange={(event) => set("fill", event.target.value)} className="h-8 w-12 cursor-pointer rounded-lg border border-[var(--card-border)] bg-transparent p-0.5 disabled:opacity-40" />
-              <span className="font-mono text-[11px] text-[var(--text-secondary)]">{options.fill ?? "from artwork"}</span>
+            <div className={disabled || options.fill == null ? "pointer-events-none opacity-40" : undefined}>
+              <ColorField label="Fill colour" value={options.fill ?? "#000000"} onChange={(v) => set("fill", v)} />
             </div>
           </Row>
         )}
