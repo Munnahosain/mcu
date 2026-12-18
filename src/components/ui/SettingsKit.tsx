@@ -679,7 +679,7 @@ export function LayerList({
   }
 
   return (
-    <div role="listbox" aria-label="Layers" className={`mono-icons space-y-1.5 ${className}`}>
+    <div role="listbox" aria-label="Layers" className={`mono-icons space-y-2 ${className}`}>
       {items.map((item, index) => {
         const selected = item.id === selectedId;
         const visible = item.visible !== false;
@@ -726,22 +726,22 @@ export function LayerList({
               }
             }}
             tabIndex={0}
-            className={`group flex cursor-pointer items-center gap-2 rounded-xl border px-2 py-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+            className={`group flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
               selected
-                ? "border-primary/60 bg-primary/12 text-foreground"
+                ? "border-[var(--text-muted)] bg-[var(--hover-bg)] text-foreground"
                 : "border-[var(--card-border)] bg-[var(--input-bg)]/50 text-foreground hover:border-primary/30 hover:bg-[var(--hover-bg)]"
             } ${isDragOver ? "ring-2 ring-primary/60" : ""} ${!visible ? "opacity-55" : ""}`}
           >
             {onReorder && (
               <span
-                className="flex h-6 w-4 shrink-0 cursor-grab items-center justify-center text-[var(--text-muted)] active:cursor-grabbing"
+                className="flex h-8 w-5 shrink-0 cursor-grab items-center justify-center text-[var(--text-muted)] active:cursor-grabbing"
                 title="Drag to reorder"
                 aria-hidden="true"
               >
-                <GripVertical className="h-3.5 w-3.5" />
+                <GripVertical className="h-4 w-4" />
               </span>
             )}
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)]">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)]">
               {item.thumbnail ?? (
                 <span className="font-mono text-[10px] uppercase text-[var(--text-muted)]">
                   {(item.type ?? item.name).slice(0, 2)}
@@ -749,11 +749,11 @@ export function LayerList({
               )}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[12px] font-medium leading-tight text-foreground">
+              <div className="truncate text-[13px] font-medium leading-tight text-foreground">
                 {item.name}
               </div>
               {(item.meta || item.type) && (
-                <div className="mt-0.5 truncate font-mono text-[10px] text-[var(--text-muted)]">
+                <div className="mt-1 truncate font-mono text-[11px] text-[var(--text-muted)]">
                   {item.meta ?? item.type}
                 </div>
               )}
@@ -769,9 +769,9 @@ export function LayerList({
                   title={visible ? "Hide layer" : "Show layer"}
                   aria-label={visible ? `Hide ${item.name}` : `Show ${item.name}`}
                   aria-pressed={!visible}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--hover-bg)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--hover-bg)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
-                  {visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                  {visible ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
                 </button>
               )}
               {onDelete && (
@@ -783,9 +783,9 @@ export function LayerList({
                   }}
                   title="Delete layer"
                   aria-label={`Delete ${item.name}`}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-red-500/15 hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-red-500/15 hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 className="h-4 w-4" />
                 </button>
               )}
             </div>

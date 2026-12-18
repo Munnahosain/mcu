@@ -1363,13 +1363,13 @@ export default function MotionStudio() {
                 content: (
                   <div id="motion-scene-layers" className="flex min-h-full flex-col gap-3 p-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[12px] font-semibold text-foreground">Scene layers</span>
+                      <span className="text-[13px] font-semibold text-foreground">{sceneLayers.length} layers</span>
                       <div className="flex items-center gap-1">
                         {selectedLayerId && html && (
                           <button
                             type="button"
                             onClick={() => setRightTab('customize')}
-                            className="h-7 rounded-lg border border-primary/40 bg-primary/10 px-2.5 text-[11px] font-medium text-primary transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                            className="h-7 rounded-lg border border-[var(--card-border)] px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-[var(--hover-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                           >
                             Edit layer
                           </button>
@@ -1382,7 +1382,7 @@ export default function MotionStudio() {
                       </div>
                     </div>
                     {!html ? (
-                      <p className={HINT}>Generate a scene first to inspect and reorder its layers.</p>
+                      <p className="text-[13px] text-[var(--text-muted)]">No scene yet.</p>
                     ) : (
                       <LayerList
                         items={sceneLayers.map((layer) => ({
