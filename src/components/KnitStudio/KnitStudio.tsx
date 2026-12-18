@@ -10,10 +10,11 @@ import {
   Eye,
   FlipHorizontal,
   FlipVertical,
-  Grid3X3,
+  Grid as Grid3X3,
   ImagePlus,
-  Layout,
+  LayoutGrid as Layout,
   Minus,
+  Palette,
   Pencil,
   Pipette,
   Plus,
@@ -21,6 +22,7 @@ import {
   RotateCcw,
   Shirt,
   Shuffle,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   Type,
@@ -29,7 +31,17 @@ import {
   X,
   ZoomIn,
   ZoomOut,
-} from "@/components/ui/icon-compat";
+} from "@/components/ui/kit-icons";
+import {
+  IconButton,
+  NumberInput,
+  SettingsSearch,
+  SettingsSection,
+  SliderRow,
+  TabbedPanel,
+  ToggleRow,
+  type SettingsSearchItem,
+} from "@/components/ui/SettingsKit";
 import { usePersistentState } from "@/lib/usePersistentState";
 import { downloadBlob, downloadText } from "@/lib/downloadHelper";
 import { chargeDownload, itemId } from "@/lib/feature-credits";
@@ -143,6 +155,7 @@ export default function KnitStudio() {
     DEFAULT_KNIT_STATE
   );
   const [viewMode, setViewMode] = useState<KnitViewMode>("split");
+  const [inspectorTab, setInspectorTab] = useState<"style" | "layout" | "effects" | "create">("style");
   const [tool, setTool] = useState<KnitTool>("brush");
   const [zoom, setZoom] = useState<number>(100);
   const [undoStack, setUndoStack] = useState<KnitChartState[]>([]);
@@ -153,6 +166,20 @@ export default function KnitStudio() {
   const [toast, setToast] = useState<{ text: string; tone: "ok" | "err" } | null>(null);
   const [editingSwatchIdx, setEditingSwatchIdx] = useState<number | null>(null);
   const [pickerColor, setPickerColor] = useState<string>("#3B82F6");
+
+  const searchItems: SettingsSearchItem[] = useMemo(
+    () => [
+      { id: "yarn-swatches", label: "Yarn Swatches", tabId: "style", tabLabel: "Style", keywords: "color palette swatch bg" },
+      { id: "stitch-style", label: "Stitch Style", tabId: "style", tabLabel: "Style", keywords: "tulip cross rib knit" },
+      { id: "yarn-palettes", label: "Yarn Palettes", tabId: "style", tabLabel: "Style", keywords: "preset colors theme" },
+      { id: "repeat-mode", label: "Repeat Mode & Grid", tabId: "layout", tabLabel: "Layout", keywords: "tile seamless brick drop" },
+      { id: "aspect-ratio", label: "Aspect Ratio & Size", tabId: "layout", tabLabel: "Layout", keywords: "width height custom ratio" },
+      { id: "stitch-gap", label: "Stitch Gap", tabId: "effects", tabLabel: "Effects", keywords: "spacing gap" },
+      { id: "base-texture", label: "Knit Base Texture", tabId: "effects", tabLabel: "Effects", keywords: "base stitches texture" },
+      { id: "pattern-templates", label: "Pattern Templates", tabId: "create", tabLabel: "Create", keywords: "presets templates snowflake reindeer" },
+    ],
+    []
+  );
 
   // Image converter modal
   const [imageModalOpen, setImageModalOpen] = useState(false);
@@ -834,7 +861,7 @@ export default function KnitStudio() {
   }, [state.cols, state.rows]);
 
   return (
-    <div className="flex min-h-[560px] flex-1 min-w-0 w-full flex-col overflow-hidden bg-background text-foreground select-none">
+    <div className="mono-icons flex min-h-[560px] flex-1 min-w-0 w-full flex-col overflow-hidden bg-background text-foreground select-none">
       {/* Clean Minimal Studio Header */}
       <header className="relative z-40 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-foreground/10 bg-background px-4 py-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -1388,438 +1415,411 @@ export default function KnitStudio() {
         </div>
 
         {/* Right Dedicated MCUSTOCK Inspector Panel */}
-        <aside className="flex w-full shrink-0 flex-col border-t lg:border-t-0 lg:border-l border-foreground/10 bg-background lg:w-[296px] overflow-y-auto custom-scrollbar">
-          <div className="space-y-5 p-4">
-            {/* 1. Active Yarn Palette */}
-            <section className="space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-[11px] font-bold uppercase tracking-wider text-foreground/55">
-                  Yarn Swatches
-                </h2>
-                <div className="flex items-center gap-2">
-                  {state.palette.length > 6 && (
-                    <span
-                      role="button"
-                      tabIndex={0}
-                      onClick={handleCleanUnusedSwatches}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          handleCleanUnusedSwatches();
-                        }
-                      }}
-                      className="cursor-pointer text-[10px] font-semibold text-primary hover:underline"
-                    >
-                      Clean
-                    </span>
-                  )}
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => {
-                      const activeIdx = state.palette.findIndex(
-                        (c) => normalizeHexColor(c) === normalizeHexColor(state.activeColor)
-                      );
-                      openColorPickerForSwatch(activeIdx >= 0 ? activeIdx : 0);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        const activeIdx = state.palette.findIndex(
-                          (c) => normalizeHexColor(c) === normalizeHexColor(state.activeColor)
-                        );
-                        openColorPickerForSwatch(activeIdx >= 0 ? activeIdx : 0);
-                      }
-                    }}
-                    title="Click to edit selected swatch color"
-                    className="cursor-pointer rounded border border-foreground/12 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground/75 hover:border-primary/50 hover:text-primary"
-                  >
-                    {editingSwatchIdx !== null ? pickerColor : state.activeColor} ✎
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                {state.palette.map((color, idx) => {
-                  const isEditingThis = editingSwatchIdx === idx;
-                  const norm = isEditingThis ? pickerColor : normalizeHexColor(color);
-                  const isSelected =
-                    isEditingThis ||
-                    (editingSwatchIdx === null && normalizeHexColor(state.activeColor) === norm);
-                  const isBg = idx === 0;
-                  return (
-                    <div key={`${norm}-${idx}`} className="group relative">
-                      <div
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => setState((prev) => ({ ...prev, activeColor: norm }))}
-                        onDoubleClick={() => openColorPickerForSwatch(idx)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            setState((prev) => ({ ...prev, activeColor: norm }));
-                          }
-                        }}
-                        onContextMenu={(e) => {
-                          e.preventDefault();
-                          handleRemoveSwatch(idx);
-                        }}
-                        title={
-                          isBg
-                            ? `Base Yarn (${norm}) — Double-click to edit`
-                            : `Yarn ${norm} — Double-click to edit, Right-click to remove`
-                        }
-                        aria-label={`Select color ${norm}`}
-                        className={`h-8 w-8 cursor-pointer rounded-lg border ${
-                          isSelected
-                            ? "ring-2 ring-primary ring-offset-2 ring-offset-background border-foreground/40"
-                            : "border-foreground/20"
-                        }`}
-                        style={{ backgroundColor: norm }}
-                      />
-                      {isBg && (
-                        <span className="pointer-events-none absolute -bottom-1 left-1/2 -translate-x-1/2 rounded bg-foreground px-1 text-[8px] font-bold uppercase text-background">
-                          BG
-                        </span>
-                      )}
-                      {!isBg && state.palette.length > 2 && (
-                        <span
-                          role="button"
-                          tabIndex={0}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleRemoveSwatch(idx);
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              handleRemoveSwatch(idx);
-                            }
-                          }}
-                          aria-label={`Remove ${norm}`}
-                          className="absolute -right-1.5 -top-1.5 z-10 hidden h-4 w-4 cursor-pointer items-center justify-center rounded-full bg-foreground text-[10px] font-bold leading-none text-background shadow group-hover:flex"
-                        >
-                          ×
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
-
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={openColorPickerForNewSwatch}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      openColorPickerForNewSwatch();
-                    }
+        <aside className="mono-icons flex w-full shrink-0 flex-col border-t lg:border-t-0 lg:border-l border-foreground/10 bg-background lg:w-[300px] overflow-y-auto custom-scrollbar">
+          <div className="space-y-2.5 p-3">
+            <SettingsSearch
+              items={searchItems}
+              onNavigate={(item) => setInspectorTab(item.tabId as typeof inspectorTab)}
+            />
+            <TabbedPanel
+              activeId={inspectorTab}
+              onChange={(id) => setInspectorTab(id as typeof inspectorTab)}
+              headerRight={
+                <IconButton
+                  label="Reset Knit Settings"
+                  onClick={() => {
+                    commitChange(() => createDefaultKnitState());
+                    notify("Reset to default knit chart");
                   }}
-                  title="Add new yarn color"
-                  aria-label="Add new yarn color"
-                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-dashed border-foreground/25 bg-foreground/[0.03] text-foreground/65 hover:border-primary/60 hover:text-primary"
                 >
-                  <Plus className="h-3.5 w-3.5" />
-                </div>
+                  <RotateCcw className="h-3.5 w-3.5" />
+                </IconButton>
+              }
+              tabs={[
+                {
+                  id: "style",
+                  label: "Style",
+                  icon: <Palette className="h-4 w-4" />,
+                  content: (
+                    <div className="space-y-3 pt-1">
+                      <SettingsSection title="Yarn Swatches">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] text-[var(--text-muted)]">Active yarn</span>
+                          <div className="flex items-center gap-2">
+                            {state.palette.length > 6 && (
+                              <button
+                                type="button"
+                                onClick={handleCleanUnusedSwatches}
+                                className="text-[10px] font-semibold text-primary hover:underline"
+                              >
+                                Clean
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const activeIdx = state.palette.findIndex(
+                                  (c) => normalizeHexColor(c) === normalizeHexColor(state.activeColor)
+                                );
+                                openColorPickerForSwatch(activeIdx >= 0 ? activeIdx : 0);
+                              }}
+                              title="Click to edit selected swatch color"
+                              className="rounded border border-foreground/12 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground/75 hover:border-primary/50 hover:text-primary"
+                            >
+                              {editingSwatchIdx !== null ? pickerColor : state.activeColor} ✎
+                            </button>
+                          </div>
+                        </div>
 
-                <input
-                  ref={colorPickerRef}
-                  type="color"
-                  value={pickerColor}
-                  onChange={(e) => handleLiveSwatchColorChange(e.target.value)}
-                  onBlur={handleColorPickerBlur}
-                  className="sr-only"
-                  aria-label="Yarn color picker"
-                />
-              </div>
-            </section>
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                          {state.palette.map((color, idx) => {
+                            const isEditingThis = editingSwatchIdx === idx;
+                            const norm = isEditingThis ? pickerColor : normalizeHexColor(color);
+                            const isSelected =
+                              isEditingThis ||
+                              (editingSwatchIdx === null && normalizeHexColor(state.activeColor) === norm);
+                            const isBg = idx === 0;
+                            return (
+                              <div key={`${norm}-${idx}`} className="group relative">
+                                <div
+                                  role="button"
+                                  tabIndex={0}
+                                  onClick={() => setState((prev) => ({ ...prev, activeColor: norm }))}
+                                  onDoubleClick={() => openColorPickerForSwatch(idx)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter" || e.key === " ") {
+                                      e.preventDefault();
+                                      setState((prev) => ({ ...prev, activeColor: norm }));
+                                    }
+                                  }}
+                                  onContextMenu={(e) => {
+                                    e.preventDefault();
+                                    handleRemoveSwatch(idx);
+                                  }}
+                                  title={
+                                    isBg
+                                      ? `Base Yarn (${norm}) — Double-click to edit`
+                                      : `Yarn ${norm} — Double-click to edit, Right-click to remove`
+                                  }
+                                  aria-label={`Select color ${norm}`}
+                                  className={`h-8 w-8 cursor-pointer rounded-lg border ${
+                                    isSelected
+                                      ? "ring-2 ring-primary ring-offset-2 ring-offset-background border-foreground/40"
+                                      : "border-foreground/20"
+                                  }`}
+                                  style={{ backgroundColor: norm }}
+                                />
+                                {isBg && (
+                                  <span className="pointer-events-none absolute -bottom-1 left-1/2 -translate-x-1/2 rounded bg-foreground px-1 text-[8px] font-bold uppercase text-background">
+                                    BG
+                                  </span>
+                                )}
+                                {!isBg && state.palette.length > 2 && (
+                                  <span
+                                    role="button"
+                                    tabIndex={0}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleRemoveSwatch(idx);
+                                    }}
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter" || e.key === " ") {
+                                        e.preventDefault();
+                                        handleRemoveSwatch(idx);
+                                      }
+                                    }}
+                                    aria-label={`Remove ${norm}`}
+                                    className="absolute -right-1.5 -top-1.5 z-10 hidden h-4 w-4 cursor-pointer items-center justify-center rounded-full bg-foreground text-[10px] font-bold leading-none text-background shadow group-hover:flex"
+                                  >
+                                    ×
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })}
 
-            <div className="h-px bg-foreground/10" />
+                          <button
+                            type="button"
+                            onClick={openColorPickerForNewSwatch}
+                            title="Add new yarn color"
+                            aria-label="Add new yarn color"
+                            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-dashed border-foreground/25 bg-foreground/[0.03] text-foreground/65 hover:border-primary/60 hover:text-primary"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
 
-            {/* 2. Stitch Style */}
-            <section className="space-y-2">
-              <h2 className="text-[11px] font-bold uppercase tracking-wider text-foreground/55">
-                Stitch Style
-              </h2>
-              <div className="grid grid-cols-2 gap-1.5">
-                {STITCH_STYLE_OPTIONS.map((opt) => {
-                  const active = activeStitchStyle === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setState((prev) => ({ ...prev, stitchStyle: opt.id }))}
-                      className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-semibold transition ${
-                        active
-                          ? "border-primary bg-primary/15 text-primary"
-                          : "border-foreground/12 bg-foreground/[0.02] text-foreground/80 hover:bg-foreground/[0.06]"
-                      }`}
-                    >
-                      <StitchPreviewIcon styleKind={opt.id} />
-                      <span className="truncate">{opt.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
+                          <input
+                            ref={colorPickerRef}
+                            type="color"
+                            value={pickerColor}
+                            onChange={(e) => handleLiveSwatchColorChange(e.target.value)}
+                            onBlur={handleColorPickerBlur}
+                            className="sr-only"
+                            aria-label="Yarn color picker"
+                          />
+                        </div>
+                      </SettingsSection>
 
-            <div className="h-px bg-foreground/10" />
-
-            {/* 3. Tile & Canvas */}
-            <section className="space-y-3">
-              <h2 className="text-[11px] font-bold uppercase tracking-wider text-foreground/55">
-                Tile &amp; Canvas
-              </h2>
-
-              <div className="space-y-1.5">
-                <span className="text-[11px] font-medium text-foreground/70">Repeat Mode</span>
-                <div className="grid grid-cols-3 gap-1">
-                  {REPEAT_MODE_OPTIONS.map((opt) => {
-                    const active = activeRepeatMode === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() =>
-                          setState((prev) => ({ ...prev, repeatMode: opt.id as KnitRepeatMode }))
-                        }
-                        className={`rounded-lg border py-1.5 text-[11px] font-semibold transition ${
-                          active
-                            ? "border-primary bg-primary/15 text-primary"
-                            : "border-foreground/12 bg-foreground/[0.02] text-foreground/75 hover:bg-foreground/[0.06]"
-                        }`}
+                      <SettingsSection
+                        title="Stitch Style"
+                        onReset={() => setState((prev) => ({ ...prev, stitchStyle: "tulip" }))}
                       >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {STITCH_STYLE_OPTIONS.map((opt) => {
+                            const active = activeStitchStyle === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => setState((prev) => ({ ...prev, stitchStyle: opt.id }))}
+                                className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-semibold transition ${
+                                  active
+                                    ? "border-primary bg-primary/15 text-primary"
+                                    : "border-foreground/12 bg-foreground/[0.02] text-foreground/80 hover:bg-foreground/[0.06]"
+                                }`}
+                              >
+                                <StitchPreviewIcon styleKind={opt.id} />
+                                <span className="truncate">{opt.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </SettingsSection>
 
-              <div className="space-y-1.5">
-                <span className="text-[11px] font-medium text-foreground/70">Repeat Grid</span>
-                <div className="grid grid-cols-5 gap-1">
-                  {REPEAT_OPTIONS.map((opt) => {
-                    const active = state.repeatX === opt.x && state.repeatY === opt.y;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() =>
-                          setState((prev) => ({ ...prev, repeatX: opt.x, repeatY: opt.y }))
-                        }
-                        className={`rounded-lg border py-1.5 text-[11px] font-semibold transition ${
-                          active
-                            ? "border-primary bg-primary/15 text-primary"
-                            : "border-foreground/12 bg-foreground/[0.02] text-foreground/75 hover:bg-foreground/[0.06]"
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <span className="text-[11px] font-medium text-foreground/70">Aspect Ratio</span>
-                <div className="grid grid-cols-3 gap-1">
-                  {RATIO_OPTIONS.map((opt) => {
-                    const active = state.ratio === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() =>
+                      <SettingsSection title="Yarn Palettes" defaultOpen={false}>
+                        <div className="space-y-1.5">
+                          {YARN_PALETTES.map((yp) => (
+                            <button
+                              key={yp.id}
+                              type="button"
+                              onClick={() => handleApplyYarnPalette(yp)}
+                              className="flex w-full items-center justify-between gap-2 rounded-xl border border-foreground/12 bg-foreground/[0.02] px-3 py-2 text-left transition hover:border-primary/40 hover:bg-foreground/[0.05]"
+                            >
+                              <span className="truncate text-xs font-semibold text-foreground">{yp.name}</span>
+                              <span className="flex shrink-0 items-center gap-1" aria-hidden="true">
+                                {yp.colors.map((hex) => (
+                                  <span
+                                    key={hex}
+                                    className="h-3.5 w-3.5 rounded-full border border-foreground/15"
+                                    style={{ backgroundColor: hex }}
+                                  />
+                                ))}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </SettingsSection>
+                    </div>
+                  ),
+                },
+                {
+                  id: "layout",
+                  label: "Layout",
+                  icon: <Layout className="h-4 w-4" />,
+                  content: (
+                    <div className="space-y-3 pt-1">
+                      <SettingsSection
+                        title="Tile & Repeat"
+                        onReset={() =>
                           setState((prev) => ({
                             ...prev,
-                            ratio: opt.id as AspectRatioId,
-                            customWidth: prev.customWidth ?? 1920,
-                            customHeight: prev.customHeight ?? 1080,
+                            repeatMode: "grid",
+                            repeatX: DEFAULT_KNIT_STATE.repeatX,
+                            repeatY: DEFAULT_KNIT_STATE.repeatY,
                           }))
                         }
-                        className={`rounded-lg border py-1.5 text-[11px] font-semibold transition ${
-                          active
-                            ? "border-primary bg-primary/15 text-primary"
-                            : "border-foreground/12 bg-foreground/[0.02] text-foreground/75 hover:bg-foreground/[0.06]"
-                        }`}
                       >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
+                        <div className="space-y-1.5">
+                          <span className="text-[11px] font-medium text-foreground/70">Repeat Mode</span>
+                          <div className="grid grid-cols-3 gap-1">
+                            {REPEAT_MODE_OPTIONS.map((opt) => {
+                              const active = activeRepeatMode === opt.id;
+                              return (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() =>
+                                    setState((prev) => ({ ...prev, repeatMode: opt.id as KnitRepeatMode }))
+                                  }
+                                  className={`rounded-lg border py-1.5 text-[11px] font-semibold transition ${
+                                    active
+                                      ? "border-primary bg-primary/15 text-primary"
+                                      : "border-foreground/12 bg-foreground/[0.02] text-foreground/75 hover:bg-foreground/[0.06]"
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
 
-                {state.ratio === "custom" && (
-                  <div className="mt-2 flex items-center gap-1.5 rounded-xl border border-foreground/12 bg-foreground/[0.02] p-2">
-                    <label className="min-w-0 flex-1">
-                      <span className="mb-0.5 block text-[9px] font-bold uppercase text-foreground/50">
-                        Width (px)
-                      </span>
-                      <input
-                        type="number"
-                        min={100}
-                        max={8000}
-                        value={state.customWidth ?? 1920}
-                        onChange={(e) => {
-                          const v = Math.max(100, Math.min(8000, Number(e.target.value) || 100));
-                          setState((prev) => ({ ...prev, customWidth: v }));
-                        }}
-                        className="h-7 w-full rounded-md border border-foreground/15 bg-background px-2 font-mono text-[11px] font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setState((prev) => ({
-                          ...prev,
-                          customWidth: prev.customHeight ?? 1080,
-                          customHeight: prev.customWidth ?? 1920,
-                        }))
-                      }
-                      title="Swap width & height"
-                      aria-label="Swap width and height"
-                      className="mt-3.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-foreground/15 bg-background text-foreground/70 hover:text-primary"
-                    >
-                      <ArrowLeftRight className="h-3 w-3" />
-                    </button>
-                    <label className="min-w-0 flex-1">
-                      <span className="mb-0.5 block text-[9px] font-bold uppercase text-foreground/50">
-                        Height (px)
-                      </span>
-                      <input
-                        type="number"
-                        min={100}
-                        max={8000}
-                        value={state.customHeight ?? 1080}
-                        onChange={(e) => {
-                          const v = Math.max(100, Math.min(8000, Number(e.target.value) || 100));
-                          setState((prev) => ({ ...prev, customHeight: v }));
-                        }}
-                        className="h-7 w-full rounded-md border border-foreground/15 bg-background px-2 font-mono text-[11px] font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                      />
-                    </label>
-                  </div>
-                )}
-              </div>
+                        <div className="space-y-1.5">
+                          <span className="text-[11px] font-medium text-foreground/70">Repeat Grid</span>
+                          <div className="grid grid-cols-5 gap-1">
+                            {REPEAT_OPTIONS.map((opt) => {
+                              const active = state.repeatX === opt.x && state.repeatY === opt.y;
+                              return (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() =>
+                                    setState((prev) => ({ ...prev, repeatX: opt.x, repeatY: opt.y }))
+                                  }
+                                  className={`rounded-lg border py-1.5 text-[11px] font-semibold transition ${
+                                    active
+                                      ? "border-primary bg-primary/15 text-primary"
+                                      : "border-foreground/12 bg-foreground/[0.02] text-foreground/75 hover:bg-foreground/[0.06]"
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </SettingsSection>
 
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-medium text-foreground/70">Stitch Gap</span>
-                  <div className="flex items-center gap-1.5">
-                    {(state.stitchGap ?? 0) !== 0 && (
-                      <span
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => setState((prev) => ({ ...prev, stitchGap: 0 }))}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            setState((prev) => ({ ...prev, stitchGap: 0 }));
-                          }
-                        }}
-                        className="cursor-pointer text-[10px] font-semibold text-primary hover:underline"
+                      <SettingsSection
+                        title="Aspect Ratio"
+                        onReset={() =>
+                          setState((prev) => ({
+                            ...prev,
+                            ratio: DEFAULT_KNIT_STATE.ratio,
+                            customWidth: 1920,
+                            customHeight: 1080,
+                          }))
+                        }
                       >
-                        Reset
-                      </span>
-                    )}
-                    <span className="font-mono text-[10px] font-semibold text-foreground/65">
-                      {(state.stitchGap ?? 0) > 0
-                        ? `+${state.stitchGap ?? 0}px`
-                        : `${state.stitchGap ?? 0}px`}
-                    </span>
-                  </div>
-                </div>
-                <input
-                  type="range"
-                  min={-4}
-                  max={10}
-                  step={0.5}
-                  value={state.stitchGap ?? 0}
-                  onChange={(e) =>
-                    setState((prev) => ({ ...prev, stitchGap: Number(e.target.value) }))
-                  }
-                  aria-label="Stitch Gap"
-                  className="w-full accent-primary"
-                />
-              </div>
+                        <div className="grid grid-cols-3 gap-1">
+                          {RATIO_OPTIONS.map((opt) => {
+                            const active = state.ratio === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() =>
+                                  setState((prev) => ({
+                                    ...prev,
+                                    ratio: opt.id as AspectRatioId,
+                                    customWidth: prev.customWidth ?? 1920,
+                                    customHeight: prev.customHeight ?? 1080,
+                                  }))
+                                }
+                                className={`rounded-lg border py-1.5 text-[11px] font-semibold transition ${
+                                  active
+                                    ? "border-primary bg-primary/15 text-primary"
+                                    : "border-foreground/12 bg-foreground/[0.02] text-foreground/75 hover:bg-foreground/[0.06]"
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
 
-              <button
-                type="button"
-                onClick={() =>
-                  setState((prev) => ({
-                    ...prev,
-                    renderBaseStitches: !prev.renderBaseStitches,
-                  }))
-                }
-                aria-pressed={state.renderBaseStitches}
-                className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-                  state.renderBaseStitches
-                    ? "border-primary/50 bg-primary/10 text-primary"
-                    : "border-foreground/12 bg-foreground/[0.02] text-foreground/75 hover:bg-foreground/[0.06]"
-                }`}
-              >
-                <span>Knit Base Texture</span>
-                <span className="font-mono text-[10px] uppercase">
-                  {state.renderBaseStitches ? "ON" : "OFF"}
-                </span>
-              </button>
-            </section>
-
-            <div className="h-px bg-foreground/10" />
-
-            {/* 4. Pattern Templates */}
-            <section className="space-y-2.5">
-              <h2 className="text-[11px] font-bold uppercase tracking-wider text-foreground/55">
-                Pattern Templates
-              </h2>
-              <div className="grid grid-cols-2 gap-2">
-                {KNIT_PRESETS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => handleApplyPreset(preset)}
-                    className="flex items-center gap-2 rounded-xl border border-foreground/12 bg-foreground/[0.02] p-2 text-left transition hover:border-primary/40 hover:bg-foreground/[0.05]"
-                  >
-                    <PresetMiniGrid preset={preset} />
-                    <span className="line-clamp-2 text-[11px] font-semibold leading-tight text-foreground">
-                      {preset.name}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            <div className="h-px bg-foreground/10" />
-
-            {/* 5. Yarn Palettes */}
-            <section className="space-y-2">
-              <h2 className="text-[11px] font-bold uppercase tracking-wider text-foreground/55">
-                Yarn Palettes
-              </h2>
-              <div className="space-y-1.5">
-                {YARN_PALETTES.map((yp) => (
-                  <button
-                    key={yp.id}
-                    type="button"
-                    onClick={() => handleApplyYarnPalette(yp)}
-                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-foreground/12 bg-foreground/[0.02] px-3 py-2 text-left transition hover:border-primary/40 hover:bg-foreground/[0.05]"
-                  >
-                    <span className="truncate text-xs font-semibold text-foreground">{yp.name}</span>
-                    <span className="flex shrink-0 items-center gap-1" aria-hidden="true">
-                      {yp.colors.map((hex) => (
-                        <span
-                          key={hex}
-                          className="h-3.5 w-3.5 rounded-full border border-foreground/15"
-                          style={{ backgroundColor: hex }}
+                        {state.ratio === "custom" && (
+                          <div className="mt-2 flex items-end gap-1.5">
+                            <div className="min-w-0 flex-1">
+                              <NumberInput
+                                label="Width"
+                                value={state.customWidth ?? 1920}
+                                min={100}
+                                max={8000}
+                                unit="px"
+                                onChange={(v) => setState((prev) => ({ ...prev, customWidth: v }))}
+                              />
+                            </div>
+                            <IconButton
+                              label="Swap width and height"
+                              onClick={() =>
+                                setState((prev) => ({
+                                  ...prev,
+                                  customWidth: prev.customHeight ?? 1080,
+                                  customHeight: prev.customWidth ?? 1920,
+                                }))
+                              }
+                            >
+                              <ArrowLeftRight className="h-3.5 w-3.5" />
+                            </IconButton>
+                            <div className="min-w-0 flex-1">
+                              <NumberInput
+                                label="Height"
+                                value={state.customHeight ?? 1080}
+                                min={100}
+                                max={8000}
+                                unit="px"
+                                onChange={(v) => setState((prev) => ({ ...prev, customHeight: v }))}
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </SettingsSection>
+                    </div>
+                  ),
+                },
+                {
+                  id: "effects",
+                  label: "Effects",
+                  icon: <SlidersHorizontal className="h-4 w-4" />,
+                  content: (
+                    <div className="space-y-3 pt-1">
+                      <SettingsSection
+                        title="Stitch Spacing & Texture"
+                        onReset={() =>
+                          setState((prev) => ({
+                            ...prev,
+                            stitchGap: 0,
+                            renderBaseStitches: DEFAULT_KNIT_STATE.renderBaseStitches,
+                          }))
+                        }
+                      >
+                        <SliderRow
+                          label="Stitch Gap"
+                          value={state.stitchGap ?? 0}
+                          min={-4}
+                          max={10}
+                          step={0.5}
+                          unit="px"
+                          onChange={(v) => setState((prev) => ({ ...prev, stitchGap: v }))}
                         />
-                      ))}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </section>
+                        <ToggleRow
+                          label="Knit Base Texture"
+                          checked={state.renderBaseStitches}
+                          onChange={(v) => setState((prev) => ({ ...prev, renderBaseStitches: v }))}
+                        />
+                      </SettingsSection>
+                    </div>
+                  ),
+                },
+                {
+                  id: "create",
+                  label: "Create",
+                  icon: <Grid3X3 className="h-4 w-4" />,
+                  content: (
+                    <div className="space-y-3 pt-1">
+                      <SettingsSection title="Pattern Templates">
+                        <div className="grid grid-cols-2 gap-2">
+                          {KNIT_PRESETS.map((preset) => (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              onClick={() => handleApplyPreset(preset)}
+                              className="flex items-center gap-2 rounded-xl border border-foreground/12 bg-foreground/[0.02] p-2 text-left transition hover:border-primary/40 hover:bg-foreground/[0.05]"
+                            >
+                              <PresetMiniGrid preset={preset} />
+                              <span className="line-clamp-2 text-[11px] font-semibold leading-tight text-foreground">
+                                {preset.name}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </SettingsSection>
+                    </div>
+                  ),
+                },
+              ]}
+            />
           </div>
         </aside>
       </div>
@@ -1857,19 +1857,17 @@ export default function KnitStudio() {
                   }}
                   maxLength={12}
                   placeholder="LOVE * 2027"
-                  className="w-full rounded-xl border border-foreground/20 bg-foreground/[0.03] px-3 py-2 font-mono text-sm font-bold uppercase text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="!w-full !rounded-xl !border !border-foreground/20 !bg-foreground/[0.03] !px-3 !py-2 !font-mono !text-sm !font-bold uppercase !text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
 
-              <label className="flex cursor-pointer items-center justify-between rounded-xl border border-foreground/12 bg-foreground/[0.02] px-3 py-2.5 text-xs font-semibold">
-                <span>Auto-expand grid width to fit text</span>
-                <input
-                  type="checkbox"
+              <div className="rounded-xl border border-foreground/12 bg-foreground/[0.02] px-3 py-1">
+                <ToggleRow
+                  label="Auto-expand grid width to fit text"
                   checked={autoFitText}
-                  onChange={(e) => setAutoFitText(e.target.checked)}
-                  className="h-4 w-4 accent-primary"
+                  onChange={setAutoFitText}
                 />
-              </label>
+              </div>
 
               <div className="flex justify-end gap-2 pt-1">
                 <button
@@ -1951,35 +1949,22 @@ export default function KnitStudio() {
               />
 
               <div className="space-y-3 rounded-xl border border-foreground/10 bg-foreground/[0.02] p-3">
-                <div>
-                  <div className="mb-1 flex justify-between text-xs font-semibold">
-                    <span>Max Yarn Colors</span>
-                    <span className="font-mono text-primary">{maxImageColors}</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={2}
-                    max={8}
-                    value={maxImageColors}
-                    onChange={(e) => setMaxImageColors(Number(e.target.value))}
-                    className="w-full accent-primary"
-                  />
-                </div>
-
-                <div>
-                  <div className="mb-1 flex justify-between text-xs font-semibold">
-                    <span>Background Cleanup Threshold</span>
-                    <span className="font-mono text-primary">{bgSensitivity}</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={5}
-                    max={80}
-                    value={bgSensitivity}
-                    onChange={(e) => setBgSensitivity(Number(e.target.value))}
-                    className="w-full accent-primary"
-                  />
-                </div>
+                <SliderRow
+                  label="Max Yarn Colors"
+                  value={maxImageColors}
+                  min={2}
+                  max={8}
+                  step={1}
+                  onChange={setMaxImageColors}
+                />
+                <SliderRow
+                  label="Background Cleanup Threshold"
+                  value={bgSensitivity}
+                  min={5}
+                  max={80}
+                  step={1}
+                  onChange={setBgSensitivity}
+                />
               </div>
 
               <div className="flex justify-end gap-2 pt-1">

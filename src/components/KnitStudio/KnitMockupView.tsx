@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useRef, useState } from "react";
-import { Download } from "@/components/ui/icon-compat";
+import { Download } from "@/components/ui/kit-icons";
 import { KnitChartState } from "@/lib/knit/types";
 import { computeKnitGeometry, toMasterTileState } from "@/lib/knit/engine";
 import { downloadBlob } from "@/lib/downloadHelper";
@@ -69,7 +69,7 @@ export default function KnitMockupView({ state }: { state: KnitChartState }) {
   return (
     <section
       aria-label="Knit product mockup preview"
-      className="relative flex min-h-[280px] min-w-0 flex-1 flex-col overflow-hidden bg-background"
+      className="mono-icons relative flex min-h-[280px] min-w-0 flex-1 flex-col overflow-hidden bg-background"
       style={{
         backgroundImage:
           "radial-gradient(circle, color-mix(in srgb, var(--foreground) 9%, transparent) 1px, transparent 1px)",
@@ -105,7 +105,8 @@ export default function KnitMockupView({ state }: { state: KnitChartState }) {
               step={0.05}
               value={patternScale}
               onChange={(e) => setPatternScale(Number(e.target.value))}
-              className="w-24 accent-primary"
+              style={{ "--range-progress": `${((patternScale - 0.45) / (2 - 0.45)) * 100}%` } as React.CSSProperties}
+              className="sidebar-range-pro w-24"
             />
           </label>
           <button
