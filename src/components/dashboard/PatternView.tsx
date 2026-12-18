@@ -3,14 +3,16 @@
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
+import { IconButton, SettingsSearch, SettingsSection, SliderRow, TabbedPanel, ToggleRow, type SettingsSearchItem, type TabbedPanelTab } from "@/components/ui/SettingsKit";
+import { LayoutGrid, Move, Palette, RotateCcw } from "@/components/ui/kit-icons";
 import { itemId, payForDownload } from "@/lib/feature-credits";
 import { luminance, type BrandLogo, type BrandTheme } from "./bentoLogo";
-import { CollapsibleSection, CompactSidebarSlider, SidebarSwitch } from "./StudioControls";
 import StudioShell, { EmptyLogoPrompt, downloadHref } from "./StudioShell";
 
 type Layout = "grid" | "halfdrop" | "brick" | "scatter";
 type Tone = "original" | "white" | "black";
 type BgKey = "primary" | "light" | "dark" | "white" | "none";
+type PatternTab = "layout" | "position" | "color";
 
 const W = 1200;
 const H = 800;
@@ -22,8 +24,7 @@ export default function PatternView({ logo, theme, onUploadClick, modeSwitch, lo
   modeSwitch: ReactNode;
   logoSection: ReactNode;
 }) {
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
-  const toggle = (name: string) => setCollapsed((p) => ({ ...p, [name]: !p[name] }));
+  const [activeTab, setActiveTab] = useState<PatternTab>("layout");
   const [layout, setLayout] = useState<Layout>("halfdrop");
   const [cell, setCell] = useState(140);
   const [logoPct, setLogoPct] = useState(55);
@@ -108,6 +109,89 @@ export default function PatternView({ logo, theme, onUploadClick, modeSwitch, lo
     { id: "none", label: "None" },
   ];
 
+  const searchItems: SettingsSearchItem[] = useMemo(() => [
+    { id: "pv-layout", label: "Pattern layout", tabId: "layout", tabLabel: "Layout" },
+    { id: "pv-cell", label: "Cell size", tabId: "position", tabLabel: "Position" },
+    { id: "pv-logo", label: "Logo size", tabId: "position", tabLabel: "Position" },
+    { id: "pv-rot", label: "Rotation & alternate", tabId: "position", tabLabel: "Position" },
+    { id: "pv-op", label: "Opacity", tabId: "color", tabLabel: "Color" },
+    { id: "pv-bg", label: "Background", tabId: "color", tabLabel: "Color" },
+    { id: "pv-tone", label: "Logo color", tabId: "color", tabLabel: "Color" },
+  ], []);
+
+  const tabs: TabbedPanelTab[] = [
+    {
+      id: "layout",
+      label: "Layout",
+      icon: <LayoutGrid className="h-4 w-4" />,
+      content: (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-foreground">Layout</span>
+            <IconButton label="Reset layout" onClick={() => setLayout("halfdrop")}>
+              <RotateCcw className="h-3.5 w-3.5" />
+            </IconButton>
+          </div>
+          <SegmentedToggle<Layout>
+            options={[{ id: "grid", label: "Grid" }, { id: "halfdrop", label: "Half-drop" }, { id: "brick", label: "Brick" }, { id: "scatter", label: "Scatter" }]}
+            value={layout}
+            onChange={setLayout}
+            columns={2}
+            size="md"
+            className="w-full"
+            ariaLabel="Pattern layout"
+          />
+        </div>
+      ),
+    },
+    {
+      id: "position",
+      label: "Position",
+      icon: <Move className="h-4 w-4" />,
+      content: (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-foreground">Size & spacing</span>
+            <IconButton label="Reset size" onClick={() => { setCell(140); setLogoPct(55); setRotate(0); setAlt(false); }}>
+              <RotateCcw className="h-3.5 w-3.5" />
+            </IconButton>
+          </div>
+          <SliderRow label="Cell size" value={cell} min={60} max={320} step={2} onChange={setCell} />
+          <SliderRow label="Logo size" value={logoPct} min={20} max={90} step={1} unit="%" onChange={setLogoPct} />
+          <SettingsSection title="Advanced" defaultOpen={false}>
+            <SliderRow label="Rotation" value={rotate} min={-180} max={180} step={1} unit="°" onChange={setRotate} />
+            <ToggleRow label="Alternate rotation" checked={alt} onChange={setAlt} />
+          </SettingsSection>
+        </div>
+      ),
+    },
+    {
+      id: "color",
+      label: "Color",
+      icon: <Palette className="h-4 w-4" />,
+      content: (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-foreground">Color</span>
+            <IconButton label="Reset color" onClick={() => { setBgKey("primary"); setTone(null); setOpacity(100); }}>
+              <RotateCcw className="h-3.5 w-3.5" />
+            </IconButton>
+          </div>
+          <SegmentedToggle<BgKey> options={bgOptions} value={bgKey} onChange={setBgKey} columns={3} size="md" className="w-full" ariaLabel="Background" />
+          <SegmentedToggle<Tone>
+            options={[{ id: "original", label: "Original" }, { id: "white", label: "White" }, { id: "black", label: "Black" }]}
+            value={activeTone}
+            onChange={setTone}
+            size="md"
+            className="w-full"
+            ariaLabel="Logo color"
+          />
+          <SliderRow label="Opacity" value={opacity} min={10} max={100} step={1} unit="%" onChange={setOpacity} />
+        </div>
+      ),
+    },
+  ];
+
   return (
     <StudioShell
       modeSwitch={modeSwitch}
@@ -129,41 +213,17 @@ export default function PatternView({ logo, theme, onUploadClick, modeSwitch, lo
     >
       {logoSection}
       {logo && (
-        <>
-          <CollapsibleSection title="Layout" isCollapsed={!!collapsed["Layout"]} onToggle={() => toggle("Layout")}>
-            <SegmentedToggle<Layout>
-              options={[{ id: "grid", label: "Grid" }, { id: "halfdrop", label: "Half-drop" }, { id: "brick", label: "Brick" }, { id: "scatter", label: "Scatter" }]}
-              value={layout}
-              onChange={setLayout}
-              columns={2}
-              size="md"
-              className="w-full"
-              ariaLabel="Pattern layout"
+        <TabbedPanel
+          tabs={tabs}
+          activeId={activeTab}
+          onChange={(id) => setActiveTab(id as PatternTab)}
+          headerRight={
+            <SettingsSearch
+              items={searchItems}
+              onNavigate={(item) => setActiveTab(item.tabId as PatternTab)}
             />
-          </CollapsibleSection>
-          <CollapsibleSection title="Size & spacing" isCollapsed={!!collapsed["Size"]} onToggle={() => toggle("Size")}>
-            <div className="space-y-5">
-              <CompactSidebarSlider label="Cell size" value={cell} min={60} max={320} step={2} onChange={setCell} />
-              <CompactSidebarSlider label="Logo size" value={logoPct} min={20} max={90} step={1} onChange={setLogoPct} tooltip="Logo size as % of the cell; lower = more spacing" />
-              <CompactSidebarSlider label="Rotation" value={rotate} min={-180} max={180} step={1} onChange={setRotate} />
-              <SidebarSwitch label="Alternate rotation" checked={alt} onChange={setAlt} />
-              <CompactSidebarSlider label="Opacity" value={opacity} min={10} max={100} step={1} onChange={setOpacity} />
-            </div>
-          </CollapsibleSection>
-          <CollapsibleSection title="Color" isCollapsed={!!collapsed["Color"]} onToggle={() => toggle("Color")}>
-            <div className="space-y-5">
-              <SegmentedToggle<BgKey> options={bgOptions} value={bgKey} onChange={setBgKey} columns={3} size="md" className="w-full" ariaLabel="Background" />
-              <SegmentedToggle<Tone>
-                options={[{ id: "original", label: "Original" }, { id: "white", label: "White" }, { id: "black", label: "Black" }]}
-                value={activeTone}
-                onChange={setTone}
-                size="md"
-                className="w-full"
-                ariaLabel="Logo color"
-              />
-            </div>
-          </CollapsibleSection>
-        </>
+          }
+        />
       )}
     </StudioShell>
   );

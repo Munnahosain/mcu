@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import StudioWorkspace, { type ExportOption } from "@/components/studio/StudioWorkspace";
 import { InspectorSection } from "@/components/studio/StudioSlots";
-import { UploadCloud } from "@/components/ui/icon-compat";
+import { Upload } from "@/components/ui/kit-icons";
 
 export type { ExportOption };
 
@@ -35,10 +35,10 @@ export default function StudioShell({
       hudRight={<span className="studio-hud-label hidden md:inline">{subtitle}</span>}
       inspectorChip="Bento"
       inspector={
-        <>
+        <div className="mono-icons">
           <InspectorSection title="Studio Mode">{modeSwitch}</InspectorSection>
           {children}
-        </>
+        </div>
       }
       canvas={canvas}
     />
@@ -55,7 +55,7 @@ export function downloadHref(href: string, filename: string) {
 export function EmptyLogoPrompt({ onUploadClick, note }: { onUploadClick: () => void; note?: string }) {
   return (
     <button onClick={onUploadClick} className="studio-empty-preview flex min-h-[min(62vh,560px)] w-full flex-col items-center justify-center px-8 py-10 text-center transition-colors">
-      <UploadCloud className="mb-3 h-9 w-9 text-primary" />
+      <Upload className="mb-3 h-9 w-9 text-primary" />
       <span className="block text-[13px] font-semibold text-[var(--s-on-surface)]">Upload a logo</span>
       <span className="mt-1 block text-[12px] text-[var(--s-on-surface-variant)]">{note ?? "SVG · PNG · JPG · WebP"}</span>
     </button>

@@ -1,16 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
+import { IconButton, SettingsSearch, SliderRow, TabbedPanel, ToggleRow, type SettingsSearchItem, type TabbedPanelTab } from "@/components/ui/SettingsKit";
+import { Download, Palette, RotateCcw, Sparkles } from "@/components/ui/kit-icons";
 import { itemId, payForDownload } from "@/lib/feature-credits";
 import { DEFAULT_INFLATE, inflateLogo, type InflateOptions, type InflateStyle } from "@/lib/logo-inflate";
 import type { BrandLogo, BrandTheme } from "./bentoLogo";
-import { CollapsibleSection, CompactSidebarSlider, SidebarSwitch } from "./StudioControls";
 import StudioShell, { EmptyLogoPrompt, downloadHref } from "./StudioShell";
 
 type View = InflateStyle | "both";
 type Bg = "transparent" | "white" | "dark" | "brand";
+type InflateTab = "effects" | "color" | "output";
 
 const PREVIEW = 560;
 
@@ -43,8 +45,7 @@ export default function InflateView({ logo, theme, onUploadClick, modeSwitch, lo
   modeSwitch: ReactNode;
   logoSection: ReactNode;
 }) {
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
-  const toggle = (name: string) => setCollapsed((p) => ({ ...p, [name]: !p[name] }));
+  const [activeTab, setActiveTab] = useState<InflateTab>("effects");
   const [view, setView] = useState<View>("both");
   const [depth, setDepth] = useState(DEFAULT_INFLATE.depth);
   const [light, setLight] = useState(DEFAULT_INFLATE.light);
@@ -95,6 +96,95 @@ export default function InflateView({ logo, theme, onUploadClick, modeSwitch, lo
 
   const colors = [...new Set([...(logo?.colors ?? []), theme?.primary ?? "", "#FFFFFF", "#111111"].filter(Boolean))].slice(0, 6);
 
+  const searchItems: SettingsSearchItem[] = useMemo(() => [
+    { id: "inf-finish", label: "Finish (Glossy / Matte)", tabId: "effects", tabLabel: "Effects" },
+    { id: "inf-puff", label: "Puffiness", tabId: "effects", tabLabel: "Effects" },
+    { id: "inf-light", label: "Light angle", tabId: "effects", tabLabel: "Effects" },
+    { id: "inf-shine", label: "Shine", tabId: "effects", tabLabel: "Effects" },
+    { id: "inf-shadow", label: "Drop shadow", tabId: "effects", tabLabel: "Effects" },
+    { id: "inf-tint", label: "Logo tint", tabId: "color", tabLabel: "Color" },
+    { id: "inf-bg", label: "Background", tabId: "color", tabLabel: "Color" },
+    { id: "inf-size", label: "Export size", tabId: "output", tabLabel: "Output" },
+  ], []);
+
+  const tabs: TabbedPanelTab[] = [
+    {
+      id: "effects",
+      label: "Effects",
+      icon: <Sparkles className="h-4 w-4" />,
+      content: (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-foreground">Inflate</span>
+            <IconButton label="Reset inflate" onClick={() => { setView("both"); setDepth(DEFAULT_INFLATE.depth); setLight(DEFAULT_INFLATE.light); setShine(DEFAULT_INFLATE.shine); setShadow(true); }}>
+              <RotateCcw className="h-3.5 w-3.5" />
+            </IconButton>
+          </div>
+          <SegmentedToggle<View>
+            options={[{ id: "both", label: "Both" }, { id: "glossy", label: "Glossy" }, { id: "matte", label: "Matte" }]}
+            value={view}
+            onChange={setView}
+            size="md" className="w-full" ariaLabel="Finish"
+          />
+          <SliderRow label="Puffiness" value={depth} min={10} max={100} step={1} onChange={setDepth} />
+          <SliderRow label="Light angle" value={light} min={0} max={359} step={1} unit="°" onChange={setLight} />
+          <SliderRow label="Shine" value={shine} min={0} max={100} step={1} onChange={setShine} />
+          <ToggleRow label="Drop shadow" checked={shadow} onChange={setShadow} />
+        </div>
+      ),
+    },
+    {
+      id: "color",
+      label: "Color",
+      icon: <Palette className="h-4 w-4" />,
+      content: (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-foreground">Color</span>
+            <IconButton label="Reset color" onClick={() => { setTint(null); setBg("white"); }}>
+              <RotateCcw className="h-3.5 w-3.5" />
+            </IconButton>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => setTint(null)} className={`rounded-[8px] border px-2.5 py-1 text-[12px] font-medium ${tint === null ? "border-[var(--primary)] text-[var(--primary)]" : "border-[var(--s-outline-variant)] text-[var(--s-on-surface-variant)]"}`}>Logo colours</button>
+            {colors.map((c) => (
+              <button key={c} type="button" aria-label={c} onClick={() => setTint(c)}
+                className={`h-6 w-6 rounded-full border-2 transition-transform ${tint === c ? "scale-110 border-primary" : "border-[var(--s-outline-variant)]"}`} style={{ backgroundColor: c }} />
+            ))}
+          </div>
+          <SegmentedToggle<Bg>
+            options={[{ id: "transparent", label: "None" }, { id: "white", label: "White" }, { id: "dark", label: "Dark" }, { id: "brand", label: "Brand" }]}
+            value={bg}
+            onChange={setBg}
+            columns={2} size="md" className="w-full" ariaLabel="Background"
+          />
+        </div>
+      ),
+    },
+    {
+      id: "output",
+      label: "Output",
+      icon: <Download className="h-4 w-4" />,
+      content: (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-foreground">Export Size</span>
+            <IconButton label="Reset size" onClick={() => setSize(2048)}>
+              <RotateCcw className="h-3.5 w-3.5" />
+            </IconButton>
+          </div>
+          <SegmentedToggle<string>
+            options={[{ id: "1024", label: "1024 px" }, { id: "2048", label: "2048 px" }]}
+            value={String(size)}
+            onChange={(v) => setSize(Number(v))}
+            size="md" className="w-full" ariaLabel="Export size"
+          />
+          <p className="studio-hud-label !whitespace-normal">Exports a PNG. The 3D effect is baked into pixels.</p>
+        </div>
+      ),
+    },
+  ];
+
   return (
     <StudioShell
       modeSwitch={modeSwitch}
@@ -119,46 +209,17 @@ export default function InflateView({ logo, theme, onUploadClick, modeSwitch, lo
     >
       {logoSection}
       {logo && (
-        <>
-          <CollapsibleSection title="Inflate" isCollapsed={!!collapsed["Inflate"]} onToggle={() => toggle("Inflate")}>
-            <div className="space-y-5">
-              <SegmentedToggle<View>
-                options={[{ id: "both", label: "Both" }, { id: "glossy", label: "Glossy" }, { id: "matte", label: "Matte" }]}
-                value={view}
-                onChange={setView}
-                size="md" className="w-full" ariaLabel="Finish"
-              />
-              <CompactSidebarSlider label="Puffiness" value={depth} min={10} max={100} step={1} onChange={setDepth} tooltip="How far the rounding reaches in from the edge" />
-              <CompactSidebarSlider label="Light angle" value={light} min={0} max={359} step={1} onChange={setLight} />
-              <CompactSidebarSlider label="Shine" value={shine} min={0} max={100} step={1} onChange={setShine} />
-              <SidebarSwitch label="Drop shadow" checked={shadow} onChange={setShadow} />
-            </div>
-          </CollapsibleSection>
-          <CollapsibleSection title="Colour" isCollapsed={!!collapsed["Colour"]} onToggle={() => toggle("Colour")}>
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <button type="button" onClick={() => setTint(null)} className={`rounded-[8px] border px-2.5 py-1 text-[12px] font-medium ${tint === null ? "border-[var(--primary)] text-[var(--primary)]" : "border-[var(--s-outline-variant)] text-[var(--s-on-surface-variant)]"}`}>Logo colours</button>
-                {colors.map((c) => (
-                  <button key={c} type="button" aria-label={c} onClick={() => setTint(c)}
-                    className={`h-6 w-6 rounded-full border-2 transition-transform ${tint === c ? "scale-110 border-primary" : "border-[var(--s-outline-variant)]"}`} style={{ backgroundColor: c }} />
-                ))}
-              </div>
-              <SegmentedToggle<Bg>
-                options={[{ id: "transparent", label: "None" }, { id: "white", label: "White" }, { id: "dark", label: "Dark" }, { id: "brand", label: "Brand" }]}
-                value={bg}
-                onChange={setBg}
-                columns={2} size="md" className="w-full" ariaLabel="Background"
-              />
-              <SegmentedToggle<string>
-                options={[{ id: "1024", label: "1024 px" }, { id: "2048", label: "2048 px" }]}
-                value={String(size)}
-                onChange={(v) => setSize(Number(v))}
-                size="md" className="w-full" ariaLabel="Export size"
-              />
-              <p className="studio-hud-label !whitespace-normal">Exports a PNG. The 3D effect is baked into pixels, so it is not editable as vector in Illustrator.</p>
-            </div>
-          </CollapsibleSection>
-        </>
+        <TabbedPanel
+          tabs={tabs}
+          activeId={activeTab}
+          onChange={(id) => setActiveTab(id as InflateTab)}
+          headerRight={
+            <SettingsSearch
+              items={searchItems}
+              onNavigate={(item) => setActiveTab(item.tabId as InflateTab)}
+            />
+          }
+        />
       )}
     </StudioShell>
   );
