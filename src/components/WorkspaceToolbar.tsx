@@ -11,7 +11,7 @@ import {
   ChevronDown,
   Sparkles,
   Box,
-} from "@/components/ui/icon-compat";
+} from "@/components/ui/kit-icons";
 
 interface WorkspaceToolbarProps {
   totalCount: number;
@@ -75,7 +75,7 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
   const isAllSelected = totalCount > 0 && selectedCount === totalCount;
 
   return (
-    <div className="w-full border-b border-slate-200 bg-white shadow-xs transition-colors dark:border-slate-800 dark:bg-slate-900">
+    <div className="mono-icons w-full border-b border-slate-200 bg-white shadow-xs transition-colors dark:border-slate-800 dark:bg-slate-900">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col gap-3">
         {/* Top Line: Stats and Action Buttons */}
         <div className="flex flex-wrap items-center justify-between gap-3">

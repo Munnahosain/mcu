@@ -115,6 +115,8 @@ export const ImagePlus = make(<><path d="M16 5h6" /><path d="M19 2v6" /><path d=
 export const Minus = make(<path d="M5 12h14" />);
 export const Pencil = make(<><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /><path d="m15 5 4 4" /></>);
 export const Pipette = make(<><path d="m2 22 1-1h3l9-9" /><path d="M3 21v-3l9-9" /><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z" /></>);
+export const CheckSquare = make(<><rect width="18" height="18" x="3" y="3" rx="2" /><path d="m9 12 2 2 4-4" /></>);
+export const Square = make(<rect width="18" height="18" x="3" y="3" rx="2" />);
 
 export type IconGlyph = (props: SVGProps<SVGSVGElement> & { size?: number | string }) => ReactNode;
 

@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, RotateCcw, X } from "@/components/ui/icon-compat";
+import { Check, RotateCcw, X } from "@/components/ui/kit-icons";
+import Switch from "@/components/ui/Switch";
 import type { SlicePiece } from "@/services/imageVectorizer";
 
 export interface SliceOptions {
@@ -9,12 +10,7 @@ export interface SliceOptions {
 }
 
 function CheckOption({ label, checked, onToggle, disabled }: { label: string; checked: boolean; onToggle: (v: boolean) => void; disabled?: boolean }) {
-  return (
-    <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-foreground">
-      <input type="checkbox" disabled={disabled} checked={checked} onChange={(event) => onToggle(event.target.checked)} className="h-3.5 w-3.5 accent-[var(--primary,#16c784)]" />
-      {label}
-    </label>
-  );
+  return <Switch label={label} checked={checked} disabled={disabled} onChange={onToggle} />;
 }
 
 export function SliceOptionsStrip({ options, onChange, disabled }: { options: SliceOptions; onChange: (next: SliceOptions) => void; disabled?: boolean }) {
@@ -54,7 +50,7 @@ export function IconSlicePanel(props: IconSlicePanelProps) {
   const dupToRemove = [...duplicates].filter((i) => !removed.has(i)).length;
 
   return (
-    <div className="space-y-3" data-compact-ui>
+    <div className="mono-icons space-y-3" data-compact-ui>
       <div className="space-y-3 rounded-[24px] border border-[var(--card-border)] bg-[var(--card-bg)] p-4 shadow-xl">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
