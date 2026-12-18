@@ -8052,3 +8052,14 @@ input[type="radio"] { accent-color: var(--primary); }
 @media (prefers-reduced-motion: reduce) {
   .mcu-loader-logo, .mcu-loader-reveal { animation: none; }
 }
+
+/* Settings panels: neutral single-colour glyphs instead of the per-icon rainbow palette. */
+.mono-icons svg[data-icon] [data-tone="body"] { fill: currentColor; }
+.mono-icons svg[data-icon] [data-tone="detail"] { fill: currentColor; opacity: 0.4; }
+/* Settings panels: flat sliders, no glow. */
+.mono-icons .sidebar-range-pro::-webkit-slider-thumb { box-shadow: none; }
+.mono-icons .sidebar-range-pro::-moz-range-thumb { box-shadow: none; }
+.mono-icons .sidebar-range-pro::-webkit-slider-runnable-track { box-shadow: none; }
+.mono-icons .sidebar-range-pro::-moz-range-track { box-shadow: none; }
+.mono-icons input.sidebar-range-pro::-webkit-slider-runnable-track { box-shadow: none !important; background: linear-gradient(90deg, var(--brand-mint) 0 var(--range-progress, 50%), var(--input-bg) var(--range-progress, 50%) 100%) !important; }
+.mono-icons input.sidebar-range-pro::-webkit-slider-thumb { box-shadow: none !important; }

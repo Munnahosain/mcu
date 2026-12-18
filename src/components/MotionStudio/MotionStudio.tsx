@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Clapperboard, Code2, Download, Eye, EyeOff, FolderOpen, History, Layers3, LoaderCircle, Pause, Play, Save, Settings2, Sparkles, Trash2, Upload, WandSparkles, ZoomIn, ZoomOut,
+  Clapperboard, Code2, Download, FolderOpen, History, Layers3, LoaderCircle, Save, Settings2,
 } from '@/components/ui/icon-compat';
 import { AI_DEFAULT_MODELS, AI_PROVIDERS } from '@/lib/ai-models';
 import { ensureAccessToken } from '@/lib/auth';
@@ -15,6 +15,10 @@ import { stageSize } from './stage';
 import { KeyTrack } from './KeyTrack';
 import { injectMotionKit, stripMotionKit } from './motionKit';
 import { CustomizePanel } from './CustomizePanel';
+import { Camera, ChevronLeft, ChevronRight, Eye, EyeOff, Pause, Play, Repeat, RotateCcw, Trash2, Upload, X, ZoomIn, ZoomOut } from '@/components/ui/kit-icons';
+import SegmentedToggle from '@/components/ui/SegmentedToggle';
+import Switch from '@/components/ui/Switch';
+import { ActionButton, ColorField, IconButton, NumberInput, Row, SettingsSection, SliderRow, TextField, ToggleRow } from '@/components/ui/SettingsKit';
 import { annotateScene, readKeys, readScene, readSpeed, setKeys } from './sceneCustomize';
 import { analyseFrames } from './sceneQuality';
 import { BUILT_IN_TEMPLATES } from './builtInTemplates';
@@ -75,6 +79,9 @@ const promptTemplates = [
   { category: 'Background', name: 'Seamless motion', prompt: 'Create a commercial-ready abstract background whose motion returns to the exact position, scale, and opacity at the loop boundary.' },
   { category: 'Background', name: 'Minimal backdrop', prompt: 'Create a restrained commercial background with one central soft shape, two secondary forms, and subtle texture.' },
 ];
+const SELECT = 'h-8 w-full min-w-0 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-2 text-xs text-foreground outline-none focus-visible:border-primary';
+const HINT = 'text-[11px] leading-snug text-[var(--text-muted)]';
+const OUTLINE_BUTTON = 'flex h-8 w-full items-center justify-center gap-2 rounded-lg border border-[var(--card-border)] px-3 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-40';
 const resolutions = [
   { id: '720p', label: '720p', width: 1280, height: 720 },
   { id: '1080p', label: '1080p', width: 1920, height: 1080 },
@@ -1224,107 +1231,93 @@ export default function MotionStudio() {
       {busy === 'render' && <div className="h-0.5 shrink-0 bg-[var(--input-bg)]"><div className="h-full bg-primary transition-[width]" style={{ width: `${progress}%` }} /></div>}
 
       <div className={`motion-studio-grid min-h-0 flex-1 overflow-hidden p-1.5 ${inspectorCollapsed ? 'inspector-is-collapsed' : ''}`}>
-        <aside className="motion-studio-panel min-h-0 overflow-y-auto rounded-lg border border-[var(--card-border)] bg-[var(--card-bg)] p-2.5" style={{ display: inspectorCollapsed ? 'none' : undefined }}>
-          <div className="mb-2 flex items-center justify-between"><div className="text-xs font-semibold">Motion setup</div><WandSparkles className="h-4 w-4 text-primary" /></div>
-          <label className="motion-label" htmlFor="motion-project-name">Project name</label>
-          <input id="motion-project-name" className="motion-input" value={projectName} onChange={(event) => setProjectName(event.target.value)} maxLength={60} />
-          <div className="mt-2 flex gap-1.5">
-            <label className="sr-only" htmlFor="motion-saved-projects">Saved projects</label>
-            <select id="motion-saved-projects" value={currentProjectId || ''} onChange={(event) => { if (event.target.value) void openSavedProject(event.target.value); }} className="motion-input min-w-0 flex-1 py-1.5" disabled={!projectLibraryReady}>
-              <option value="">Open saved project · {savedProjects.length}</option>
-              {savedProjects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select>
-            {currentProjectId && <button type="button" onClick={() => void deleteSavedProject()} title="Delete saved project" className="motion-studio-icon-button">Delete</button>}
-          </div>
+        <aside className="motion-studio-panel mono-icons flex min-h-0 flex-col overflow-hidden rounded-lg border border-[var(--card-border)] bg-[var(--card-bg)]" style={{ display: inspectorCollapsed ? 'none' : undefined }}>
+          <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto text-xs">
+          <SettingsSection title="Project">
+            <TextField label="Project name" value={projectName} onChange={(value) => setProjectName(value.slice(0, 60))} />
+            <div className="flex items-center gap-1.5">
+              <label className="sr-only" htmlFor="motion-saved-projects">Saved projects</label>
+              <select id="motion-saved-projects" value={currentProjectId || ''} onChange={(event) => { if (event.target.value) void openSavedProject(event.target.value); }} className={SELECT} disabled={!projectLibraryReady}>
+                <option value="">Open saved project · {savedProjects.length}</option>
+                {savedProjects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+              {currentProjectId && <IconButton label="Delete saved project" onClick={() => void deleteSavedProject()}><Trash2 className="h-3.5 w-3.5" /></IconButton>}
+            </div>
+          </SettingsSection>
 
-          {showLayers && <section id="motion-scene-layers" className="mt-3 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] p-2.5" aria-label="Scene layers">
-            <div className="flex items-center justify-between gap-2"><div><div className="text-[10px] font-semibold">Scene layers</div></div><button type="button" disabled={!html} onClick={() => previewRef.current?.contentWindow?.postMessage({ type: 'mcu-motion-inspect' }, '*')} className="rounded-md border border-[var(--card-border)] px-2 py-1 text-[9px] text-[var(--text-secondary)] disabled:opacity-40">Refresh</button></div>
-            {!html ? <p className="mt-2 text-[9px] text-[var(--text-secondary)]">Generate a scene first to inspect its layers.</p> : sceneLayers.length === 0 ? <p className="mt-2 text-[9px] text-[var(--text-secondary)]">No editable text or image layers were detected in this scene.</p> : <div className="mt-2 max-h-44 space-y-1 overflow-y-auto">{sceneLayers.map((layer) => <div key={layer.id} className="flex min-w-0 items-center gap-1.5 rounded-md border border-[var(--card-border)] bg-[var(--card-bg)] px-2 py-1.5"><span className="w-8 shrink-0 text-[8px] uppercase text-[var(--text-secondary)]">{layer.kind}</span><span className="min-w-0 flex-1 truncate text-[9px]" title={layer.label}>{layer.label}</span><button type="button" aria-label={`${layer.visible ? 'Hide' : 'Show'} ${layer.label}`} title={layer.visible ? 'Hide layer' : 'Show layer'} onClick={() => applySceneLayerAction(layer, 'toggle')} className="grid h-6 w-6 shrink-0 place-items-center rounded hover:bg-primary/10">{layer.visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5 text-primary" />}</button><button type="button" aria-label={`Remove ${layer.label}`} title="Remove layer" onClick={() => applySceneLayerAction(layer, 'remove')} className="grid h-6 w-6 shrink-0 place-items-center rounded text-red-500 hover:bg-red-500/10"><Trash2 className="h-3.5 w-3.5" /></button></div>)}</div>}
-          </section>}
+          {showLayers && <div id="motion-scene-layers"><SettingsSection title="Scene layers" onReset={html ? () => previewRef.current?.contentWindow?.postMessage({ type: 'mcu-motion-inspect' }, '*') : undefined} resetLabel="Refresh layers">
+            {!html ? <p className={HINT}>Generate a scene first to inspect its layers.</p> : sceneLayers.length === 0 ? <p className={HINT}>No editable text or image layers were detected in this scene.</p> : <div className="max-h-44 space-y-1 overflow-y-auto">{sceneLayers.map((layer) => <div key={layer.id} className="flex min-w-0 items-center gap-1.5 rounded-lg border border-[var(--card-border)] px-2 py-1"><span className="w-9 shrink-0 font-mono text-[10px] text-[var(--text-muted)]">{layer.kind}</span><span className="min-w-0 flex-1 truncate text-[11px]" title={layer.label}>{layer.label}</span><IconButton label={`${layer.visible ? 'Hide' : 'Show'} ${layer.label}`} active={!layer.visible} onClick={() => applySceneLayerAction(layer, 'toggle')}>{layer.visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}</IconButton><IconButton label={`Remove ${layer.label}`} onClick={() => applySceneLayerAction(layer, 'remove')}><Trash2 className="h-3.5 w-3.5" /></IconButton></div>)}</div>}
+          </SettingsSection></div>}
 
-          <div role="tablist" aria-label="Start from" className="mt-3 grid grid-cols-2 gap-1 rounded-lg border border-[var(--card-border)] p-0.5">
-            {([['prompt', 'Prompt'], ['templates', 'Templates']] as const).map(([id, name]) => <button key={id} type="button" role="tab" aria-selected={mode === id} onClick={() => setMode(id)} className={`rounded-md py-1.5 text-[11px] font-medium ${mode === id ? 'bg-primary text-[var(--brand-ink,#071b17)]' : 'text-[var(--text-secondary)]'}`}>{name}</button>)}
-          </div>
-          {mode === 'prompt' ? <>
-            <label className="motion-label mt-3" htmlFor="motion-kind">Type</label>
-            <select id="motion-kind" className="motion-input" value={sceneKind} onChange={(event) => setSceneKind(event.target.value as 'scene' | 'abstract')}>
-              <option value="scene">Designed scene (text, logo, images)</option>
-              <option value="abstract">Abstract background (loop)</option>
-            </select>
-            <label className="motion-label mt-3" htmlFor="motion-prompt">Describe it</label>
-            <textarea id="motion-prompt" className="motion-input min-h-28 resize-y leading-relaxed" maxLength={4000} value={prompt} onChange={(event) => { setPrompt(event.target.value); setSelectedTemplate(''); }} placeholder="Type a keyword or title, e.g. “Eid sale”, or describe the motion…" />
-            <div className="mt-1 text-right text-[9px] text-[var(--text-secondary)]">{prompt.length}/4000</div>
-            {html && <label className="flex items-center gap-2 text-[10px] text-[var(--text-secondary)]"><input type="checkbox" checked={editCurrent} onChange={(event) => setEditCurrent(event.target.checked)} />Edit the current scene (off: design a new one)</label>}
-          </> : <>
-            <div className="mt-3 text-[10px] font-semibold">Ready-made scenes</div>
-            <div className="mt-2 grid grid-cols-2 gap-1">{BUILT_IN_TEMPLATES.map((item) => <button key={item.id} type="button" disabled={busy !== null} onClick={() => { setHtml(item.html); setDuration(item.duration); setProjectName(item.name); setEditCurrent(true); setCurrentTime(0); setPlaying(false); setCodeHistory((previous) => [...previous.slice(0, Math.max(0, historyCursor + 1)), item.html].slice(-30)); setHistoryCursor((previous) => Math.min(previous + 1, 29)); setMode('prompt'); setStatus(`“${item.name}” loaded. Change its text and colours in Customize, or describe changes in the prompt.`); }} className="rounded-md border border-[var(--card-border)] bg-[var(--input-bg)] p-1.5 text-left text-[10px] font-medium disabled:opacity-45">{item.name}<span className="block text-[8px] font-normal text-[var(--text-secondary)]">{item.note}</span></button>)}</div>
-            <div className="mt-3 flex items-center justify-between gap-2"><span className="text-[10px] font-semibold">Animation templates</span><span className="text-[9px] text-[var(--text-secondary)]">{templates.length} saved</span></div>
-            <div className="mt-2 flex flex-wrap gap-1" aria-label="Filter templates">{['All', 'CSS', 'SVG', 'Canvas'].map((filter) => <button key={filter} type="button" aria-pressed={templateFilter === filter} onClick={() => setTemplateFilter(filter)} className={`rounded-full border px-2 py-1 text-[9px] ${templateFilter === filter ? 'border-primary bg-primary/10 text-primary' : 'border-[var(--card-border)] text-[var(--text-secondary)]'}`}>{filter}</button>)}</div>
-            {templates.length ? <div className="mt-2 max-h-64 space-y-1 overflow-y-auto">{templates.filter((item) => templateFilter === 'All' || (templateFilter === 'CSS' ? /<style|@keyframes/i.test(item.html) : templateFilter === 'SVG' ? /<svg\b/i.test(item.html) : /<canvas\b/i.test(item.html))).map((item) => <div key={item.id} className="flex items-center gap-1 rounded-md border border-[var(--card-border)] bg-[var(--input-bg)] p-1.5"><button type="button" onClick={() => { setHtml(item.html); setPrompt(item.prompt); setProjectName(item.name); setMode('prompt'); setStatus(`Template “${item.name}” loaded`); }} className="min-w-0 flex-1 truncate text-left text-[10px] font-medium">{item.name}<span className="block truncate text-[8px] font-normal text-[var(--text-secondary)]">{new Date(item.updatedAt).toLocaleDateString()}</span></button><button type="button" aria-label={`Delete ${item.name}`} onClick={() => setTemplates((current) => current.filter((entry) => entry.id !== item.id))} className="rounded px-2 py-1 text-red-500 hover:bg-red-500/10">×</button></div>)}</div> : <p className="mt-2 rounded-md border border-dashed border-[var(--card-border)] p-3 text-[9px] text-[var(--text-secondary)]">Import an HTML animation or create a scene, then choose Save template. Saved templates stay on this device.</p>}
-            <button type="button" onClick={createVariation} disabled={busy !== null} className="mt-2 motion-studio-icon-button">Create variation</button>
-          </>}
+          <SettingsSection title="Create">
+            <SegmentedToggle<'prompt' | 'templates'> options={[{ id: 'prompt', label: 'Prompt' }, { id: 'templates', label: 'Templates' }]} value={mode} onChange={setMode} size="sm" className="w-full" ariaLabel="Start from" />
+            {mode === 'prompt' ? <>
+              <SegmentedToggle<'scene' | 'abstract'> options={[{ id: 'scene', label: 'Designed scene' }, { id: 'abstract', label: 'Abstract loop' }]} value={sceneKind} onChange={setSceneKind} size="sm" className="w-full" ariaLabel="Scene type" />
+              <div>
+                <label className="sr-only" htmlFor="motion-prompt">Describe it</label>
+                <textarea id="motion-prompt" className="motion-input min-h-28 resize-y leading-relaxed" maxLength={4000} value={prompt} onChange={(event) => { setPrompt(event.target.value); setSelectedTemplate(''); }} placeholder="Type a keyword or title, e.g. “Eid sale”, or describe the motion…" />
+                <div className="mt-1 text-right font-mono text-[10px] text-[var(--text-muted)]">{prompt.length}/4000</div>
+              </div>
+              {html && <ToggleRow label="Edit current scene" checked={editCurrent} onChange={setEditCurrent} />}
+            </> : <>
+              <div className="grid grid-cols-2 gap-1.5">{BUILT_IN_TEMPLATES.map((item) => <button key={item.id} type="button" disabled={busy !== null} onClick={() => { setHtml(item.html); setDuration(item.duration); setProjectName(item.name); setEditCurrent(true); setCurrentTime(0); setPlaying(false); setCodeHistory((previous) => [...previous.slice(0, Math.max(0, historyCursor + 1)), item.html].slice(-30)); setHistoryCursor((previous) => Math.min(previous + 1, 29)); setMode('prompt'); setStatus(`“${item.name}” loaded. Change its text and colours in Customize, or describe changes in the prompt.`); }} className="rounded-lg border border-[var(--card-border)] p-2 text-left text-[11px] font-medium transition-colors hover:border-primary/40 hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-45">{item.name}<span className="block text-[10px] font-normal text-[var(--text-muted)]">{item.note}</span></button>)}</div>
+              <div className="flex items-center justify-between gap-2"><span className="text-[12px] text-[var(--text-secondary)]">Saved templates</span><span className="font-mono text-[11px] text-[var(--text-muted)]">{templates.length}</span></div>
+              <SegmentedToggle<string> options={['All', 'CSS', 'SVG', 'Canvas']} value={templateFilter} onChange={setTemplateFilter} size="sm" className="w-full" ariaLabel="Filter templates" />
+              {templates.length ? <div className="max-h-64 space-y-1 overflow-y-auto">{templates.filter((item) => templateFilter === 'All' || (templateFilter === 'CSS' ? /<style|@keyframes/i.test(item.html) : templateFilter === 'SVG' ? /<svg\b/i.test(item.html) : /<canvas\b/i.test(item.html))).map((item) => <div key={item.id} className="flex items-center gap-1 rounded-lg border border-[var(--card-border)] p-1.5"><button type="button" onClick={() => { setHtml(item.html); setPrompt(item.prompt); setProjectName(item.name); setMode('prompt'); setStatus(`Template “${item.name}” loaded`); }} className="min-w-0 flex-1 truncate text-left text-[11px] font-medium">{item.name}<span className="block truncate text-[10px] font-normal text-[var(--text-muted)]">{new Date(item.updatedAt).toLocaleDateString()}</span></button><IconButton label={`Delete ${item.name}`} onClick={() => setTemplates((current) => current.filter((entry) => entry.id !== item.id))}><Trash2 className="h-3.5 w-3.5" /></IconButton></div>)}</div> : <p className={HINT}>Import an HTML animation or create a scene, then choose Save template. Saved templates stay on this device.</p>}
+              <button type="button" onClick={createVariation} disabled={busy !== null} className={OUTLINE_BUTTON}>Create variation</button>
+            </>}
+          </SettingsSection>
 
           {html && <CustomizePanel html={html} duration={duration} currentTime={currentTime} disabled={busy !== null} onChange={commitScene} onSpeed={applySpeed} onFocusLayer={focusLayer} onSeek={(time) => { setPlaying(false); setCurrentTime(Math.max(0, Math.min(duration, time))); }} />}
 
-          <button type="button" onClick={() => uploadRef.current?.click()} className="mt-4 flex w-full items-center justify-between rounded-lg border border-dashed border-[var(--card-border)] bg-[var(--input-bg)] px-3 py-2.5 text-left transition hover:border-primary/50">
-            <span className="flex items-center gap-2"><Upload className="h-4 w-4 text-primary" /><span><span className="block text-[11px] font-medium">Add image assets</span></span></span><span className="text-[10px] text-[var(--text-secondary)]">{assets.length}</span>
-          </button>
-          {assets.length > 0 && <ul className="mt-2 space-y-1.5">{assets.map((asset) => {
-            const placement = readAssetPlacement(html, asset.name);
-            const change = (patch: Partial<AssetPlacement>) => { if (placement) applyAssetPlacement(asset.name, { ...placement, ...patch }); };
-            return <li key={asset.name} className="rounded-md border border-[var(--card-border)] bg-[var(--input-bg)] p-2 text-[10px]">
-              <div className="flex items-center gap-2">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={asset.data} alt="" className="h-7 w-7 shrink-0 rounded object-contain" />
-                <span className="min-w-0 flex-1 truncate">{asset.name}</span>
-                <button type="button" disabled={busy !== null} onClick={() => applyAssetPlacement(asset.name, placement ? null : { position: 'center', size: 30, motion: 'fade' })} className="text-primary disabled:opacity-50">{placement ? 'Take off' : 'Add to scene'}</button>
-                <button type="button" disabled={busy !== null} onClick={() => removeAsset(asset.name)} className="text-[var(--text-secondary)] disabled:opacity-50">Delete</button>
-              </div>
-              {placement && <div className="mt-2 grid grid-cols-2 gap-1.5">
-                <select aria-label={`${asset.name} position`} className="motion-input" value={placement.position} onChange={(event) => change({ position: event.target.value as AssetPosition })}>{Object.entries(ASSET_POSITIONS).map(([value, [label]]) => <option key={value} value={value}>{label}</option>)}</select>
-                <select aria-label={`${asset.name} animation`} className="motion-input" value={placement.motion} onChange={(event) => change({ motion: event.target.value as AssetMotion })}>{Object.entries(ASSET_MOTIONS).map(([value, [label]]) => <option key={value} value={value}>{label}</option>)}</select>
-                <label className="col-span-2 flex items-center gap-2 text-[var(--text-secondary)]">Size<input type="range" min={5} max={100} value={placement.size} onChange={(event) => change({ size: Number(event.target.value) })} className="flex-1" /><span className="w-8 text-right">{placement.size}%</span></label>
-              </div>}
-            </li>;
-          })}</ul>}
+          <SettingsSection title="Media" defaultOpen={false}>
+            <button type="button" onClick={() => uploadRef.current?.click()} className={OUTLINE_BUTTON}><Upload className="h-3.5 w-3.5" /><span className="flex-1 text-left">Add image assets</span><span className="font-mono text-[11px] text-[var(--text-muted)]">{assets.length}</span></button>
+            {assets.length > 0 && <ul className="space-y-1.5">{assets.map((asset) => {
+              const placement = readAssetPlacement(html, asset.name);
+              const change = (patch: Partial<AssetPlacement>) => { if (placement) applyAssetPlacement(asset.name, { ...placement, ...patch }); };
+              return <li key={asset.name} className="space-y-2 rounded-lg border border-[var(--card-border)] p-2 text-[11px]">
+                <div className="flex items-center gap-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={asset.data} alt="" className="h-7 w-7 shrink-0 rounded object-contain" />
+                  <span className="min-w-0 flex-1 truncate">{asset.name}</span>
+                  <Switch label={`Use ${asset.name} in scene`} checked={Boolean(placement)} onChange={() => { if (busy === null) applyAssetPlacement(asset.name, placement ? null : { position: 'center', size: 30, motion: 'fade' }); }} />
+                  <IconButton label={`Delete ${asset.name}`} disabled={busy !== null} onClick={() => removeAsset(asset.name)}><Trash2 className="h-3.5 w-3.5" /></IconButton>
+                </div>
+                {placement && <div className="space-y-2">
+                  <select aria-label={`${asset.name} position`} className={SELECT} value={placement.position} onChange={(event) => change({ position: event.target.value as AssetPosition })}>{Object.entries(ASSET_POSITIONS).map(([value, [label]]) => <option key={value} value={value}>{label}</option>)}</select>
+                  <select aria-label={`${asset.name} animation`} className={SELECT} value={placement.motion} onChange={(event) => change({ motion: event.target.value as AssetMotion })}>{Object.entries(ASSET_MOTIONS).map(([value, [label]]) => <option key={value} value={value}>{label}</option>)}</select>
+                  <SliderRow label="Size" min={5} max={100} unit="%" value={placement.size} onChange={(value) => change({ size: value })} />
+                </div>}
+              </li>;
+            })}</ul>}
+            <div className="flex items-center justify-between gap-2"><span className="text-[12px] text-[var(--text-secondary)]">Reference frames</span><span className="font-mono text-[11px] text-[var(--text-muted)]">{referenceFrames.length}/4</span></div>
+            <button type="button" onClick={() => referenceRef.current?.click()} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); void addReferenceFrames(event.dataTransfer.files); }} onPaste={(event) => { const files = Array.from(event.clipboardData.items).map((item) => item.getAsFile()).filter((file): file is File => Boolean(file?.type.startsWith('image/'))); if (files.length) { event.preventDefault(); void addReferenceFrames(files); } }} disabled={referenceFrames.length >= 4} className={OUTLINE_BUTTON}><Upload className="h-3.5 w-3.5" /><span className="flex-1 text-left">Choose, drop or paste</span></button>
+            {referenceFrames.length > 0 && <div className="grid grid-cols-4 gap-1.5">{referenceFrames.map((frame, index) => <div key={`${frame.name}-${index}`} className="group relative aspect-video overflow-hidden rounded border border-[var(--card-border)]"><img src={frame.data} alt={`Reference frame ${index + 1}`} className="h-full w-full object-cover" /><button type="button" aria-label={`Remove reference frame ${index + 1}`} onClick={() => setReferenceFrames((current) => current.filter((_, itemIndex) => itemIndex !== index))} className="absolute right-0.5 top-0.5 grid h-5 w-5 place-items-center rounded-full bg-black/75 text-white opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"><X className="h-3 w-3" /></button></div>)}</div>}
+            <button type="button" onClick={() => videoInputRef.current?.click()} className={OUTLINE_BUTTON}><span className="flex-1 truncate text-left">Background video</span><span className="max-w-[45%] truncate text-[11px] text-[var(--text-muted)]">{backgroundVideo?.name || 'None'}</span></button>
+            <button type="button" onClick={() => audioInputRef.current?.click()} className={OUTLINE_BUTTON}><span className="flex-1 truncate text-left">Music / voice</span><span className="max-w-[45%] truncate text-[11px] text-[var(--text-muted)]">{music?.name || 'None'}</span></button>
+          </SettingsSection>
 
-          <div className="mt-3 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] p-2.5">
-            <div className="flex items-center justify-between gap-2"><span className="text-[10px] font-semibold">Reference frames</span><span className="text-[9px] text-[var(--text-secondary)]">{referenceFrames.length}/4</span></div>
-            <button type="button" onClick={() => referenceRef.current?.click()} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); void addReferenceFrames(event.dataTransfer.files); }} onPaste={(event) => { const files = Array.from(event.clipboardData.items).map((item) => item.getAsFile()).filter((file): file is File => Boolean(file?.type.startsWith('image/'))); if (files.length) { event.preventDefault(); void addReferenceFrames(files); } }} disabled={referenceFrames.length >= 4} className="mt-2 w-full rounded-md border border-dashed border-[var(--card-border)] px-2 py-2 text-left text-[10px] text-[var(--text-secondary)] transition hover:border-primary/50 hover:text-foreground disabled:opacity-50">Choose, drop, or paste reference images</button>
-            {referenceFrames.length > 0 && <div className="mt-2 grid grid-cols-4 gap-1.5">{referenceFrames.map((frame, index) => <div key={`${frame.name}-${index}`} className="group relative aspect-video overflow-hidden rounded border border-[var(--card-border)]"><img src={frame.data} alt={`Reference frame ${index + 1}`} className="h-full w-full object-cover" /><button type="button" aria-label={`Remove reference frame ${index + 1}`} onClick={() => setReferenceFrames((current) => current.filter((_, itemIndex) => itemIndex !== index))} className="absolute right-0.5 top-0.5 grid h-5 w-5 place-items-center rounded-full bg-black/75 text-xs text-white opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100">×</button></div>)}</div>}
-          </div>
+          <SettingsSection title="Output" onReset={() => { setDuration(5); setFps(30); setResolution('1080p'); setFormat('mp4'); }}>
+            <SliderRow label="Duration" min={1} max={60} unit="s" value={duration} onChange={(value) => setDuration(Math.max(1, Math.min(60, value || 1)))} />
+            <div className="space-y-1.5"><span className="text-[12px] text-[var(--text-secondary)]">Frame rate</span><SegmentedToggle<number> options={[24, 25, 30, 50, 60].map((value) => ({ id: value, label: String(value), ariaLabel: `${value} FPS` }))} value={fps} onChange={setFps} size="sm" className="w-full" ariaLabel="Frame rate" /></div>
+            <div className="space-y-1.5"><span className="text-[12px] text-[var(--text-secondary)]">Format</span><SegmentedToggle<'mp4' | 'mov' | 'webm'> options={[{ id: 'mp4', label: 'MP4' }, { id: 'mov', label: 'MOV' }, { id: 'webm', label: 'WebM' }]} value={format} onChange={setFormat} size="sm" className="w-full" ariaLabel="Output format" /></div>
+            <Row label="Resolution"><label className="sr-only" htmlFor="motion-resolution">Resolution</label><select id="motion-resolution" className={`${SELECT} w-44`} value={resolution} onChange={(event) => setResolution(event.target.value)}>{resolutions.map((item) => <option key={item.id} value={item.id}>{item.label} · {item.width}×{item.height}</option>)}</select></Row>
+            <Row label="Random seed"><NumberInput label="Random seed" value={randomSeed} min={0} max={4294967295} onChange={(value) => setRandomSeed(Math.max(0, Math.min(4294967295, Math.floor(value || 0))))} /><IconButton label="New random seed" onClick={() => setRandomSeed(Math.floor(Math.random() * 4294967296))}><RotateCcw className="h-3.5 w-3.5" /></IconButton></Row>
+          </SettingsSection>
 
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => videoInputRef.current?.click()} className="min-w-0 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] p-2 text-left transition hover:border-primary/50"><span className="block text-[10px] font-medium">Background video</span><span className="mt-0.5 block truncate text-[9px] text-[var(--text-secondary)]">{backgroundVideo?.name || 'Add overlay footage'}</span></button>
-            <button type="button" onClick={() => audioInputRef.current?.click()} className="min-w-0 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] p-2 text-left transition hover:border-primary/50"><span className="block text-[10px] font-medium">Music / voice</span><span className="mt-0.5 block truncate text-[9px] text-[var(--text-secondary)]">{music?.name || 'Add an audio track'}</span></button>
-          </div>
+          <SettingsSection title="Video quality" defaultOpen={false} onReset={() => { setCrf(18); setEncoderPreset('medium'); setPosterFrameTime(0); }}>
+            <SliderRow label="Quality (CRF)" min={14} max={30} value={crf} onChange={setCrf} />
+            <Row label="Encoder speed"><label className="sr-only" htmlFor="motion-encoder-speed">Encoder speed</label><select id="motion-encoder-speed" className={`${SELECT} w-44`} value={encoderPreset} onChange={(event) => setEncoderPreset(event.target.value)}><option value="ultrafast">Very fast · larger file</option><option value="faster">Fast</option><option value="medium">Balanced</option><option value="slow">Slow · smaller file</option><option value="slower">Very slow · smallest file</option></select></Row>
+            <SliderRow label="Poster frame" min={0} max={Math.max(0, duration - 1 / fps)} step={1 / fps} unit="s" value={Math.min(posterFrameTime, Math.max(0, duration - 1 / fps))} onChange={setPosterFrameTime} />
+          </SettingsSection>
 
-          <div className="my-4 h-px bg-[var(--card-border)]" />
-          <div className="mb-2 text-[11px] font-semibold">Output settings</div>
-          <div className="grid grid-cols-2 gap-2">
-            <div><label className="motion-label" htmlFor="motion-duration">Duration</label><div className="relative"><input id="motion-duration" className="motion-input pr-9" type="number" min={1} max={60} value={duration} onChange={(event) => setDuration(Math.max(1, Math.min(60, Number(event.target.value) || 1)))} /><span className="pointer-events-none absolute right-3 top-2 text-[10px] text-[var(--text-secondary)]">sec</span></div></div>
-            <div><label className="motion-label" htmlFor="motion-seed">Random seed</label><div className="flex gap-1"><input id="motion-seed" className="motion-input" type="number" min={0} max={4294967295} value={randomSeed} onChange={(event) => setRandomSeed(Math.max(0, Math.min(4294967295, Math.floor(Number(event.target.value) || 0))))} /><button type="button" onClick={() => setRandomSeed(Math.floor(Math.random() * 4294967296))} title="Generate a new seed" className="motion-studio-icon-button">New</button></div></div>
-            <div><label className="motion-label" htmlFor="motion-fps">Frame rate</label><select id="motion-fps" className="motion-input" value={fps} onChange={(event) => setFps(Number(event.target.value))}><option value={24}>24 FPS</option><option value={25}>25 FPS</option><option value={30}>30 FPS</option><option value={50}>50 FPS</option><option value={60}>60 FPS</option></select></div>
-            <div><label className="motion-label" htmlFor="motion-resolution">Resolution</label><select id="motion-resolution" className="motion-input" value={resolution} onChange={(event) => setResolution(event.target.value)}>{resolutions.map((item) => <option key={item.id} value={item.id}>{item.label} · {item.width}×{item.height}</option>)}</select></div>
-            <div><label className="motion-label" htmlFor="motion-format">Format</label><select id="motion-format" className="motion-input" value={format} onChange={(event) => setFormat(event.target.value as 'mp4' | 'mov' | 'webm')}><option value="mp4">MP4 · H.264</option><option value="mov">QuickTime MOV · H.264</option><option value="webm">WebM · alpha</option></select></div>
-          </div>
-
-          <section className="mt-3 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] p-2.5" aria-label="Video encoding and poster options">
-            <div className="text-[10px] font-semibold">Video quality & poster</div>
-            <label className="motion-label mt-2 flex items-center justify-between" htmlFor="motion-crf"><span>Quality (CRF {crf})</span></label>
-            <input id="motion-crf" type="range" min={14} max={30} value={crf} onChange={(event) => setCrf(Number(event.target.value))} className="w-full accent-primary" />
-            <label className="motion-label mt-2" htmlFor="motion-encoder-speed">Encoder speed</label>
-            <select id="motion-encoder-speed" className="motion-input" value={encoderPreset} onChange={(event) => setEncoderPreset(event.target.value)}><option value="ultrafast">Very fast · larger file</option><option value="faster">Fast</option><option value="medium">Balanced</option><option value="slow">Slow · smaller file</option><option value="slower">Very slow · smallest file</option></select>
-            <label className="motion-label mt-2 flex items-center justify-between" htmlFor="motion-poster-time"><span>Poster frame · {posterFrameTime.toFixed(2)}s</span></label>
-            <input id="motion-poster-time" type="range" min={0} max={Math.max(0, duration - 1 / fps)} step={1 / fps} value={Math.min(posterFrameTime, Math.max(0, duration - 1 / fps))} onChange={(event) => setPosterFrameTime(Number(event.target.value))} className="w-full accent-primary" />
-          </section>
-          <section id="motion-render-queue" className="mt-3 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] p-2.5" aria-label="Sequential render queue">
-            <div className="flex items-center justify-between gap-2"><span className="text-[10px] font-semibold">Render queue</span><span className="rounded-full border border-[var(--card-border)] px-2 py-0.5 text-[9px] text-[var(--text-secondary)]">{renderQueue.filter((job) => job.state === 'queued' || job.state === 'rendering').length} pending</span></div>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <button type="button" onClick={addRenderToQueue} disabled={!queueReady || !html || queueRunning || renderQueue.filter((job) => job.state === 'queued' || job.state === 'rendering').length >= 5} className="rounded-md border border-[var(--card-border)] px-2 py-2 text-[10px] font-medium disabled:opacity-45">Add current</button>
-              <button type="button" onClick={addAllSizesToQueue} disabled={!queueReady || !html || queueRunning || renderQueue.filter((job) => job.state === 'queued' || job.state === 'rendering').length > 2} className="rounded-md border border-[var(--card-border)] px-2 py-2 text-[10px] font-medium disabled:opacity-45">Add 16:9 + 9:16 + 1:1</button>
-              <button type="button" onClick={() => void runRenderQueue()} disabled={!renderQueue.some((job) => job.state === 'queued') || queueRunning || busy !== null} className="rounded-md bg-primary px-2 py-2 text-[10px] font-semibold text-[var(--brand-ink,#071b17)] disabled:opacity-45">{queueRunning ? 'Queue running…' : `Render queue (${renderQueue.filter((job) => job.state === 'queued').length})`}</button>
+          <div id="motion-render-queue"><SettingsSection title="Render queue">
+            <div className="flex items-center justify-between gap-2"><span className="text-[12px] text-[var(--text-secondary)]">Pending</span><span className="font-mono text-[11px] text-[var(--text-muted)]">{renderQueue.filter((job) => job.state === 'queued' || job.state === 'rendering').length}</span></div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button type="button" onClick={addRenderToQueue} disabled={!queueReady || !html || queueRunning || renderQueue.filter((job) => job.state === 'queued' || job.state === 'rendering').length >= 5} className={OUTLINE_BUTTON}>Add current</button>
+              <button type="button" onClick={addAllSizesToQueue} disabled={!queueReady || !html || queueRunning || renderQueue.filter((job) => job.state === 'queued' || job.state === 'rendering').length > 2} className={OUTLINE_BUTTON} title="Adds 16:9, 9:16 and 1:1">Add 3 sizes</button>
             </div>
+            <div className="flex"><ActionButton label="Render queue" onClick={() => void runRenderQueue()} disabled={!renderQueue.some((job) => job.state === 'queued') || queueRunning || busy !== null}>{queueRunning ? 'Running' : `Render queue (${renderQueue.filter((job) => job.state === 'queued').length})`}</ActionButton></div>
             {renderQueue.length > 0 && <div className="mt-2 max-h-48 space-y-2 overflow-y-auto border-t border-[var(--card-border)] pt-2">{renderQueue.slice(-8).map((job) => <div key={job.id} className="rounded-md border border-[var(--card-border)] p-2 text-[9px]">
               <div className="flex items-center gap-2"><span className="min-w-0 flex-1 truncate">{job.name} · {job.resolution.toUpperCase()} · {job.fps} FPS · {job.duration}s · {job.format.toUpperCase()}</span><span className={job.state === 'failed' ? 'text-red-500' : job.state === 'done' ? 'text-emerald-500' : job.state === 'cancelled' ? 'text-amber-600' : 'text-[var(--text-secondary)]'}>{job.state}</span></div>
               {(job.state === 'rendering' || job.state === 'queued') && <div className="mt-1.5 h-1 overflow-hidden rounded bg-[var(--card-border)]"><div className="h-full bg-primary transition-[width]" style={{ width: `${job.progress || 0}%` }} /></div>}
@@ -1333,45 +1326,54 @@ export default function MotionStudio() {
               <div className="mt-1 flex flex-wrap gap-1">{job.output && job.outputName && <button type="button" onClick={() => void payForMotion(job.html).then((paid) => { if (paid) downloadMotionFile(job.output!, job.outputName!, job.output!.type); })} className="rounded px-2 py-1 text-primary hover:bg-primary/10">Download</button>}{job.output && !job.cloudUrl && <button type="button" disabled={uploadingJobId !== null} onClick={() => void uploadRenderOutput(job)} className="rounded px-2 py-1 text-primary hover:bg-primary/10 disabled:opacity-40">{uploadingJobId === job.id ? `Uploading ${job.uploadProgress || 0}%` : 'Upload to S3'}</button>}{job.cloudUrl && <a href={job.cloudUrl} target="_blank" rel="noreferrer" className="rounded px-2 py-1 text-primary hover:bg-primary/10">Open cloud output</a>}{job.state === 'queued' && <button type="button" onClick={() => cancelQueuedRenderJob(job.id)} className="rounded px-2 py-1 text-[var(--text-secondary)] hover:text-foreground">Cancel</button>}{(job.state === 'failed' || job.state === 'cancelled') && <button type="button" disabled={queueRunning || busy !== null} onClick={() => retryRenderJob(job.id)} className="rounded px-2 py-1 text-primary hover:bg-primary/10 disabled:opacity-40">Retry</button>}{job.state !== 'rendering' && <button type="button" onClick={() => removeRenderJob(job.id)} className="rounded px-2 py-1 text-[var(--text-secondary)] hover:text-red-500">Remove</button>}</div>
               {job.quality && <details className="mt-1 border-t border-[var(--card-border)] pt-1"><summary className="cursor-pointer text-[var(--text-secondary)]">Production checks · {job.quality.width}×{job.quality.height} · {job.quality.codec}</summary><div className="mt-1 space-y-1 text-[var(--text-secondary)]"><div>Dimensions {job.quality.width}×{job.quality.height} (target {job.quality.expectedWidth}×{job.quality.expectedHeight}) · duration {job.quality.measuredDuration.toFixed(2)}s / {job.quality.expectedDuration}s · target {job.quality.fps} FPS</div><div>{job.quality.bitrateKbps} kb/s · {(job.quality.bytes / (1024 * 1024)).toFixed(1)} MB · audio {job.quality.audioIncluded ? 'included' : 'none selected'} · {job.quality.analyzedSamples} sampled frames</div><div>{job.quality.blackSamples} black samples · {job.quality.nearDuplicateSamples} near-duplicate pairs · {job.quality.brightnessJumps} large brightness changes</div><div>First/last perceptual similarity {job.quality.loopSimilarity}% (screening signal only)</div>{job.quality.potentialMatch && <div className="text-amber-600">Potential local similarity: {job.quality.potentialMatch.name} ({job.quality.potentialMatch.similarity}%)</div>}<div>Similarity checks only compare completed items in this local render queue. Loop similarity does not guarantee a seamless loop.</div>{job.originality && <div>SHA-256 {job.originality.outputHash} · seed {job.originality.seed} · {job.originality.provider}/{job.originality.model}</div>}</div></details>}
             </div>)}</div>}
-          </section>
+          </SettingsSection></div>
 
-          <div className="my-4 h-px bg-[var(--card-border)]" />
-          <section className="rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] p-3" aria-labelledby="motion-stock-metadata">
-            <div className="flex items-center justify-between gap-2"><span id="motion-stock-metadata" className="text-[11px] font-semibold">Microstock metadata</span><span className="rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-[9px] text-primary">AI assisted</span></div>
-            <label className="motion-label mt-2" htmlFor="motion-stock-platform">Agency target</label>
-            <select id="motion-stock-platform" className="motion-input" value={stockPlatform} onChange={(event) => setStockPlatform(event.target.value)}>
-              <option>Adobe Stock</option><option>Shutterstock</option><option>iStock</option><option>Pond5</option>
-            </select>
-            <button type="button" onClick={() => void generateStockMetadata()} disabled={!html || busy !== null} className="mt-2 inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-primary/25 px-3 text-[10px] font-semibold text-primary transition hover:bg-primary/5 disabled:cursor-not-allowed disabled:opacity-45">
-              {busy === 'metadata' ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}{busy === 'metadata' ? 'Analyzing scene frames…' : stockMetadata ? 'Regenerate metadata' : 'Generate stock metadata'}
-            </button>
-            {stockMetadata && <div className="mt-3 space-y-2 border-t border-[var(--card-border)] pt-3">
-              <div><label className="motion-label" htmlFor="motion-stock-title">Title</label><input id="motion-stock-title" className="motion-input" maxLength={180} value={stockMetadata.title} onChange={(event) => setStockMetadata((current) => current ? { ...current, title: event.target.value } : current)} /></div>
-              <div><label className="motion-label" htmlFor="motion-stock-description">Description</label><textarea id="motion-stock-description" className="motion-input min-h-16 resize-y" maxLength={500} value={stockMetadata.description} onChange={(event) => setStockMetadata((current) => current ? { ...current, description: event.target.value } : current)} /></div>
-              <div><label className="motion-label" htmlFor="motion-stock-keywords">Keywords (comma separated)</label><textarea id="motion-stock-keywords" className="motion-input min-h-16 resize-y" value={stockMetadata.keywords.join(', ')} onChange={(event) => setStockMetadata((current) => current ? { ...current, keywords: event.target.value.split(',').map((word) => word.trim()).filter(Boolean) } : current)} /></div>
-              <div className="flex items-center justify-between gap-2"><span className="text-[9px] text-[var(--text-secondary)]">{stockMetadata.category}</span><button type="button" onClick={downloadStockCsv} className="rounded-md border border-primary/25 px-2.5 py-1.5 text-[10px] font-semibold text-primary hover:bg-primary/5">Download CSV</button></div>
+          <SettingsSection title="Stock metadata" defaultOpen={false}>
+            <Row label="Agency"><label className="sr-only" htmlFor="motion-stock-platform">Agency target</label><select id="motion-stock-platform" className={`${SELECT} w-40`} value={stockPlatform} onChange={(event) => setStockPlatform(event.target.value)}><option>Adobe Stock</option><option>Shutterstock</option><option>iStock</option><option>Pond5</option></select></Row>
+            <button type="button" onClick={() => void generateStockMetadata()} disabled={!html || busy !== null} className={OUTLINE_BUTTON}>{busy === 'metadata' ? <><LoaderCircle className="h-3.5 w-3.5 animate-spin" />Analyzing</> : stockMetadata ? 'Regenerate metadata' : 'Generate metadata'}</button>
+            {stockMetadata && <div className="space-y-2 border-t border-[var(--card-border)] pt-3">
+              <TextField label="Title" value={stockMetadata.title} onChange={(value) => setStockMetadata((current) => current ? { ...current, title: value.slice(0, 180) } : current)} />
+              <textarea aria-label="Description" placeholder="Description" className="motion-input min-h-16 resize-y" maxLength={500} value={stockMetadata.description} onChange={(event) => setStockMetadata((current) => current ? { ...current, description: event.target.value } : current)} />
+              <textarea aria-label="Keywords, comma separated" placeholder="Keywords, comma separated" className="motion-input min-h-16 resize-y" value={stockMetadata.keywords.join(', ')} onChange={(event) => setStockMetadata((current) => current ? { ...current, keywords: event.target.value.split(',').map((word) => word.trim()).filter(Boolean) } : current)} />
+              <div className="flex items-center justify-between gap-2"><span className="text-[11px] text-[var(--text-muted)]">{stockMetadata.category}</span><button type="button" onClick={downloadStockCsv} className="h-8 rounded-lg border border-[var(--card-border)] px-3 text-xs font-medium hover:border-primary/40 hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">Download CSV</button></div>
             </div>}
-          </section>
+          </SettingsSection>
 
-          <div className="my-4 h-px bg-[var(--card-border)]" />
-          <label className="flex cursor-pointer items-center gap-2 text-[11px] font-medium"><input type="checkbox" className="accent-primary" checked={brandEnabled} onChange={(event) => setBrandEnabled(event.target.checked)} />Use brand kit</label>
-          {brandEnabled && <div className="mt-2 grid grid-cols-[40px_40px_1fr] items-center gap-2"><input aria-label="Primary brand color" type="color" className="motion-color" value={brandPrimary} onChange={(event) => setBrandPrimary(event.target.value)} /><input aria-label="Secondary brand color" type="color" className="motion-color" value={brandSecondary} onChange={(event) => setBrandSecondary(event.target.value)} /><input className="motion-input" value={brandFont} onChange={(event) => setBrandFont(event.target.value)} placeholder="Brand font" /></div>}
+          <SettingsSection title="Brand kit" defaultOpen={false}>
+            <ToggleRow label="Use brand kit" checked={brandEnabled} onChange={setBrandEnabled} />
+            {brandEnabled && <>
+              <ColorField label="Primary colour" value={brandPrimary} onChange={setBrandPrimary} />
+              <ColorField label="Secondary colour" value={brandSecondary} onChange={setBrandSecondary} />
+              <TextField label="Brand font" placeholder="Brand font" value={brandFont} onChange={setBrandFont} />
+            </>}
+          </SettingsSection>
+          </div>
 
-          <button type="button" onClick={() => void generate()} disabled={busy !== null} className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-xs font-bold text-[var(--brand-ink,#071b17)] transition hover:brightness-105 active:translate-y-px disabled:cursor-wait disabled:opacity-60">
-            {busy === 'generate' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{busy === 'generate' ? 'Generating…' : html && editCurrent ? 'Apply changes' : mode === 'templates' ? 'Generate from template' : 'Generate motion'}
-          </button>
+          <div className="shrink-0 border-t border-[var(--card-border)] p-3">
+            <button type="button" onClick={() => void generate()} disabled={busy !== null} className="flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-xs font-semibold text-[var(--brand-ink,#071b17)] transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-wait disabled:opacity-60">
+              {busy === 'generate' && <LoaderCircle className="h-4 w-4 animate-spin" />}{busy === 'generate' ? 'Generating…' : html && editCurrent ? 'Apply changes' : mode === 'templates' ? 'Generate from template' : 'Generate motion'}
+            </button>
+          </div>
         </aside>
 
-        <section className="motion-studio-preview-panel flex min-w-0 min-h-0 flex-col overflow-hidden rounded-lg border border-[var(--card-border)] bg-[var(--card-bg)]" style={{ gridColumn: 1, gridRow: 1 }}>
-            <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-[var(--card-border)] px-2.5 py-1.5 sm:px-3">
-            <span className="h-1.5 w-1.5 rounded-full bg-primary" /><span className="text-[11px] font-semibold">Preview</span>
-            <span className="truncate text-[9px] text-[var(--text-secondary)]">{modelLabel}</span>
-            <span className="rounded border border-primary/25 bg-primary/5 px-2 py-1 font-mono text-[9px] font-semibold text-primary">{aspectRatio === 'Custom' ? `${customAspectWidth}:${customAspectHeight}` : aspectRatio} · {outputSize.width} × {outputSize.height}</span>
-            <label className="sr-only" htmlFor="motion-aspect-ratio">Aspect ratio</label><select id="motion-aspect-ratio" value={aspectRatio} onChange={(event) => setAspectRatio(event.target.value)} className="motion-studio-select"><option>16:9</option><option>9:16</option><option>1:1</option><option>4:5</option><option>Custom</option></select>
-            {aspectRatio === 'Custom' && <span className="flex items-center gap-1"><input aria-label="Custom aspect width" type="number" min={64} max={7680} value={customAspectWidth} onChange={(event) => setCustomAspectWidth(Math.max(64, Math.min(7680, Number(event.target.value) || 64)))} className="motion-studio-dimension" /><span>:</span><input aria-label="Custom aspect height" type="number" min={64} max={7680} value={customAspectHeight} onChange={(event) => setCustomAspectHeight(Math.max(64, Math.min(7680, Number(event.target.value) || 64)))} className="motion-studio-dimension" /></span>}
-            <label className="sr-only" htmlFor="motion-preview-quality">Preview quality</label><select id="motion-preview-quality" value={previewQuality} onChange={(event) => setPreviewQuality(event.target.value)} className="motion-studio-select"><option value="draft">Draft</option><option value="standard">Standard</option><option value="high">High</option></select>
-            {previewError && <button type="button" onClick={repairPreview} disabled={busy !== null} className="motion-studio-icon-button text-amber-600 disabled:opacity-40">AI Fix</button>}
-            <div className="ml-auto flex shrink-0 items-center gap-1" aria-label="Preview zoom controls"><button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => setPreviewZoom((value) => Math.max(0.5, Number((value - 0.1).toFixed(2))))} className="grid h-7 w-7 place-items-center rounded border border-[var(--card-border)] text-[var(--text-secondary)] hover:text-foreground"><ZoomOut className="h-3.5 w-3.5" /></button><span className="w-10 text-center font-mono text-[9px]">{Math.round(previewZoom * 100)}%</span><button type="button" aria-label="Zoom in" title="Zoom in" onClick={() => setPreviewZoom((value) => Math.min(2.5, Number((value + 0.1).toFixed(2))))} className="grid h-7 w-7 place-items-center rounded border border-[var(--card-border)] text-[var(--text-secondary)] hover:text-foreground"><ZoomIn className="h-3.5 w-3.5" /></button><button type="button" onClick={() => setPreviewZoom(1)} className="h-7 rounded border border-[var(--card-border)] px-2 text-[9px] text-[var(--text-secondary)] hover:text-foreground">Fit</button></div>
+        <section className="motion-studio-preview-panel mono-icons flex min-w-0 min-h-0 flex-col overflow-hidden rounded-lg border border-[var(--card-border)] bg-[var(--card-bg)]" style={{ gridColumn: 1, gridRow: 1 }}>
+            <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-[var(--card-border)] px-3 py-1.5">
+            <span className="text-[12px] font-semibold">Preview</span>
+            {modelLabel && <span className="truncate text-[11px] text-[var(--text-muted)]">{modelLabel}</span>}
+            <span className="font-mono text-[11px] text-[var(--text-muted)]">{outputSize.width} × {outputSize.height}</span>
+            <SegmentedToggle<string> options={['16:9', '9:16', '1:1', '4:5', 'Custom']} value={aspectRatio} onChange={setAspectRatio} size="sm" className="w-64" ariaLabel="Aspect ratio" />
+            {aspectRatio === 'Custom' && <span className="flex items-center gap-1.5">
+              <NumberInput label="Custom aspect width" prefix="W" min={64} max={7680} value={customAspectWidth} onChange={(value) => setCustomAspectWidth(Math.max(64, Math.min(7680, value || 64)))} />
+              <NumberInput label="Custom aspect height" prefix="H" min={64} max={7680} value={customAspectHeight} onChange={(value) => setCustomAspectHeight(Math.max(64, Math.min(7680, value || 64)))} />
+            </span>}
+            <SegmentedToggle<string> options={[{ id: 'draft', label: 'Draft' }, { id: 'standard', label: 'Standard' }, { id: 'high', label: 'High' }]} value={previewQuality} onChange={setPreviewQuality} size="sm" className="w-56" ariaLabel="Preview quality" />
+            {previewError && <button type="button" onClick={repairPreview} disabled={busy !== null} className="h-8 rounded-lg border border-amber-500/40 px-3 text-xs font-medium text-amber-500 hover:bg-amber-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40">Fix preview</button>}
+            <div className="ml-auto flex shrink-0 items-center gap-1" role="group" aria-label="Preview zoom controls">
+              <IconButton label="Zoom out" onClick={() => setPreviewZoom((value) => Math.max(0.5, Number((value - 0.1).toFixed(2))))}><ZoomOut className="h-3.5 w-3.5" /></IconButton>
+              <span className="w-10 text-center font-mono text-[11px] text-[var(--text-secondary)]">{Math.round(previewZoom * 100)}%</span>
+              <IconButton label="Zoom in" onClick={() => setPreviewZoom((value) => Math.min(2.5, Number((value + 0.1).toFixed(2))))}><ZoomIn className="h-3.5 w-3.5" /></IconButton>
+              <button type="button" onClick={() => setPreviewZoom(1)} className="h-7 rounded-lg border border-[var(--card-border)] px-2.5 text-[11px] font-medium text-[var(--text-secondary)] hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">Fit</button>
+            </div>
           </div>
           <div className="studio-preview-viewport motion-stage-wrap !min-h-0 !p-1.5 sm:!p-2.5" onWheel={(event) => { event.preventDefault(); setPreviewZoom((value) => Math.max(0.5, Math.min(2.5, Number((value + (event.deltaY < 0 ? 0.1 : -0.1)).toFixed(2))))); }} title="Scroll to zoom the preview">
             <div ref={previewWrapRef} className="studio-preview-frame">
@@ -1388,11 +1390,19 @@ export default function MotionStudio() {
       </div>
       <section className="motion-timeline-dock shrink-0 border-t border-[var(--card-border)] bg-[var(--card-bg)]" style={{ height: timelineHeight }} aria-label="Animation timeline">
         <div role="separator" aria-orientation="horizontal" aria-label="Resize timeline" onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)} onPointerMove={(event) => { if (event.buttons & 1) setTimelineHeight(Math.max(100, Math.min(280, window.innerHeight - event.clientY - 60))); }} className="motion-timeline-resizer" />
-        <div className="flex h-9 items-center gap-2 border-b border-[var(--card-border)] px-3">
-          <span className="text-[10px] font-semibold">Timeline</span><span className="font-mono text-[9px] text-[var(--text-secondary)]">{currentTime.toFixed(2)} / {duration.toFixed(2)}s</span>
-          <span className="rounded border border-[var(--card-border)] px-1.5 py-0.5 text-[9px] text-[var(--text-secondary)]">{fps} FPS</span>
-          <span className="rounded border border-[var(--card-border)] px-1.5 py-0.5 text-[9px] text-[var(--text-secondary)]">{resolution.toUpperCase()}</span>
-          <div className="ml-auto flex items-center gap-1"><button type="button" aria-label={playing ? 'Pause preview' : 'Play preview'} disabled={!html} onClick={() => setPlaying((current) => !current)} className="motion-play-button disabled:opacity-40">{playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}</button><button type="button" aria-label="Previous frame" onClick={() => { setPlaying(false); setCurrentTime((value) => Math.max(0, value - 1 / fps)); }} className="motion-studio-icon-button">−1f</button><button type="button" aria-label="Next frame" onClick={() => { setPlaying(false); setCurrentTime((value) => Math.min(duration, value + 1 / fps)); }} className="motion-studio-icon-button">+1f</button><label className="sr-only" htmlFor="motion-playback-speed">Playback speed</label><select id="motion-playback-speed" value={playbackSpeed} onChange={(event) => setPlaybackSpeed(Number(event.target.value))} className="motion-studio-select"><option value={0.5}>0.5×</option><option value={1}>1×</option><option value={1.5}>1.5×</option><option value={2}>2×</option></select><button type="button" aria-pressed={loopPreview} onClick={() => setLoopPreview((value) => !value)} className={`motion-studio-icon-button ${loopPreview ? 'text-primary' : ''}`}>Loop</button><button type="button" onClick={() => { setPlaying(false); setCurrentTime(0); }} className="motion-studio-icon-button">Reset</button>{html && <button type="button" onClick={() => { void addCaptureFrame(currentTime, 0, 'preview', stage, stage.scale).then(async (image) => downloadMotionFile(await bitmapToPng(image, outputSize), `${projectName || 'motion'}-frame.png`, 'image/png')).catch((error) => setStatus(error instanceof Error ? error.message : 'Frame capture failed.')); }} className="motion-studio-icon-button">Frame</button>}</div>
+        <div className="mono-icons flex h-10 items-center gap-3 border-b border-[var(--card-border)] px-3">
+          <span className="text-[12px] font-semibold">Timeline</span>
+          <span className="font-mono text-[11px] text-[var(--text-secondary)]">{currentTime.toFixed(2)} / {duration.toFixed(2)}s</span>
+          <span className="font-mono text-[11px] text-[var(--text-muted)]">{fps} FPS · {resolution.toUpperCase()}</span>
+          <div className="ml-auto flex items-center gap-1">
+            <IconButton label={playing ? 'Pause preview' : 'Play preview'} active={playing} disabled={!html} onClick={() => setPlaying((current) => !current)}>{playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}</IconButton>
+            <IconButton label="Previous frame" onClick={() => { setPlaying(false); setCurrentTime((value) => Math.max(0, value - 1 / fps)); }}><ChevronLeft className="h-3.5 w-3.5" /></IconButton>
+            <IconButton label="Next frame" onClick={() => { setPlaying(false); setCurrentTime((value) => Math.min(duration, value + 1 / fps)); }}><ChevronRight className="h-3.5 w-3.5" /></IconButton>
+            <SegmentedToggle<number> options={[0.5, 1, 1.5, 2].map((value) => ({ id: value, label: `${value}×`, ariaLabel: `${value}x speed` }))} value={playbackSpeed} onChange={setPlaybackSpeed} size="sm" className="mx-1 w-44" ariaLabel="Playback speed" />
+            <IconButton label="Loop" active={loopPreview} onClick={() => setLoopPreview((value) => !value)}><Repeat className="h-3.5 w-3.5" /></IconButton>
+            <IconButton label="Back to start" onClick={() => { setPlaying(false); setCurrentTime(0); }}><RotateCcw className="h-3.5 w-3.5" /></IconButton>
+            {html && <IconButton label="Save current frame as PNG" onClick={() => { void addCaptureFrame(currentTime, 0, 'preview', stage, stage.scale).then(async (image) => downloadMotionFile(await bitmapToPng(image, outputSize), `${projectName || 'motion'}-frame.png`, 'image/png')).catch((error) => setStatus(error instanceof Error ? error.message : 'Frame capture failed.')); }}><Camera className="h-3.5 w-3.5" /></IconButton>}
+          </div>
         </div>
         <div className="motion-timeline-ruler" aria-hidden="true">{[0, 25, 50, 75, 100].map((tick) => <span key={tick} style={{ left: `${tick}%` }}>{(duration * tick / 100).toFixed(tick === 0 || tick === 100 ? 0 : 1)}s</span>)}</div>
         <input aria-label="Timeline playhead" disabled={!html} type="range" min={0} max={duration} step={1 / fps} value={Math.min(currentTime, duration)} onChange={(event) => { setPlaying(false); setCurrentTime(Number(event.target.value)); }} className="motion-scrubber motion-timeline-scrubber" />

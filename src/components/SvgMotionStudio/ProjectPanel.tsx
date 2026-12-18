@@ -1,18 +1,7 @@
 'use client';
 
 import React, { memo, useCallback, useMemo, useState } from 'react';
-import {
-  ChevronDown,
-  ChevronRight,
-  FileImage,
-  FilePlus2,
-  FileType2,
-  Folder,
-  FolderPlus,
-  Search,
-  Trash2,
-  Video,
-} from "@/components/ui/icon-compat";
+import { ChevronDown, ChevronRight, FileImage, FilePlus2, FileType2, Folder, FolderPlus, Search, Trash2, Video } from "@/components/ui/kit-icons";
 import { IconButton } from '@/components/ui/SettingsKit';
 import { ProjectItem, ProjectState } from './types';
 
@@ -285,7 +274,7 @@ export const ProjectPanel: React.FC<ProjectPanelProps> = ({
         }
       }}
       onDrop={(event) => { handleDropFile(event); }}
-      className="flex h-full min-h-0 w-full shrink-0 flex-col border-r border-[var(--card-border)] bg-[var(--card-bg)] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+      className="mono-icons flex h-full min-h-0 w-full shrink-0 flex-col border-r border-[var(--card-border)] bg-[var(--card-bg)] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
     >
       <div className="flex h-10 shrink-0 items-center justify-between border-b border-[var(--card-border)] pl-3 pr-2">
         <span className="text-[12px] font-semibold text-foreground">Project</span>

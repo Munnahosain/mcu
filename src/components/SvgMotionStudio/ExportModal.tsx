@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { X, Download, Loader2 } from "@/components/ui/icon-compat";
+import { Loader2 } from "@/components/ui/icon-compat";
+import { X, Download } from "@/components/ui/kit-icons";
 import SegmentedToggle from '@/components/ui/SegmentedToggle';
 import { IconButton, SettingsSection } from '@/components/ui/SettingsKit';
 import { ProjectState } from './types';
@@ -157,7 +158,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ isOpen, onClose, proje
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 select-none" role="dialog" aria-modal="true" aria-label="Export">
-      <div className="flex max-h-[85vh] w-full max-w-sm flex-col overflow-hidden rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] text-foreground shadow-2xl">
+      <div className="mono-icons flex max-h-[85vh] w-full max-w-sm flex-col overflow-hidden rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] text-foreground shadow-2xl">
         <div className="flex h-10 shrink-0 items-center justify-between border-b border-[var(--card-border)] pl-3 pr-2">
           <h2 className="text-[12px] font-semibold">Export</h2>
           <IconButton label="Close" onClick={onClose}>
