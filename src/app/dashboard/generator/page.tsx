@@ -309,6 +309,7 @@ export default function GeneratorPage() {
   // Any saved key works: the server falls back to another provider when the selected one has none.
   const hasAnyKey = apiKeys.length > 0;
 
+  const [metaTab, setMetaTab] = useState<'platform' | 'limits' | 'keywords' | 'output'>('platform');
   const updateMetadata = (id: string, update: Partial<NonNullable<ImageFile['metadata']>>) => {
     setImages(prev => prev.map(image => image.id === id && image.metadata
       ? { ...image, metadata: { ...image.metadata, ...update } }
@@ -779,25 +780,23 @@ export default function GeneratorPage() {
       inspector={
         <>
         <section className="space-y-2 p-4" aria-label="Generator queue actions">
-          <h3 className="studio-section-title">Queue actions</h3>
-          <button type="button" className="studio-btn-primary w-full" onClick={() => void generateAll()} disabled={isGenerating || pendingCount === 0}>
+                    <button type="button" className="studio-btn-primary w-full" onClick={() => void generateAll()} disabled={isGenerating || pendingCount === 0}>
             {isGenerating ? 'Processing…' : batchMode ? 'Generate batch' : 'Generate pending'}
           </button>
           <button type="button" className="studio-row-btn w-full" data-active={failedCount > 0} onClick={() => void retryFailed()} disabled={isGenerating || failedCount === 0}>
             <RefreshCw className="h-4 w-4" />Retry failed <span className="studio-mono ml-auto">{failedCount}</span>
           </button>
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" className="studio-row-btn justify-center" onClick={togglePause} disabled={!isGenerating}>
-              {isPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}{isPaused ? 'Resume' : 'Pause'}
+            <button type="button" className="studio-row-btn justify-center" onClick={togglePause} disabled={!isGenerating} aria-label={isPaused ? 'Resume' : 'Pause'} title={isPaused ? 'Resume' : 'Pause'}>
+              {isPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
             </button>
-            <button type="button" className="studio-row-btn justify-center" onClick={clearAllImages} disabled={!images.length || isGenerating}>
-              <Trash2 className="h-4 w-4" />Clear
+            <button type="button" className="studio-row-btn justify-center" onClick={clearAllImages} disabled={!images.length || isGenerating} aria-label="Clear all" title="Clear all">
+              <Trash2 className="h-4 w-4" />
             </button>
           </div>
         </section>
-        {activeTab === 'Metadata' && (
+        {activeTab === 'Metadata' && metaTab === 'output' && (
           <section className="space-y-2 p-4" aria-label="Bulk metadata embedding">
-            <h3 className="studio-section-title">Metadata actions</h3>
             <button type="button" className="studio-btn-primary w-full" onClick={() => void embedAllMetadata()} disabled={!canManageFiles || !images.some(image => image.status === 'done' && image.metadata) || isGenerating || isBulkEmbedding || savingFileId !== null}>
               {isBulkEmbedding ? `Embedding ${bulkEmbedProgress}/${images.filter(image => image.status === 'done' && image.metadata).length}…` : 'Embed metadata for all'}
               {!isBulkEmbedding && <span className="studio-mono ml-auto">{images.filter(image => image.status === 'done' && image.metadata).length}</span>}
@@ -840,10 +839,20 @@ export default function GeneratorPage() {
         </div>
 
         {/* Option Panel Controls */}
-        {(activeTab === "Metadata" || promptMode === "Normal") && (
+        {((activeTab === "Metadata" && metaTab !== "output") || (activeTab !== "Metadata" && promptMode === "Normal")) && (
         <div className="border border-[var(--card-border)] rounded-2xl p-4 space-y-5 bg-[var(--card-bg)]">
           {activeTab === "Metadata" ? (
-            <div className="space-y-6 pt-4 border-t border-[var(--card-border)]">
+            <div className="space-y-6">
+              <SegmentedToggle<'platform' | 'limits' | 'keywords' | 'output'>
+                options={[{ id: 'platform', label: 'Platform' }, { id: 'limits', label: 'Limits' }, { id: 'keywords', label: 'Keywords' }, { id: 'output', label: 'Output' }]}
+                value={metaTab}
+                onChange={setMetaTab}
+                size="md"
+                columns={4}
+                className="w-full"
+                ariaLabel="Metadata settings group"
+              />
+              {metaTab === 'platform' && (<>
               <div>
                 <label className="block text-[12px] font-bold text-foreground/60 uppercase tracking-wider mb-3">Export Platform</label>
                 <SegmentedToggle<string>
@@ -881,10 +890,14 @@ export default function GeneratorPage() {
                 )}
               </div>
 
+              </>)}
+              {metaTab === 'limits' && (<>
               <PremiumSlider label="TITLE LENGTH" value={titleLength} min={10} max={200} suffix=" CHARS" onChange={setTitleLength} />
               <PremiumSlider label="DESCRIPTION LENGTH" value={descriptionLength} min={50} max={300} suffix=" CHARS" onChange={setDescriptionLength} />
               <PremiumSlider label="KEYWORDS COUNT" value={keywordsCount} min={5} max={50} suffix=" KEYS" onChange={setKeywordsCount} />
-              <div className="space-y-2 border-t border-[var(--card-border)] pt-4">
+              </>)}
+              {metaTab === 'keywords' && (
+              <div className="space-y-2">
                 <label className="block text-[12px] font-bold uppercase tracking-wider text-foreground/60">Additional keywords</label>
                 <input value={additionalKeywords} onChange={e => setAdditionalKeywords(e.target.value)} placeholder="e.g. sustainable, editorial, premium" className="w-full rounded-xl border border-[var(--card-border)] bg-background px-3 py-2 text-xs text-foreground placeholder:text-foreground/35 outline-none focus:border-primary" />
                 <label className="block text-[12px] font-bold uppercase tracking-wider text-foreground/60">Negative title words</label>
@@ -892,6 +905,7 @@ export default function GeneratorPage() {
                 <label className="block text-[12px] font-bold uppercase tracking-wider text-foreground/60">Negative keywords</label>
                 <input value={negativeKeywords} onChange={e => setNegativeKeywords(e.target.value)} placeholder="e.g. logo, watermark, blurry" className="w-full rounded-xl border border-[var(--card-border)] bg-background px-3 py-2 text-xs text-foreground placeholder:text-foreground/35 outline-none focus:border-primary" />
               </div>
+              )}
             </div>
           ) : promptMode === 'Normal' ? (
             <div className="space-y-5 pt-4 border-t border-[var(--card-border)] text-xs text-foreground font-semibold">
