@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Clapperboard, Code2, Download, FolderOpen, History, Layers3, LoaderCircle, Pause, Play, Save, Settings2, ZoomIn, ZoomOut,
+  Clapperboard, Code2, Download, FolderOpen, History, Layers3, LoaderCircle, Save, Settings2,
 } from '@/components/ui/icon-compat';
 import { AI_DEFAULT_MODELS, AI_PROVIDERS } from '@/lib/ai-models';
 import { ensureAccessToken } from '@/lib/auth';
@@ -15,7 +15,7 @@ import { stageSize } from './stage';
 import { KeyTrack } from './KeyTrack';
 import { injectMotionKit, stripMotionKit } from './motionKit';
 import { CustomizePanel } from './CustomizePanel';
-import { Eye, EyeOff, RotateCcw, Trash2, Upload, X } from '@/components/ui/kit-icons';
+import { Camera, ChevronLeft, ChevronRight, Eye, EyeOff, Pause, Play, Repeat, RotateCcw, Trash2, Upload, X, ZoomIn, ZoomOut } from '@/components/ui/kit-icons';
 import SegmentedToggle from '@/components/ui/SegmentedToggle';
 import Switch from '@/components/ui/Switch';
 import { ActionButton, ColorField, IconButton, NumberInput, Row, SettingsSection, SliderRow, TextField, ToggleRow } from '@/components/ui/SettingsKit';
@@ -1356,16 +1356,24 @@ export default function MotionStudio() {
           </div>
         </aside>
 
-        <section className="motion-studio-preview-panel flex min-w-0 min-h-0 flex-col overflow-hidden rounded-lg border border-[var(--card-border)] bg-[var(--card-bg)]" style={{ gridColumn: 1, gridRow: 1 }}>
-            <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-[var(--card-border)] px-2.5 py-1.5 sm:px-3">
-            <span className="h-1.5 w-1.5 rounded-full bg-primary" /><span className="text-[11px] font-semibold">Preview</span>
-            <span className="truncate text-[9px] text-[var(--text-secondary)]">{modelLabel}</span>
-            <span className="rounded border border-primary/25 bg-primary/5 px-2 py-1 font-mono text-[9px] font-semibold text-primary">{aspectRatio === 'Custom' ? `${customAspectWidth}:${customAspectHeight}` : aspectRatio} · {outputSize.width} × {outputSize.height}</span>
-            <label className="sr-only" htmlFor="motion-aspect-ratio">Aspect ratio</label><select id="motion-aspect-ratio" value={aspectRatio} onChange={(event) => setAspectRatio(event.target.value)} className="motion-studio-select"><option>16:9</option><option>9:16</option><option>1:1</option><option>4:5</option><option>Custom</option></select>
-            {aspectRatio === 'Custom' && <span className="flex items-center gap-1"><input aria-label="Custom aspect width" type="number" min={64} max={7680} value={customAspectWidth} onChange={(event) => setCustomAspectWidth(Math.max(64, Math.min(7680, Number(event.target.value) || 64)))} className="motion-studio-dimension" /><span>:</span><input aria-label="Custom aspect height" type="number" min={64} max={7680} value={customAspectHeight} onChange={(event) => setCustomAspectHeight(Math.max(64, Math.min(7680, Number(event.target.value) || 64)))} className="motion-studio-dimension" /></span>}
-            <label className="sr-only" htmlFor="motion-preview-quality">Preview quality</label><select id="motion-preview-quality" value={previewQuality} onChange={(event) => setPreviewQuality(event.target.value)} className="motion-studio-select"><option value="draft">Draft</option><option value="standard">Standard</option><option value="high">High</option></select>
-            {previewError && <button type="button" onClick={repairPreview} disabled={busy !== null} className="motion-studio-icon-button text-amber-600 disabled:opacity-40">AI Fix</button>}
-            <div className="ml-auto flex shrink-0 items-center gap-1" aria-label="Preview zoom controls"><button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => setPreviewZoom((value) => Math.max(0.5, Number((value - 0.1).toFixed(2))))} className="grid h-7 w-7 place-items-center rounded border border-[var(--card-border)] text-[var(--text-secondary)] hover:text-foreground"><ZoomOut className="h-3.5 w-3.5" /></button><span className="w-10 text-center font-mono text-[9px]">{Math.round(previewZoom * 100)}%</span><button type="button" aria-label="Zoom in" title="Zoom in" onClick={() => setPreviewZoom((value) => Math.min(2.5, Number((value + 0.1).toFixed(2))))} className="grid h-7 w-7 place-items-center rounded border border-[var(--card-border)] text-[var(--text-secondary)] hover:text-foreground"><ZoomIn className="h-3.5 w-3.5" /></button><button type="button" onClick={() => setPreviewZoom(1)} className="h-7 rounded border border-[var(--card-border)] px-2 text-[9px] text-[var(--text-secondary)] hover:text-foreground">Fit</button></div>
+        <section className="motion-studio-preview-panel mono-icons flex min-w-0 min-h-0 flex-col overflow-hidden rounded-lg border border-[var(--card-border)] bg-[var(--card-bg)]" style={{ gridColumn: 1, gridRow: 1 }}>
+            <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-[var(--card-border)] px-3 py-1.5">
+            <span className="text-[12px] font-semibold">Preview</span>
+            {modelLabel && <span className="truncate text-[11px] text-[var(--text-muted)]">{modelLabel}</span>}
+            <span className="font-mono text-[11px] text-[var(--text-muted)]">{outputSize.width} × {outputSize.height}</span>
+            <SegmentedToggle<string> options={['16:9', '9:16', '1:1', '4:5', 'Custom']} value={aspectRatio} onChange={setAspectRatio} size="sm" className="w-64" ariaLabel="Aspect ratio" />
+            {aspectRatio === 'Custom' && <span className="flex items-center gap-1.5">
+              <NumberInput label="Custom aspect width" prefix="W" min={64} max={7680} value={customAspectWidth} onChange={(value) => setCustomAspectWidth(Math.max(64, Math.min(7680, value || 64)))} />
+              <NumberInput label="Custom aspect height" prefix="H" min={64} max={7680} value={customAspectHeight} onChange={(value) => setCustomAspectHeight(Math.max(64, Math.min(7680, value || 64)))} />
+            </span>}
+            <SegmentedToggle<string> options={[{ id: 'draft', label: 'Draft' }, { id: 'standard', label: 'Standard' }, { id: 'high', label: 'High' }]} value={previewQuality} onChange={setPreviewQuality} size="sm" className="w-56" ariaLabel="Preview quality" />
+            {previewError && <button type="button" onClick={repairPreview} disabled={busy !== null} className="h-8 rounded-lg border border-amber-500/40 px-3 text-xs font-medium text-amber-500 hover:bg-amber-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40">Fix preview</button>}
+            <div className="ml-auto flex shrink-0 items-center gap-1" role="group" aria-label="Preview zoom controls">
+              <IconButton label="Zoom out" onClick={() => setPreviewZoom((value) => Math.max(0.5, Number((value - 0.1).toFixed(2))))}><ZoomOut className="h-3.5 w-3.5" /></IconButton>
+              <span className="w-10 text-center font-mono text-[11px] text-[var(--text-secondary)]">{Math.round(previewZoom * 100)}%</span>
+              <IconButton label="Zoom in" onClick={() => setPreviewZoom((value) => Math.min(2.5, Number((value + 0.1).toFixed(2))))}><ZoomIn className="h-3.5 w-3.5" /></IconButton>
+              <button type="button" onClick={() => setPreviewZoom(1)} className="h-7 rounded-lg border border-[var(--card-border)] px-2.5 text-[11px] font-medium text-[var(--text-secondary)] hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">Fit</button>
+            </div>
           </div>
           <div className="studio-preview-viewport motion-stage-wrap !min-h-0 !p-1.5 sm:!p-2.5" onWheel={(event) => { event.preventDefault(); setPreviewZoom((value) => Math.max(0.5, Math.min(2.5, Number((value + (event.deltaY < 0 ? 0.1 : -0.1)).toFixed(2))))); }} title="Scroll to zoom the preview">
             <div ref={previewWrapRef} className="studio-preview-frame">
@@ -1382,11 +1390,19 @@ export default function MotionStudio() {
       </div>
       <section className="motion-timeline-dock shrink-0 border-t border-[var(--card-border)] bg-[var(--card-bg)]" style={{ height: timelineHeight }} aria-label="Animation timeline">
         <div role="separator" aria-orientation="horizontal" aria-label="Resize timeline" onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)} onPointerMove={(event) => { if (event.buttons & 1) setTimelineHeight(Math.max(100, Math.min(280, window.innerHeight - event.clientY - 60))); }} className="motion-timeline-resizer" />
-        <div className="flex h-9 items-center gap-2 border-b border-[var(--card-border)] px-3">
-          <span className="text-[10px] font-semibold">Timeline</span><span className="font-mono text-[9px] text-[var(--text-secondary)]">{currentTime.toFixed(2)} / {duration.toFixed(2)}s</span>
-          <span className="rounded border border-[var(--card-border)] px-1.5 py-0.5 text-[9px] text-[var(--text-secondary)]">{fps} FPS</span>
-          <span className="rounded border border-[var(--card-border)] px-1.5 py-0.5 text-[9px] text-[var(--text-secondary)]">{resolution.toUpperCase()}</span>
-          <div className="ml-auto flex items-center gap-1"><button type="button" aria-label={playing ? 'Pause preview' : 'Play preview'} disabled={!html} onClick={() => setPlaying((current) => !current)} className="motion-play-button disabled:opacity-40">{playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}</button><button type="button" aria-label="Previous frame" onClick={() => { setPlaying(false); setCurrentTime((value) => Math.max(0, value - 1 / fps)); }} className="motion-studio-icon-button">−1f</button><button type="button" aria-label="Next frame" onClick={() => { setPlaying(false); setCurrentTime((value) => Math.min(duration, value + 1 / fps)); }} className="motion-studio-icon-button">+1f</button><label className="sr-only" htmlFor="motion-playback-speed">Playback speed</label><select id="motion-playback-speed" value={playbackSpeed} onChange={(event) => setPlaybackSpeed(Number(event.target.value))} className="motion-studio-select"><option value={0.5}>0.5×</option><option value={1}>1×</option><option value={1.5}>1.5×</option><option value={2}>2×</option></select><button type="button" aria-pressed={loopPreview} onClick={() => setLoopPreview((value) => !value)} className={`motion-studio-icon-button ${loopPreview ? 'text-primary' : ''}`}>Loop</button><button type="button" onClick={() => { setPlaying(false); setCurrentTime(0); }} className="motion-studio-icon-button">Reset</button>{html && <button type="button" onClick={() => { void addCaptureFrame(currentTime, 0, 'preview', stage, stage.scale).then(async (image) => downloadMotionFile(await bitmapToPng(image, outputSize), `${projectName || 'motion'}-frame.png`, 'image/png')).catch((error) => setStatus(error instanceof Error ? error.message : 'Frame capture failed.')); }} className="motion-studio-icon-button">Frame</button>}</div>
+        <div className="mono-icons flex h-10 items-center gap-3 border-b border-[var(--card-border)] px-3">
+          <span className="text-[12px] font-semibold">Timeline</span>
+          <span className="font-mono text-[11px] text-[var(--text-secondary)]">{currentTime.toFixed(2)} / {duration.toFixed(2)}s</span>
+          <span className="font-mono text-[11px] text-[var(--text-muted)]">{fps} FPS · {resolution.toUpperCase()}</span>
+          <div className="ml-auto flex items-center gap-1">
+            <IconButton label={playing ? 'Pause preview' : 'Play preview'} active={playing} disabled={!html} onClick={() => setPlaying((current) => !current)}>{playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}</IconButton>
+            <IconButton label="Previous frame" onClick={() => { setPlaying(false); setCurrentTime((value) => Math.max(0, value - 1 / fps)); }}><ChevronLeft className="h-3.5 w-3.5" /></IconButton>
+            <IconButton label="Next frame" onClick={() => { setPlaying(false); setCurrentTime((value) => Math.min(duration, value + 1 / fps)); }}><ChevronRight className="h-3.5 w-3.5" /></IconButton>
+            <SegmentedToggle<number> options={[0.5, 1, 1.5, 2].map((value) => ({ id: value, label: `${value}×`, ariaLabel: `${value}x speed` }))} value={playbackSpeed} onChange={setPlaybackSpeed} size="sm" className="mx-1 w-44" ariaLabel="Playback speed" />
+            <IconButton label="Loop" active={loopPreview} onClick={() => setLoopPreview((value) => !value)}><Repeat className="h-3.5 w-3.5" /></IconButton>
+            <IconButton label="Back to start" onClick={() => { setPlaying(false); setCurrentTime(0); }}><RotateCcw className="h-3.5 w-3.5" /></IconButton>
+            {html && <IconButton label="Save current frame as PNG" onClick={() => { void addCaptureFrame(currentTime, 0, 'preview', stage, stage.scale).then(async (image) => downloadMotionFile(await bitmapToPng(image, outputSize), `${projectName || 'motion'}-frame.png`, 'image/png')).catch((error) => setStatus(error instanceof Error ? error.message : 'Frame capture failed.')); }}><Camera className="h-3.5 w-3.5" /></IconButton>}
+          </div>
         </div>
         <div className="motion-timeline-ruler" aria-hidden="true">{[0, 25, 50, 75, 100].map((tick) => <span key={tick} style={{ left: `${tick}%` }}>{(duration * tick / 100).toFixed(tick === 0 || tick === 100 ? 0 : 1)}s</span>)}</div>
         <input aria-label="Timeline playhead" disabled={!html} type="range" min={0} max={duration} step={1 / fps} value={Math.min(currentTime, duration)} onChange={(event) => { setPlaying(false); setCurrentTime(Number(event.target.value)); }} className="motion-scrubber motion-timeline-scrubber" />
