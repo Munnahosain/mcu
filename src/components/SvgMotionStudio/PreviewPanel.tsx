@@ -2,16 +2,16 @@
 
 import React, { useEffect, useRef } from 'react';
 import {
-  AudioLines,
   ChevronFirst,
   ChevronLast,
   ChevronLeft,
   ChevronRight,
-  Info,
   Pause,
   Play,
   Repeat,
 } from "@/components/ui/icon-compat";
+import SegmentedToggle from '@/components/ui/SegmentedToggle';
+import { IconButton } from '@/components/ui/SettingsKit';
 import { ProjectState } from './types';
 import { findElementById } from './svgParser';
 import { computeElementStylesAtTime } from './animationEngine';
@@ -152,88 +152,94 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
   return (
     <section className={`flex min-h-0 flex-col overflow-hidden bg-[var(--card-bg)] text-foreground ${embedded ? 'h-full flex-1' : 'h-[272px] min-h-[272px] max-h-[272px] shrink-0 border-b border-[var(--card-border)]'}`}>
       {!embedded && (
-      <div className="flex h-9 shrink-0 items-center justify-between border-b border-[var(--card-border)] px-3">
-        <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--text-secondary)]">Preview</span>
+      <div className="flex h-10 shrink-0 items-center justify-between border-b border-[var(--card-border)] pl-3 pr-2">
+        <span className="text-[12px] font-semibold text-foreground">Preview</span>
         <div className="flex items-center gap-1">
-          <button type="button" onClick={() => seekTo(rangeStart)} aria-label="Go to first frame of work area" title="First frame of work area" className="rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <IconButton label="First frame of work area" onClick={() => seekTo(rangeStart)}>
             <ChevronFirst className="h-3.5 w-3.5" />
-          </button>
-          <button type="button" onClick={() => seekTo(project.currentTime - frameStep)} aria-label="Previous frame" className="rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          </IconButton>
+          <IconButton label="Previous frame" onClick={() => seekTo(project.currentTime - frameStep)}>
             <ChevronLeft className="h-3.5 w-3.5" />
-          </button>
-          <button type="button" onClick={onTogglePlay} aria-label={project.isPlaying ? 'Pause preview' : 'Play preview'} className="rounded-md bg-primary/15 p-1.5 text-primary hover:bg-primary/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          </IconButton>
+          <IconButton label={project.isPlaying ? 'Pause preview' : 'Play preview'} active={project.isPlaying} onClick={onTogglePlay}>
             {project.isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-          </button>
-          <button type="button" onClick={() => seekTo(project.currentTime + frameStep)} aria-label="Next frame" className="rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          </IconButton>
+          <IconButton label="Next frame" onClick={() => seekTo(project.currentTime + frameStep)}>
             <ChevronRight className="h-3.5 w-3.5" />
-          </button>
-          <button type="button" onClick={() => seekTo(rangeEnd)} aria-label="Go to last frame of work area" title="Last frame of work area" className="rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          </IconButton>
+          <IconButton label="Last frame of work area" onClick={() => seekTo(rangeEnd)}>
             <ChevronLast className="h-3.5 w-3.5" />
-          </button>
-          <button type="button" onClick={onToggleLoop} aria-pressed={loop} aria-label="Toggle looping" className={`rounded p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${loop ? 'text-primary' : 'text-[var(--text-muted)] hover:text-foreground'}`}>
+          </IconButton>
+          <IconButton label="Loop" active={loop} onClick={onToggleLoop}>
             <Repeat className="h-3.5 w-3.5" />
-          </button>
+          </IconButton>
         </div>
       </div>
       )}
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 py-2">
         <div className="flex items-center justify-between gap-2">
-          <span ref={timeReadoutRef} className="font-mono text-[10px] font-semibold text-primary">
+          <span ref={timeReadoutRef} className="font-mono text-[11px] font-semibold text-foreground">
             {project.currentTime.toFixed(2)}s / {safeDuration.toFixed(2)}s
           </span>
-          <label className="flex items-center gap-1.5 text-[9px] text-[var(--text-muted)]">
-            Quality
-            <select value={quality} onChange={(event) => onQualityChange(event.target.value as PreviewQuality)} aria-label="Preview quality" className="motion-studio-select h-6 rounded border border-[var(--card-border)] bg-[var(--input-bg)] px-1.5 text-[9px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary" style={{ color: 'var(--foreground)', backgroundColor: 'var(--input-bg)' }}>
-              {(['Auto', 'Full', 'Half', 'Third', 'Quarter'] as const).map((option) => <option key={option} value={option}>{option}</option>)}
-            </select>
-          </label>
+          <span className="font-mono text-[11px] text-[var(--text-muted)]">{safeFps} fps</span>
         </div>
+        <SegmentedToggle<PreviewQuality>
+          options={(['Auto', 'Full', 'Half', 'Third', 'Quarter'] as const).map((option) => ({ id: option, label: option }))}
+          value={quality}
+          onChange={onQualityChange}
+          size="sm"
+          className="w-full"
+          ariaLabel="Preview quality"
+        />
         <div className="mt-1 shrink-0">
-          <div className="mb-1 flex items-center justify-between text-[8px] text-[var(--text-muted)]">
+          <div className="mb-1 flex items-center justify-between text-[10px] text-[var(--text-muted)]">
             <span>Frame position</span><span ref={frameReadoutRef}>{Math.round(project.currentTime * safeFps)} / {totalFrames} frames</span>
           </div>
           <div ref={frameProgressRef} role="progressbar" aria-label="Current preview frame position" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(frameProgress)} className="h-1 overflow-hidden rounded-full bg-[var(--input-bg)]">
             <div ref={frameBarRef} className="h-full rounded-full bg-primary transition-[width] duration-75" style={{ width: `${frameProgress}%` }} />
           </div>
         </div>
-        <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
-          <label className="min-w-0 text-[8px] text-[var(--text-muted)]">
+        <div className="grid grid-cols-2 items-end gap-2">
+          <label className="min-w-0 text-[10px] text-[var(--text-muted)]">
             Range start (timecode)
             <input type="text" inputMode="numeric" value={rangeStartText} onChange={(event) => setRangeStartText(event.target.value)} onBlur={() => {
               const time = parseTimecode(rangeStartText, safeFps);
               if (time === null) setRangeStartText(formatTimecode(rangeStart, safeFps));
               else setRangeStart(time);
-            }} onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }} aria-label="Work area start timecode" placeholder="00:00:00:00" className="mt-0.5 h-6 w-full rounded border border-[var(--card-border)] bg-[var(--input-bg)] px-1.5 font-mono text-[9px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary" />
+            }} onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }} aria-label="Work area start timecode" placeholder="00:00:00:00" className="mt-0.5 h-8 w-full rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-1.5 font-mono text-[11px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary" />
           </label>
-          <label className="min-w-0 text-[8px] text-[var(--text-muted)]">
+          <label className="min-w-0 text-[10px] text-[var(--text-muted)]">
             Range end (timecode)
             <input type="text" inputMode="numeric" value={rangeEndText} onChange={(event) => setRangeEndText(event.target.value)} onBlur={() => {
               const time = parseTimecode(rangeEndText, safeFps);
               if (time === null) setRangeEndText(formatTimecode(rangeEnd, safeFps));
               else setRangeEnd(time);
-            }} onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }} aria-label="Work area end timecode" placeholder="00:00:00:00" className="mt-0.5 h-6 w-full rounded border border-[var(--card-border)] bg-[var(--input-bg)] px-1.5 font-mono text-[9px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary" />
+            }} onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }} aria-label="Work area end timecode" placeholder="00:00:00:00" className="mt-0.5 h-8 w-full rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-1.5 font-mono text-[11px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary" />
           </label>
-          <span className="pb-1 text-[8px] text-[var(--text-muted)]">{safeFps} fps</span>
         </div>
         <div className="mt-1 shrink-0">
-          <div className="mb-1 flex items-center justify-between text-[8px] text-[var(--text-muted)]">
+          <div className="mb-1 flex items-center justify-between text-[10px] text-[var(--text-muted)]">
             <span title="Highest point in the work area reached during playback this session">Work area rendered this session</span>
             <span ref={renderedPercentRef}>0%</span>
           </div>
           <div ref={renderedProgressBarRef} role="progressbar" aria-label="Work area rendered this session" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0} className="h-1 overflow-hidden rounded-full bg-[var(--input-bg)]">
-            <div ref={renderedBarRef} className="h-full rounded-full bg-emerald-500 transition-[width] duration-75" style={{ width: '0%' }} />
+            <div ref={renderedBarRef} className="h-full rounded-full bg-primary/60 transition-[width] duration-75" style={{ width: '0%' }} />
           </div>
         </div>
       </div>
-      {!embedded && <div className="flex h-7 shrink-0 items-center gap-1 border-t border-[var(--card-border)] px-2">
-        <button type="button" onClick={() => onTabChange('info')} aria-pressed={tab === 'info'} className={`flex h-full items-center gap-1.5 border-b-2 px-2 text-[9px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${tab === 'info' ? 'border-primary text-primary' : 'border-transparent text-[var(--text-muted)] hover:text-foreground'}`}>
-          <Info className="h-3 w-3" /> Info
-        </button>
-        <button type="button" onClick={() => onTabChange('audio')} aria-pressed={tab === 'audio'} className={`flex h-full items-center gap-1.5 border-b-2 px-2 text-[9px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${tab === 'audio' ? 'border-primary text-primary' : 'border-transparent text-[var(--text-muted)] hover:text-foreground'}`}>
-          <AudioLines className="h-3 w-3" /> Audio
-        </button>
-      </div>}
-      {!embedded && <div className="min-h-0 flex-1 overflow-y-auto px-3 py-1.5 text-[9px] leading-relaxed text-[var(--text-secondary)]">
+      {!embedded && (
+        <div className="shrink-0 border-t border-[var(--card-border)] p-2">
+          <SegmentedToggle<PreviewTab>
+            options={[{ id: 'info', label: 'Info' }, { id: 'audio', label: 'Audio' }]}
+            value={tab}
+            onChange={onTabChange}
+            size="sm"
+            className="w-full"
+            ariaLabel="Preview details"
+          />
+        </div>
+      )}
+      {!embedded && <div className="min-h-0 flex-1 overflow-y-auto px-3 py-1.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">
         {tab === 'audio' ? (
           <div className="flex h-full items-center justify-center text-[var(--text-muted)]">No audio track yet.</div>
         ) : (

@@ -9,11 +9,11 @@ import {
   FileType2,
   Folder,
   FolderPlus,
-  Image as ImageIcon,
   Search,
   Trash2,
   Video,
 } from "@/components/ui/icon-compat";
+import { IconButton } from '@/components/ui/SettingsKit';
 import { ProjectItem, ProjectState } from './types';
 
 export type ProjectSort = { key: 'name' | 'type' | 'size'; direction: 'asc' | 'desc' };
@@ -123,13 +123,6 @@ const ItemRow = memo(function ItemRow({
       : item.type === 'svg'
         ? FileType2
         : Folder;
-  const dot = item.type === 'composition'
-    ? 'bg-cyan-500'
-    : item.type === 'image'
-      ? 'bg-purple-500'
-      : item.type === 'svg'
-        ? 'bg-emerald-500'
-        : 'bg-amber-500';
   return (
     <div
       draggable={item.type !== 'composition'}
@@ -137,7 +130,7 @@ const ItemRow = memo(function ItemRow({
       onDragOver={onDragOver}
       onDrop={onDrop}
       onDoubleClick={onDoubleClick}
-      className={`group relative grid min-h-8 grid-cols-[minmax(0,1fr)_84px_64px] items-center gap-1 overflow-hidden border-l-2 pr-1 text-[10px] transition-colors ${
+      className={`group relative grid min-h-8 grid-cols-[minmax(0,1fr)_84px_64px] items-center gap-1 overflow-hidden border-l-2 pr-1 text-[11px] transition-colors ${
         selected ? 'border-primary bg-primary/10 text-primary' : 'border-transparent text-foreground hover:bg-[var(--hover-bg)]'
       }`}
     >
@@ -153,7 +146,6 @@ const ItemRow = memo(function ItemRow({
             {hasChildren ? (expanded ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />) : <span className="block h-3 w-3" />}
           </button>
         ) : <span className="w-4 shrink-0" />}
-        <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} />
         <button
           type="button"
           onClick={onSelect}
@@ -173,13 +165,13 @@ const ItemRow = memo(function ItemRow({
               }}
               onClick={(event) => event.stopPropagation()}
               aria-label={`Rename ${item.name}`}
-              className="min-w-0 w-full rounded border border-primary bg-[var(--input-bg)] px-1 text-[10px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="min-w-0 w-full rounded border border-primary bg-[var(--input-bg)] px-1 text-[11px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary"
             />
           ) : <span className="truncate font-medium">{item.name}</span>}
         </button>
       </div>
-      <span className="truncate text-[9px] capitalize text-[var(--text-muted)]">{item.type}</span>
-      <span className="relative flex min-w-0 items-center justify-end text-right text-[9px] text-[var(--text-muted)]">
+      <span className="truncate text-[10px] capitalize text-[var(--text-muted)]">{item.type}</span>
+      <span className="relative flex min-w-0 items-center justify-end text-right text-[10px] text-[var(--text-muted)]">
         {formatSize(item.size)}
         {item.type !== 'composition' && (
           <button
@@ -295,15 +287,15 @@ export const ProjectPanel: React.FC<ProjectPanelProps> = ({
       onDrop={(event) => { handleDropFile(event); }}
       className="flex h-full min-h-0 w-full shrink-0 flex-col border-r border-[var(--card-border)] bg-[var(--card-bg)] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
     >
-      <div className="flex h-9 shrink-0 items-center justify-between border-b border-[var(--card-border)] px-3">
-        <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--text-secondary)]">Project</span>
+      <div className="flex h-10 shrink-0 items-center justify-between border-b border-[var(--card-border)] pl-3 pr-2">
+        <span className="text-[12px] font-semibold text-foreground">Project</span>
         <div className="flex items-center gap-1">
-          <button type="button" onClick={() => onCreateFolder(selectedItem?.type === 'folder' ? selectedItem.id : undefined)} title="New folder" aria-label="Create project folder" className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--hover-bg)] hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <IconButton label="New folder" onClick={() => onCreateFolder(selectedItem?.type === 'folder' ? selectedItem.id : undefined)}>
             <FolderPlus className="h-3.5 w-3.5" />
-          </button>
-          <button type="button" onClick={() => document.getElementById('motion-project-file-input')?.click()} title="Import SVG, PNG, JPEG, or WebP" aria-label="Import project asset" className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--hover-bg)] hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          </IconButton>
+          <IconButton label="Import SVG, PNG, JPEG or WebP" onClick={() => document.getElementById('motion-project-file-input')?.click()}>
             <FilePlus2 className="h-3.5 w-3.5" />
-          </button>
+          </IconButton>
         </div>
       </div>
       <input
@@ -319,12 +311,12 @@ export const ProjectPanel: React.FC<ProjectPanelProps> = ({
         }}
       />
       <div className="border-b border-[var(--card-border)] p-2">
-        <label className="flex h-7 items-center gap-2 rounded-md border border-[var(--card-border)] bg-[var(--input-bg)] px-2 text-[var(--text-muted)] focus-within:border-primary/60">
+        <label className="flex h-8 items-center gap-2 rounded-lg border border-[var(--card-border)] bg-[var(--input-bg)] px-2 text-[var(--text-muted)] focus-within:border-primary">
           <Search className="h-3.5 w-3.5 shrink-0" />
-          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search project" aria-label="Search project items" className="min-w-0 flex-1 appearance-none rounded-none border-0 bg-transparent p-0 text-[10px] text-foreground shadow-none outline-none ring-0 placeholder:text-[var(--text-muted)] focus:border-0 focus:outline-none focus:ring-0" />
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search project" aria-label="Search project items" className="min-w-0 flex-1 appearance-none rounded-none border-0 bg-transparent p-0 text-[11px] text-foreground shadow-none outline-none ring-0 placeholder:text-[var(--text-muted)] focus:border-0 focus:outline-none focus:ring-0" />
         </label>
       </div>
-      <div className="grid h-7 shrink-0 grid-cols-[minmax(0,1fr)_84px_64px] items-center gap-1 overflow-hidden border-b border-[var(--card-border)] px-2 text-[9px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+      <div className="grid h-7 shrink-0 grid-cols-[minmax(0,1fr)_84px_64px] items-center gap-1 overflow-hidden border-b border-[var(--card-border)] px-2 text-[10px] font-medium text-[var(--text-muted)]">
         {(['name', 'type', 'size'] as const).map((key) => (
           <button key={key} type="button" onClick={() => toggleSort(key)} aria-label={`Sort by ${key}`} aria-pressed={sort.key === key} className={`text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${key === 'size' ? 'text-right' : ''}`}>
             {key === 'name' ? 'Name' : key === 'type' ? 'Type' : 'Size'}{sort.key === key ? (sort.direction === 'asc' ? ' ↑' : ' ↓') : ''}
@@ -333,11 +325,11 @@ export const ProjectPanel: React.FC<ProjectPanelProps> = ({
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto py-1">
         {rows.length === 0 ? (
-          <div className="p-4 text-center text-[10px] leading-relaxed text-[var(--text-muted)]">
+          <div className="p-4 text-center text-[11px] leading-relaxed text-[var(--text-muted)]">
             {items.length ? 'No matching project items.' : (
               <>
                 <p>Import an SVG or image to get started.</p>
-                <button type="button" onClick={() => document.getElementById('motion-project-file-input')?.click()} className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 font-semibold text-[#071b17] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                <button type="button" onClick={() => document.getElementById('motion-project-file-input')?.click()} className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-[var(--s-on-accent,#071b17)] hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                   <FilePlus2 className="h-3.5 w-3.5" /> Import
                 </button>
               </>
@@ -395,26 +387,24 @@ export const ProjectPanel: React.FC<ProjectPanelProps> = ({
         })}
       </div>
       <div className="shrink-0 border-t border-[var(--card-border)] p-2.5">
-        <div className="mb-2 text-[9px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Details</div>
+        <div className="mb-2 text-[12px] font-semibold text-foreground">Details</div>
         {selectedItem ? (
           <div className="flex min-h-12 items-center gap-2">
             {selectedImage ? (
               <img src={selectedImage} alt={`${selectedItem.name} preview`} className="h-12 w-12 shrink-0 rounded border border-[var(--card-border)] object-contain" />
             ) : selectedSvg ? (
               <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(selectedSvg)}`} alt={`${selectedItem.name} preview`} className="h-12 w-12 shrink-0 rounded border border-[var(--card-border)] object-contain" />
-            ) : selectedComposition ? (
-              <Video className="h-8 w-8 shrink-0 text-cyan-500" />
             ) : (
-              <ImageIcon className="h-8 w-8 shrink-0 text-[var(--text-muted)]" />
+              <div className="h-12 w-12 shrink-0 rounded border border-[var(--card-border)] bg-[var(--input-bg)]" aria-hidden="true" />
             )}
-            <div className="min-w-0 text-[9px] leading-relaxed text-[var(--text-secondary)]">
+            <div className="min-w-0 text-[11px] leading-relaxed text-[var(--text-secondary)]">
               <div className="truncate font-semibold text-foreground">{selectedItem.name}</div>
               {selectedItem.width && selectedItem.height && <div>{selectedItem.width} × {selectedItem.height}</div>}
               {selectedComposition && <div>{project.document.fps} fps · {project.document.duration.toFixed(2)}s</div>}
               <div>{formatSize(selectedItem.size)}</div>
             </div>
           </div>
-        ) : <div className="text-[9px] text-[var(--text-muted)]">No item selected</div>}
+        ) : <div className="text-[11px] text-[var(--text-muted)]">No item selected</div>}
       </div>
     </aside>
   );
