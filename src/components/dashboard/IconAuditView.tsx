@@ -3,14 +3,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
+import { IconButton, SettingsSearch, SliderRow, TabbedPanel, type SettingsSearchItem, type TabbedPanelTab } from "@/components/ui/SettingsKit";
+import { LayoutGrid, Palette, RotateCcw } from "@/components/ui/kit-icons";
 import { itemId, payForDownload } from "@/lib/feature-credits";
 import { DEFAULT_DETECT, detectConstruction, type ParsedLogo } from "@/lib/logo-construction/engine";
 import type { BrandLogo, BrandTheme } from "./bentoLogo";
-import { CollapsibleSection, CompactSidebarSlider } from "./StudioControls";
 import StudioShell, { EmptyLogoPrompt, downloadHref } from "./StudioShell";
 
 type IconShape = "ios" | "android" | "rounded" | "avatar";
 type LogoTone = "original" | "white" | "black";
+type IconAuditTab = "style" | "layout";
 
 const IOS_RADIUS = 0.2237;
 const AUDIT_SIZES = [16, 24, 32, 48, 64, 96, 128];
@@ -161,8 +163,7 @@ export default function IconAuditView({
   modeSwitch: ReactNode;
   logoSection: ReactNode;
 }) {
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
-  const toggle = (name: string) => setCollapsed((p) => ({ ...p, [name]: !p[name] }));
+  const [activeTab, setActiveTab] = useState<IconAuditTab>("style");
   const [style, setStyle] = useState<IconStyle>({ bg: theme?.primary ?? "#111111", tone: "white", padding: 0.18, radius: 0.22 });
   const [isExporting, setIsExporting] = useState(false);
   const cornerRatio = useMemo(() => detectCornerRatio(parsed), [parsed]);
@@ -289,6 +290,80 @@ export default function IconAuditView({
     </div>
   );
 
+  const searchItems: SettingsSearchItem[] = useMemo(() => [
+    { id: "ia-bg", label: "Background color", tabId: "style", tabLabel: "Style" },
+    { id: "ia-tone", label: "Logo tone", tabId: "style", tabLabel: "Style" },
+    { id: "ia-pad", label: "Padding", tabId: "style", tabLabel: "Style" },
+    { id: "ia-radius", label: "Corner radius", tabId: "layout", tabLabel: "Layout" },
+    { id: "ia-match", label: "Match logo corners", tabId: "layout", tabLabel: "Layout" },
+  ], []);
+
+  const tabs: TabbedPanelTab[] = [
+    {
+      id: "style",
+      label: "Style",
+      icon: <Palette className="h-4 w-4" />,
+      content: (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-foreground">Icon style</span>
+            <IconButton label="Reset icon style" onClick={() => setStyle((s) => ({ ...s, bg: theme?.primary ?? "#111111", tone: "white", padding: 0.18 }))}>
+              <RotateCcw className="h-3.5 w-3.5" />
+            </IconButton>
+          </div>
+          <div className="flex items-start gap-3">
+            <span className="text-[11px] font-medium text-muted-foreground w-16 shrink-0 pt-1">Fill</span>
+            <div className="flex flex-1 flex-wrap gap-1.5">
+              {swatches.map((c) => (
+                <button key={c} type="button" aria-label={c} onClick={() => setStyle({ ...style, bg: c })}
+                  className={`h-6 w-6 rounded-full border-2 transition-transform ${style.bg.toUpperCase() === c ? "border-primary scale-110" : "border-primary/15"}`}
+                  style={{ backgroundColor: c }} />
+              ))}
+            </div>
+          </div>
+          <SegmentedToggle<LogoTone>
+            options={[{ id: "original", label: "Original" }, { id: "white", label: "White" }, { id: "black", label: "Black" }]}
+            value={style.tone}
+            onChange={(v) => setStyle({ ...style, tone: v })}
+            size="md"
+            className="w-full"
+            ariaLabel="Logo tone"
+          />
+          <SliderRow label="Padding" value={Math.round(style.padding * 100)} min={4} max={32} step={1} unit="%" onChange={(v) => setStyle({ ...style, padding: v / 100 })} />
+        </div>
+      ),
+    },
+    {
+      id: "layout",
+      label: "Layout",
+      icon: <LayoutGrid className="h-4 w-4" />,
+      content: (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-foreground">Corner sync</span>
+            <IconButton label="Reset corner radius" onClick={() => setStyle((s) => ({ ...s, radius: 0.22 }))}>
+              <RotateCcw className="h-3.5 w-3.5" />
+            </IconButton>
+          </div>
+          <SliderRow label="Radius" value={Math.round(style.radius * 100)} min={0} max={50} step={1} unit="%" onChange={(v) => setStyle({ ...style, radius: v / 100 })} />
+          <button
+            type="button"
+            disabled={cornerRatio === null}
+            onClick={() => cornerRatio !== null && setStyle({ ...style, radius: Math.min(0.5, Math.round(cornerRatio * 100) / 100) })}
+            className="dashboard-liquid-ghost w-full py-2.5 rounded-[10px] text-[12px] font-semibold text-primary hover:bg-primary/5 transition-colors disabled:opacity-40"
+          >
+            Match logo corners
+          </button>
+          <p className="studio-hud-label !whitespace-normal">
+            {cornerRatio !== null
+              ? `Logo corner radius ≈ ${Math.round(cornerRatio * 100)}% of its short side.`
+              : parsed ? "No rounded corners found in this logo." : "Corner detection needs a vector logo."}
+          </p>
+        </div>
+      ),
+    },
+  ];
+
   return (
     <StudioShell
       modeSwitch={modeSwitch}
@@ -306,49 +381,12 @@ export default function IconAuditView({
       {logoSection}
 
       {logo && (
-        <>
-          <CollapsibleSection title="Icon" isCollapsed={!!collapsed["Icon"]} onToggle={() => toggle("Icon")}>
-            <div className="space-y-6">
-              <div className="flex items-start gap-4">
-                <span className="text-[13px] font-medium text-primary/60 w-20 shrink-0 pt-1">Background</span>
-                <div className="flex flex-1 flex-wrap gap-2">
-                  {swatches.map((c) => (
-                    <button key={c} aria-label={c} onClick={() => setStyle({ ...style, bg: c })}
-                      className={`h-7 w-7 rounded-full border-2 transition-transform ${style.bg.toUpperCase() === c ? "border-primary scale-110" : "border-primary/15"}`}
-                      style={{ backgroundColor: c }} />
-                  ))}
-                </div>
-              </div>
-              <SegmentedToggle<LogoTone>
-                options={[{ id: "original", label: "Original" }, { id: "white", label: "White" }, { id: "black", label: "Black" }]}
-                value={style.tone}
-                onChange={(v) => setStyle({ ...style, tone: v })}
-                size="md"
-                className="w-full"
-                ariaLabel="Logo tone"
-              />
-              <CompactSidebarSlider label="Padding" value={Math.round(style.padding * 100)} min={4} max={32} step={1} onChange={(v) => setStyle({ ...style, padding: v / 100 })} />
-            </div>
-          </CollapsibleSection>
-
-          <CollapsibleSection title="Corner sync" isCollapsed={!!collapsed["Corner sync"]} onToggle={() => toggle("Corner sync")}>
-            <div className="space-y-5">
-              <CompactSidebarSlider label="Radius" value={Math.round(style.radius * 100)} min={0} max={50} step={1} onChange={(v) => setStyle({ ...style, radius: v / 100 })} tooltip="Applies to the Rounded icon." />
-              <button
-                disabled={cornerRatio === null}
-                onClick={() => cornerRatio !== null && setStyle({ ...style, radius: Math.min(0.5, Math.round(cornerRatio * 100) / 100) })}
-                className="dashboard-liquid-ghost w-full py-3 rounded-[12px] text-[13px] font-bold text-primary hover:bg-primary/5 transition-colors disabled:opacity-40"
-              >
-                Match logo corners
-              </button>
-              <p className="text-[12px] text-primary/50">
-                {cornerRatio !== null
-                  ? `Logo corner radius ≈ ${Math.round(cornerRatio * 100)}% of its short side.`
-                  : parsed ? "No rounded corners found in this logo." : "Corner detection needs a vector logo."}
-              </p>
-            </div>
-          </CollapsibleSection>
-        </>
+        <TabbedPanel
+          tabs={tabs}
+          activeId={activeTab}
+          onChange={(tabId) => setActiveTab(tabId as IconAuditTab)}
+          headerRight={<SettingsSearch items={searchItems} onNavigate={(item) => setActiveTab(item.tabId as IconAuditTab)} />}
+        />
       )}
     </StudioShell>
   );
