@@ -38,7 +38,7 @@ export default function GuidelinesView({ logo, theme, brandName, constructionSrc
     holder.innerHTML = svg;
     document.body.appendChild(holder);
     try {
-      return await htmlToImage.toPng(holder, { pixelRatio: ratio, width: PAGE_W, height: PAGE_H });
+      return await htmlToImage.toPng(holder, { pixelRatio: ratio, width: PAGE_W, height: PAGE_H, style: { position: "static", left: "0", top: "0" } });
     } finally {
       holder.remove();
     }
