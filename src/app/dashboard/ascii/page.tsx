@@ -101,6 +101,17 @@ export default function RetroRasterStudioPage() {
   const [zoom, setZoom] = useState(84);
   const [compareSource, setCompareSource] = useState(false);
   const [exportScale, setExportScale] = useState<number>(1);
+  const [imgFormat, setImgFormat] = useState<"png" | "jpg" | "webp">("png");
+  const encodeCanvas = (source: HTMLCanvasElement) => {
+    if (imgFormat === "png") return { url: source.toDataURL("image/png"), ext: "png" };
+    const flat = document.createElement("canvas");
+    flat.width = source.width;
+    flat.height = source.height;
+    const fctx = flat.getContext("2d");
+    if (fctx && imgFormat === "jpg") { fctx.fillStyle = "#ffffff"; fctx.fillRect(0, 0, flat.width, flat.height); }
+    fctx?.drawImage(source, 0, 0);
+    return imgFormat === "jpg" ? { url: flat.toDataURL("image/jpeg", 0.92), ext: "jpg" } : { url: flat.toDataURL("image/webp", 0.92), ext: "webp" };
+  };
   const [isProcessing, setIsProcessing] = useState(false);
   const [isImageDragOver, setIsImageDragOver] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
@@ -461,8 +472,9 @@ export default function RetroRasterStudioPage() {
     if (!(await payForDownload("ascii_generation", [itemId("halftone", imageName, halftoneOptions)]))) return;
     const scaledCanvas = processHalftoneCanvas(sourceImgRef.current, halftoneOptions, exportScale);
     const link = document.createElement("a");
-    link.href = scaledCanvas.toDataURL("image/png");
-    link.download = `${imageName.split(".")[0]}_halftone_${exportScale}x.png`;
+    const encoded = encodeCanvas(scaledCanvas);
+    link.href = encoded.url;
+    link.download = `${imageName.split(".")[0]}_halftone_${exportScale}x.${encoded.ext}`;
     link.click();
     showToast(`Downloaded Halftone PNG (${exportScale}x)!`);
   };
@@ -521,8 +533,9 @@ export default function RetroRasterStudioPage() {
     if (!(await payForDownload("ascii_generation", [itemId("dither", imageName, ditherOptions)]))) return;
     const scaledCanvas = processDitherCanvas(sourceImgRef.current, ditherOptions, exportScale);
     const link = document.createElement("a");
-    link.href = scaledCanvas.toDataURL("image/png");
-    link.download = `${imageName.split(".")[0]}_dither_${exportScale}x.png`;
+    const encoded = encodeCanvas(scaledCanvas);
+    link.href = encoded.url;
+    link.download = `${imageName.split(".")[0]}_dither_${exportScale}x.${encoded.ext}`;
     link.click();
     showToast(`Downloaded Dither PNG (${exportScale}x)!`);
   };
@@ -613,8 +626,9 @@ export default function RetroRasterStudioPage() {
     const canvas = await getAsciiCanvas();
     if (!canvas) return;
     const link = document.createElement("a");
-    link.href = canvas.toDataURL("image/png");
-    link.download = `${imageName.split(".")[0]}_ascii.png`;
+    const encoded = encodeCanvas(canvas);
+    link.href = encoded.url;
+    link.download = `${imageName.split(".")[0]}_ascii.${encoded.ext}`;
     link.click();
     showToast("ASCII PNG saved!");
   };
@@ -695,7 +709,7 @@ export default function RetroRasterStudioPage() {
             ))}
           </div>
         }
-        exportOptions={[{ label: "Download PNG", onClick: downloadCurrent }]}
+        exportOptions={[{ label: "Download image", onClick: downloadCurrent }]}
         exportDisabled={!imageReady || (activeStudioMode === "ascii" && !asciiReady)}
         hudLeft={
           <>
@@ -1183,7 +1197,15 @@ export default function RetroRasterStudioPage() {
                   {true && (
                     <div className="p-3 border-t border-[#252a31] space-y-2.5 text-xs">
                       <div className="space-y-1">
-                        <label className="text-[13px] text-gray-400">PNG Scale</label>
+                        <label className="text-[13px] text-gray-400">Image format</label>
+                        <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Image format">
+                          {(["png", "jpg", "webp"] as const).map((f) => (
+                            <button key={f} type="button" role="radio" aria-checked={imgFormat === f} onClick={() => setImgFormat(f)} className={`h-9 rounded-lg border text-[13px] font-medium uppercase ${imgFormat === f ? "border-[var(--text-muted)] bg-[var(--hover-bg)] text-foreground" : "border-[var(--card-border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]"}`}>{f}</button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[13px] text-gray-400">Scale</label>
                         <ThemedSelect
                           value={String(exportScale)}
                           onChange={(value) => setExportScale(Number(value))}
@@ -1204,7 +1226,7 @@ export default function RetroRasterStudioPage() {
                         disabled={!imageReady}
                         className="w-full py-2.5 bg-[#16c784] hover:bg-[#27e39a] disabled:opacity-40 text-[#07080b] font-black text-xs rounded-xl shadow-md transition"
                       >
-                        Download PNG
+                        Download image
                       </button>
                       <button
                         onClick={handleDownloadHalftoneSVG}
@@ -1425,7 +1447,15 @@ export default function RetroRasterStudioPage() {
                   {true && (
                     <div className="p-3 border-t border-[#252a31] space-y-2.5 text-xs">
                       <div className="space-y-1">
-                        <label className="text-[13px] text-gray-400">PNG Scale</label>
+                        <label className="text-[13px] text-gray-400">Image format</label>
+                        <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Image format">
+                          {(["png", "jpg", "webp"] as const).map((f) => (
+                            <button key={f} type="button" role="radio" aria-checked={imgFormat === f} onClick={() => setImgFormat(f)} className={`h-9 rounded-lg border text-[13px] font-medium uppercase ${imgFormat === f ? "border-[var(--text-muted)] bg-[var(--hover-bg)] text-foreground" : "border-[var(--card-border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]"}`}>{f}</button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[13px] text-gray-400">Scale</label>
                         <ThemedSelect
                           value={String(exportScale)}
                           onChange={(value) => setExportScale(Number(value))}
@@ -1446,7 +1476,7 @@ export default function RetroRasterStudioPage() {
                         disabled={!imageReady}
                         className="w-full py-2.5 bg-[#16c784] hover:bg-[#27e39a] disabled:opacity-40 text-[#07080b] font-black text-xs rounded-xl shadow-md transition"
                       >
-                        Download PNG
+                        Download image
                       </button>
                       <button
                         onClick={handleDownloadDitherSVG}
@@ -1566,7 +1596,15 @@ export default function RetroRasterStudioPage() {
                   {true && (
                     <div className="p-3 border-t border-[#252a31] space-y-2 text-xs">
                       <div className="space-y-1">
-                        <label className="text-[13px] text-gray-400">PNG Scale</label>
+                        <label className="text-[13px] text-gray-400">Image format</label>
+                        <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Image format">
+                          {(["png", "jpg", "webp"] as const).map((f) => (
+                            <button key={f} type="button" role="radio" aria-checked={imgFormat === f} onClick={() => setImgFormat(f)} className={`h-9 rounded-lg border text-[13px] font-medium uppercase ${imgFormat === f ? "border-[var(--text-muted)] bg-[var(--hover-bg)] text-foreground" : "border-[var(--card-border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]"}`}>{f}</button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[13px] text-gray-400">Scale</label>
                         <ThemedSelect
                           value={String(exportScale)}
                           onChange={(value) => setExportScale(Number(value))}
