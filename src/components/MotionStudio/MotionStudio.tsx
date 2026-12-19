@@ -1223,14 +1223,14 @@ export default function MotionStudio() {
         onSave={saveProject}
         saveLabel="Save project (Ctrl+S)"
         overflowItems={[
-          { label: 'New project', onClick: () => startNewProject() },
-          { label: 'Open project file', onClick: () => loadRef.current?.click() },
-          { label: 'Duplicate', onClick: () => { setCurrentProjectId(null); setProjectName(`${projectName.trim() || 'Untitled motion'} copy`); setStatus('Duplicate ready · save to add it to your project library'); }, disabled: !html },
-          { label: 'Save as template', onClick: () => saveAnimationTemplate(), disabled: !html },
+          { label: 'New project', short: 'New', visible: true, onClick: () => startNewProject() },
+          { label: 'Open project file', short: 'Open', visible: true, onClick: () => loadRef.current?.click() },
+          { label: 'Duplicate', short: 'Duplicate', visible: true, onClick: () => { setCurrentProjectId(null); setProjectName(`${projectName.trim() || 'Untitled motion'} copy`); setStatus('Duplicate ready · save to add it to your project library'); }, disabled: !html },
+          { label: 'Save as template', short: 'Save template', visible: true, onClick: () => saveAnimationTemplate(), disabled: !html },
           { label: 'Random template', onClick: () => chooseRandomTemplate() },
-          { label: 'Import HTML', onClick: () => htmlTemplateRef.current?.click() },
-          { label: 'Download project (JSON)', onClick: () => void exportProject() },
-          { label: 'Download HTML', onClick: () => exportHtml(), disabled: !html },
+          { label: 'Import HTML', short: 'Import HTML', visible: true, onClick: () => htmlTemplateRef.current?.click() },
+          { label: 'Download project (JSON)', short: 'Export JSON', visible: true, onClick: () => void exportProject() },
+          { label: 'Download HTML', short: 'Export HTML', visible: true, onClick: () => exportHtml(), disabled: !html },
           { label: showCodeEditor ? 'Hide source code' : 'Edit source code', onClick: () => setShowCodeEditor((value) => !value) },
           { label: 'Render queue', onClick: () => { setInspectorCollapsed(false); setRightTab('output'); window.setTimeout(() => document.getElementById('motion-render-queue')?.scrollIntoView({ block: 'nearest' }), 50); } },
           { label: inspectorCollapsed ? 'Show settings panel' : 'Hide settings panel', onClick: () => setInspectorCollapsed((value) => !value) },

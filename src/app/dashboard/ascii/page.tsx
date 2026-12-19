@@ -23,10 +23,11 @@ import {
   Download,
   Check,
 } from "@/components/ui/kit-icons";
-import { SliderRow } from "@/components/ui/SettingsKit";
+import { ColorField, SliderRow, ToggleRow } from "@/components/ui/SettingsKit";
+import { DEFAULT_RASTER_FX, applyRasterEffects, rasterFxActive, type RasterFx } from "@/lib/rasterEffects";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
 
-type RasterTab = "image" | "adjust" | "style" | "color" | "output";
+type RasterTab = "image" | "adjust" | "style" | "color" | "effects" | "output";
 import { motion, AnimatePresence } from "framer-motion";
 import { itemId, payForDownload } from "@/lib/feature-credits";
 import { usePersistentState } from "@/lib/usePersistentState";
@@ -100,6 +101,17 @@ export default function RetroRasterStudioPage() {
   const [zoom, setZoom] = useState(84);
   const [compareSource, setCompareSource] = useState(false);
   const [exportScale, setExportScale] = useState<number>(1);
+  const [imgFormat, setImgFormat] = useState<"png" | "jpg" | "webp">("png");
+  const encodeCanvas = (source: HTMLCanvasElement) => {
+    if (imgFormat === "png") return { url: source.toDataURL("image/png"), ext: "png" };
+    const flat = document.createElement("canvas");
+    flat.width = source.width;
+    flat.height = source.height;
+    const fctx = flat.getContext("2d");
+    if (fctx && imgFormat === "jpg") { fctx.fillStyle = "#ffffff"; fctx.fillRect(0, 0, flat.width, flat.height); }
+    fctx?.drawImage(source, 0, 0);
+    return imgFormat === "jpg" ? { url: flat.toDataURL("image/jpeg", 0.92), ext: "jpg" } : { url: flat.toDataURL("image/webp", 0.92), ext: "webp" };
+  };
   const [isProcessing, setIsProcessing] = useState(false);
   const [isImageDragOver, setIsImageDragOver] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
@@ -256,9 +268,42 @@ export default function RetroRasterStudioPage() {
     return () => window.removeEventListener("paste", handlePaste);
   }, [loadImage]);
 
+  // Effects stack: applied to the uploaded image before any mode (halftone / dither / ascii) runs.
+  const [fx, setFx] = useState<RasterFx>(DEFAULT_RASTER_FX);
+  const [fxImage, setFxImage] = useState<string | null>(null);
+  type RasterPreset = { id: string; name: string; mode: string; fx: RasterFx; options: unknown };
+  const [presets, setPresets] = usePersistentState<RasterPreset[]>("mcustock_raster_presets", []);
+  const [presetName, setPresetName] = useState("");
+  const [sourceTick, setSourceTick] = useState(0);
+  const sourceUrl = fxImage || image;
+  useEffect(() => {
+    if (!image || !rasterFxActive(fx)) {
+      setFxImage(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        if (cancelled) return;
+        try {
+          setFxImage(applyRasterEffects(img, fx));
+        } catch {
+          setFxImage(null);
+        }
+      };
+      img.src = image;
+    }, 150);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [image, fx]);
+
   // Update sourceImgRef whenever image URL changes
   useEffect(() => {
-    if (!image) {
+    if (!sourceUrl) {
       sourceImgRef.current = null;
       return;
     }
@@ -267,10 +312,11 @@ export default function RetroRasterStudioPage() {
     img.onload = () => {
       setImageSize({ width: img.width, height: img.height });
       sourceImgRef.current = img;
+      setSourceTick((tick) => tick + 1);
     };
     img.onerror = () => showToast("Could not load this image", "error");
-    img.src = image;
-  }, [image, showToast]);
+    img.src = sourceUrl;
+  }, [sourceUrl, showToast]);
 
   // --- Render Halftone to Canvas ---
   const renderHalftone = useCallback(() => {
@@ -303,14 +349,14 @@ export default function RetroRasterStudioPage() {
     if (activeStudioMode === "halftone") {
       renderHalftone();
     }
-  }, [activeStudioMode, halftoneOptions, imageSize, renderHalftone]);
+  }, [activeStudioMode, halftoneOptions, imageSize, sourceTick, renderHalftone]);
 
   // Re-run dither when options or mode change
   useEffect(() => {
     if (activeStudioMode === "dither") {
       renderDither();
     }
-  }, [activeStudioMode, ditherOptions, imageSize, renderDither]);
+  }, [activeStudioMode, ditherOptions, imageSize, sourceTick, renderDither]);
 
   // --- ASCII Generation ---
   useEffect(() => {
@@ -320,7 +366,7 @@ export default function RetroRasterStudioPage() {
     }
 
     let cancelled = false;
-    const generationKey = JSON.stringify([image, asciiOptions]);
+    const generationKey = JSON.stringify([sourceUrl, asciiOptions]);
     setIsGeneratingAscii(true);
     setGeneratedAsciiKey("");
     setAsciiArt("");
@@ -394,12 +440,12 @@ export default function RetroRasterStudioPage() {
         showToast("Could not load image for ASCII preview", "error");
       }
     };
-    img.src = image;
+    img.src = sourceUrl as string;
 
     return () => {
       cancelled = true;
     };
-  }, [image, asciiOptions, activeStudioMode, showToast]);
+  }, [image, sourceUrl, asciiOptions, activeStudioMode, showToast]);
 
   // --- Handlers: Halftone ---
   const handleResetHalftone = () => {
@@ -426,8 +472,9 @@ export default function RetroRasterStudioPage() {
     if (!(await payForDownload("ascii_generation", [itemId("halftone", imageName, halftoneOptions)]))) return;
     const scaledCanvas = processHalftoneCanvas(sourceImgRef.current, halftoneOptions, exportScale);
     const link = document.createElement("a");
-    link.href = scaledCanvas.toDataURL("image/png");
-    link.download = `${imageName.split(".")[0]}_halftone_${exportScale}x.png`;
+    const encoded = encodeCanvas(scaledCanvas);
+    link.href = encoded.url;
+    link.download = `${imageName.split(".")[0]}_halftone_${exportScale}x.${encoded.ext}`;
     link.click();
     showToast(`Downloaded Halftone PNG (${exportScale}x)!`);
   };
@@ -486,8 +533,9 @@ export default function RetroRasterStudioPage() {
     if (!(await payForDownload("ascii_generation", [itemId("dither", imageName, ditherOptions)]))) return;
     const scaledCanvas = processDitherCanvas(sourceImgRef.current, ditherOptions, exportScale);
     const link = document.createElement("a");
-    link.href = scaledCanvas.toDataURL("image/png");
-    link.download = `${imageName.split(".")[0]}_dither_${exportScale}x.png`;
+    const encoded = encodeCanvas(scaledCanvas);
+    link.href = encoded.url;
+    link.download = `${imageName.split(".")[0]}_dither_${exportScale}x.${encoded.ext}`;
     link.click();
     showToast(`Downloaded Dither PNG (${exportScale}x)!`);
   };
@@ -578,8 +626,9 @@ export default function RetroRasterStudioPage() {
     const canvas = await getAsciiCanvas();
     if (!canvas) return;
     const link = document.createElement("a");
-    link.href = canvas.toDataURL("image/png");
-    link.download = `${imageName.split(".")[0]}_ascii.png`;
+    const encoded = encodeCanvas(canvas);
+    link.href = encoded.url;
+    link.download = `${imageName.split(".")[0]}_ascii.${encoded.ext}`;
     link.click();
     showToast("ASCII PNG saved!");
   };
@@ -616,7 +665,7 @@ export default function RetroRasterStudioPage() {
   };
 
   const imageReady = Boolean(image) && !isProcessing && imageSize.width > 0;
-  const asciiGenerationKey = JSON.stringify([image, asciiOptions]);
+  const asciiGenerationKey = JSON.stringify([sourceUrl, asciiOptions]);
   const asciiReady = Boolean(image) && !isGeneratingAscii && coloredIRows.length > 0 && generatedAsciiKey === asciiGenerationKey;
   const asciiColors = getAsciiRenderColors(asciiOptions, isLightTheme);
   const modeLabel = activeStudioMode === "halftone" ? "Halftone" : activeStudioMode === "dither" ? "Dither" : "ASCII";
@@ -660,7 +709,7 @@ export default function RetroRasterStudioPage() {
             ))}
           </div>
         }
-        exportOptions={[{ label: "Download PNG", onClick: downloadCurrent }]}
+        exportOptions={[{ label: "Download image", onClick: downloadCurrent }]}
         exportDisabled={!imageReady || (activeStudioMode === "ascii" && !asciiReady)}
         hudLeft={
           <>
@@ -686,13 +735,14 @@ export default function RetroRasterStudioPage() {
           <div className="retro-raster-studio space-y-3 p-4">
             <SegmentedToggle<RasterTab>
               ariaLabel="Settings section"
-              columns={activeStudioMode === "ascii" ? 3 : 5}
+              columns={activeStudioMode === "ascii" ? 4 : 6}
               value={activeStudioMode === "ascii" && (rasterTab === "style" || rasterTab === "color") ? "adjust" : rasterTab}
               onChange={setRasterTab}
               options={[
                 { id: "image", label: "Image" },
                 { id: "adjust", label: "Adjust" },
                 ...(activeStudioMode === "ascii" ? [] : [{ id: "style" as const, label: "Style" }, { id: "color" as const, label: "Color" }]),
+                { id: "effects" as const, label: "Effects" },
                 { id: "output", label: "Output" },
               ]}
             />
@@ -1073,7 +1123,65 @@ export default function RetroRasterStudioPage() {
 )}
 
                 {/* Export */}
-                {rasterTab === "output" && (
+                {rasterTab === "effects" && (
+              <div className="space-y-3 rounded-xl border border-[#252a31] bg-[#17191e] p-4">
+                <div className="flex gap-1.5">
+                  <input value={presetName} onChange={(e) => setPresetName(e.target.value)} placeholder="Preset name" aria-label="Preset name" maxLength={30} className="!h-9 min-w-0 flex-1 !rounded-lg !border !border-[var(--card-border)] !bg-[var(--input-bg)] !px-3 !py-0 !text-[13px] !text-foreground" />
+                  <button type="button" disabled={!presetName.trim()} onClick={() => {
+                    const options = activeStudioMode === "halftone" ? halftoneOptions : activeStudioMode === "dither" ? ditherOptions : asciiOptions;
+                    setPresets((prev) => [...prev.filter((x) => x.name !== presetName.trim()), { id: String(Date.now()), name: presetName.trim(), mode: activeStudioMode, fx, options }].slice(-12));
+                    setPresetName("");
+                  }} className="h-9 rounded-lg border border-[var(--card-border)] px-3 text-[13px] font-medium text-foreground hover:bg-[var(--hover-bg)] disabled:opacity-40">Save</button>
+                </div>
+                {presets.filter((x) => x.mode === activeStudioMode).length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {presets.filter((x) => x.mode === activeStudioMode).map((x) => (
+                      <span key={x.id} className="inline-flex h-8 items-center overflow-hidden rounded-lg border border-[var(--card-border)] text-[13px]">
+                        <button type="button" className="h-full px-2.5 text-foreground hover:bg-[var(--hover-bg)]" onClick={() => {
+                          setFx({ ...DEFAULT_RASTER_FX, ...x.fx });
+                          if (x.mode === "halftone") setHalftoneOptions({ ...DEFAULT_HALFTONE_OPTIONS, ...(x.options as object) } as HalftoneOptions);
+                          else if (x.mode === "dither") setDitherOptions({ ...DEFAULT_DITHER_OPTIONS, ...(x.options as object) } as DitherOptions);
+                          else setAsciiOptions((prev) => ({ ...prev, ...(x.options as object) }) as ASCIIOptions);
+                        }}>{x.name}</button>
+                        <button type="button" aria-label={`Delete preset ${x.name}`} className="h-full border-l border-[var(--card-border)] px-2 text-[var(--text-muted)] hover:bg-red-500/15 hover:text-red-400" onClick={() => setPresets((prev) => prev.filter((p) => p.id !== x.id))}>×</button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <div className="border-t border-[var(--card-border)]" />
+                <div className="space-y-5">
+                <div className="space-y-3">
+                  <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Rotate">
+                    {([0, 90, 180, 270] as const).map((deg) => (
+                      <button key={deg} type="button" aria-pressed={fx.rotate === deg} onClick={() => setFx((p) => ({ ...p, rotate: deg }))} className={`h-9 rounded-lg border text-[13px] font-medium ${fx.rotate === deg ? "border-[var(--text-muted)] bg-[var(--hover-bg)] text-foreground" : "border-[var(--card-border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]"}`}>{deg}°</button>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button type="button" aria-pressed={fx.flipH} onClick={() => setFx((p) => ({ ...p, flipH: !p.flipH }))} className={`h-9 rounded-lg border text-[13px] font-medium ${fx.flipH ? "border-[var(--text-muted)] bg-[var(--hover-bg)] text-foreground" : "border-[var(--card-border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]"}`}>Flip horizontal</button>
+                    <button type="button" aria-pressed={fx.flipV} onClick={() => setFx((p) => ({ ...p, flipV: !p.flipV }))} className={`h-9 rounded-lg border text-[13px] font-medium ${fx.flipV ? "border-[var(--text-muted)] bg-[var(--hover-bg)] text-foreground" : "border-[var(--card-border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]"}`}>Flip vertical</button>
+                  </div>
+                  <ToggleRow label="Invert" checked={fx.invert} onChange={(invert) => setFx((p) => ({ ...p, invert }))} />
+                  <SliderRow label="Threshold" value={fx.threshold} min={0} max={255} step={1} onChange={(threshold) => setFx((p) => ({ ...p, threshold }))} />
+                </div>
+                <div className="border-t border-[var(--card-border)]" />
+                <SliderRow label="Pixelate" value={fx.pixelate} min={0} max={64} step={1} unit="px" onChange={(pixelate) => setFx((p) => ({ ...p, pixelate }))} />
+                <SliderRow label="Edge outline" value={fx.edge} min={0} max={100} step={1} unit="%" onChange={(edge) => setFx((p) => ({ ...p, edge }))} />
+                <SliderRow label="Glitch" value={fx.glitch} min={0} max={100} step={1} unit="%" onChange={(glitch) => setFx((p) => ({ ...p, glitch }))} />
+                <SliderRow label="Scanlines" value={fx.scanlines} min={0} max={100} step={1} unit="%" onChange={(scanlines) => setFx((p) => ({ ...p, scanlines }))} />
+                {fx.scanlines > 0 && <SliderRow label="Line gap" value={fx.scanlineGap} min={2} max={16} step={1} unit="px" onChange={(scanlineGap) => setFx((p) => ({ ...p, scanlineGap }))} />}
+                <SliderRow label="Grain" value={fx.grain} min={0} max={100} step={1} unit="%" onChange={(grain) => setFx((p) => ({ ...p, grain }))} />
+                <ToggleRow label="Duotone" checked={fx.duotone} onChange={(duotone) => setFx((p) => ({ ...p, duotone }))} />
+                {fx.duotone && (
+                  <>
+                    <ColorField label="Shadows" value={fx.duotoneDark} onChange={(duotoneDark) => setFx((p) => ({ ...p, duotoneDark }))} />
+                    <ColorField label="Highlights" value={fx.duotoneLight} onChange={(duotoneLight) => setFx((p) => ({ ...p, duotoneLight }))} />
+                  </>
+                )}
+                <button type="button" className="h-9 w-full rounded-lg border border-[var(--card-border)] text-[13px] font-medium text-foreground hover:bg-[var(--hover-bg)] disabled:opacity-40" disabled={!rasterFxActive(fx)} onClick={() => setFx(DEFAULT_RASTER_FX)}>Reset effects</button>
+                </div>
+              </div>
+            )}
+            {rasterTab === "output" && (
 <div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
                   <button
                     
@@ -1089,7 +1197,15 @@ export default function RetroRasterStudioPage() {
                   {true && (
                     <div className="p-3 border-t border-[#252a31] space-y-2.5 text-xs">
                       <div className="space-y-1">
-                        <label className="text-[13px] text-gray-400">PNG Scale</label>
+                        <label className="text-[13px] text-gray-400">Image format</label>
+                        <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Image format">
+                          {(["png", "jpg", "webp"] as const).map((f) => (
+                            <button key={f} type="button" role="radio" aria-checked={imgFormat === f} onClick={() => setImgFormat(f)} className={`h-9 rounded-lg border text-[13px] font-medium uppercase ${imgFormat === f ? "border-[var(--text-muted)] bg-[var(--hover-bg)] text-foreground" : "border-[var(--card-border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]"}`}>{f}</button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[13px] text-gray-400">Scale</label>
                         <ThemedSelect
                           value={String(exportScale)}
                           onChange={(value) => setExportScale(Number(value))}
@@ -1110,7 +1226,7 @@ export default function RetroRasterStudioPage() {
                         disabled={!imageReady}
                         className="w-full py-2.5 bg-[#16c784] hover:bg-[#27e39a] disabled:opacity-40 text-[#07080b] font-black text-xs rounded-xl shadow-md transition"
                       >
-                        Download PNG
+                        Download image
                       </button>
                       <button
                         onClick={handleDownloadHalftoneSVG}
@@ -1331,7 +1447,15 @@ export default function RetroRasterStudioPage() {
                   {true && (
                     <div className="p-3 border-t border-[#252a31] space-y-2.5 text-xs">
                       <div className="space-y-1">
-                        <label className="text-[13px] text-gray-400">PNG Scale</label>
+                        <label className="text-[13px] text-gray-400">Image format</label>
+                        <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Image format">
+                          {(["png", "jpg", "webp"] as const).map((f) => (
+                            <button key={f} type="button" role="radio" aria-checked={imgFormat === f} onClick={() => setImgFormat(f)} className={`h-9 rounded-lg border text-[13px] font-medium uppercase ${imgFormat === f ? "border-[var(--text-muted)] bg-[var(--hover-bg)] text-foreground" : "border-[var(--card-border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]"}`}>{f}</button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[13px] text-gray-400">Scale</label>
                         <ThemedSelect
                           value={String(exportScale)}
                           onChange={(value) => setExportScale(Number(value))}
@@ -1352,7 +1476,7 @@ export default function RetroRasterStudioPage() {
                         disabled={!imageReady}
                         className="w-full py-2.5 bg-[#16c784] hover:bg-[#27e39a] disabled:opacity-40 text-[#07080b] font-black text-xs rounded-xl shadow-md transition"
                       >
-                        Download PNG
+                        Download image
                       </button>
                       <button
                         onClick={handleDownloadDitherSVG}
@@ -1472,7 +1596,15 @@ export default function RetroRasterStudioPage() {
                   {true && (
                     <div className="p-3 border-t border-[#252a31] space-y-2 text-xs">
                       <div className="space-y-1">
-                        <label className="text-[13px] text-gray-400">PNG Scale</label>
+                        <label className="text-[13px] text-gray-400">Image format</label>
+                        <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Image format">
+                          {(["png", "jpg", "webp"] as const).map((f) => (
+                            <button key={f} type="button" role="radio" aria-checked={imgFormat === f} onClick={() => setImgFormat(f)} className={`h-9 rounded-lg border text-[13px] font-medium uppercase ${imgFormat === f ? "border-[var(--text-muted)] bg-[var(--hover-bg)] text-foreground" : "border-[var(--card-border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]"}`}>{f}</button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[13px] text-gray-400">Scale</label>
                         <ThemedSelect
                           value={String(exportScale)}
                           onChange={(value) => setExportScale(Number(value))}
