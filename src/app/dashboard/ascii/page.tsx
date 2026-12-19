@@ -687,11 +687,11 @@ export default function RetroRasterStudioPage() {
             exit={{ opacity: 0, y: 20, x: "-50%" }}
             className={`fixed bottom-8 left-1/2 z-50 px-5 py-2.5 rounded-2xl shadow-2xl border text-xs font-semibold flex items-center gap-2.5 backdrop-blur-xl ${
               toast.type === "success"
-                ? "bg-[#11141c]/95 border-[#16c784]/40 text-[#16c784]"
+                ? "bg-[color-mix(in_srgb,var(--card-bg)_95%,transparent)] border-primary/40 text-primary"
                 : "bg-red-500/20 border-red-500/30 text-red-400"
             }`}
           >
-            {toast.type === "success" ? <Check size={14} className="text-[#16c784]" /> : <X size={14} />}
+            {toast.type === "success" ? <Check size={14} className="text-primary" /> : <X size={14} />}
             <span>{toast.message}</span>
           </motion.div>
         )}
@@ -755,20 +755,20 @@ export default function RetroRasterStudioPage() {
             </div>
             {/* Section: Import Image */}
             {rasterTab === "image" && (
-<div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
+<div className="border border-[var(--card-border)] rounded-xl bg-[var(--card-bg)] overflow-hidden">
               <button
                 
-                className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 cursor-default"
+                className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-foreground cursor-default"
               >
                 <div className="flex items-center gap-2">
-                  <Upload size={14} className="text-[#16c784]" />
+                  <Upload size={14} className="text-primary" />
                   <span>Import Image</span>
                 </div>
                 
               </button>
 
               {true && (
-                <div className="p-3 border-t border-[#252a31] space-y-3">
+                <div className="p-3 border-t border-[var(--card-border)] space-y-3">
                   {/* Image preview box */}
                   <div
                     onClick={() => fileInputRef.current?.click()}
@@ -782,10 +782,10 @@ export default function RetroRasterStudioPage() {
                       }
                     }}
                     onDrop={handleImageDrop}
-                    className={`relative aspect-square max-h-[160px] w-full rounded-xl border border-dashed bg-[#101114] flex flex-col items-center justify-center p-3 cursor-pointer group transition overflow-hidden ${
+                    className={`relative aspect-square max-h-[160px] w-full rounded-xl border border-dashed bg-[var(--main-bg)] flex flex-col items-center justify-center p-3 cursor-pointer group transition overflow-hidden ${
                       isImageDragOver
-                        ? "border-[#16c784] bg-[#16c784]/10"
-                        : "border-[#30363e] hover:border-[#16c784]/60"
+                        ? "border-primary bg-primary/10"
+                        : "border-[var(--card-border)] hover:border-primary/60"
                     }`}
                   >
                     {image ? (
@@ -805,15 +805,15 @@ export default function RetroRasterStudioPage() {
                       </div>
                     ) : (
                       <div className="flex flex-col items-center gap-2 text-center">
-                        <div className="w-10 h-10 rounded-xl bg-[#16c784]/10 flex items-center justify-center text-[#16c784]">
+                        <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
                           <Upload size={18} />
                         </div>
-                        <span className="text-xs font-medium text-gray-300">Drop an image or click to browse</span>
-                        <span className="text-[12px] text-gray-500">Supports PNG, JPG, WebP</span>
+                        <span className="text-xs font-medium text-foreground">Drop an image or click to browse</span>
+                        <span className="text-[12px] text-[var(--text-muted)]">Supports PNG, JPG, WebP</span>
                       </div>
                     )}
                     {isProcessing && (
-                      <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center gap-2 bg-[#101114]/85 text-xs font-medium text-[#16c784]">
+                      <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center gap-2 bg-[color-mix(in_srgb,var(--main-bg)_85%,transparent)] text-xs font-medium text-primary">
                         <RefreshCw size={14} className="animate-spin" />
                         Processing image
                       </div>
@@ -834,7 +834,7 @@ export default function RetroRasterStudioPage() {
                   <div className="flex gap-2">
                     <button
                       onClick={handleClearAll}
-                      className="flex-1 py-2 px-3 bg-[#16c784] hover:bg-[#27e39a] text-[#07080b] font-black text-xs rounded-xl shadow-md transition"
+                      className="flex-1 py-2 px-3 bg-primary hover:bg-[var(--primary-hover)] text-[var(--brand-ink,#071b17)] font-black text-xs rounded-xl shadow-md transition"
                     >
                       CLEAR ALL
                     </button>
@@ -854,7 +854,7 @@ export default function RetroRasterStudioPage() {
                           backgroundColor: "transparent",
                         });
                       }}
-                      className="flex-1 py-2 px-3 bg-[#20242a] hover:bg-[#30363e] text-gray-300 border border-[#30363e] text-xs font-semibold rounded-xl transition"
+                      className="flex-1 py-2 px-3 bg-[var(--input-bg)] hover:bg-[var(--hover-bg)] text-foreground border border-[var(--card-border)] text-xs font-semibold rounded-xl transition"
                     >
                       RESET SETTINGS
                     </button>
@@ -869,23 +869,23 @@ export default function RetroRasterStudioPage() {
               <>
                 {/* Canvas & Adjustments */}
                 {rasterTab === "adjust" && (
-<div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
+<div className="border border-[var(--card-border)] rounded-xl bg-[var(--card-bg)] overflow-hidden">
                   <button
                     
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 cursor-default"
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-foreground cursor-default"
                   >
                     <div className="flex items-center gap-2">
-                      <Sliders size={14} className="text-[#16c784]" />
+                      <Sliders size={14} className="text-primary" />
                       <span>Canvas & Adjustments</span>
                     </div>
                     
                   </button>
 
                   {true && (
-                    <div className="p-3 border-t border-[#252a31] space-y-3 text-xs">
+                    <div className="p-3 border-t border-[var(--card-border)] space-y-3 text-xs">
                       {/* Algorithm */}
                       <div className="space-y-1">
-                        <label className="text-[13px] text-gray-400">Algorithm</label>
+                        <label className="text-[13px] text-[var(--text-secondary)]">Algorithm</label>
                         <ThemedSelect
                           value={halftoneOptions.algorithm}
                           onChange={(value) => setHalftoneOptions((current) => ({ ...current, algorithm: value as any }))}
@@ -902,7 +902,7 @@ export default function RetroRasterStudioPage() {
 
                       {/* Fit Mode */}
                       <div className="space-y-1">
-                        <label className="text-[13px] text-gray-400">Fit Mode</label>
+                        <label className="text-[13px] text-[var(--text-secondary)]">Fit Mode</label>
                         <ThemedSelect
                           value={halftoneOptions.fitMode}
                           onChange={(value) => setHalftoneOptions((current) => ({ ...current, fitMode: value as any }))}
@@ -927,23 +927,23 @@ export default function RetroRasterStudioPage() {
 
                 {/* Grid Settings */}
                 {rasterTab === "style" && (
-<div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
+<div className="border border-[var(--card-border)] rounded-xl bg-[var(--card-bg)] overflow-hidden">
                   <button
                     
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 cursor-default"
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-foreground cursor-default"
                   >
                     <div className="flex items-center gap-2">
-                      <Grid3X3 size={14} className="text-[#16c784]" />
+                      <Grid3X3 size={14} className="text-primary" />
                       <span>Grid Settings</span>
                     </div>
                     
                   </button>
 
                   {true && (
-                    <div className="p-3 border-t border-[#252a31] space-y-3 text-xs">
+                    <div className="p-3 border-t border-[var(--card-border)] space-y-3 text-xs">
                       {/* Grid Type */}
                       <div className="space-y-1">
-                        <label className="text-[13px] text-gray-400">Grid Type</label>
+                        <label className="text-[13px] text-[var(--text-secondary)]">Grid Type</label>
                         <ThemedSelect
                           value={halftoneOptions.gridType}
                           onChange={(value) => setHalftoneOptions((current) => ({ ...current, gridType: value as any }))}
@@ -967,22 +967,22 @@ export default function RetroRasterStudioPage() {
 
                 {/* Sampling & Channels */}
                 {rasterTab === "style" && (
-<div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
+<div className="border border-[var(--card-border)] rounded-xl bg-[var(--card-bg)] overflow-hidden">
                   <button
                     
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 cursor-default"
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-foreground cursor-default"
                   >
                     <div className="flex items-center gap-2">
-                      <Layers size={14} className="text-[#16c784]" />
+                      <Layers size={14} className="text-primary" />
                       <span>Sampling & Channels</span>
                     </div>
                     
                   </button>
 
                   {true && (
-                    <div className="p-3 border-t border-[#252a31] space-y-3 text-xs">
+                    <div className="p-3 border-t border-[var(--card-border)] space-y-3 text-xs">
                       <div className="space-y-1">
-                        <label className="text-[13px] text-gray-400">Channel</label>
+                        <label className="text-[13px] text-[var(--text-secondary)]">Channel</label>
                         <ThemedSelect
                           value={halftoneOptions.channel}
                           onChange={(value) => setHalftoneOptions((current) => ({ ...current, channel: value as any }))}
@@ -1000,12 +1000,12 @@ export default function RetroRasterStudioPage() {
                       </div>
 
                       <div className="flex items-center justify-between pt-1">
-                        <span className="text-[13px] text-gray-300">Invert Channel</span>
+                        <span className="text-[13px] text-foreground">Invert Channel</span>
                         <input
                           type="checkbox"
                           checked={halftoneOptions.invertChannel}
                           onChange={(e) => setHalftoneOptions(p => ({ ...p, invertChannel: e.target.checked }))}
-                          className="w-4 h-4 accent-[#16c784] cursor-pointer"
+                          className="w-4 h-4 accent-primary cursor-pointer"
                         />
                       </div>
                     </div>
@@ -1015,22 +1015,22 @@ export default function RetroRasterStudioPage() {
 
                 {/* Dots & Patterns */}
                 {rasterTab === "style" && (
-<div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
+<div className="border border-[var(--card-border)] rounded-xl bg-[var(--card-bg)] overflow-hidden">
                   <button
                     
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 cursor-default"
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-foreground cursor-default"
                   >
                     <div className="flex items-center gap-2">
-                      <CircleDot size={14} className="text-[#16c784]" />
+                      <CircleDot size={14} className="text-primary" />
                       <span>Dots & Patterns</span>
                     </div>
                     
                   </button>
 
                   {true && (
-                    <div className="p-3 border-t border-[#252a31] space-y-3 text-xs">
+                    <div className="p-3 border-t border-[var(--card-border)] space-y-3 text-xs">
                       <div className="space-y-1">
-                        <label className="text-[13px] text-gray-400">Style</label>
+                        <label className="text-[13px] text-[var(--text-secondary)]">Style</label>
                         <ThemedSelect
                           value={halftoneOptions.dotStyle}
                           onChange={(value) => setHalftoneOptions((current) => ({ ...current, dotStyle: value as any }))}
@@ -1049,12 +1049,12 @@ export default function RetroRasterStudioPage() {
                       </div>
 
                       <div className="flex items-center justify-between">
-                        <span className="text-[13px] text-gray-300">Outline Mode</span>
+                        <span className="text-[13px] text-foreground">Outline Mode</span>
                         <input
                           type="checkbox"
                           checked={halftoneOptions.outlineMode}
                           onChange={(e) => setHalftoneOptions(p => ({ ...p, outlineMode: e.target.checked }))}
-                          className="w-4 h-4 accent-[#16c784] cursor-pointer"
+                          className="w-4 h-4 accent-primary cursor-pointer"
                         />
                       </div>
 
@@ -1068,37 +1068,37 @@ export default function RetroRasterStudioPage() {
 
                 {/* Colors & Palette */}
                 {rasterTab === "color" && (
-<div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
+<div className="border border-[var(--card-border)] rounded-xl bg-[var(--card-bg)] overflow-hidden">
                   <button
                     
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 cursor-default"
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-foreground cursor-default"
                   >
                     <div className="flex items-center gap-2">
-                      <Palette size={14} className="text-[#16c784]" />
+                      <Palette size={14} className="text-primary" />
                       <span>Colors & Palette</span>
                     </div>
                     
                   </button>
 
                   {true && (
-                    <div className="p-3 border-t border-[#252a31] space-y-3 text-xs">
+                    <div className="p-3 border-t border-[var(--card-border)] space-y-3 text-xs">
                       <div className="flex items-center gap-3">
                         <div className="flex flex-col gap-1 items-center">
-                          <span className="text-[12px] text-gray-400">Dots</span>
+                          <span className="text-[12px] text-[var(--text-secondary)]">Dots</span>
                           <input
                             type="color"
                             value={halftoneOptions.fgColor}
                             onChange={(e) => setHalftoneOptions(p => ({ ...p, fgColor: e.target.value }))}
-                            className="w-10 h-10 rounded-lg cursor-pointer border border-[#2e3748] p-0.5 bg-transparent"
+                            className="w-10 h-10 rounded-lg cursor-pointer border border-[var(--card-border)] p-0.5 bg-transparent"
                           />
                         </div>
                         <div className="flex flex-col gap-1 items-center">
-                          <span className="text-[12px] text-gray-400">Background</span>
+                          <span className="text-[12px] text-[var(--text-secondary)]">Background</span>
                           <input
                             type="color"
                             value={halftoneOptions.bgColor}
                             onChange={(e) => setHalftoneOptions(p => ({ ...p, bgColor: e.target.value }))}
-                            className="w-10 h-10 rounded-lg cursor-pointer border border-[#2e3748] p-0.5 bg-transparent"
+                            className="w-10 h-10 rounded-lg cursor-pointer border border-[var(--card-border)] p-0.5 bg-transparent"
                           />
                         </div>
                       </div>
@@ -1106,13 +1106,13 @@ export default function RetroRasterStudioPage() {
                       <div className="flex gap-2">
                         <button
                           onClick={handleRandomizeHalftonePalette}
-                          className="flex-1 py-1.5 bg-[#16c784] hover:bg-[#27e39a] text-[#07080b] font-bold text-xs rounded-lg transition"
+                          className="flex-1 py-1.5 bg-primary hover:bg-[var(--primary-hover)] text-[var(--brand-ink,#071b17)] font-bold text-xs rounded-lg transition"
                         >
                           Randomize
                         </button>
                         <button
                           onClick={() => setHalftoneOptions(p => ({ ...p, fgColor: "#ffffff", bgColor: "#000000" }))}
-                          className="flex-1 py-1.5 bg-[#20242a] hover:bg-[#30363e] text-gray-300 border border-[#30363e] text-xs rounded-lg transition"
+                          className="flex-1 py-1.5 bg-[var(--input-bg)] hover:bg-[var(--hover-bg)] text-foreground border border-[var(--card-border)] text-xs rounded-lg transition"
                         >
                           Reset
                         </button>
@@ -1124,7 +1124,7 @@ export default function RetroRasterStudioPage() {
 
                 {/* Export */}
                 {rasterTab === "effects" && (
-              <div className="space-y-3 rounded-xl border border-[#252a31] bg-[#17191e] p-4">
+              <div className="space-y-3 rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] p-4">
                 <div className="flex gap-1.5">
                   <input value={presetName} onChange={(e) => setPresetName(e.target.value)} placeholder="Preset name" aria-label="Preset name" maxLength={30} className="!h-9 min-w-0 flex-1 !rounded-lg !border !border-[var(--card-border)] !bg-[var(--input-bg)] !px-3 !py-0 !text-[13px] !text-foreground" />
                   <button type="button" disabled={!presetName.trim()} onClick={() => {
@@ -1182,22 +1182,22 @@ export default function RetroRasterStudioPage() {
               </div>
             )}
             {rasterTab === "output" && (
-<div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
+<div className="border border-[var(--card-border)] rounded-xl bg-[var(--card-bg)] overflow-hidden">
                   <button
                     
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 cursor-default"
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-foreground cursor-default"
                   >
                     <div className="flex items-center gap-2">
-                      <Download size={14} className="text-[#16c784]" />
+                      <Download size={14} className="text-primary" />
                       <span>Export</span>
                     </div>
                     
                   </button>
 
                   {true && (
-                    <div className="p-3 border-t border-[#252a31] space-y-2.5 text-xs">
+                    <div className="p-3 border-t border-[var(--card-border)] space-y-2.5 text-xs">
                       <div className="space-y-1">
-                        <label className="text-[13px] text-gray-400">Image format</label>
+                        <label className="text-[13px] text-[var(--text-secondary)]">Image format</label>
                         <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Image format">
                           {(["png", "jpg", "webp"] as const).map((f) => (
                             <button key={f} type="button" role="radio" aria-checked={imgFormat === f} onClick={() => setImgFormat(f)} className={`h-9 rounded-lg border text-[13px] font-medium uppercase ${imgFormat === f ? "border-[var(--text-muted)] bg-[var(--hover-bg)] text-foreground" : "border-[var(--card-border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]"}`}>{f}</button>
@@ -1205,7 +1205,7 @@ export default function RetroRasterStudioPage() {
                         </div>
                       </div>
                       <div className="space-y-1">
-                        <label className="text-[13px] text-gray-400">Scale</label>
+                        <label className="text-[13px] text-[var(--text-secondary)]">Scale</label>
                         <ThemedSelect
                           value={String(exportScale)}
                           onChange={(value) => setExportScale(Number(value))}
@@ -1224,21 +1224,21 @@ export default function RetroRasterStudioPage() {
                       <button
                         onClick={handleDownloadHalftonePNG}
                         disabled={!imageReady}
-                        className="w-full py-2.5 bg-[#16c784] hover:bg-[#27e39a] disabled:opacity-40 text-[#07080b] font-black text-xs rounded-xl shadow-md transition"
+                        className="w-full py-2.5 bg-primary hover:bg-[var(--primary-hover)] disabled:opacity-40 text-[var(--brand-ink,#071b17)] font-black text-xs rounded-xl shadow-md transition"
                       >
                         Download image
                       </button>
                       <button
                         onClick={handleDownloadHalftoneSVG}
                         disabled={!imageReady}
-                        className="w-full py-2 bg-[#20242a] hover:bg-[#30363e] disabled:opacity-40 text-gray-300 border border-[#30363e] text-xs font-semibold rounded-xl transition"
+                        className="w-full py-2 bg-[var(--input-bg)] hover:bg-[var(--hover-bg)] disabled:opacity-40 text-foreground border border-[var(--card-border)] text-xs font-semibold rounded-xl transition"
                       >
                         Download SVG (Vector)
                       </button>
                       <button
                         onClick={handleCopyHalftoneToClipboard}
                         disabled={!imageReady}
-                        className="w-full py-2 bg-[#20242a] hover:bg-[#30363e] disabled:opacity-40 text-gray-300 border border-[#30363e] text-xs font-semibold rounded-xl transition"
+                        className="w-full py-2 bg-[var(--input-bg)] hover:bg-[var(--hover-bg)] disabled:opacity-40 text-foreground border border-[var(--card-border)] text-xs font-semibold rounded-xl transition"
                       >
                         Copy to Clipboard
                       </button>
@@ -1254,20 +1254,20 @@ export default function RetroRasterStudioPage() {
               <>
                 {/* Image Adjustments */}
                 {rasterTab === "adjust" && (
-<div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
+<div className="border border-[var(--card-border)] rounded-xl bg-[var(--card-bg)] overflow-hidden">
                   <button
                     
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 cursor-default"
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-foreground cursor-default"
                   >
                     <div className="flex items-center gap-2">
-                      <Sliders size={14} className="text-[#16c784]" />
+                      <Sliders size={14} className="text-primary" />
                       <span>Image Adjustments</span>
                     </div>
                     
                   </button>
 
                   {true && (
-                    <div className="p-3 border-t border-[#252a31] space-y-2.5 text-xs">
+                    <div className="p-3 border-t border-[var(--card-border)] space-y-2.5 text-xs">
                       <SliderRow label="Highlights" value={ditherOptions.highlights} min={-100} max={100} step={1} onChange={(highlights) => setDitherOptions(p => ({ ...p, highlights }))} />
                       <SliderRow label="Midtones" value={ditherOptions.midtones} min={-100} max={100} step={1} onChange={(midtones) => setDitherOptions(p => ({ ...p, midtones }))} />
                       <SliderRow label="Shadows" value={ditherOptions.shadows} min={-100} max={100} step={1} onChange={(shadows) => setDitherOptions(p => ({ ...p, shadows }))} />
@@ -1276,12 +1276,12 @@ export default function RetroRasterStudioPage() {
 
                       {/* Invert Source */}
                       <div className="flex items-center justify-between pt-1">
-                        <span className="text-[13px] text-gray-300">Invert Source</span>
+                        <span className="text-[13px] text-foreground">Invert Source</span>
                         <input
                           type="checkbox"
                           checked={ditherOptions.invertSource}
                           onChange={(e) => setDitherOptions(p => ({ ...p, invertSource: e.target.checked }))}
-                          className="w-4 h-4 accent-[#16c784] cursor-pointer"
+                          className="w-4 h-4 accent-primary cursor-pointer"
                         />
                       </div>
                     </div>
@@ -1291,23 +1291,23 @@ export default function RetroRasterStudioPage() {
 
                 {/* Algorithm */}
                 {rasterTab === "style" && (
-<div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
+<div className="border border-[var(--card-border)] rounded-xl bg-[var(--card-bg)] overflow-hidden">
                   <button
                     
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 cursor-default"
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-foreground cursor-default"
                   >
                     <div className="flex items-center gap-2">
-                      <Cpu size={14} className="text-[#16c784]" />
+                      <Cpu size={14} className="text-primary" />
                       <span>Algorithm</span>
                     </div>
                     
                   </button>
 
                   {true && (
-                    <div className="p-3 border-t border-[#252a31] space-y-2.5 text-xs">
+                    <div className="p-3 border-t border-[var(--card-border)] space-y-2.5 text-xs">
                       {/* Method */}
                       <div className="space-y-1">
-                        <label className="text-[13px] text-gray-400">Method</label>
+                        <label className="text-[13px] text-[var(--text-secondary)]">Method</label>
                         <ThemedSelect
                           value={ditherOptions.method}
                           onChange={(value) => setDitherOptions((current) => ({ ...current, method: value as any }))}
@@ -1337,20 +1337,20 @@ export default function RetroRasterStudioPage() {
 
                 {/* Image Effects */}
                 {rasterTab === "style" && (
-<div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
+<div className="border border-[var(--card-border)] rounded-xl bg-[var(--card-bg)] overflow-hidden">
                   <button
                     
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 cursor-default"
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-foreground cursor-default"
                   >
                     <div className="flex items-center gap-2">
-                      <Sparkles size={14} className="text-[#16c784]" />
+                      <Sparkles size={14} className="text-primary" />
                       <span>Image Effects</span>
                     </div>
                     
                   </button>
 
                   {true && (
-                    <div className="p-3 border-t border-[#252a31] space-y-2.5 text-xs">
+                    <div className="p-3 border-t border-[var(--card-border)] space-y-2.5 text-xs">
                       <SliderRow label="Blur" value={ditherOptions.blur} min={0} max={20} step={1} onChange={(blur) => setDitherOptions(p => ({ ...p, blur }))} />
                       <SliderRow label="Grain" value={ditherOptions.grain} min={0} max={100} step={1} onChange={(grain) => setDitherOptions(p => ({ ...p, grain }))} />
                       <SliderRow label="Posterize" value={ditherOptions.posterize} min={0} max={16} step={1} onChange={(posterize) => setDitherOptions(p => ({ ...p, posterize }))} />
@@ -1362,22 +1362,22 @@ export default function RetroRasterStudioPage() {
 
                 {/* Colors & Palette */}
                 {rasterTab === "color" && (
-<div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
+<div className="border border-[var(--card-border)] rounded-xl bg-[var(--card-bg)] overflow-hidden">
                   <button
                     
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 cursor-default"
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-foreground cursor-default"
                   >
                     <div className="flex items-center gap-2">
-                      <Palette size={14} className="text-[#16c784]" />
+                      <Palette size={14} className="text-primary" />
                       <span>Colors & Palette</span>
                     </div>
                     
                   </button>
 
                   {true && (
-                    <div className="p-3 border-t border-[#252a31] space-y-3 text-xs">
+                    <div className="p-3 border-t border-[var(--card-border)] space-y-3 text-xs">
                       <div className="space-y-1">
-                        <label className="text-[13px] text-gray-400">Color Palette</label>
+                        <label className="text-[13px] text-[var(--text-secondary)]">Color Palette</label>
                         <ThemedSelect
                           value={String(ditherOptions.colorCount)}
                           onChange={(value) => {
@@ -1413,7 +1413,7 @@ export default function RetroRasterStudioPage() {
                                 newC[idx] = e.target.value;
                                 setDitherOptions(p => ({ ...p, colors: newC }));
                               }}
-                              className="w-8 h-8 rounded-lg cursor-pointer border border-[#2e3748] p-0.5 bg-transparent"
+                              className="w-8 h-8 rounded-lg cursor-pointer border border-[var(--card-border)] p-0.5 bg-transparent"
                             />
                           </div>
                         ))}
@@ -1421,7 +1421,7 @@ export default function RetroRasterStudioPage() {
 
                       <button
                         onClick={handleRandomizeDitherPalette}
-                        className="w-full py-1.5 bg-[#20242a] hover:bg-[#30363e] text-gray-300 border border-[#30363e] text-xs font-semibold rounded-lg transition"
+                        className="w-full py-1.5 bg-[var(--input-bg)] hover:bg-[var(--hover-bg)] text-foreground border border-[var(--card-border)] text-xs font-semibold rounded-lg transition"
                       >
                         Randomize Palette
                       </button>
@@ -1432,22 +1432,22 @@ export default function RetroRasterStudioPage() {
 
                 {/* Export */}
                 {rasterTab === "output" && (
-<div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
+<div className="border border-[var(--card-border)] rounded-xl bg-[var(--card-bg)] overflow-hidden">
                   <button
                     
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 cursor-default"
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-foreground cursor-default"
                   >
                     <div className="flex items-center gap-2">
-                      <Download size={14} className="text-[#16c784]" />
+                      <Download size={14} className="text-primary" />
                       <span>Export</span>
                     </div>
                     
                   </button>
 
                   {true && (
-                    <div className="p-3 border-t border-[#252a31] space-y-2.5 text-xs">
+                    <div className="p-3 border-t border-[var(--card-border)] space-y-2.5 text-xs">
                       <div className="space-y-1">
-                        <label className="text-[13px] text-gray-400">Image format</label>
+                        <label className="text-[13px] text-[var(--text-secondary)]">Image format</label>
                         <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Image format">
                           {(["png", "jpg", "webp"] as const).map((f) => (
                             <button key={f} type="button" role="radio" aria-checked={imgFormat === f} onClick={() => setImgFormat(f)} className={`h-9 rounded-lg border text-[13px] font-medium uppercase ${imgFormat === f ? "border-[var(--text-muted)] bg-[var(--hover-bg)] text-foreground" : "border-[var(--card-border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]"}`}>{f}</button>
@@ -1455,7 +1455,7 @@ export default function RetroRasterStudioPage() {
                         </div>
                       </div>
                       <div className="space-y-1">
-                        <label className="text-[13px] text-gray-400">Scale</label>
+                        <label className="text-[13px] text-[var(--text-secondary)]">Scale</label>
                         <ThemedSelect
                           value={String(exportScale)}
                           onChange={(value) => setExportScale(Number(value))}
@@ -1474,21 +1474,21 @@ export default function RetroRasterStudioPage() {
                       <button
                         onClick={handleDownloadDitherPNG}
                         disabled={!imageReady}
-                        className="w-full py-2.5 bg-[#16c784] hover:bg-[#27e39a] disabled:opacity-40 text-[#07080b] font-black text-xs rounded-xl shadow-md transition"
+                        className="w-full py-2.5 bg-primary hover:bg-[var(--primary-hover)] disabled:opacity-40 text-[var(--brand-ink,#071b17)] font-black text-xs rounded-xl shadow-md transition"
                       >
                         Download image
                       </button>
                       <button
                         onClick={handleDownloadDitherSVG}
                         disabled={!imageReady}
-                        className="w-full py-2 bg-[#20242a] hover:bg-[#30363e] disabled:opacity-40 text-gray-300 border border-[#30363e] text-xs font-semibold rounded-xl transition"
+                        className="w-full py-2 bg-[var(--input-bg)] hover:bg-[var(--hover-bg)] disabled:opacity-40 text-foreground border border-[var(--card-border)] text-xs font-semibold rounded-xl transition"
                       >
                         Download SVG (Vector)
                       </button>
                       <button
                         onClick={handleCopyDitherToClipboard}
                         disabled={!imageReady}
-                        className="w-full py-2 bg-[#20242a] hover:bg-[#30363e] disabled:opacity-40 text-gray-300 border border-[#30363e] text-xs font-semibold rounded-xl transition"
+                        className="w-full py-2 bg-[var(--input-bg)] hover:bg-[var(--hover-bg)] disabled:opacity-40 text-foreground border border-[var(--card-border)] text-xs font-semibold rounded-xl transition"
                       >
                         Copy to Clipboard
                       </button>
@@ -1504,27 +1504,27 @@ export default function RetroRasterStudioPage() {
               <>
                 {/* Settings Section */}
                 {rasterTab === "adjust" && (
-<div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
+<div className="border border-[var(--card-border)] rounded-xl bg-[var(--card-bg)] overflow-hidden">
                   <button
                     
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 cursor-default"
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-foreground cursor-default"
                   >
                     <div className="flex items-center gap-2">
-                      <Terminal size={14} className="text-[#16c784]" />
+                      <Terminal size={14} className="text-primary" />
                       <span>Grid & Characters</span>
                     </div>
                     
                   </button>
 
                   {true && (
-                    <div className="p-3 border-t border-[#252a31] space-y-3 text-xs">
+                    <div className="p-3 border-t border-[var(--card-border)] space-y-3 text-xs">
                       <SliderRow label="Grid width" value={asciiOptions.gridWidth} min={10} max={400} step={1} onChange={(gridWidth) => setAsciiOptions(p => ({ ...p, gridWidth }))} />
                       <SliderRow label="Font size" value={asciiOptions.fontSize} min={5} max={20} step={1} unit="px" onChange={(fontSize) => setAsciiOptions(p => ({ ...p, fontSize }))} />
                       <SliderRow label="Line height" value={asciiOptions.lineHeight} min={0.1} max={2.0} step={0.1} onChange={(lineHeight) => setAsciiOptions(p => ({ ...p, lineHeight }))} />
 
                       {/* Character Set */}
                       <div className="space-y-1">
-                        <label className="text-[13px] text-gray-400">Character set</label>
+                        <label className="text-[13px] text-[var(--text-secondary)]">Character set</label>
                         <ThemedSelect
                           value={asciiOptions.charSet}
                           onChange={(value) => setAsciiOptions(p => ({ ...p, charSet: value as CharSet }))}
@@ -1543,35 +1543,35 @@ export default function RetroRasterStudioPage() {
 
                       {asciiOptions.charSet === "custom" && (
                         <div className="space-y-1 pt-1">
-                          <label className="text-[13px] text-gray-400">Custom characters</label>
+                          <label className="text-[13px] text-[var(--text-secondary)]">Custom characters</label>
                           <input
                             type="text"
                             value={asciiOptions.customChars}
                             onChange={(e) => setAsciiOptions(p => ({ ...p, customChars: e.target.value }))}
                             placeholder="e.g. .:-=+*#%@"
-                            className="w-full bg-[#20242a] border border-[#30363e] text-gray-200 rounded-lg px-2.5 py-1.5 text-xs outline-none"
+                            className="w-full bg-[var(--input-bg)] border border-[var(--card-border)] text-foreground rounded-lg px-2.5 py-1.5 text-xs outline-none"
                           />
                         </div>
                       )}
 
                       {/* Invert & Colored Toggles */}
                       <div className="flex items-center justify-between pt-1">
-                        <span className="text-[13px] text-gray-300">Invert Luminance</span>
+                        <span className="text-[13px] text-foreground">Invert Luminance</span>
                         <input
                           type="checkbox"
                           checked={asciiOptions.invert}
                           onChange={(e) => setAsciiOptions(p => ({ ...p, invert: e.target.checked }))}
-                          className="w-4 h-4 accent-[#16c784] cursor-pointer"
+                          className="w-4 h-4 accent-primary cursor-pointer"
                         />
                       </div>
 
                       <div className="flex items-center justify-between">
-                        <span className="text-[13px] text-gray-300">Colored Text</span>
+                        <span className="text-[13px] text-foreground">Colored Text</span>
                         <input
                           type="checkbox"
                           checked={asciiOptions.colored}
                           onChange={(e) => setAsciiOptions(p => ({ ...p, colored: e.target.checked }))}
-                          className="w-4 h-4 accent-[#16c784] cursor-pointer"
+                          className="w-4 h-4 accent-primary cursor-pointer"
                         />
                       </div>
                     </div>
@@ -1581,22 +1581,22 @@ export default function RetroRasterStudioPage() {
 
                 {/* ASCII Export */}
                 {rasterTab === "output" && (
-<div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
+<div className="border border-[var(--card-border)] rounded-xl bg-[var(--card-bg)] overflow-hidden">
                   <button
                     
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 cursor-default"
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-foreground cursor-default"
                   >
                     <div className="flex items-center gap-2">
-                      <Download size={14} className="text-[#16c784]" />
+                      <Download size={14} className="text-primary" />
                       <span>Export</span>
                     </div>
                     
                   </button>
 
                   {true && (
-                    <div className="p-3 border-t border-[#252a31] space-y-2 text-xs">
+                    <div className="p-3 border-t border-[var(--card-border)] space-y-2 text-xs">
                       <div className="space-y-1">
-                        <label className="text-[13px] text-gray-400">Image format</label>
+                        <label className="text-[13px] text-[var(--text-secondary)]">Image format</label>
                         <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Image format">
                           {(["png", "jpg", "webp"] as const).map((f) => (
                             <button key={f} type="button" role="radio" aria-checked={imgFormat === f} onClick={() => setImgFormat(f)} className={`h-9 rounded-lg border text-[13px] font-medium uppercase ${imgFormat === f ? "border-[var(--text-muted)] bg-[var(--hover-bg)] text-foreground" : "border-[var(--card-border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]"}`}>{f}</button>
@@ -1604,7 +1604,7 @@ export default function RetroRasterStudioPage() {
                         </div>
                       </div>
                       <div className="space-y-1">
-                        <label className="text-[13px] text-gray-400">Scale</label>
+                        <label className="text-[13px] text-[var(--text-secondary)]">Scale</label>
                         <ThemedSelect
                           value={String(exportScale)}
                           onChange={(value) => setExportScale(Number(value))}
@@ -1623,7 +1623,7 @@ export default function RetroRasterStudioPage() {
                         <button
                           onClick={handleCopyAsciiText}
                           disabled={!asciiReady}
-                          className="py-2 px-2.5 rounded-lg bg-[#20242a] hover:bg-[#30363e] text-gray-300 border border-[#30363e] font-medium flex items-center justify-center gap-1.5 transition"
+                          className="py-2 px-2.5 rounded-lg bg-[var(--input-bg)] hover:bg-[var(--hover-bg)] text-foreground border border-[var(--card-border)] font-medium flex items-center justify-center gap-1.5 transition"
                         >
                           <Copy size={13} />
                           <span>Copy Text</span>
@@ -1631,7 +1631,7 @@ export default function RetroRasterStudioPage() {
                         <button
                           onClick={handleDownloadAsciiTxt}
                           disabled={!asciiReady}
-                          className="py-2 px-2.5 rounded-lg bg-[#20242a] hover:bg-[#30363e] text-gray-300 border border-[#30363e] font-medium flex items-center justify-center gap-1.5 transition"
+                          className="py-2 px-2.5 rounded-lg bg-[var(--input-bg)] hover:bg-[var(--hover-bg)] text-foreground border border-[var(--card-border)] font-medium flex items-center justify-center gap-1.5 transition"
                         >
                           <FileText size={13} />
                           <span>Save TXT</span>
@@ -1641,7 +1641,7 @@ export default function RetroRasterStudioPage() {
                         <button
                           onClick={handleDownloadAsciiPNG}
                           disabled={!asciiReady}
-                          className="py-2 px-2.5 rounded-lg bg-[#16c784] hover:bg-[#27e39a] text-[#07080b] font-bold flex items-center justify-center gap-1.5 transition"
+                          className="py-2 px-2.5 rounded-lg bg-primary hover:bg-[var(--primary-hover)] text-[var(--brand-ink,#071b17)] font-bold flex items-center justify-center gap-1.5 transition"
                         >
                           <FileImage size={13} />
                           <span>Save PNG</span>
@@ -1649,7 +1649,7 @@ export default function RetroRasterStudioPage() {
                         <button
                           onClick={handleCopyAsciiPNG}
                           disabled={!asciiReady}
-                          className="py-2 px-2.5 rounded-lg bg-[#20242a] hover:bg-[#30363e] text-gray-300 border border-[#30363e] font-medium flex items-center justify-center gap-1.5 transition"
+                          className="py-2 px-2.5 rounded-lg bg-[var(--input-bg)] hover:bg-[var(--hover-bg)] text-foreground border border-[var(--card-border)] font-medium flex items-center justify-center gap-1.5 transition"
                         >
                           <Layers size={13} />
                           <span>Copy PNG</span>
