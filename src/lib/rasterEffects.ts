@@ -1,4 +1,9 @@
 export type RasterFx = {
+  rotate: 0 | 90 | 180 | 270;
+  flipH: boolean;
+  flipV: boolean;
+  invert: boolean;
+  threshold: number; // 0 = off, 1-255 black/white cut
   pixelate: number; // block size in px, 0 = off
   edge: number; // 0-100 outline strength
   duotone: boolean;
@@ -11,6 +16,11 @@ export type RasterFx = {
 };
 
 export const DEFAULT_RASTER_FX: RasterFx = {
+  rotate: 0,
+  flipH: false,
+  flipV: false,
+  invert: false,
+  threshold: 0,
   pixelate: 0,
   edge: 0,
   duotone: false,
@@ -23,7 +33,7 @@ export const DEFAULT_RASTER_FX: RasterFx = {
 };
 
 export function rasterFxActive(fx: RasterFx) {
-  return fx.pixelate > 0 || fx.edge > 0 || fx.duotone || fx.glitch > 0 || fx.scanlines > 0 || fx.grain > 0;
+  return fx.rotate !== 0 || fx.flipH || fx.flipV || fx.invert || fx.threshold > 0 || fx.pixelate > 0 || fx.edge > 0 || fx.duotone || fx.glitch > 0 || fx.scanlines > 0 || fx.grain > 0;
 }
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -43,14 +53,22 @@ function rng(seed: number) {
 
 /** Applies the effect stack to an image and returns a PNG data URL. */
 export function applyRasterEffects(source: HTMLImageElement, fx: RasterFx): string {
-  const width = source.naturalWidth || source.width;
-  const height = source.naturalHeight || source.height;
+  const srcW = source.naturalWidth || source.width;
+  const srcH = source.naturalHeight || source.height;
+  const quarter = fx.rotate === 90 || fx.rotate === 270;
+  const width = quarter ? srcH : srcW;
+  const height = quarter ? srcW : srcH;
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return source.src;
-  ctx.drawImage(source, 0, 0, width, height);
+  ctx.save();
+  ctx.translate(width / 2, height / 2);
+  ctx.rotate((fx.rotate * Math.PI) / 180);
+  ctx.scale(fx.flipH ? -1 : 1, fx.flipV ? -1 : 1);
+  ctx.drawImage(source, -srcW / 2, -srcH / 2, srcW, srcH);
+  ctx.restore();
 
   if (fx.pixelate > 1) {
     const size = Math.max(2, Math.round(fx.pixelate));
@@ -90,6 +108,17 @@ export function applyRasterEffects(source: HTMLImageElement, fx: RasterFx): stri
     // keep border pixels
     for (let i = 0; i < out.length; i += 4) if (out[i + 3] === 0 && src[i + 3] !== 0) { out[i] = src[i]; out[i + 1] = src[i + 1]; out[i + 2] = src[i + 2]; out[i + 3] = src[i + 3]; }
     data = new ImageData(out, width, height);
+  }
+
+  if (fx.threshold > 0 || fx.invert) {
+    const px = data.data;
+    for (let i = 0; i < px.length; i += 4) {
+      if (fx.threshold > 0) {
+        const v = px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114 >= fx.threshold ? 255 : 0;
+        px[i] = px[i + 1] = px[i + 2] = v;
+      }
+      if (fx.invert) { px[i] = 255 - px[i]; px[i + 1] = 255 - px[i + 1]; px[i + 2] = 255 - px[i + 2]; }
+    }
   }
 
   if (fx.duotone) {

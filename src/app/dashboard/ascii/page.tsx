@@ -260,6 +260,9 @@ export default function RetroRasterStudioPage() {
   // Effects stack: applied to the uploaded image before any mode (halftone / dither / ascii) runs.
   const [fx, setFx] = useState<RasterFx>(DEFAULT_RASTER_FX);
   const [fxImage, setFxImage] = useState<string | null>(null);
+  type RasterPreset = { id: string; name: string; mode: string; fx: RasterFx; options: unknown };
+  const [presets, setPresets] = usePersistentState<RasterPreset[]>("mcustock_raster_presets", []);
+  const [presetName, setPresetName] = useState("");
   const [sourceTick, setSourceTick] = useState(0);
   const sourceUrl = fxImage || image;
   useEffect(() => {
@@ -1107,7 +1110,46 @@ export default function RetroRasterStudioPage() {
 
                 {/* Export */}
                 {rasterTab === "effects" && (
-              <div className="space-y-5 rounded-xl border border-[#252a31] bg-[#17191e] p-4">
+              <div className="space-y-3 rounded-xl border border-[#252a31] bg-[#17191e] p-4">
+                <div className="flex gap-1.5">
+                  <input value={presetName} onChange={(e) => setPresetName(e.target.value)} placeholder="Preset name" aria-label="Preset name" maxLength={30} className="!h-9 min-w-0 flex-1 !rounded-lg !border !border-[var(--card-border)] !bg-[var(--input-bg)] !px-3 !py-0 !text-[13px] !text-foreground" />
+                  <button type="button" disabled={!presetName.trim()} onClick={() => {
+                    const options = activeStudioMode === "halftone" ? halftoneOptions : activeStudioMode === "dither" ? ditherOptions : asciiOptions;
+                    setPresets((prev) => [...prev.filter((x) => x.name !== presetName.trim()), { id: String(Date.now()), name: presetName.trim(), mode: activeStudioMode, fx, options }].slice(-12));
+                    setPresetName("");
+                  }} className="h-9 rounded-lg border border-[var(--card-border)] px-3 text-[13px] font-medium text-foreground hover:bg-[var(--hover-bg)] disabled:opacity-40">Save</button>
+                </div>
+                {presets.filter((x) => x.mode === activeStudioMode).length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {presets.filter((x) => x.mode === activeStudioMode).map((x) => (
+                      <span key={x.id} className="inline-flex h-8 items-center overflow-hidden rounded-lg border border-[var(--card-border)] text-[13px]">
+                        <button type="button" className="h-full px-2.5 text-foreground hover:bg-[var(--hover-bg)]" onClick={() => {
+                          setFx({ ...DEFAULT_RASTER_FX, ...x.fx });
+                          if (x.mode === "halftone") setHalftoneOptions({ ...DEFAULT_HALFTONE_OPTIONS, ...(x.options as object) } as HalftoneOptions);
+                          else if (x.mode === "dither") setDitherOptions({ ...DEFAULT_DITHER_OPTIONS, ...(x.options as object) } as DitherOptions);
+                          else setAsciiOptions((prev) => ({ ...prev, ...(x.options as object) }) as ASCIIOptions);
+                        }}>{x.name}</button>
+                        <button type="button" aria-label={`Delete preset ${x.name}`} className="h-full border-l border-[var(--card-border)] px-2 text-[var(--text-muted)] hover:bg-red-500/15 hover:text-red-400" onClick={() => setPresets((prev) => prev.filter((p) => p.id !== x.id))}>×</button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <div className="border-t border-[var(--card-border)]" />
+                <div className="space-y-5">
+                <div className="space-y-3">
+                  <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Rotate">
+                    {([0, 90, 180, 270] as const).map((deg) => (
+                      <button key={deg} type="button" aria-pressed={fx.rotate === deg} onClick={() => setFx((p) => ({ ...p, rotate: deg }))} className={`h-9 rounded-lg border text-[13px] font-medium ${fx.rotate === deg ? "border-[var(--text-muted)] bg-[var(--hover-bg)] text-foreground" : "border-[var(--card-border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]"}`}>{deg}°</button>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button type="button" aria-pressed={fx.flipH} onClick={() => setFx((p) => ({ ...p, flipH: !p.flipH }))} className={`h-9 rounded-lg border text-[13px] font-medium ${fx.flipH ? "border-[var(--text-muted)] bg-[var(--hover-bg)] text-foreground" : "border-[var(--card-border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]"}`}>Flip horizontal</button>
+                    <button type="button" aria-pressed={fx.flipV} onClick={() => setFx((p) => ({ ...p, flipV: !p.flipV }))} className={`h-9 rounded-lg border text-[13px] font-medium ${fx.flipV ? "border-[var(--text-muted)] bg-[var(--hover-bg)] text-foreground" : "border-[var(--card-border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]"}`}>Flip vertical</button>
+                  </div>
+                  <ToggleRow label="Invert" checked={fx.invert} onChange={(invert) => setFx((p) => ({ ...p, invert }))} />
+                  <SliderRow label="Threshold" value={fx.threshold} min={0} max={255} step={1} onChange={(threshold) => setFx((p) => ({ ...p, threshold }))} />
+                </div>
+                <div className="border-t border-[var(--card-border)]" />
                 <SliderRow label="Pixelate" value={fx.pixelate} min={0} max={64} step={1} unit="px" onChange={(pixelate) => setFx((p) => ({ ...p, pixelate }))} />
                 <SliderRow label="Edge outline" value={fx.edge} min={0} max={100} step={1} unit="%" onChange={(edge) => setFx((p) => ({ ...p, edge }))} />
                 <SliderRow label="Glitch" value={fx.glitch} min={0} max={100} step={1} unit="%" onChange={(glitch) => setFx((p) => ({ ...p, glitch }))} />
@@ -1122,6 +1164,7 @@ export default function RetroRasterStudioPage() {
                   </>
                 )}
                 <button type="button" className="h-9 w-full rounded-lg border border-[var(--card-border)] text-[13px] font-medium text-foreground hover:bg-[var(--hover-bg)] disabled:opacity-40" disabled={!rasterFxActive(fx)} onClick={() => setFx(DEFAULT_RASTER_FX)}>Reset effects</button>
+                </div>
               </div>
             )}
             {rasterTab === "output" && (
