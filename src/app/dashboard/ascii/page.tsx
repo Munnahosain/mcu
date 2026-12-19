@@ -23,10 +23,11 @@ import {
   Download,
   Check,
 } from "@/components/ui/kit-icons";
-import { SliderRow } from "@/components/ui/SettingsKit";
+import { ColorField, SliderRow, ToggleRow } from "@/components/ui/SettingsKit";
+import { DEFAULT_RASTER_FX, applyRasterEffects, rasterFxActive, type RasterFx } from "@/lib/rasterEffects";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
 
-type RasterTab = "image" | "adjust" | "style" | "color" | "output";
+type RasterTab = "image" | "adjust" | "style" | "color" | "effects" | "output";
 import { motion, AnimatePresence } from "framer-motion";
 import { itemId, payForDownload } from "@/lib/feature-credits";
 import { usePersistentState } from "@/lib/usePersistentState";
@@ -256,9 +257,39 @@ export default function RetroRasterStudioPage() {
     return () => window.removeEventListener("paste", handlePaste);
   }, [loadImage]);
 
+  // Effects stack: applied to the uploaded image before any mode (halftone / dither / ascii) runs.
+  const [fx, setFx] = useState<RasterFx>(DEFAULT_RASTER_FX);
+  const [fxImage, setFxImage] = useState<string | null>(null);
+  const [sourceTick, setSourceTick] = useState(0);
+  const sourceUrl = fxImage || image;
+  useEffect(() => {
+    if (!image || !rasterFxActive(fx)) {
+      setFxImage(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        if (cancelled) return;
+        try {
+          setFxImage(applyRasterEffects(img, fx));
+        } catch {
+          setFxImage(null);
+        }
+      };
+      img.src = image;
+    }, 150);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [image, fx]);
+
   // Update sourceImgRef whenever image URL changes
   useEffect(() => {
-    if (!image) {
+    if (!sourceUrl) {
       sourceImgRef.current = null;
       return;
     }
@@ -267,10 +298,11 @@ export default function RetroRasterStudioPage() {
     img.onload = () => {
       setImageSize({ width: img.width, height: img.height });
       sourceImgRef.current = img;
+      setSourceTick((tick) => tick + 1);
     };
     img.onerror = () => showToast("Could not load this image", "error");
-    img.src = image;
-  }, [image, showToast]);
+    img.src = sourceUrl;
+  }, [sourceUrl, showToast]);
 
   // --- Render Halftone to Canvas ---
   const renderHalftone = useCallback(() => {
@@ -303,14 +335,14 @@ export default function RetroRasterStudioPage() {
     if (activeStudioMode === "halftone") {
       renderHalftone();
     }
-  }, [activeStudioMode, halftoneOptions, imageSize, renderHalftone]);
+  }, [activeStudioMode, halftoneOptions, imageSize, sourceTick, renderHalftone]);
 
   // Re-run dither when options or mode change
   useEffect(() => {
     if (activeStudioMode === "dither") {
       renderDither();
     }
-  }, [activeStudioMode, ditherOptions, imageSize, renderDither]);
+  }, [activeStudioMode, ditherOptions, imageSize, sourceTick, renderDither]);
 
   // --- ASCII Generation ---
   useEffect(() => {
@@ -320,7 +352,7 @@ export default function RetroRasterStudioPage() {
     }
 
     let cancelled = false;
-    const generationKey = JSON.stringify([image, asciiOptions]);
+    const generationKey = JSON.stringify([sourceUrl, asciiOptions]);
     setIsGeneratingAscii(true);
     setGeneratedAsciiKey("");
     setAsciiArt("");
@@ -394,12 +426,12 @@ export default function RetroRasterStudioPage() {
         showToast("Could not load image for ASCII preview", "error");
       }
     };
-    img.src = image;
+    img.src = sourceUrl as string;
 
     return () => {
       cancelled = true;
     };
-  }, [image, asciiOptions, activeStudioMode, showToast]);
+  }, [image, sourceUrl, asciiOptions, activeStudioMode, showToast]);
 
   // --- Handlers: Halftone ---
   const handleResetHalftone = () => {
@@ -616,7 +648,7 @@ export default function RetroRasterStudioPage() {
   };
 
   const imageReady = Boolean(image) && !isProcessing && imageSize.width > 0;
-  const asciiGenerationKey = JSON.stringify([image, asciiOptions]);
+  const asciiGenerationKey = JSON.stringify([sourceUrl, asciiOptions]);
   const asciiReady = Boolean(image) && !isGeneratingAscii && coloredIRows.length > 0 && generatedAsciiKey === asciiGenerationKey;
   const asciiColors = getAsciiRenderColors(asciiOptions, isLightTheme);
   const modeLabel = activeStudioMode === "halftone" ? "Halftone" : activeStudioMode === "dither" ? "Dither" : "ASCII";
@@ -686,13 +718,14 @@ export default function RetroRasterStudioPage() {
           <div className="retro-raster-studio space-y-3 p-4">
             <SegmentedToggle<RasterTab>
               ariaLabel="Settings section"
-              columns={activeStudioMode === "ascii" ? 3 : 5}
+              columns={activeStudioMode === "ascii" ? 4 : 6}
               value={activeStudioMode === "ascii" && (rasterTab === "style" || rasterTab === "color") ? "adjust" : rasterTab}
               onChange={setRasterTab}
               options={[
                 { id: "image", label: "Image" },
                 { id: "adjust", label: "Adjust" },
                 ...(activeStudioMode === "ascii" ? [] : [{ id: "style" as const, label: "Style" }, { id: "color" as const, label: "Color" }]),
+                { id: "effects" as const, label: "Effects" },
                 { id: "output", label: "Output" },
               ]}
             />
@@ -1073,7 +1106,25 @@ export default function RetroRasterStudioPage() {
 )}
 
                 {/* Export */}
-                {rasterTab === "output" && (
+                {rasterTab === "effects" && (
+              <div className="space-y-5 rounded-xl border border-[#252a31] bg-[#17191e] p-4">
+                <SliderRow label="Pixelate" value={fx.pixelate} min={0} max={64} step={1} unit="px" onChange={(pixelate) => setFx((p) => ({ ...p, pixelate }))} />
+                <SliderRow label="Edge outline" value={fx.edge} min={0} max={100} step={1} unit="%" onChange={(edge) => setFx((p) => ({ ...p, edge }))} />
+                <SliderRow label="Glitch" value={fx.glitch} min={0} max={100} step={1} unit="%" onChange={(glitch) => setFx((p) => ({ ...p, glitch }))} />
+                <SliderRow label="Scanlines" value={fx.scanlines} min={0} max={100} step={1} unit="%" onChange={(scanlines) => setFx((p) => ({ ...p, scanlines }))} />
+                {fx.scanlines > 0 && <SliderRow label="Line gap" value={fx.scanlineGap} min={2} max={16} step={1} unit="px" onChange={(scanlineGap) => setFx((p) => ({ ...p, scanlineGap }))} />}
+                <SliderRow label="Grain" value={fx.grain} min={0} max={100} step={1} unit="%" onChange={(grain) => setFx((p) => ({ ...p, grain }))} />
+                <ToggleRow label="Duotone" checked={fx.duotone} onChange={(duotone) => setFx((p) => ({ ...p, duotone }))} />
+                {fx.duotone && (
+                  <>
+                    <ColorField label="Shadows" value={fx.duotoneDark} onChange={(duotoneDark) => setFx((p) => ({ ...p, duotoneDark }))} />
+                    <ColorField label="Highlights" value={fx.duotoneLight} onChange={(duotoneLight) => setFx((p) => ({ ...p, duotoneLight }))} />
+                  </>
+                )}
+                <button type="button" className="h-9 w-full rounded-lg border border-[var(--card-border)] text-[13px] font-medium text-foreground hover:bg-[var(--hover-bg)] disabled:opacity-40" disabled={!rasterFxActive(fx)} onClick={() => setFx(DEFAULT_RASTER_FX)}>Reset effects</button>
+              </div>
+            )}
+            {rasterTab === "output" && (
 <div className="border border-[#252a31] rounded-xl bg-[#17191e] overflow-hidden">
                   <button
                     
