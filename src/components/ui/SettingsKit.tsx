@@ -894,6 +894,10 @@ export interface TopBarOverflowItem {
   label: string;
   onClick: () => void;
   disabled?: boolean;
+  /** Also shown as a labelled button beside the title on wide screens. */
+  visible?: boolean;
+  /** Short label for the visible button. */
+  short?: string;
 }
 
 export function TopBar({
@@ -929,6 +933,21 @@ export function TopBar({
         <div className="text-[13px] font-semibold tracking-wide text-[var(--text-muted)]">{title}</div>
         {titleSlot}
       </div>
+      {overflowItems.some((item) => item.visible) && (
+        <div className="hidden items-center gap-1 xl:flex" role="toolbar" aria-label="Project actions">
+          {overflowItems.filter((item) => item.visible).map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              disabled={item.disabled}
+              onClick={item.onClick}
+              className="h-8 whitespace-nowrap rounded-lg border border-[var(--card-border)] px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-[var(--hover-bg)] disabled:opacity-40"
+            >
+              {item.short ?? item.label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="ml-auto flex items-center gap-1">
         {onUndo && (
           <IconButton label="Undo" disabled={!canUndo} onClick={onUndo}>
@@ -976,7 +995,7 @@ export function TopBar({
                       setMenuOpen(false);
                       item.onClick();
                     }}
-                    className="block w-full rounded-md px-2.5 py-1.5 text-left text-[13px] text-foreground hover:bg-[var(--input-bg)] disabled:opacity-40"
+                    className={`${item.visible ? 'xl:hidden ' : ''}block w-full rounded-md px-2.5 py-1.5 text-left text-[13px] text-foreground hover:bg-[var(--input-bg)] disabled:opacity-40`}
                   >
                     {item.label}
                   </button>
