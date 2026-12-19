@@ -209,9 +209,22 @@ export default function BackgroundRemoverPage() {
       }
       inspectorChip="BG Remover"
       inspector={
-        <div className="studio-legacy">
+        <div className="studio-legacy space-y-6 p-4">
+          <section className="space-y-2">
+            <span className="studio-section-title block">Output</span>
+            <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Cutout format">
+              {(["png", "webp", "jpg"] as const).map((fmt) => (
+                <button key={fmt} type="button" role="radio" aria-checked={cutoutFormat === fmt} className="studio-row-btn uppercase" data-active={cutoutFormat === fmt} onClick={() => setCutoutFormat(fmt)}>{fmt}</button>
+              ))}
+            </div>
+            {cutoutFormat === "jpg" && <p className="text-[13px] text-[var(--s-on-surface-variant)]">JPG saves on white.</p>}
+            <div className="studio-well space-y-1.5 p-3 text-[12px]">
+              <div className="flex justify-between"><span className="text-[var(--s-on-surface-variant)]">Session Limit</span><span className="studio-mono">{images.length} / 500</span></div>
+              <div className="flex justify-between"><span className="text-[var(--s-on-surface-variant)]">Cutouts Ready</span><span className="studio-mono text-[var(--primary)]">{doneCount} Files</span></div>
+            </div>
+          </section>
           <section className="space-y-3">
-            <span className="studio-section-title block">BiRefNet Lite · local inference</span>
+            <span className="studio-section-title block">Offline model</span>
             <details className="text-[13px] text-[var(--s-on-surface-variant)]">
               <summary className="cursor-pointer select-none">Model details</summary>
               <p className="mt-2">About 115 MB with WebGPU, or about 224 MB on CPU. Download once; images are processed on this device and never uploaded. Processing is free; each image you download uses 1 credit. Model weights are MIT-licensed; <a href="/THIRD_PARTY_NOTICES.md" target="_blank" rel="noreferrer" className="underline">licensing details</a>.</p>
@@ -234,19 +247,6 @@ export default function BackgroundRemoverPage() {
               </div>
             )}
             {modelError && <p role="alert" className="text-xs text-red-500">{modelError}</p>}
-          </section>
-          <section className="space-y-2">
-            <span className="studio-section-title block">Output Settings</span>
-            <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Cutout format">
-              {(["png", "webp", "jpg"] as const).map((fmt) => (
-                <button key={fmt} type="button" role="radio" aria-checked={cutoutFormat === fmt} className="studio-row-btn uppercase" data-active={cutoutFormat === fmt} onClick={() => setCutoutFormat(fmt)}>{fmt}</button>
-              ))}
-            </div>
-            {cutoutFormat === "jpg" && <p className="text-[13px] text-[var(--s-on-surface-variant)]">JPG saves on white.</p>}
-            <div className="studio-well space-y-1.5 p-3 text-[12px]">
-              <div className="flex justify-between"><span className="text-[var(--s-on-surface-variant)]">Session Limit</span><span className="studio-mono">{images.length} / 500</span></div>
-              <div className="flex justify-between"><span className="text-[var(--s-on-surface-variant)]">Cutouts Ready</span><span className="studio-mono text-[var(--primary)]">{doneCount} Files</span></div>
-            </div>
           </section>
         </div>
       }
