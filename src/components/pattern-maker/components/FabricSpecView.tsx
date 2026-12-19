@@ -81,21 +81,21 @@ export const FabricSpecView: React.FC<FabricSpecViewProps> = ({
   ];
 
   return (
-    <div className="flex-1 h-full overflow-y-auto bg-[#0b0c0e] p-6 select-none text-[#f5f7f8]">
+    <div className="flex-1 h-full overflow-y-auto bg-[var(--main-bg)] p-6 select-none text-[var(--foreground)]">
       <div className="max-w-6xl mx-auto space-y-6">
         {/* Page Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#101114] border border-[#252a31] p-5 rounded-xl shadow-lg">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[var(--card-bg)] border border-[var(--card-border)] p-5 rounded-xl shadow-lg">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <Scissors className="w-5 h-5 text-[#18c98a]" />
-              <h1 className="text-lg font-bold text-[#f5f7f8]">
+              <Scissors className="w-5 h-5 text-primary" />
+              <h1 className="text-lg font-bold text-[var(--foreground)]">
                 Fabric Cutting & Customization Map
               </h1>
-              <span className="text-[12px] font-mono px-2 py-0.5 rounded bg-[#18c98a]/15 text-[#18c98a] font-semibold border border-[#18c98a]/30">
+              <span className="text-[12px] font-mono px-2 py-0.5 rounded bg-primary/15 text-primary font-semibold border border-primary/30">
                 100% SCALE READY
               </span>
             </div>
-            <p className="text-xs text-[#aeb5bf]">
+            <p className="text-xs text-[var(--text-secondary)]">
               Precise millimeter/inch measurements for digital textile printing, bolt yield, and master tailor cutting.
             </p>
           </div>
@@ -103,7 +103,7 @@ export const FabricSpecView: React.FC<FabricSpecViewProps> = ({
           <button
             id="btn-download-spec-sheet"
             onClick={() => { void payForPattern(elements, settings).then((paid) => { if (paid) return exportFabricSpecSheet(elements, settings); }); }}
-            className="flex items-center gap-2 bg-[#18c98a] hover:bg-[#14b179] text-[#071b17] font-bold px-4 py-2.5 rounded-lg shadow-md transition text-xs"
+            className="flex items-center gap-2 bg-primary hover:bg-primary text-[#071b17] font-bold px-4 py-2.5 rounded-lg shadow-md transition text-xs"
           >
             <Download className="w-4 h-4" />
             <span>Download Tailor Spec Sheet (PNG)</span>
@@ -113,21 +113,21 @@ export const FabricSpecView: React.FC<FabricSpecViewProps> = ({
         {/* Primary Spec Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left Column: 1:1 Tile Blueprint with Seam Overlay */}
-          <div className="bg-[#101114] border border-[#252a31] rounded-xl p-5 space-y-4 shadow-md">
+          <div className="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-xl p-5 space-y-4 shadow-md">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Ruler className="w-4 h-4 text-[#18c98a]" />
-                <h2 className="font-bold text-sm text-[#f5f7f8]">
+                <Ruler className="w-4 h-4 text-primary" />
+                <h2 className="font-bold text-sm text-[var(--foreground)]">
                   1:1 Master Repeat Tile
                 </h2>
               </div>
-              <span className="font-mono text-xs font-bold text-[#18c98a]">
+              <span className="font-mono text-xs font-bold text-primary">
                 {metrics.tileSizeCm} × {metrics.tileSizeCm} cm
               </span>
             </div>
 
             {/* Rendered Tile with Cutting Margin Overlay */}
-            <div className="relative aspect-square rounded-lg overflow-hidden border-2 border-[#18c98a]/60 shadow-inner bg-[#0b0c0e]">
+            <div className="relative aspect-square rounded-lg overflow-hidden border-2 border-primary/60 shadow-inner bg-[var(--main-bg)]">
               <canvas ref={previewCanvasRef} className="w-full h-full object-cover" />
 
               {/* Seam Allowance Overlay */}
@@ -141,32 +141,32 @@ export const FabricSpecView: React.FC<FabricSpecViewProps> = ({
                     bottom: `${(settings.seamAllowance / settings.physicalSize) * 100}%`,
                   }}
                 >
-                  <div className="absolute top-1 left-1 bg-[#101114]/90 text-rose-300 text-[12px] font-mono px-1 py-0.5 rounded border border-rose-500/30">
+                  <div className="absolute top-1 left-1 bg-[color-mix(in_srgb,var(--card-bg)_90%,transparent)] text-rose-300 text-[12px] font-mono px-1 py-0.5 rounded border border-rose-500/30">
                     Cut Margin: {settings.seamAllowance} {settings.physicalUnit}
                   </div>
                 </div>
               )}
 
               {/* Dimension indicators on sides */}
-              <div className="absolute bottom-1 right-2 bg-[#101114]/90 text-[#18c98a] text-[12px] font-mono px-1.5 py-0.5 rounded border border-[#252a31]">
+              <div className="absolute bottom-1 right-2 bg-[color-mix(in_srgb,var(--card-bg)_90%,transparent)] text-primary text-[12px] font-mono px-1.5 py-0.5 rounded border border-[var(--card-border)]">
                 {metrics.tileSizeInches}&quot; × {metrics.tileSizeInches}&quot;
               </div>
             </div>
 
-            <div className="space-y-1 text-xs text-[#aeb5bf] bg-[#17191e] p-3 rounded-lg border border-[#252a31]">
+            <div className="space-y-1 text-xs text-[var(--text-secondary)] bg-[var(--card-bg)] p-3 rounded-lg border border-[var(--card-border)]">
               <div className="flex justify-between">
                 <span>Tile Aspect Ratio:</span>
-                <span className="font-mono text-[#f5f7f8] font-bold">1:1 Square</span>
+                <span className="font-mono text-[var(--foreground)] font-bold">1:1 Square</span>
               </div>
               <div className="flex justify-between">
                 <span>Output Resolution:</span>
-                <span className="font-mono text-[#f5f7f8]">
+                <span className="font-mono text-[var(--foreground)]">
                   {metrics.pixelWidthForPrint} × {metrics.pixelWidthForPrint} px @ {settings.dpi} DPI
                 </span>
               </div>
               <div className="flex justify-between">
                 <span>Edge Connection:</span>
-                <span className="font-mono text-[#18c98a] font-semibold">
+                <span className="font-mono text-primary font-semibold">
                   Continuous Toroidal Seamless
                 </span>
               </div>
@@ -174,32 +174,32 @@ export const FabricSpecView: React.FC<FabricSpecViewProps> = ({
           </div>
 
           {/* Center Column: Fabric Bolt Cutting Blueprint */}
-          <div className="bg-[#101114] border border-[#252a31] rounded-xl p-5 space-y-4 shadow-md lg:col-span-2">
+          <div className="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-xl p-5 space-y-4 shadow-md lg:col-span-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Compass className="w-4 h-4 text-[#18c98a]" />
-                <h2 className="font-bold text-sm text-[#f5f7f8]">
+                <Compass className="w-4 h-4 text-primary" />
+                <h2 className="font-bold text-sm text-[var(--foreground)]">
                   Fabric Bolt Layout & Cutting Blueprint
                 </h2>
               </div>
-              <span className="text-xs font-mono text-[#aeb5bf]">
-                Bolt Width: <strong className="text-[#18c98a]">{metrics.boltWidthCm} cm</strong> ({metrics.boltWidthInches}&quot;)
+              <span className="text-xs font-mono text-[var(--text-secondary)]">
+                Bolt Width: <strong className="text-primary">{metrics.boltWidthCm} cm</strong> ({metrics.boltWidthInches}&quot;)
               </span>
             </div>
 
             {/* Visual Bolt Layout Representation */}
-            <div className="bg-[#17191e] p-4 rounded-xl border border-[#252a31] space-y-3">
-              <div className="text-xs text-[#f5f7f8] font-medium flex items-center justify-between">
+            <div className="bg-[var(--card-bg)] p-4 rounded-xl border border-[var(--card-border)] space-y-3">
+              <div className="text-xs text-[var(--foreground)] font-medium flex items-center justify-between">
                 <span>Bolt Cross-Section ({metrics.repeatsAcrossWidth} full pattern repeats):</span>
-                <span className="text-[#18c98a] font-mono text-[13px]">
+                <span className="text-primary font-mono text-[13px]">
                   Effective Print Width: {metrics.recommendedCutWidthCm} cm
                 </span>
               </div>
 
               {/* Graphical Roll Display */}
-              <div className="w-full bg-[#101114] border border-[#252a31] rounded-lg p-2 flex gap-1 items-center overflow-x-auto relative">
+              <div className="w-full bg-[var(--card-bg)] border border-[var(--card-border)] rounded-lg p-2 flex gap-1 items-center overflow-x-auto relative">
                 {/* Selvage Left */}
-                <div className="w-4 h-24 bg-[#20242a] rounded flex items-center justify-center text-[12px] text-[#77808c] font-mono -rotate-90 select-none">
+                <div className="w-4 h-24 bg-[var(--input-bg)] rounded flex items-center justify-center text-[12px] text-[var(--text-muted)] font-mono -rotate-90 select-none">
                   SELVAGE
                 </div>
 
@@ -207,57 +207,57 @@ export const FabricSpecView: React.FC<FabricSpecViewProps> = ({
                 {Array.from({ length: Math.min(10, metrics.repeatsAcrossWidth) }).map((_, i) => (
                   <div
                     key={i}
-                    className="flex-1 min-w-[50px] h-24 bg-[#18c98a]/10 border-2 border-[#18c98a]/40 rounded flex flex-col items-center justify-center relative group hover:border-[#18c98a] transition"
+                    className="flex-1 min-w-[50px] h-24 bg-primary/10 border-2 border-primary/40 rounded flex flex-col items-center justify-center relative group hover:border-primary transition"
                   >
-                    <span className="text-[12px] font-mono text-[#18c98a] font-bold">
+                    <span className="text-[12px] font-mono text-primary font-bold">
                       #{i + 1}
                     </span>
-                    <span className="text-[12px] text-[#aeb5bf] font-mono">
+                    <span className="text-[12px] text-[var(--text-secondary)] font-mono">
                       {metrics.tileSizeCm}cm
                     </span>
                     {/* Cutting marker scissors */}
-                    <Scissors className="w-3 h-3 text-rose-400 absolute -top-1.5 -right-1.5 bg-[#101114] rounded-full" />
+                    <Scissors className="w-3 h-3 text-rose-400 absolute -top-1.5 -right-1.5 bg-[var(--card-bg)] rounded-full" />
                   </div>
                 ))}
 
                 {/* Selvage Right Waste */}
-                <div className="w-4 h-24 bg-[#20242a] rounded flex items-center justify-center text-[12px] text-[#77808c] font-mono rotate-90 select-none">
+                <div className="w-4 h-24 bg-[var(--input-bg)] rounded flex items-center justify-center text-[12px] text-[var(--text-muted)] font-mono rotate-90 select-none">
                   SELVAGE
                 </div>
               </div>
 
-              <div className="flex items-center justify-between text-[13px] font-mono text-[#aeb5bf] pt-1">
+              <div className="flex items-center justify-between text-[13px] font-mono text-[var(--text-secondary)] pt-1">
                 <span>Total Width: {metrics.boltWidthCm} cm</span>
-                <span className="text-[#18c98a] font-semibold">
+                <span className="text-primary font-semibold">
                   Cut Yield: {metrics.repeatsAcrossWidth} full repeats across width
                 </span>
-                <span className="text-[#77808c]">Selvage Margin: {metrics.remainingWidthCm} cm</span>
+                <span className="text-[var(--text-muted)]">Selvage Margin: {metrics.remainingWidthCm} cm</span>
               </div>
             </div>
 
             {/* Key Technical Specifications Table */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              <div className="bg-[#17191e] p-2.5 rounded-lg border border-[#252a31]">
-                <span className="text-[12px] text-[#77808c] block mb-0.5">Repeat Type</span>
-                <span className="font-mono text-xs font-bold text-[#18c98a] capitalize">
+              <div className="bg-[var(--card-bg)] p-2.5 rounded-lg border border-[var(--card-border)]">
+                <span className="text-[12px] text-[var(--text-muted)] block mb-0.5">Repeat Type</span>
+                <span className="font-mono text-xs font-bold text-primary capitalize">
                   {settings.repeatType} Repeat
                 </span>
               </div>
-              <div className="bg-[#17191e] p-2.5 rounded-lg border border-[#252a31]">
-                <span className="text-[12px] text-[#77808c] block mb-0.5">Recommended Cut</span>
-                <span className="font-mono text-xs font-bold text-[#f5f7f8]">
+              <div className="bg-[var(--card-bg)] p-2.5 rounded-lg border border-[var(--card-border)]">
+                <span className="text-[12px] text-[var(--text-muted)] block mb-0.5">Recommended Cut</span>
+                <span className="font-mono text-xs font-bold text-[var(--foreground)]">
                   {metrics.recommendedCutWidthCm} cm
                 </span>
               </div>
-              <div className="bg-[#17191e] p-2.5 rounded-lg border border-[#252a31]">
-                <span className="text-[12px] text-[#77808c] block mb-0.5">Repeats / Meter</span>
-                <span className="font-mono text-xs font-bold text-[#f5f7f8]">
+              <div className="bg-[var(--card-bg)] p-2.5 rounded-lg border border-[var(--card-border)]">
+                <span className="text-[12px] text-[var(--text-muted)] block mb-0.5">Repeats / Meter</span>
+                <span className="font-mono text-xs font-bold text-[var(--foreground)]">
                   {metrics.repeatsAlongLength} along length
                 </span>
               </div>
-              <div className="bg-[#17191e] p-2.5 rounded-lg border border-[#252a31]">
-                <span className="text-[12px] text-[#77808c] block mb-0.5">Total Yield / Meter</span>
-                <span className="font-mono text-xs font-bold text-[#18c98a]">
+              <div className="bg-[var(--card-bg)] p-2.5 rounded-lg border border-[var(--card-border)]">
+                <span className="text-[12px] text-[var(--text-muted)] block mb-0.5">Total Yield / Meter</span>
+                <span className="font-mono text-xs font-bold text-primary">
                   {metrics.totalRepeatsInYardage} Tiles
                 </span>
               </div>
@@ -266,15 +266,15 @@ export const FabricSpecView: React.FC<FabricSpecViewProps> = ({
         </div>
 
         {/* Tailor & Apparel Cutting Customization Table */}
-        <div className="bg-[#101114] border border-[#252a31] rounded-xl p-5 space-y-4 shadow-md">
+        <div className="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-xl p-5 space-y-4 shadow-md">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <FileSpreadsheet className="w-4 h-4 text-[#18c98a]" />
-              <h2 className="font-bold text-sm text-[#f5f7f8]">
+              <FileSpreadsheet className="w-4 h-4 text-primary" />
+              <h2 className="font-bold text-sm text-[var(--foreground)]">
                 Garment Customization & Fabric Yardage Guide
               </h2>
             </div>
-            <span className="text-xs text-[#aeb5bf]">
+            <span className="text-xs text-[var(--text-secondary)]">
               Guidance for seamstress & pattern cutters
             </span>
           </div>
@@ -282,26 +282,26 @@ export const FabricSpecView: React.FC<FabricSpecViewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-[#252a31] text-[#77808c] font-mono text-[13px]">
+                <tr className="border-b border-[var(--card-border)] text-[var(--text-muted)] font-mono text-[13px]">
                   <th className="py-2.5 px-3">Garment Type</th>
                   <th className="py-2.5 px-3">Recommended Fabric Yardage</th>
                   <th className="py-2.5 px-3">Total Pattern Repeats</th>
                   <th className="py-2.5 px-3">Tailoring & Pattern Matching Guidance</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#252a31] text-[#aeb5bf]">
+              <tbody className="divide-y divide-[var(--card-border)] text-[var(--text-secondary)]">
                 {garmentEstimates.map((item, idx) => (
-                  <tr key={idx} className="hover:bg-[#17191e] transition">
-                    <td className="py-3 px-3 font-semibold text-[#f5f7f8]">
+                  <tr key={idx} className="hover:bg-[var(--card-bg)] transition">
+                    <td className="py-3 px-3 font-semibold text-[var(--foreground)]">
                       {item.name}
                     </td>
-                    <td className="py-3 px-3 font-mono text-[#18c98a]">
+                    <td className="py-3 px-3 font-mono text-primary">
                       {item.lengthNeeded}
                     </td>
-                    <td className="py-3 px-3 font-mono text-[#f5f7f8] font-bold">
+                    <td className="py-3 px-3 font-mono text-[var(--foreground)] font-bold">
                       ~{item.repeatsNeeded} repeats
                     </td>
-                    <td className="py-3 px-3 text-[#aeb5bf] leading-relaxed">
+                    <td className="py-3 px-3 text-[var(--text-secondary)] leading-relaxed">
                       {item.advice}
                     </td>
                   </tr>

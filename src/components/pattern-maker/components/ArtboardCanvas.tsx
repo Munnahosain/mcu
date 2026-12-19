@@ -486,9 +486,9 @@ export const ArtboardCanvas: React.FC<ArtboardCanvasProps> = ({
     >
       {/* Top Ruler */}
       {settings.showRulers && (
-        <div className="absolute top-0 left-7 right-0 h-6 bg-[#101114] border-b border-[#252a31] z-10 flex items-end overflow-hidden pointer-events-none">
+        <div className="absolute top-0 left-7 right-0 h-6 bg-[var(--card-bg)] border-b border-[var(--card-border)] z-10 flex items-end overflow-hidden pointer-events-none">
           <div
-            className="h-full flex items-end font-mono text-[12px] text-[#77808c] relative"
+            className="h-full flex items-end font-mono text-[12px] text-[var(--text-muted)] relative"
             style={{
               transform: `translateX(${pan.x}px)`,
               width: `${S * zoom}px`,
@@ -511,7 +511,7 @@ export const ArtboardCanvas: React.FC<ArtboardCanvasProps> = ({
             ))}
             {/* Mouse tracking line */}
             <div
-              className="absolute top-0 bottom-0 w-px bg-[#18c98a] z-20"
+              className="absolute top-0 bottom-0 w-px bg-primary z-20"
               style={{ left: `${mousePos.canvasX * zoom}px` }}
             />
           </div>
@@ -520,9 +520,9 @@ export const ArtboardCanvas: React.FC<ArtboardCanvasProps> = ({
 
       {/* Left Ruler */}
       {settings.showRulers && (
-        <div className="absolute top-6 left-0 bottom-0 w-7 bg-[#101114] border-r border-[#252a31] z-10 overflow-hidden pointer-events-none">
+        <div className="absolute top-6 left-0 bottom-0 w-7 bg-[var(--card-bg)] border-r border-[var(--card-border)] z-10 overflow-hidden pointer-events-none">
           <div
-            className="w-full relative font-mono text-[12px] text-[#77808c]"
+            className="w-full relative font-mono text-[12px] text-[var(--text-muted)]"
             style={{
               transform: `translateY(${pan.y}px)`,
               height: `${S * zoom}px`,
@@ -542,7 +542,7 @@ export const ArtboardCanvas: React.FC<ArtboardCanvasProps> = ({
               </span>
             ))}
             <div
-              className="absolute left-0 right-0 h-px bg-[#18c98a] z-20"
+              className="absolute left-0 right-0 h-px bg-primary z-20"
               style={{ top: `${mousePos.canvasY * zoom}px` }}
             />
           </div>
@@ -551,24 +551,24 @@ export const ArtboardCanvas: React.FC<ArtboardCanvasProps> = ({
 
       {/* Origin Corner Box */}
       {settings.showRulers && (
-        <div className="absolute top-0 left-0 w-7 h-6 bg-[#101114] border-r border-b border-[#252a31] z-20 flex items-center justify-center text-[12px] font-mono text-[#77808c]">
+        <div className="absolute top-0 left-0 w-7 h-6 bg-[var(--card-bg)] border-r border-b border-[var(--card-border)] z-20 flex items-center justify-center text-[12px] font-mono text-[var(--text-muted)]">
           1:1
         </div>
       )}
 
       {/* Real-time Status Badge */}
-      <div className="absolute bottom-4 left-10 bg-[#17191e]/90 backdrop-blur-md px-3 py-1.5 rounded-lg border border-[#252a31] flex items-center gap-3 text-xs z-10 shadow-lg pointer-events-none text-[#f5f7f8]">
+      <div className="absolute bottom-4 left-10 bg-[color-mix(in_srgb,var(--card-bg)_90%,transparent)] backdrop-blur-md px-3 py-1.5 rounded-lg border border-[var(--card-border)] flex items-center gap-3 text-xs z-10 shadow-lg pointer-events-none text-[var(--foreground)]">
         <div className="flex items-center gap-1.5">
-          <div className="w-2 h-2 rounded-full bg-[#18c98a] animate-pulse" />
-          <span className="text-[#aeb5bf] font-medium">Toroidal Edge Stitching:</span>
-          <span className="text-[#18c98a] font-semibold font-mono">AUTOMATIC</span>
+          <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
+          <span className="text-[var(--text-secondary)] font-medium">Toroidal Edge Stitching:</span>
+          <span className="text-primary font-semibold font-mono">AUTOMATIC</span>
         </div>
-        <div className="h-3 w-px bg-[#252a31]" />
-        <div className="text-[#aeb5bf] font-mono">
-          Tile: <span className="text-[#18c98a] font-bold">{settings.physicalSize}{settings.physicalUnit}</span> × <span className="text-[#18c98a] font-bold">{settings.physicalSize}{settings.physicalUnit}</span>
+        <div className="h-3 w-px bg-[var(--input-bg)]" />
+        <div className="text-[var(--text-secondary)] font-mono">
+          Tile: <span className="text-primary font-bold">{settings.physicalSize}{settings.physicalUnit}</span> × <span className="text-primary font-bold">{settings.physicalSize}{settings.physicalUnit}</span>
         </div>
-        <div className="h-3 w-px bg-[#252a31]" />
-        <div className="text-[#77808c] font-mono hidden md:block">
+        <div className="h-3 w-px bg-[var(--input-bg)]" />
+        <div className="text-[var(--text-muted)] font-mono hidden md:block">
           X: {mousePos.canvasX.toFixed(0)}px | Y: {mousePos.canvasY.toFixed(0)}px
         </div>
       </div>
@@ -795,7 +795,7 @@ export const ArtboardCanvas: React.FC<ArtboardCanvasProps> = ({
               }}
             >
               {/* Bounding box outline */}
-              <div className="w-full h-full border-2 border-[#18c98a] relative">
+              <div className="w-full h-full border-2 border-primary relative">
                 {/* 8 Resize Handles */}
                 {[
                   { handle: 'nw', cls: '-top-1.5 -left-1.5 cursor-nwse-resize' },
@@ -810,7 +810,7 @@ export const ArtboardCanvas: React.FC<ArtboardCanvasProps> = ({
                   <div
                     key={handle}
                     onPointerDown={(e) => handleResizePointerDown(e, handle)}
-                    className={`absolute w-3 h-3 bg-[#101114] border-2 border-[#18c98a] rounded-sm pointer-events-auto shadow-sm ${cls}`}
+                    className={`absolute w-3 h-3 bg-[var(--card-bg)] border-2 border-primary rounded-sm pointer-events-auto shadow-sm ${cls}`}
                   />
                 ))}
 
@@ -819,9 +819,9 @@ export const ArtboardCanvas: React.FC<ArtboardCanvasProps> = ({
                   <div
                     onPointerDown={handleRotatePointerDown}
                     title="Rotate element (Hold Shift for 15° steps)"
-                    className="w-3.5 h-3.5 rounded-full bg-[#18c98a] border-2 border-[#101114] cursor-grab active:cursor-grabbing shadow-md hover:scale-125 transition-transform"
+                    className="w-3.5 h-3.5 rounded-full bg-primary border-2 border-[var(--card-border)] cursor-grab active:cursor-grabbing shadow-md hover:scale-125 transition-transform"
                   />
-                  <div className="w-0.5 h-3.5 bg-[#18c98a]" />
+                  <div className="w-0.5 h-3.5 bg-primary" />
                 </div>
               </div>
             </div>
@@ -830,7 +830,7 @@ export const ArtboardCanvas: React.FC<ArtboardCanvasProps> = ({
 
         {/* 1:1 Aspect Ratio Dimensions Indicator */}
         <div
-          className="absolute font-mono text-[12px] text-[#18c98a] flex items-center justify-between pointer-events-none"
+          className="absolute font-mono text-[12px] text-primary flex items-center justify-between pointer-events-none"
           style={{
             left: 0,
             top: S + 10,
@@ -838,7 +838,7 @@ export const ArtboardCanvas: React.FC<ArtboardCanvasProps> = ({
           }}
         >
           <span>0 {settings.physicalUnit}</span>
-          <span className="bg-[#17191e]/90 px-2 py-0.5 rounded border border-[#18c98a]/30 text-[#f5f7f8]">
+          <span className="bg-[color-mix(in_srgb,var(--card-bg)_90%,transparent)] px-2 py-0.5 rounded border border-primary/30 text-[var(--foreground)]">
             1:1 Artboard ({settings.physicalSize} {settings.physicalUnit} × {settings.physicalSize} {settings.physicalUnit})
           </span>
           <span>{settings.physicalSize} {settings.physicalUnit}</span>

@@ -152,22 +152,22 @@ export const TilingPreview: React.FC<TilingPreviewProps> = ({
   };
 
   return (
-    <div className="flex-1 h-full flex flex-col bg-[#0b0c0e] select-none overflow-hidden relative">
+    <div className="flex-1 h-full flex flex-col bg-[var(--main-bg)] select-none overflow-hidden relative">
       {/* Top Tiling Control Bar */}
-      <div className="h-12 bg-[#101114] border-b border-[#252a31] px-4 flex items-center justify-between z-10">
+      <div className="h-12 bg-[var(--card-bg)] border-b border-[var(--card-border)] px-4 flex items-center justify-between z-10">
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5 text-xs text-[#aeb5bf]">
-            <Sparkles className="w-4 h-4 text-[#18c98a]" />
-            <span className="font-semibold text-[#f5f7f8]">Live Repeat Tiling:</span>
-            <span className="text-[#18c98a] font-mono font-bold">
+          <div className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+            <Sparkles className="w-4 h-4 text-primary" />
+            <span className="font-semibold text-[var(--foreground)]">Live Repeat Tiling:</span>
+            <span className="text-primary font-mono font-bold">
               {repeatCount} × {repeatCount} Units
             </span>
           </div>
 
-          <div className="h-4 w-px bg-[#252a31] hidden sm:block" />
+          <div className="h-4 w-px bg-[var(--input-bg)] hidden sm:block" />
 
           {/* Repeat Type Buttons including mirror-quad */}
-          <div className="flex items-center gap-1 bg-[#17191e] p-0.5 rounded-lg border border-[#252a31]">
+          <div className="flex items-center gap-1 bg-[var(--card-bg)] p-0.5 rounded-lg border border-[var(--card-border)]">
             {(['grid', 'half-drop', 'half-brick', 'mirror-quad'] as const).map((mode) => (
               <button
                 key={mode}
@@ -176,8 +176,8 @@ export const TilingPreview: React.FC<TilingPreviewProps> = ({
                 }
                 className={`px-2.5 py-1 rounded text-xs capitalize transition ${
                   settings.repeatType === mode
-                    ? 'bg-[#18c98a] text-[#071b17] font-bold'
-                    : 'text-[#aeb5bf] hover:text-[#f5f7f8]'
+                    ? 'bg-primary text-[#071b17] font-bold'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--foreground)]'
                 }`}
               >
                 {mode === 'mirror-quad' ? '4-Way Mirror' : mode.replace('-', ' ')}
@@ -187,7 +187,7 @@ export const TilingPreview: React.FC<TilingPreviewProps> = ({
 
           {/* Repeat Density Slider */}
           <div className="hidden md:flex items-center gap-2 pl-2">
-            <span className="text-[13px] text-[#77808c] font-mono">Density:</span>
+            <span className="text-[13px] text-[var(--text-muted)] font-mono">Density:</span>
             <input
               type="range"
               min="2"
@@ -208,8 +208,8 @@ export const TilingPreview: React.FC<TilingPreviewProps> = ({
             title="Toggle continuous motion flow preview for textile patterns"
             className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs border transition ${
               isKineticFlow
-                ? 'bg-[#18c98a] text-black border-[#18c98a] font-bold shadow-md'
-                : 'bg-[#17191e] text-[#aeb5bf] border-[#252a31] hover:text-[#f5f7f8]'
+                ? 'bg-primary text-black border-primary font-bold shadow-md'
+                : 'bg-[var(--card-bg)] text-[var(--text-secondary)] border-[var(--card-border)] hover:text-[var(--foreground)]'
             }`}
           >
             <Waves className="w-3.5 h-3.5" />
@@ -220,27 +220,27 @@ export const TilingPreview: React.FC<TilingPreviewProps> = ({
             onClick={() => setShowTileBorders(!showTileBorders)}
             className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs border transition ${
               showTileBorders
-                ? 'bg-[#18c98a]/20 text-[#18c98a] border-[#18c98a]/40 font-semibold'
-                : 'bg-[#17191e] text-[#aeb5bf] border-[#252a31] hover:text-[#f5f7f8]'
+                ? 'bg-primary/20 text-primary border-primary/40 font-semibold'
+                : 'bg-[var(--card-bg)] text-[var(--text-secondary)] border-[var(--card-border)] hover:text-[var(--foreground)]'
             }`}
           >
             <Grid className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Highlight Tile Seams</span>
           </button>
 
-          <div className="flex items-center gap-1 bg-[#17191e] p-0.5 rounded-md border border-[#252a31]">
+          <div className="flex items-center gap-1 bg-[var(--card-bg)] p-0.5 rounded-md border border-[var(--card-border)]">
             <button
               onClick={() => setZoom((z) => Math.min(2.5, +(z + 0.15).toFixed(2)))}
-              className="p-1 text-[#aeb5bf] hover:text-[#f5f7f8]"
+              className="p-1 text-[var(--text-secondary)] hover:text-[var(--foreground)]"
             >
               <ZoomIn className="w-3.5 h-3.5" />
             </button>
-            <span className="text-[12px] font-mono text-[#77808c] px-1">
+            <span className="text-[12px] font-mono text-[var(--text-muted)] px-1">
               {Math.round(zoom * 100)}%
             </span>
             <button
               onClick={() => setZoom((z) => Math.max(0.4, +(z - 0.15).toFixed(2)))}
-              className="p-1 text-[#aeb5bf] hover:text-[#f5f7f8]"
+              className="p-1 text-[var(--text-secondary)] hover:text-[var(--foreground)]"
             >
               <ZoomOut className="w-3.5 h-3.5" />
             </button>
@@ -249,7 +249,7 @@ export const TilingPreview: React.FC<TilingPreviewProps> = ({
                 setZoom(1);
                 setPan({ x: 0, y: 0 });
               }}
-              className="p-1 text-[#aeb5bf] hover:text-[#f5f7f8]"
+              className="p-1 text-[var(--text-secondary)] hover:text-[var(--foreground)]"
             >
               <Maximize2 className="w-3.5 h-3.5" />
             </button>
@@ -257,7 +257,7 @@ export const TilingPreview: React.FC<TilingPreviewProps> = ({
 
           <button
             onClick={() => { void payForPattern(elements, settings).then((paid) => { if (paid) return exportTiledFabric(elements, settings, repeatCount, repeatCount); }); }}
-            className="flex items-center gap-1.5 bg-[#18c98a] hover:bg-[#14b179] text-[#071b17] font-bold px-3 py-1.5 rounded-md text-xs shadow transition"
+            className="flex items-center gap-1.5 bg-primary hover:bg-primary text-[#071b17] font-bold px-3 py-1.5 rounded-md text-xs shadow transition"
           >
             <Download className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Export Tiled Yardage</span>
@@ -272,7 +272,7 @@ export const TilingPreview: React.FC<TilingPreviewProps> = ({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         className={`flex-1 overflow-hidden flex items-center justify-center relative cursor-grab active:cursor-grabbing ${
-          settings.backgroundTransparent ? 'bg-transparency-grid-dark' : 'bg-[#0b0c0e]'
+          settings.backgroundTransparent ? 'bg-transparency-grid-dark' : 'bg-[var(--main-bg)]'
         }`}
       >
         <div
@@ -286,8 +286,8 @@ export const TilingPreview: React.FC<TilingPreviewProps> = ({
         </div>
 
         {/* Real-time Seamless Banner */}
-        <div className="absolute bottom-4 right-4 bg-[#101114]/90 backdrop-blur px-3 py-1.5 rounded-lg border border-[#252a31] text-[13px] font-mono text-[#aeb5bf] shadow-xl flex items-center gap-2 pointer-events-none">
-          <div className="w-2 h-2 rounded-full bg-[#18c98a]" />
+        <div className="absolute bottom-4 right-4 bg-[color-mix(in_srgb,var(--card-bg)_90%,transparent)] backdrop-blur px-3 py-1.5 rounded-lg border border-[var(--card-border)] text-[13px] font-mono text-[var(--text-secondary)] shadow-xl flex items-center gap-2 pointer-events-none">
+          <div className="w-2 h-2 rounded-full bg-primary" />
           <span>Real-time seamless edge stitching verified</span>
         </div>
       </div>

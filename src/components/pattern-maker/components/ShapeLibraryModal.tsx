@@ -62,22 +62,22 @@ export const ShapeLibraryModal: React.FC<ShapeLibraryModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-[#07080a]/85 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-4 select-none">
-      <div className="bg-[#101114] border border-[#252a31] rounded-2xl w-full max-w-3xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 bg-[color-mix(in_srgb,var(--main-bg)_85%,transparent)] backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-4 select-none">
+      <div className="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-2xl w-full max-w-3xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
         {/* Modal Header */}
-        <div className="p-4 border-b border-[#252a31] flex items-center justify-between bg-[#0e1013]">
+        <div className="p-4 border-b border-[var(--card-border)] flex items-center justify-between bg-[var(--main-bg)]">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#18c98a]/15 text-[#18c98a] flex items-center justify-center border border-[#18c98a]/30 shadow-sm">
+            <div className="w-9 h-9 rounded-xl bg-primary/15 text-primary flex items-center justify-center border border-primary/30 shadow-sm">
               <Shapes className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="font-bold text-sm text-[#f5f7f8] flex items-center gap-2">
+              <h2 className="font-bold text-sm text-[var(--foreground)] flex items-center gap-2">
                 Motifs & Pattern Preset Library
-                <span className="text-[12px] uppercase font-mono px-1.5 py-0.5 rounded bg-[#18c98a]/20 text-[#18c98a] font-semibold">
+                <span className="text-[12px] uppercase font-mono px-1.5 py-0.5 rounded bg-primary/20 text-primary font-semibold">
                   New
                 </span>
               </h2>
-              <p className="text-[13px] text-[#aeb5bf]">
+              <p className="text-[13px] text-[var(--text-secondary)]">
                 Quickly load pre-designed arrangements (Floral, Geometric, Minimalist) or insert individual vector motifs.
               </p>
             </div>
@@ -85,15 +85,15 @@ export const ShapeLibraryModal: React.FC<ShapeLibraryModalProps> = ({
 
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-[#17191e] text-[#77808c] hover:text-[#f5f7f8] transition"
+            className="p-1.5 rounded-lg hover:bg-[var(--card-bg)] text-[var(--text-muted)] hover:text-[var(--foreground)] transition"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Primary View Selector Tabs */}
-        <div className="px-4 pt-3 pb-2 border-b border-[#252a31] flex flex-wrap items-center justify-between gap-3 bg-[#0b0c0e]">
-          <div className="flex items-center gap-1.5 bg-[#17191e] p-1 rounded-xl border border-[#252a31]">
+        <div className="px-4 pt-3 pb-2 border-b border-[var(--card-border)] flex flex-wrap items-center justify-between gap-3 bg-[var(--main-bg)]">
+          <div className="flex items-center gap-1.5 bg-[var(--card-bg)] p-1 rounded-xl border border-[var(--card-border)]">
             <button
               onClick={() => {
                 setModalTab('presets');
@@ -101,8 +101,8 @@ export const ShapeLibraryModal: React.FC<ShapeLibraryModalProps> = ({
               }}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
                 modalTab === 'presets'
-                  ? 'bg-[#18c98a] text-[#071b17] shadow-sm'
-                  : 'text-[#aeb5bf] hover:text-[#f5f7f8] hover:bg-[#20242a]'
+                  ? 'bg-primary text-[#071b17] shadow-sm'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--input-bg)]'
               }`}
             >
               <LayoutGrid className="w-3.5 h-3.5" />
@@ -115,8 +115,8 @@ export const ShapeLibraryModal: React.FC<ShapeLibraryModalProps> = ({
               }}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
                 modalTab === 'motifs'
-                  ? 'bg-[#18c98a] text-[#071b17] shadow-sm'
-                  : 'text-[#aeb5bf] hover:text-[#f5f7f8] hover:bg-[#20242a]'
+                  ? 'bg-primary text-[#071b17] shadow-sm'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--input-bg)]'
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
@@ -129,8 +129,8 @@ export const ShapeLibraryModal: React.FC<ShapeLibraryModalProps> = ({
               }}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
                 modalTab === 'custom'
-                  ? 'bg-[#18c98a] text-[#071b17] shadow-sm'
-                  : 'text-[#aeb5bf] hover:text-[#f5f7f8] hover:bg-[#20242a]'
+                  ? 'bg-primary text-[#071b17] shadow-sm'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--input-bg)]'
               }`}
             >
               <Code2 className="w-3.5 h-3.5" />
@@ -139,8 +139,8 @@ export const ShapeLibraryModal: React.FC<ShapeLibraryModalProps> = ({
           </div>
 
           {modalTab === 'motifs' && (
-            <div className="flex items-center gap-2 bg-[#17191e] px-2.5 py-1 rounded-lg border border-[#252a31] text-xs">
-              <span className="text-[#77808c] text-[13px]">Motif Color:</span>
+            <div className="flex items-center gap-2 bg-[var(--card-bg)] px-2.5 py-1 rounded-lg border border-[var(--card-border)] text-xs">
+              <span className="text-[var(--text-muted)] text-[13px]">Motif Color:</span>
               <input
                 type="color"
                 value={selectedColor}
@@ -153,7 +153,7 @@ export const ShapeLibraryModal: React.FC<ShapeLibraryModalProps> = ({
 
         {/* Categories Bar & Search Filter */}
         {modalTab !== 'custom' && (
-          <div className="px-4 py-2.5 border-b border-[#252a31] space-y-2.5 bg-[#0e1013]">
+          <div className="px-4 py-2.5 border-b border-[var(--card-border)] space-y-2.5 bg-[var(--main-bg)]">
             <div className="flex items-center justify-between gap-2 overflow-x-auto pb-1">
               <div className="flex items-center gap-1">
                 {(modalTab === 'presets' ? presetCategories : shapeCategories).map((cat) => {
@@ -167,8 +167,8 @@ export const ShapeLibraryModal: React.FC<ShapeLibraryModalProps> = ({
                       }}
                       className={`px-2.5 py-1 rounded-md text-[13px] font-medium transition whitespace-nowrap ${
                         isActive
-                          ? 'bg-[#18c98a]/20 text-[#18c98a] border border-[#18c98a]/40 font-semibold'
-                          : 'text-[#8b94a0] hover:text-[#f5f7f8] hover:bg-[#1a1d23]'
+                          ? 'bg-primary/20 text-primary border border-primary/40 font-semibold'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--card-bg)]'
                       }`}
                     >
                       {cat}
@@ -179,7 +179,7 @@ export const ShapeLibraryModal: React.FC<ShapeLibraryModalProps> = ({
             </div>
 
             <div className="relative">
-              <Search className="w-4 h-4 text-[#77808c] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 placeholder={
@@ -189,25 +189,25 @@ export const ShapeLibraryModal: React.FC<ShapeLibraryModalProps> = ({
                 }
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-[#14161b] text-[#f5f7f8] pl-9 pr-3 py-1.5 rounded-lg text-xs border border-[#252a31] focus:border-[#18c98a] focus:outline-none placeholder:text-[#636c78]"
+                className="w-full bg-[var(--card-bg)] text-[var(--foreground)] pl-9 pr-3 py-1.5 rounded-lg text-xs border border-[var(--card-border)] focus:border-primary focus:outline-none placeholder:text-[var(--text-muted)]"
               />
             </div>
           </div>
         )}
 
         {/* Modal Content Body */}
-        <div className="p-4 overflow-y-auto flex-1 bg-[#101114]">
+        <div className="p-4 overflow-y-auto flex-1 bg-[var(--card-bg)]">
           {modalTab === 'presets' && (
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 {filteredPresets.map((preset) => (
                   <div
                     key={preset.id}
-                    className="group bg-[#15171d] hover:bg-[#1b1e25] border border-[#232830] hover:border-[#18c98a]/60 rounded-xl p-3 flex flex-col justify-between transition-all shadow-md hover:shadow-xl"
+                    className="group bg-[var(--card-bg)] hover:bg-[var(--card-bg)] border border-[var(--card-border)] hover:border-primary/60 rounded-xl p-3 flex flex-col justify-between transition-all shadow-md hover:shadow-xl"
                   >
                     {/* SVG Arrangement Preview */}
                     <div
-                      className="w-full aspect-square rounded-lg overflow-hidden border border-[#282e38] relative flex items-center justify-center p-2 mb-2.5 transition-transform group-hover:scale-[1.01]"
+                      className="w-full aspect-square rounded-lg overflow-hidden border border-[var(--card-border)] relative flex items-center justify-center p-2 mb-2.5 transition-transform group-hover:scale-[1.01]"
                       style={{ backgroundColor: preset.backgroundColor }}
                     >
                       <svg
@@ -249,21 +249,21 @@ export const ShapeLibraryModal: React.FC<ShapeLibraryModalProps> = ({
                     {/* Metadata */}
                     <div className="space-y-1 mb-3">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-xs text-[#f5f7f8] truncate">
+                        <span className="font-bold text-xs text-[var(--foreground)] truncate">
                           {preset.name}
                         </span>
-                        <span className="text-[12px] font-mono px-2 py-0.5 rounded-full bg-[#18c98a]/15 text-[#18c98a] border border-[#18c98a]/30 shrink-0">
+                        <span className="text-[12px] font-mono px-2 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/30 shrink-0">
                           {preset.category}
                         </span>
                       </div>
-                      <p className="text-[10.5px] text-[#8e98a5] line-clamp-2 leading-relaxed">
+                      <p className="text-[10.5px] text-[var(--text-secondary)] line-clamp-2 leading-relaxed">
                         {preset.description}
                       </p>
                     </div>
 
                     {/* Action & Info */}
-                    <div className="flex items-center justify-between pt-2 border-t border-[#232830]">
-                      <div className="flex items-center gap-1.5 text-[12px] text-[#717b88]">
+                    <div className="flex items-center justify-between pt-2 border-t border-[var(--card-border)]">
+                      <div className="flex items-center gap-1.5 text-[12px] text-[var(--text-muted)]">
                         <div
                           className="w-3.5 h-3.5 rounded-full border border-white/20"
                           style={{ backgroundColor: preset.backgroundColor }}
@@ -274,7 +274,7 @@ export const ShapeLibraryModal: React.FC<ShapeLibraryModalProps> = ({
 
                       <button
                         onClick={() => handleApplyPreset(preset)}
-                        className="py-1.5 px-3 bg-[#18c98a] hover:bg-[#14b179] text-[#071b17] font-bold text-[13px] rounded-lg transition-colors flex items-center gap-1 shadow"
+                        className="py-1.5 px-3 bg-primary hover:bg-primary text-[#071b17] font-bold text-[13px] rounded-lg transition-colors flex items-center gap-1 shadow"
                       >
                         <Sparkles className="w-3 h-3" />
                         <span>Load Pattern</span>
@@ -285,7 +285,7 @@ export const ShapeLibraryModal: React.FC<ShapeLibraryModalProps> = ({
               </div>
 
               {filteredPresets.length === 0 && (
-                <div className="text-center py-12 text-[#77808c] space-y-1">
+                <div className="text-center py-12 text-[var(--text-muted)] space-y-1">
                   <p className="text-sm font-semibold">No pattern presets found</p>
                   <p className="text-xs">Try selecting &apos;All&apos; or a different category</p>
                 </div>
@@ -298,7 +298,7 @@ export const ShapeLibraryModal: React.FC<ShapeLibraryModalProps> = ({
               {filteredShapes.map((preset) => (
                 <div
                   key={preset.kind}
-                  className="group relative bg-[#17191e] hover:bg-[#20242a] border border-[#252a31] hover:border-[#18c98a]/50 rounded-xl p-3 flex flex-col items-center justify-between transition cursor-pointer shadow-sm"
+                  className="group relative bg-[var(--card-bg)] hover:bg-[var(--input-bg)] border border-[var(--card-border)] hover:border-primary/50 rounded-xl p-3 flex flex-col items-center justify-between transition cursor-pointer shadow-sm"
                   onClick={() => {
                     onSelectShape(preset, selectedColor, false);
                     onClose();
@@ -318,11 +318,11 @@ export const ShapeLibraryModal: React.FC<ShapeLibraryModalProps> = ({
                     </svg>
                   </div>
 
-                  <span className="font-semibold text-[13px] text-[#f5f7f8] text-center truncate w-full">
+                  <span className="font-semibold text-[13px] text-[var(--foreground)] text-center truncate w-full">
                     {preset.name}
                   </span>
 
-                  <span className="text-[12px] text-[#77808c] uppercase font-mono mt-0.5">
+                  <span className="text-[12px] text-[var(--text-muted)] uppercase font-mono mt-0.5">
                     {preset.category}
                   </span>
 
@@ -333,7 +333,7 @@ export const ShapeLibraryModal: React.FC<ShapeLibraryModalProps> = ({
                       onClose();
                     }}
                     title="Place on Artboard Edge (Test seamless wrap instantly)"
-                    className="mt-2 w-full py-1 bg-[#20242a] group-hover:bg-[#18c98a]/20 text-[#aeb5bf] group-hover:text-[#18c98a] rounded text-[12px] flex items-center justify-center gap-1 transition"
+                    className="mt-2 w-full py-1 bg-[var(--input-bg)] group-hover:bg-primary/20 text-[var(--text-secondary)] group-hover:text-primary rounded text-[12px] flex items-center justify-center gap-1 transition"
                   >
                     <Sparkles className="w-3 h-3" />
                     <span>Place on Edge</span>
@@ -346,7 +346,7 @@ export const ShapeLibraryModal: React.FC<ShapeLibraryModalProps> = ({
           {modalTab === 'custom' && (
             <div className="space-y-4 max-w-lg mx-auto py-2">
               <div>
-                <label className="text-xs font-semibold text-[#aeb5bf] block mb-1">
+                <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                   Paste Raw SVG Path Data (d attribute)
                 </label>
                 <textarea
@@ -354,25 +354,25 @@ export const ShapeLibraryModal: React.FC<ShapeLibraryModalProps> = ({
                   value={customSvgD}
                   onChange={(e) => setCustomSvgD(e.target.value)}
                   placeholder='e.g. M10 80 Q 52.5 10, 95 80 T 180 80 or any vector path data...'
-                  className="w-full bg-[#0b0c0e] text-[#f5f7f8] font-mono text-xs p-3 rounded-lg border border-[#252a31] focus:border-[#18c98a] focus:outline-none"
+                  className="w-full bg-[var(--main-bg)] text-[var(--foreground)] font-mono text-xs p-3 rounded-lg border border-[var(--card-border)] focus:border-primary focus:outline-none"
                 />
               </div>
 
               <div className="flex items-center gap-3">
-                <span className="text-xs text-[#8e98a5]">Fill Color:</span>
+                <span className="text-xs text-[var(--text-secondary)]">Fill Color:</span>
                 <input
                   type="color"
                   value={selectedColor}
                   onChange={(e) => setSelectedColor(e.target.value)}
-                  className="w-7 h-7 rounded cursor-pointer border border-[#252a31] p-0 bg-transparent"
+                  className="w-7 h-7 rounded cursor-pointer border border-[var(--card-border)] p-0 bg-transparent"
                 />
-                <span className="text-xs font-mono text-[#aeb5bf]">{selectedColor}</span>
+                <span className="text-xs font-mono text-[var(--text-secondary)]">{selectedColor}</span>
               </div>
 
               <button
                 onClick={handleInsertCustomSvg}
                 disabled={!customSvgD.trim()}
-                className="w-full py-2.5 bg-[#18c98a] hover:bg-[#14b179] disabled:opacity-40 text-[#071b17] font-bold text-xs rounded-lg shadow transition"
+                className="w-full py-2.5 bg-primary hover:bg-primary disabled:opacity-40 text-[#071b17] font-bold text-xs rounded-lg shadow transition"
               >
                 Insert Custom SVG Motif
               </button>
