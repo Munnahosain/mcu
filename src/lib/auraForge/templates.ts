@@ -81,6 +81,68 @@ T("aura", "Cosmic Grain", { hue: 265, harmony: 4, sat: 80, light: 38, layers: 5,
 T("aura", "Dawn Light", { hue: 355, harmony: 1, sat: 75, light: 70, layers: 4, grain: 45, hard: 35 });
 T("aura", "Soft Spot", { hue: 190, harmony: 0, sat: 60, light: 60, layers: 3, grain: 35, size: 95 });
 
+// Voronoi
+T("voronoi", "Stained Glass", { hue: 210, harmony: 3, sat: 75, light: 48, cells: 34, relax: 1, gap: 2.5, shade: 30 });
+T("voronoi", "Cracked Earth", { hue: 28, harmony: 0, sat: 45, light: 52, cells: 48, relax: 0, gap: 3, shade: 45 });
+T("voronoi", "Crystal Shards", { hue: 190, harmony: 1, sat: 70, light: 55, cells: 22, relax: 0, gap: 0.5, shade: 50 });
+T("voronoi", "Soft Cells", { hue: 330, harmony: 1, sat: 55, light: 76, cells: 18, relax: 3, gap: 0, shade: 15 });
+T("voronoi", "Neon Mosaic", { hue: 285, harmony: 4, sat: 92, light: 46, cells: 58, relax: 2, gap: 1.5, shade: 35 });
+T("voronoi", "Leaf Veins", { hue: 120, harmony: 1, sat: 55, light: 42, cells: 40, relax: 2, gap: 2, shade: 25 });
+// Isometric
+T("isometric", "Cube Field", { hue: 220, harmony: 1, sat: 70, light: 52, size: 80, fill: 100, mix: 60, depth: 35 });
+T("isometric", "Sparse Blocks", { hue: 15, harmony: 4, sat: 80, light: 58, size: 110, fill: 45, mix: 80, depth: 30 });
+T("isometric", "Tiny Cubes", { hue: 170, harmony: 1, sat: 65, light: 50, size: 42, fill: 90, mix: 40, depth: 25 });
+T("isometric", "Mono Stack", { hue: 250, harmony: 0, sat: 50, light: 44, size: 70, fill: 100, mix: 100, depth: 45 });
+T("isometric", "Candy Blocks", { hue: 340, harmony: 3, sat: 85, light: 66, size: 96, fill: 80, mix: 90, depth: 20 });
+T("isometric", "Giant Cubes", { hue: 40, harmony: 1, sat: 75, light: 55, size: 160, fill: 100, mix: 70, depth: 40 });
+// Marble
+T("marble", "Classic Marble", { hue: 215, harmony: 0, sat: 18, light: 72, bands: 8, turb: 6, warp: 160, veins: 55, angle: 30 });
+T("marble", "Ink in Water", { hue: 260, harmony: 2, sat: 70, light: 45, bands: 6, turb: 4.5, warp: 260, veins: 0, angle: 80 });
+T("marble", "Liquid Gold", { hue: 42, harmony: 1, sat: 80, light: 56, bands: 10, turb: 7, warp: 200, veins: 25, angle: 150 });
+T("marble", "Jade Flow", { hue: 155, harmony: 1, sat: 55, light: 48, bands: 9, turb: 5, warp: 220, veins: 35, angle: 200 });
+T("marble", "Rose Quartz", { hue: 345, harmony: 1, sat: 45, light: 78, bands: 12, turb: 8, warp: 150, veins: 30, angle: 110 });
+T("marble", "Psychedelic Swirl", { hue: 300, harmony: 3, sat: 90, light: 52, bands: 16, turb: 9, warp: 330, veins: 0, angle: 60 });
+// Swirl
+T("swirl", "Vortex", { hue: 235, harmony: 1, sat: 75, light: 46, arms: 4, turns: 3, curve: 1, width: 55 });
+T("swirl", "Spiral Galaxy", { hue: 270, harmony: 4, sat: 80, light: 34, arms: 2, turns: 2, curve: 0.8, width: 40 });
+T("swirl", "Candy Twist", { hue: 345, harmony: 4, sat: 85, light: 68, arms: 6, turns: 2, curve: 1.1, width: 75 });
+T("swirl", "Hypno Rings", { hue: 190, harmony: 2, sat: 80, light: 50, arms: 8, turns: 6, curve: 1, width: 50 });
+T("swirl", "Shell", { hue: 28, harmony: 1, sat: 60, light: 62, arms: 1, turns: 4, curve: 0.7, width: 60 });
+T("swirl", "Corner Whirl", { hue: 160, harmony: 3, sat: 70, light: 50, arms: 5, turns: 3, curve: 1.2, width: 55, cx: 15, cy: 20 });
+// Warped grid
+T("gridwarp", "Silk Grid", { hue: 200, harmony: 1, sat: 65, light: 55, lines: 36, warp: 14, freq: 2, line: 1.5, cross: 0 });
+T("gridwarp", "Fabric", { hue: 320, harmony: 1, sat: 60, light: 60, lines: 28, warp: 18, freq: 2.4, line: 3, cross: 1 });
+T("gridwarp", "Wire Terrain", { hue: 150, harmony: 0, sat: 70, light: 48, lines: 50, warp: 28, freq: 1.6, line: 1.2, cross: 0 });
+T("gridwarp", "Neon Net", { hue: 280, harmony: 3, sat: 95, light: 52, lines: 22, warp: 20, freq: 3, line: 2.4, cross: 1 });
+T("gridwarp", "Heat Waves", { hue: 12, harmony: 1, sat: 85, light: 55, lines: 60, warp: 10, freq: 4.5, line: 2, cross: 0 });
+T("gridwarp", "Ripple Lines", { hue: 215, harmony: 4, sat: 70, light: 50, lines: 16, warp: 34, freq: 1.2, line: 5, cross: 0 });
+// Line halftone
+T("halftone", "Line Fade", { hue: 235, harmony: 0, sat: 70, light: 46, lines: 40, thick: 80, freq: 1.5, mix: 55 });
+T("halftone", "Scanline Glow", { hue: 175, harmony: 1, sat: 80, light: 52, lines: 70, thick: 60, freq: 3, mix: 25 });
+T("halftone", "Vinyl", { hue: 20, harmony: 1, sat: 60, light: 40, lines: 28, thick: 90, freq: 2, mix: 80 });
+T("halftone", "Waveform", { hue: 300, harmony: 4, sat: 85, light: 55, lines: 24, thick: 70, freq: 5.5, mix: 10 });
+T("halftone", "Soft Ribs", { hue: 340, harmony: 1, sat: 50, light: 74, lines: 18, thick: 85, freq: 1.2, mix: 60 });
+T("halftone", "Dense Print", { hue: 220, harmony: 2, sat: 75, light: 42, lines: 86, thick: 75, freq: 3.8, mix: 40 });
+// Confetti
+T("confetti", "Memphis", { hue: 12, harmony: 3, sat: 88, light: 58, count: 60, size: 38, variety: 8, line: 6 });
+T("confetti", "Party", { hue: 330, harmony: 4, sat: 90, light: 62, count: 110, size: 26, variety: 5, line: 4 });
+T("confetti", "Bold Shapes", { hue: 45, harmony: 3, sat: 85, light: 56, count: 22, size: 80, variety: 4, line: 10 });
+T("confetti", "Squiggle Pop", { hue: 200, harmony: 4, sat: 80, light: 55, count: 48, size: 42, variety: 8, line: 5 });
+T("confetti", "Pastel Sprinkles", { hue: 280, harmony: 1, sat: 55, light: 80, count: 130, size: 20, variety: 3, line: 3 });
+T("confetti", "Geometric Pop", { hue: 170, harmony: 3, sat: 70, light: 50, count: 40, size: 56, variety: 4, line: 7 });
+// Bokeh
+T("bokeh", "Night Lights", { hue: 38, harmony: 1, sat: 85, light: 30, count: 38, size: 70, soft: 5, ring: 20, opacity: 60 });
+T("bokeh", "Dreamy Orbs", { hue: 310, harmony: 1, sat: 60, light: 70, count: 26, size: 100, soft: 8, ring: 10, opacity: 45 });
+T("bokeh", "Soda Bubbles", { hue: 190, harmony: 1, sat: 70, light: 58, count: 50, size: 55, soft: 2, ring: 70, opacity: 70 });
+T("bokeh", "Festival", { hue: 20, harmony: 4, sat: 90, light: 45, count: 60, size: 60, soft: 6, ring: 35, opacity: 65 });
+T("bokeh", "Frost Dots", { hue: 215, harmony: 0, sat: 50, light: 75, count: 30, size: 80, soft: 3, ring: 50, opacity: 40 });
+// Zigzag
+T("zigzag", "Mountain Range", { hue: 225, harmony: 1, sat: 60, light: 40, layers: 8, amp: 12, teeth: 9, spread: 80, jitter: 60 });
+T("zigzag", "Chevron Stack", { hue: 12, harmony: 4, sat: 80, light: 56, layers: 10, amp: 6, teeth: 14, spread: 90, jitter: 0 });
+T("zigzag", "Saw Teeth", { hue: 170, harmony: 3, sat: 70, light: 50, layers: 5, amp: 14, teeth: 20, spread: 60, jitter: 20 });
+T("zigzag", "Peaks at Dusk", { hue: 340, harmony: 1, sat: 70, light: 45, layers: 7, amp: 16, teeth: 6, spread: 85, jitter: 70 });
+T("zigzag", "Fine Zigzag", { hue: 45, harmony: 1, sat: 75, light: 60, layers: 12, amp: 3, teeth: 34, spread: 70, jitter: 5 });
+
 export const TEMPLATES: Template[] = list;
 export const TEMPLATE_MAP: Record<string, Template> = Object.fromEntries(list.map((t) => [t.id, t]));
 
