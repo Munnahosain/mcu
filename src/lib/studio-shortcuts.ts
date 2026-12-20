@@ -22,6 +22,7 @@ export const CUSTOM_STUDIO_SHORTCUT_TARGETS = [
   { href: "/dashboard/3d-icon-studio", label: "3D Icon Studio" },
   { href: "/dashboard/svg-motion", label: "Motion Studio" },
   { href: "/dashboard/bg-remover", label: "Background Remover" },
+  { href: "/dashboard/aura-forge", label: "Aura Forge" },
   { href: "/dashboard/bento", label: "Bento" },
   { href: "/dashboard/grid-generator", label: "Grid Studio" },
   { href: "/dashboard/map-studio", label: "Data Studio · Map" },
