@@ -28,6 +28,7 @@ export const COMMON_PARAMS: Param[] = [
   { key: "angle", label: "Base angle", min: 0, max: 360, step: 1, def: 135 },
   { key: "grain", label: "Grain", min: 0, max: 100, step: 1, def: 20 },
   { key: "vignette", label: "Vignette", min: 0, max: 100, step: 1, def: 0 },
+  { key: "grainSize", label: "Grain size", min: 0.4, max: 2.5, step: 0.1, def: 1 },
 ];
 
 export const HARMONY_NAMES = ["Mono", "Analogous", "Complement", "Triad", "Split"];
@@ -99,7 +100,7 @@ export function seedColors(v: Record<string, number>): string[] {
 }
 
 /** Builds the palette from hue/harmony values, or from the user's own hex colours when given. */
-export function buildPalette(v: Record<string, number>, custom?: string[] | null): Palette {
+export function buildPalette(v: Record<string, number>, custom?: string[] | null, bg?: [string, string] | null): Palette {
   const own = (custom ?? []).filter(isHex);
   if (own.length) {
     const colors: string[] = [];
@@ -111,7 +112,9 @@ export function buildPalette(v: Record<string, number>, custom?: string[] | null
     const dark = avg < 0.5;
     const bg1 = dark ? mixHex(own[0], "#000000", 0.6) : mixHex(own[0], "#ffffff", 0.75);
     const bg2 = dark ? mixHex(own[1 % own.length], "#000000", 0.35) : mixHex(own[1 % own.length], "#ffffff", 0.55);
-    return { bg1, bg2, colors, ink: luminance(bg1) < 0.5 ? "#ffffff" : "#0b1020" };
+    const b1 = bg && isHex(bg[0]) ? bg[0] : bg1;
+    const b2 = bg && isHex(bg[1]) ? bg[1] : bg2;
+    return { bg1: b1, bg2: b2, colors, ink: luminance(b1) < 0.5 ? "#ffffff" : "#0b1020" };
   }
   const offsets = HARMONY_OFFSETS[clamp(Math.round(v.harmony), 0, 4)];
   const r = makeRng(Math.round(v.hue * 7 + v.sat * 13 + v.light * 17 + v.harmony * 101));

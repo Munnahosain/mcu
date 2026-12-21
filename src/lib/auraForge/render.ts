@@ -1,6 +1,7 @@
 import { Rng, buildPalette, makeRng, rand, clamp, f, Param, Palette } from "./core";
 import { ENGINE_MAP } from "./engines";
 import { TEMPLATE_MAP, defaultsFor, paramsFor } from "./templates";
+import { PALETTE_MAP } from "./palettes";
 
 /* ---------------------------------------------------------------- sizes */
 export const ASPECTS = [
@@ -81,11 +82,23 @@ export type LogoCfg = { src: string | null; ratio: number; size: number; pos: Po
 export type MixCfg = { templateId: string | null; opacity: number; blend: Blend };
 export type MotionCfg = { type: MotionType; seconds: number; amount: number };
 
+export type ToneCfg = { brightness: number; contrast: number; saturation: number; blur: number };
+export type LightCfg = { on: boolean; x: number; y: number; size: number; intensity: number; color: string; blend: "screen" | "soft-light" | "overlay" };
+export type FrameCfg = { on: boolean; inset: number; width: number; radius: number; opacity: number };
+export const DEFAULT_TONE: ToneCfg = { brightness: 100, contrast: 100, saturation: 100, blur: 0 };
+export const DEFAULT_LIGHT: LightCfg = { on: false, x: 30, y: 25, size: 70, intensity: 45, color: "auto", blend: "screen" };
+export const DEFAULT_FRAME: FrameCfg = { on: false, inset: 4, width: 1.5, radius: 2, opacity: 55 };
+
 export type Design = {
   templateId: string;
   values: Record<string, number>;
   seed: number;
   colors: string[] | null;
+  bg: [string, string] | null;
+  paletteId: string | null;
+  tone: ToneCfg;
+  light: LightCfg;
+  frame: FrameCfg;
   mix: MixCfg;
   text: TextCfg;
   logo: LogoCfg;
@@ -98,12 +111,23 @@ export const DEFAULT_LOGO: LogoCfg = { src: null, ratio: 1, size: 14, pos: "bc",
 export const DEFAULT_MIX: MixCfg = { templateId: null, opacity: 55, blend: "overlay" };
 export const DEFAULT_MOTION: MotionCfg = { type: "none", seconds: 10, amount: 60 };
 
+export function applyPalette(d: Design, paletteId: string | null): Design {
+  const pal = paletteId ? PALETTE_MAP[paletteId] : null;
+  return pal ? { ...d, colors: [...pal.colors], bg: [pal.bg[0], pal.bg[1]], paletteId } : { ...d, colors: null, bg: null, paletteId: null };
+}
+
 export function designFor(templateId: string, seed = 20260101): Design {
+  const pal = TEMPLATE_MAP[templateId]?.palette ? PALETTE_MAP[TEMPLATE_MAP[templateId].palette as string] : null;
   return {
     templateId,
     values: defaultsFor(templateId),
     seed,
-    colors: null,
+    colors: pal ? [...pal.colors] : null,
+    bg: pal ? [pal.bg[0], pal.bg[1]] : null,
+    paletteId: pal ? pal.id : null,
+    tone: { ...DEFAULT_TONE },
+    light: { ...DEFAULT_LIGHT },
+    frame: { ...DEFAULT_FRAME },
     mix: { ...DEFAULT_MIX },
     text: { ...DEFAULT_TEXT },
     logo: { ...DEFAULT_LOGO },
@@ -233,8 +257,11 @@ export function createRenderer(d: Design, width: number, height: number): (opts?
   const engine = ENGINE_MAP[tpl.engine];
   const ref = refSize(width, height);
   const v = { ...defaultsFor(d.templateId), ...d.values };
-  const pal = buildPalette(v, d.colors);
+  const pal = buildPalette(v, d.colors, d.bg);
   const id = `af${d.seed % 99991}`;
+  const tone = { ...DEFAULT_TONE, ...d.tone };
+  const light = { ...DEFAULT_LIGHT, ...d.light };
+  const frame = { ...DEFAULT_FRAME, ...d.frame };
   const ang = (v.angle * Math.PI) / 180;
   const x1 = 0.5 - Math.cos(ang) / 2;
   const y1 = 0.5 - Math.sin(ang) / 2;
@@ -262,12 +289,31 @@ export function createRenderer(d: Design, width: number, height: number): (opts?
     }
     const base = alpha ? "" : `<rect width="${ref.w}" height="${ref.h}" fill="url(#${id}bg)"/>`;
     const grain = !alpha && v.grain > 0
-      ? `<filter id="${id}n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="${d.seed % 1000}" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="${ref.w}" height="${ref.h}" filter="url(#${id}n)" opacity="${f((v.grain / 100) * 0.55)}" style="mix-blend-mode:overlay"/>`
+      ? `<filter id="${id}n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${f(0.85 / (v.grainSize || 1))}" numOctaves="2" seed="${d.seed % 1000}" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="${ref.w}" height="${ref.h}" filter="url(#${id}n)" opacity="${f((v.grain / 100) * 0.55)}" style="mix-blend-mode:overlay"/>`
       : "";
     const vig = !alpha && v.vignette > 0
       ? `<radialGradient id="${id}v" cx="50%" cy="50%" r="75%"><stop offset="55%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity="${f((v.vignette / 100) * 0.75)}"/></radialGradient><rect width="${ref.w}" height="${ref.h}" fill="url(#${id}v)"/>`
       : "";
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${ref.w} ${ref.h}" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="${id}bg" x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}"><stop offset="0" stop-color="${pal.bg1}"/><stop offset="1" stop-color="${pal.bg2}"/></linearGradient><clipPath id="${id}c"><rect width="${ref.w}" height="${ref.h}"/></clipPath></defs><g clip-path="url(#${id}c)">${base}${layers}${vig}${grain}</g>${text}${logo}</svg>`;
+    const toneOn = tone.brightness !== 100 || tone.contrast !== 100 || tone.saturation !== 100 || tone.blur > 0;
+    let toneDef = "";
+    let scene = `${base}${layers}`;
+    if (toneOn) {
+      const c = tone.contrast / 100;
+      const b = tone.brightness / 100;
+      const slope = f(c * b * 1000) / 1000;
+      const icpt = f((0.5 - 0.5 * c) * b * 1000) / 1000;
+      toneDef = `<filter id="${id}t" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">${tone.blur > 0 ? `<feGaussianBlur stdDeviation="${f(tone.blur)}" edgeMode="duplicate"/>` : ""}<feColorMatrix type="saturate" values="${f(tone.saturation / 100)}"/><feComponentTransfer><feFuncR type="linear" slope="${slope}" intercept="${icpt}"/><feFuncG type="linear" slope="${slope}" intercept="${icpt}"/><feFuncB type="linear" slope="${slope}" intercept="${icpt}"/></feComponentTransfer></filter>`;
+      scene = `<g filter="url(#${id}t)">${scene}</g>`;
+    }
+    const lcol = /^#[0-9a-f]{6}$/i.test(light.color) ? light.color : pal.colors[4] ?? "#ffffff";
+    const lightMarkup = !alpha && light.on
+      ? `<radialGradient id="${id}l" cx="${f(light.x / 100)}" cy="${f(light.y / 100)}" r="${f(light.size / 100)}"><stop offset="0" stop-color="${lcol}" stop-opacity="${f(light.intensity / 100)}"/><stop offset="1" stop-color="${lcol}" stop-opacity="0"/></radialGradient><rect width="${ref.w}" height="${ref.h}" fill="url(#${id}l)" style="mix-blend-mode:${light.blend}"/>`
+      : "";
+    const fm = Math.min(ref.w, ref.h);
+    const frameMarkup = frame.on
+      ? `<rect x="${f((frame.inset / 100) * fm)}" y="${f((frame.inset / 100) * fm)}" width="${f(ref.w - (frame.inset / 50) * fm)}" height="${f(ref.h - (frame.inset / 50) * fm)}" rx="${f((frame.radius / 100) * fm)}" fill="none" stroke="${pal.ink}" stroke-width="${frame.width}" opacity="${f(frame.opacity / 100)}"/>`
+      : "";
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${ref.w} ${ref.h}" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="${id}bg" x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}"><stop offset="0" stop-color="${pal.bg1}"/><stop offset="1" stop-color="${pal.bg2}"/></linearGradient><clipPath id="${id}c"><rect width="${ref.w}" height="${ref.h}"/></clipPath>${toneDef}</defs><g clip-path="url(#${id}c)">${scene}${lightMarkup}${vig}${grain}</g>${frameMarkup}${text}${logo}</svg>`;
   };
 }
 
@@ -297,7 +343,8 @@ function randomForParam(p: Param, rnd: Rng, cur: number) {
   else if (p.key === "harmony") val = Math.floor(rand(rnd, 0, 5));
   else if (p.key === "sat") val = rand(rnd, 45, 95);
   else if (p.key === "light") val = rnd() < 0.5 ? rand(rnd, 22, 42) : rand(rnd, 52, 78);
-  else if (p.key === "grain") val = rand(rnd, 0, 55);
+  else if (p.key === "grain") val = rand(rnd, 6, 50);
+  else if (p.key === "grainSize") val = rand(rnd, 0.7, 1.6);
   else if (p.key === "vignette") val = rnd() < 0.6 ? 0 : rand(rnd, 10, 55);
   else if (p.key === "angle") val = rand(rnd, 0, 360);
   else {
@@ -311,5 +358,5 @@ function randomForParam(p: Param, rnd: Rng, cur: number) {
 
 export function signature(d: Design) {
   const vals = Object.keys(d.values).sort().map((k) => Math.round(d.values[k] * 10)).join(".");
-  return `${d.templateId}:${d.seed}:${vals}:${d.mix.templateId ?? ""}:${(d.colors ?? []).join("")}`;
+  return `${d.templateId}:${d.seed}:${vals}:${d.mix.templateId ?? ""}:${(d.colors ?? []).join("")}:${d.paletteId ?? ""}`;
 }

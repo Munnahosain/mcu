@@ -1,7 +1,7 @@
 import { ENGINE_MAP } from "./engines";
 import { COMMON_PARAMS, Param } from "./core";
 
-export type Template = { id: string; name: string; engine: string; values: Record<string, number> };
+export type Template = { id: string; name: string; engine: string; values: Record<string, number>; palette?: string; premium?: boolean };
 
 const list: Template[] = [];
 let n = 0;
@@ -143,8 +143,59 @@ T("zigzag", "Saw Teeth", { hue: 170, harmony: 3, sat: 70, light: 50, layers: 5, 
 T("zigzag", "Peaks at Dusk", { hue: 340, harmony: 1, sat: 70, light: 45, layers: 7, amp: 16, teeth: 6, spread: 85, jitter: 70 });
 T("zigzag", "Fine Zigzag", { hue: 45, harmony: 1, sat: 75, light: 60, layers: 12, amp: 3, teeth: 34, spread: 70, jitter: 5 });
 
-export const TEMPLATES: Template[] = list;
-export const TEMPLATE_MAP: Record<string, Template> = Object.fromEntries(list.map((t) => [t.id, t]));
+
+/* ------------------------------------------------------------ Premium set */
+const premium: Template[] = [];
+let pn = 0;
+function PT(engine: string, name: string, palette: string, o: Record<string, number> = {}) {
+  pn += 1;
+  premium.push({ id: `p${String(pn).padStart(2, "0")}`, name, engine, palette, premium: true, values: { grain: 26, ...o } });
+}
+PT("silk", "Satin Night", "obsidian", { folds: 5, light: 60 });
+PT("silk", "Silk Ivory", "ivory", { folds: 4, light: 45, blur: 22, grain: 16 });
+PT("silk", "Champagne Fold", "champagne", { folds: 6, light: 70, flow: 65 });
+PT("silk", "Rose Satin", "rose", { folds: 5, light: 50, blur: 24, grain: 14 });
+PT("lightleak", "Ember Leak", "ember", { bands: 3, tilt: 20 });
+PT("lightleak", "Dusk Leak", "dusk", { bands: 2, width: 34, tilt: -16 });
+PT("lightleak", "Cold Leak", "midnight", { bands: 3, width: 22, tilt: 26, intensity: 80 });
+PT("arc", "Halo", "obsidian", { x: 50, y: 112, size: 90, glow: 95, thick: 7, fill: 65 });
+PT("arc", "Eclipse Ring", "ember", { x: 70, y: 40, size: 55, thick: 8, rings: 1, fill: 60 });
+PT("arc", "Blue Halo", "midnight", { x: 50, y: 100, size: 100, rings: 3, thick: 4 });
+PT("arc", "Aurora Arc", "aurora", { x: 30, y: 105, size: 85, rings: 2, glow: 80 });
+PT("horizon", "Planet Rise", "midnight", { height: 32, glow: 75 });
+PT("horizon", "Ember Horizon", "ember", { height: 26, width: 150, glow: 85 });
+PT("horizon", "Violet Limb", "violet", { height: 40, tilt: -4, width: 100 });
+PT("horizon", "Glacier Dawn", "glacier", { height: 30, glow: 60, limb: 45, stars: 0 });
+PT("flowlines", "Line Veil", "obsidian", { lines: 52, amp: 24 });
+PT("flowlines", "Gold Threads", "champagne", { lines: 40, amp: 30, thick: 1 });
+PT("flowlines", "Aurora Lines", "aurora", { lines: 64, amp: 20, glow: 60 });
+PT("flowlines", "Violet Strands", "violet", { lines: 36, amp: 34, thick: 1.6 });
+PT("grainient", "Grain Dusk", "dusk", { grain: 48 });
+PT("grainient", "Sage Haze", "sage", { grain: 40, blobs: 4 });
+PT("grainient", "Sand Bloom", "sand", { grain: 42, blobs: 3, size: 70 });
+PT("grainient", "Solar Grain", "solar", { grain: 50, blobs: 5 });
+PT("grainient", "Glacier Mist", "glacier", { grain: 36, blobs: 4, distort: 60 });
+PT("reeded", "Reeded Violet", "violet", { columns: 56, grain: 20 });
+PT("reeded", "Reeded Sand", "sand", { columns: 40, strength: 48, grain: 18 });
+PT("reeded", "Reeded Ember", "ember", { columns: 70, strength: 62 });
+PT("reeded", "Reeded Mono", "mono", { columns: 48, strength: 40, grain: 14 });
+PT("dunes", "Dune Sand", "sand", { layers: 5, haze: 40 });
+PT("dunes", "Dusk Dunes", "dusk", { layers: 6, sun: 70 });
+PT("dunes", "Sage Hills", "sage", { layers: 5, height: 26, grain: 18 });
+PT("dunes", "Night Ridge", "midnight", { layers: 7, height: 34, sun: 25 });
+PT("spotlight", "Stage", "graphite", { beams: 2 });
+PT("spotlight", "Gold Spot", "champagne", { beams: 1, width: 40 });
+PT("spotlight", "Blue Beam", "midnight", { beams: 3, width: 24 });
+PT("orbit", "Orbit", "obsidian", { rings: 8 });
+PT("orbit", "Gold Orbit", "champagne", { rings: 10, tilt: 70, size: 80 });
+PT("orbit", "Aurora Orbit", "aurora", { rings: 6, tilt: 52, sphere: 70 });
+PT("paper", "Ivory Paper", "ivory", { grain: 10 });
+PT("paper", "Graphite Stone", "graphite", { scale: 4, depth: 5, grain: 14 });
+PT("paper", "Rose Paper", "rose", { grain: 10, soft: 60 });
+PT("paper", "Sage Paper", "sage", { scale: 10, depth: 2.5, grain: 12 });
+
+export const TEMPLATES: Template[] = [...premium, ...list];
+export const TEMPLATE_MAP: Record<string, Template> = Object.fromEntries(TEMPLATES.map((t) => [t.id, t]));
 
 export function paramsFor(templateId: string): Param[] {
   const t = TEMPLATE_MAP[templateId];

@@ -10,10 +10,11 @@ import { usePersistentState } from "@/lib/usePersistentState";
 import { idbSet } from "@/lib/safeStorage";
 import { ENGINES } from "@/lib/auraForge/engines";
 import { COMMON_PARAMS, HARMONY_NAMES, hexToHsl, isHex, makeRng, seedColors } from "@/lib/auraForge/core";
+import { PALETTES } from "@/lib/auraForge/palettes";
 import { TEMPLATES, TEMPLATE_MAP, paramsFor } from "@/lib/auraForge/templates";
 import {
-  ASPECTS, AspectId, BLENDS, Blend, Design, FONTS, FontId, MAX_SIDE, MIN_SIDE, MOTIONS, MotionType, SIZE_PRESETS,
-  clampSide, createRenderer, designFor, randomizeValues, renderDesign, scaleToLong, signature, sizeFor,
+  ASPECTS, AspectId, BLENDS, Blend, Design, LightCfg, FONTS, FontId, MAX_SIDE, MIN_SIDE, MOTIONS, MotionType, SIZE_PRESETS,
+  applyPalette, clampSide, createRenderer, designFor, randomizeValues, renderDesign, scaleToLong, signature, sizeFor,
 } from "@/lib/auraForge/render";
 import { blobToDataUrl, copyImage, downloadBlob, encodeGif, encodeVideo, frameToCanvas, rasterize, toDataUrl, videoSupported, zipFiles } from "@/lib/auraForge/export";
 import { Chip, CommitNumber, Divider, Group, Label, OutlineButton, PositionGrid, PrimaryButton, Select, StarButton, TemplateThumb, Thumb } from "./parts";
@@ -77,7 +78,7 @@ export default function AuraForgePage() {
   const lastEdit = useRef(0);
 
   const [tab, setTab] = useState<Tab>("templates");
-  const [filter, setFilter] = useState<"all" | "fav" | "recent">("all");
+  const [filter, setFilter] = useState<"all" | "premium" | "fav" | "recent">("all");
   const [family, setFamily] = useState("all");
   const [query, setQuery] = useState("");
   const [dims, setDims] = useState({ w: 1920, h: 1080 });
@@ -151,8 +152,13 @@ export default function AuraForgePage() {
     let next = base;
     for (let attempt = 0; attempt < 12; attempt += 1) {
       const seed = lockL ? base.seed : newSeed();
-      const values = randomizeValues(base.templateId, base.values, makeRng(seed ^ 0x9e3779b1), { lockColors: lockC || !!base.colors, lockLayout: lockL });
+      const rnd = makeRng(seed ^ 0x9e3779b1);
+      const values = randomizeValues(base.templateId, base.values, rnd, { lockColors: lockC || (!!base.colors && !base.paletteId), lockLayout: lockL });
       next = { ...base, seed, values };
+      if (!lockC && base.paletteId) {
+        const others = PALETTES.filter((p) => p.id !== base.paletteId);
+        next = applyPalette(next, others[Math.floor(rnd() * others.length)].id);
+      }
       if (!seenRef.current.has(signature(next))) break;
     }
     seenRef.current.add(signature(next));
@@ -166,12 +172,25 @@ export default function AuraForgePage() {
   };
   const shuffleColors = () => {
     const rnd = makeRng(newSeed());
-    apply((d) => ({ ...d, colors: null, values: randomizeValues(d.templateId, d.values, rnd, { lockLayout: true }) }), true);
+    apply((d) => {
+      if (d.paletteId || !d.colors) {
+        if (d.paletteId) {
+          const others = PALETTES.filter((p) => p.id !== d.paletteId);
+          return applyPalette(d, others[Math.floor(rnd() * others.length)].id);
+        }
+      }
+      return { ...d, colors: null, bg: null, paletteId: null, values: randomizeValues(d.templateId, d.values, rnd, { lockLayout: true }) };
+    }, true);
   };
   const newLayout = () => apply((d) => ({ ...d, seed: newSeed() }), true);
 
   const chooseTemplate = (id: string) => {
-    apply((d) => ({ ...designFor(id, newSeed()), colors: d.colors, mix: d.mix, text: d.text, logo: d.logo, motion: d.motion, transparent: d.transparent }), true);
+    apply((d) => {
+      const fresh = designFor(id, newSeed());
+      const userColours = !!d.colors && !d.paletteId;
+      const colours = userColours || !TEMPLATE_MAP[id].palette ? { colors: d.colors, bg: d.bg, paletteId: d.paletteId } : { colors: fresh.colors, bg: fresh.bg, paletteId: fresh.paletteId };
+      return { ...fresh, ...colours, tone: d.tone, light: d.light, frame: d.frame, mix: d.mix, text: d.text, logo: d.logo, motion: d.motion, transparent: d.transparent };
+    }, true);
     setRecent((r) => [id, ...r.filter((x) => x !== id)].slice(0, 12));
     setTab("style");
   };
@@ -193,6 +212,7 @@ export default function AuraForgePage() {
   const visibleTemplates = useMemo(() => {
     const q = query.trim().toLowerCase();
     let list = TEMPLATES.map((t, i) => ({ t, i }));
+    if (filter === "premium") list = list.filter(({ t }) => t.premium);
     if (filter === "fav") list = list.filter(({ t }) => favs.includes(t.id));
     if (filter === "recent") list = recent.map((id) => list.find(({ t }) => t.id === id)).filter((x): x is { t: (typeof TEMPLATES)[number]; i: number } => !!x);
     if (family !== "all") list = list.filter(({ t }) => t.engine === family);
@@ -311,16 +331,16 @@ export default function AuraForgePage() {
   const presetValue = SIZE_PRESETS.find((p) => p.w === dims.w && p.h === dims.h)?.id ?? "custom";
 
   /* ------------------------------------------------------------ colours */
-  const setCustom = (colors: string[] | null) => apply((d) => ({ ...d, colors }), true);
+  const setCustom = (colors: string[] | null) => apply((d) => ({ ...d, colors, paletteId: null, bg: colors ? d.bg : null }), true);
   const editColor = (i: number, hex: string) =>
     apply((d) => {
       const list = [...(d.colors ?? seedColors(d.values))];
       list[i] = hex;
-      return { ...d, colors: list };
+      return { ...d, colors: list, paletteId: null };
     });
   const setBrand = (hex: string) => {
     const [h, s, l] = hexToHsl(hex);
-    apply((d) => ({ ...d, colors: null, values: { ...d.values, hue: h, sat: Math.max(35, s), light: Math.min(80, Math.max(30, l)) } }));
+    apply((d) => ({ ...d, colors: null, bg: null, paletteId: null, values: { ...d.values, hue: h, sat: Math.max(35, s), light: Math.min(80, Math.max(30, l)) } }));
   };
 
   /* --------------------------------------------------------------- logo */
@@ -355,7 +375,10 @@ export default function AuraForgePage() {
   };
 
   const colorParams = COMMON_PARAMS.filter((p) => ["hue", "sat", "light"].includes(p.key));
-  const fxParams = COMMON_PARAMS.filter((p) => ["angle", "grain", "vignette"].includes(p.key));
+  const fxParams = COMMON_PARAMS.filter((p) => ["angle", "grain", "grainSize", "vignette"].includes(p.key));
+  const setTone = (patch: Partial<Design["tone"]>) => apply((d) => ({ ...d, tone: { ...d.tone, ...patch } }));
+  const setLight = (patch: Partial<LightCfg>, discrete = false) => apply((d) => ({ ...d, light: { ...d.light, ...patch } }), discrete);
+  const setFrame = (patch: Partial<Design["frame"]>, discrete = false) => apply((d) => ({ ...d, frame: { ...d.frame, ...patch } }), discrete);
   const paletteList = design.colors ?? seedColors(design.values);
   const dimsText = `${dims.w} × ${dims.h}`;
   const isBusy = busy !== null;
@@ -434,6 +457,7 @@ export default function AuraForgePage() {
               />
               <div className="flex flex-wrap gap-1.5">
                 <Chip active={filter === "all"} onClick={() => setFilter("all")}>All {TEMPLATES.length}</Chip>
+                <Chip active={filter === "premium"} onClick={() => setFilter("premium")}>Premium</Chip>
                 <Chip active={filter === "fav"} onClick={() => setFilter("fav")}>Favourites {favs.length}</Chip>
                 <Chip active={filter === "recent"} onClick={() => setFilter("recent")}>Recent</Chip>
               </div>
@@ -469,6 +493,16 @@ export default function AuraForgePage() {
 
           {tab === "color" && (
             <div className="space-y-5">
+              <Group label="Palettes">
+                <div className="grid grid-cols-4 gap-2">
+                  {PALETTES.map((p) => (
+                    <button key={p.id} type="button" title={p.name} aria-label={`${p.name} palette`} aria-pressed={design.paletteId === p.id} onClick={() => apply((d) => applyPalette(d, p.id), true)} className={`overflow-hidden rounded-lg border ${design.paletteId === p.id ? "border-primary ring-2 ring-primary/40" : "border-[var(--card-border)]"}`}>
+                      <span className="block h-6 w-full" style={{ background: `linear-gradient(135deg, ${p.bg[0]}, ${p.bg[1]})` }} />
+                      <span className="flex h-3 w-full">{p.colors.slice(0, 5).map((c) => <span key={c} className="h-full flex-1" style={{ backgroundColor: c }} />)}</span>
+                    </button>
+                  ))}
+                </div>
+              </Group>
               <ColorField label="Brand colour" value={design.colors ? design.colors[0] : "#ffffff"} onChange={setBrand} />
               {!design.colors && (
                 <>
@@ -498,6 +532,8 @@ export default function AuraForgePage() {
                   {paletteList.map((c, i) => (
                     <ColorField key={i} label={`Colour ${i + 1}`} value={c} onChange={(hex) => editColor(i, hex)} />
                   ))}
+                  <ColorField label="Background A" value={design.bg?.[0] ?? "#0b0d12"} onChange={(hex) => apply((d) => ({ ...d, paletteId: null, bg: [hex, d.bg?.[1] ?? hex] }))} />
+                  <ColorField label="Background B" value={design.bg?.[1] ?? "#161a24"} onChange={(hex) => apply((d) => ({ ...d, paletteId: null, bg: [d.bg?.[0] ?? hex, hex] }))} />
                   <HexListInput onCommit={(list) => setCustom(list)} />
                 </div>
               )}
@@ -507,9 +543,39 @@ export default function AuraForgePage() {
 
           {tab === "effects" && (
             <div className="space-y-5">
+              <Divider title="Tone" />
+              <SliderRow label="Brightness" value={design.tone.brightness} min={50} max={150} step={1} unit="%" onChange={(v) => setTone({ brightness: v })} />
+              <SliderRow label="Contrast" value={design.tone.contrast} min={50} max={150} step={1} unit="%" onChange={(v) => setTone({ contrast: v })} />
+              <SliderRow label="Saturation" value={design.tone.saturation} min={0} max={200} step={1} unit="%" onChange={(v) => setTone({ saturation: v })} />
+              <SliderRow label="Blur" value={design.tone.blur} min={0} max={40} step={1} onChange={(v) => setTone({ blur: v })} />
+              <Divider title="Light" />
+              <ToggleRow label="Light glow" checked={design.light.on} onChange={(on) => setLight({ on }, true)} />
+              {design.light.on && (
+                <>
+                  <SliderRow label="Position X" value={design.light.x} min={-20} max={120} step={1} unit="%" onChange={(v) => setLight({ x: v })} />
+                  <SliderRow label="Position Y" value={design.light.y} min={-20} max={120} step={1} unit="%" onChange={(v) => setLight({ y: v })} />
+                  <SliderRow label="Size" value={design.light.size} min={10} max={150} step={1} unit="%" onChange={(v) => setLight({ size: v })} />
+                  <SliderRow label="Intensity" value={design.light.intensity} min={5} max={100} step={1} unit="%" onChange={(v) => setLight({ intensity: v })} />
+                  <Group label="Blend">
+                    <SegmentedToggle<LightCfg["blend"]> ariaLabel="Light blend" columns={3} value={design.light.blend} onChange={(blend) => setLight({ blend }, true)} options={[{ id: "screen", label: "Screen" }, { id: "soft-light", label: "Soft" }, { id: "overlay", label: "Overlay" }]} />
+                  </Group>
+                  <ColorField label="Light colour" value={isHex(design.light.color) ? design.light.color : "#ffffff"} onChange={(color) => setLight({ color })} />
+                </>
+              )}
+              <Divider title="Texture" />
               {fxParams.map((p) => (
-                <SliderRow key={p.key} label={p.label} value={design.values[p.key]} min={p.min} max={p.max} step={p.step} onChange={(value) => setValue(p.key, value)} />
+                <SliderRow key={p.key} label={p.label} value={design.values[p.key] ?? p.def} min={p.min} max={p.max} step={p.step} onChange={(value) => setValue(p.key, value)} />
               ))}
+              <Divider title="Frame" />
+              <ToggleRow label="Inner frame" checked={design.frame.on} onChange={(on) => setFrame({ on }, true)} />
+              {design.frame.on && (
+                <>
+                  <SliderRow label="Inset" value={design.frame.inset} min={1} max={15} step={0.5} unit="%" onChange={(v) => setFrame({ inset: v })} />
+                  <SliderRow label="Line width" value={design.frame.width} min={0.5} max={8} step={0.5} onChange={(v) => setFrame({ width: v })} />
+                  <SliderRow label="Corner radius" value={design.frame.radius} min={0} max={20} step={0.5} unit="%" onChange={(v) => setFrame({ radius: v })} />
+                  <SliderRow label="Opacity" value={design.frame.opacity} min={10} max={100} step={1} unit="%" onChange={(v) => setFrame({ opacity: v })} />
+                </>
+              )}
               <Divider title="Layer mix" />
               <div className="flex items-center gap-2">
                 <select
