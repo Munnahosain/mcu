@@ -37,6 +37,7 @@ const studios = [
   { label: "KnitCraft Studio", detail: "Seamless knit patterns", href: "/dashboard/knit-studio", icon: "grid", palette: "teal" },
   { label: "Typebox", detail: "Kinetic typography", href: "/dashboard/typebox", icon: "type", palette: "pink" },
   { label: "Raster Lab", detail: "ASCII image art", href: "/dashboard/ascii", icon: "binary", palette: "yellow" },
+  { label: "Aura Forge", detail: "Abstract backgrounds", href: "/dashboard/aura-forge", icon: "palette", palette: "purple" },
   { label: "Event Planner", detail: "Plan seasonal assets", href: "/dashboard/events", icon: "calendar-days", palette: "blue" },
   { label: "Analytics", detail: "Review activity", href: "/dashboard/analytics", icon: "activity", palette: "teal" },
   { label: "Icon Splitter", detail: "Separate SVG icons", href: "/dashboard/splitter", icon: "scissors", palette: "orange" },

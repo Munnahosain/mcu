@@ -839,7 +839,7 @@ export default function GeneratorPage() {
         </div>
 
         {/* Option Panel Controls */}
-        {((activeTab === "Metadata" && metaTab !== "output") || (activeTab !== "Metadata" && promptMode === "Normal")) && (
+        {(activeTab === "Metadata" || promptMode === "Normal") && (
         <div className="border border-[var(--card-border)] rounded-2xl p-4 space-y-5 bg-[var(--card-bg)]">
           {activeTab === "Metadata" ? (
             <div className="space-y-6">

@@ -1078,7 +1078,7 @@ export default function GridStudio() {
                           ? "border-[#f5c451]/80 bg-[#f5c451]/[0.07] text-[#f5c451]"
                           : zone.kind === "action"
                             ? "border-white/70 bg-white/[0.09] text-white"
-                            : "border-[#27e39a]/80 bg-[#27e39a]/[0.07] text-[#27e39a]";
+                            : "border-primary/80 bg-primary/[0.07] text-primary";
                         return (
                           <div
                             key={zone.label}

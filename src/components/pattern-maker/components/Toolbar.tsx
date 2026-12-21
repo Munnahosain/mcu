@@ -95,7 +95,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   };
 
   return (
-    <aside className="pattern-maker-toolbar flex w-14 shrink-0 flex-col items-center justify-between border-r border-[#252a31] bg-[#101114] py-3 text-[#f5f7f8] select-none">
+    <aside className="pattern-maker-toolbar flex w-14 shrink-0 flex-col items-center justify-between border-r border-[var(--card-border)] bg-[var(--card-bg)] py-3 text-[var(--foreground)] select-none">
       {/* Primary Vector Creation & Manipulation Tools */}
       <div className="flex flex-col items-center gap-1.5 w-full px-2">
         <button
@@ -104,8 +104,8 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           title="Select & Transform Tool (V)"
           className={`w-10 h-10 rounded-lg flex items-center justify-center transition ${
             toolMode === 'select'
-              ? 'bg-[#18c98a] text-[#071b17] font-bold shadow-md shadow-[#18c98a]/20'
-              : 'text-[#aeb5bf] hover:text-[#f5f7f8] hover:bg-[#17191e]'
+              ? 'bg-primary text-[#071b17] font-bold shadow-md shadow-[#18c98a]/20'
+              : 'text-[var(--text-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--card-bg)]'
           }`}
         >
           <MousePointer className="w-4 h-4" />
@@ -117,23 +117,23 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           title="Pan / Hand Tool (H or Space+Drag)"
           className={`w-10 h-10 rounded-lg flex items-center justify-center transition ${
             toolMode === 'pan'
-              ? 'bg-[#18c98a] text-[#071b17] font-bold shadow-md shadow-[#18c98a]/20'
-              : 'text-[#aeb5bf] hover:text-[#f5f7f8] hover:bg-[#17191e]'
+              ? 'bg-primary text-[#071b17] font-bold shadow-md shadow-[#18c98a]/20'
+              : 'text-[var(--text-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--card-bg)]'
           }`}
         >
           <Hand className="w-4 h-4" />
         </button>
 
-        <div className="w-6 border-b border-[#252a31] my-1" />
+        <div className="w-6 border-b border-[var(--card-border)] my-1" />
 
         <button
           id="tool-shapes"
           onClick={onOpenShapeLibrary}
           title="Vector Motifs & Shape Library (M)"
-          className="w-10 h-10 rounded-lg flex items-center justify-center text-[#18c98a] bg-[#18c98a]/10 hover:bg-[#18c98a]/20 border border-[#18c98a]/30 transition group relative"
+          className="w-10 h-10 rounded-lg flex items-center justify-center text-primary bg-primary/10 hover:bg-primary/20 border border-primary/30 transition group relative"
         >
           <Shapes className="w-4 h-4" />
-          <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-[#18c98a]" />
+          <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-primary" />
         </button>
 
         <button
@@ -142,8 +142,8 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           title="Seamless Edge Brush / Pen Tool (P)"
           className={`w-10 h-10 rounded-lg flex items-center justify-center transition ${
             toolMode === 'draw'
-              ? 'bg-[#18c98a] text-[#071b17] font-bold shadow-md shadow-[#18c98a]/20'
-              : 'text-[#aeb5bf] hover:text-[#f5f7f8] hover:bg-[#17191e]'
+              ? 'bg-primary text-[#071b17] font-bold shadow-md shadow-[#18c98a]/20'
+              : 'text-[var(--text-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--card-bg)]'
           }`}
         >
           <PenTool className="w-4 h-4" />
@@ -153,7 +153,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           id="tool-text"
           onClick={onAddText}
           title="Add Monogram or Typographic Pattern (T)"
-          className="w-10 h-10 rounded-lg flex items-center justify-center text-[#aeb5bf] hover:text-[#f5f7f8] hover:bg-[#17191e] transition"
+          className="w-10 h-10 rounded-lg flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--card-bg)] transition"
         >
           <Type className="w-4 h-4" />
         </button>
@@ -162,7 +162,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           id="tool-upload"
           onClick={() => fileInputRef.current?.click()}
           title="Upload Custom SVG or PNG motif"
-          className="w-10 h-10 rounded-lg flex items-center justify-center text-[#aeb5bf] hover:text-[#f5f7f8] hover:bg-[#17191e] transition"
+          className="w-10 h-10 rounded-lg flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--card-bg)] transition"
         >
           <Upload className="w-4 h-4" />
         </button>
@@ -175,7 +175,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           onChange={handleFileChange}
         />
 
-        <div className="w-6 border-b border-[#252a31] my-1" />
+        <div className="w-6 border-b border-[var(--card-border)] my-1" />
 
         {/* Seamless Edge Wrap & Visual Guides Toggles */}
         <button
@@ -193,8 +193,8 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           }
           className={`w-10 h-10 rounded-lg flex items-center justify-center text-xs transition ${
             settings.showGhostWraps
-              ? 'bg-[#18c98a]/20 text-[#18c98a] border border-[#18c98a]/40'
-              : 'text-[#77808c] hover:text-[#f5f7f8] hover:bg-[#17191e]'
+              ? 'bg-primary/20 text-primary border border-primary/40'
+              : 'text-[var(--text-muted)] hover:text-[var(--foreground)] hover:bg-[var(--card-bg)]'
           }`}
         >
           <Eye className="w-4 h-4" />
@@ -211,8 +211,8 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           title={settings.showRulers ? 'Hide Rulers' : 'Show Rulers (cm/inch map)'}
           className={`w-10 h-10 rounded-lg flex items-center justify-center text-xs transition ${
             settings.showRulers
-              ? 'bg-[#18c98a]/20 text-[#18c98a] border border-[#18c98a]/40'
-              : 'text-[#77808c] hover:text-[#f5f7f8] hover:bg-[#17191e]'
+              ? 'bg-primary/20 text-primary border border-primary/40'
+              : 'text-[var(--text-muted)] hover:text-[var(--foreground)] hover:bg-[var(--card-bg)]'
           }`}
         >
           <Ruler className="w-4 h-4" />
@@ -229,8 +229,8 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           title="Toggle Grid Lines"
           className={`w-10 h-10 rounded-lg flex items-center justify-center text-xs transition ${
             settings.showGridLines
-              ? 'bg-[#18c98a]/20 text-[#18c98a] border border-[#18c98a]/40'
-              : 'text-[#77808c] hover:text-[#f5f7f8] hover:bg-[#17191e]'
+              ? 'bg-primary/20 text-primary border border-primary/40'
+              : 'text-[var(--text-muted)] hover:text-[var(--foreground)] hover:bg-[var(--card-bg)]'
           }`}
         >
           <Grid className="w-4 h-4" />
@@ -247,8 +247,8 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           title={settings.gridSnap ? 'Grid Snapping: Active' : 'Grid Snapping: Off'}
           className={`w-10 h-10 rounded-lg flex items-center justify-center text-xs transition ${
             settings.gridSnap
-              ? 'bg-[#18c98a]/20 text-[#18c98a] border border-[#18c98a]/40'
-              : 'text-[#77808c] hover:text-[#f5f7f8] hover:bg-[#17191e]'
+              ? 'bg-primary/20 text-primary border border-primary/40'
+              : 'text-[var(--text-muted)] hover:text-[var(--foreground)] hover:bg-[var(--card-bg)]'
           }`}
         >
           <Magnet className="w-4 h-4" />
@@ -260,19 +260,19 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         <button
           onClick={() => setZoom((z) => Math.min(3, +(z + 0.15).toFixed(2)))}
           title="Zoom In"
-          className="w-9 h-9 rounded-md flex items-center justify-center text-[#aeb5bf] hover:text-[#f5f7f8] hover:bg-[#17191e] transition"
+          className="w-9 h-9 rounded-md flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--card-bg)] transition"
         >
           <ZoomIn className="w-4 h-4" />
         </button>
 
-        <div className="text-[12px] font-mono text-[#77808c] py-0.5">
+        <div className="text-[12px] font-mono text-[var(--text-muted)] py-0.5">
           {Math.round(zoom * 100)}%
         </div>
 
         <button
           onClick={() => setZoom((z) => Math.max(0.3, +(z - 0.15).toFixed(2)))}
           title="Zoom Out"
-          className="w-9 h-9 rounded-md flex items-center justify-center text-[#aeb5bf] hover:text-[#f5f7f8] hover:bg-[#17191e] transition"
+          className="w-9 h-9 rounded-md flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--card-bg)] transition"
         >
           <ZoomOut className="w-4 h-4" />
         </button>
@@ -280,7 +280,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         <button
           onClick={onResetZoom}
           title="Reset Zoom to 100%"
-          className="w-9 h-9 rounded-md flex items-center justify-center text-[#aeb5bf] hover:text-[#f5f7f8] hover:bg-[#17191e] transition"
+          className="w-9 h-9 rounded-md flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--card-bg)] transition"
         >
           <Maximize2 className="w-3.5 h-3.5" />
         </button>
