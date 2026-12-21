@@ -548,6 +548,9 @@ export default function AuraForgePage() {
               <SliderRow label="Contrast" value={design.tone.contrast} min={50} max={150} step={1} unit="%" onChange={(v) => setTone({ contrast: v })} />
               <SliderRow label="Saturation" value={design.tone.saturation} min={0} max={200} step={1} unit="%" onChange={(v) => setTone({ saturation: v })} />
               <SliderRow label="Blur" value={design.tone.blur} min={0} max={40} step={1} onChange={(v) => setTone({ blur: v })} />
+              <Divider title="Depth" />
+              <SliderRow label="Bevel" value={design.depth?.bevel ?? 0} min={0} max={100} step={1} onChange={(v) => apply((d) => ({ ...d, depth: { ...d.depth, bevel: v } }))} />
+              <SliderRow label="Shadow" value={design.depth?.shadow ?? 0} min={0} max={100} step={1} onChange={(v) => apply((d) => ({ ...d, depth: { ...d.depth, shadow: v } }))} />
               <Divider title="Light" />
               <ToggleRow label="Light glow" checked={design.light.on} onChange={(on) => setLight({ on }, true)} />
               {design.light.on && (

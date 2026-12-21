@@ -85,6 +85,13 @@ export type MotionCfg = { type: MotionType; seconds: number; amount: number };
 export type ToneCfg = { brightness: number; contrast: number; saturation: number; blur: number };
 export type LightCfg = { on: boolean; x: number; y: number; size: number; intensity: number; color: string; blend: "screen" | "soft-light" | "overlay" };
 export type FrameCfg = { on: boolean; inset: number; width: number; radius: number; opacity: number };
+export type DepthCfg = { bevel: number; shadow: number };
+export const DEFAULT_DEPTH: DepthCfg = { bevel: 0, shadow: 0 };
+/** Flat-shape engines get a soft bevel and shadow by default so they read as material, not clip-art. */
+const DEPTH_BY_ENGINE: Record<string, DepthCfg> = {
+  tiles: { bevel: 40, shadow: 30 }, stripes: { bevel: 35, shadow: 35 }, confetti: { bevel: 40, shadow: 40 }, voronoi: { bevel: 30, shadow: 20 },
+  zigzag: { bevel: 35, shadow: 35 }, isometric: { bevel: 0, shadow: 25 }, dots: { bevel: 30, shadow: 25 }, swirl: { bevel: 35, shadow: 30 }, liquid: { bevel: 30, shadow: 35 },
+};
 export const DEFAULT_TONE: ToneCfg = { brightness: 100, contrast: 100, saturation: 100, blur: 0 };
 export const DEFAULT_LIGHT: LightCfg = { on: false, x: 30, y: 25, size: 70, intensity: 45, color: "auto", blend: "screen" };
 export const DEFAULT_FRAME: FrameCfg = { on: false, inset: 4, width: 1.5, radius: 2, opacity: 55 };
@@ -99,6 +106,7 @@ export type Design = {
   tone: ToneCfg;
   light: LightCfg;
   frame: FrameCfg;
+  depth: DepthCfg;
   mix: MixCfg;
   text: TextCfg;
   logo: LogoCfg;
@@ -128,6 +136,7 @@ export function designFor(templateId: string, seed = 20260101): Design {
     tone: TEMPLATE_MAP[templateId]?.premium ? { ...DEFAULT_TONE } : { ...DEFAULT_TONE, saturation: 92, contrast: 104 },
     light: TEMPLATE_MAP[templateId]?.premium ? { ...DEFAULT_LIGHT } : { ...DEFAULT_LIGHT, on: true, x: 28, y: 18, size: 95, intensity: 30, blend: "soft-light" },
     frame: { ...DEFAULT_FRAME },
+    depth: TEMPLATE_MAP[templateId]?.premium ? { ...DEFAULT_DEPTH } : { ...(DEPTH_BY_ENGINE[TEMPLATE_MAP[templateId]?.engine] ?? DEFAULT_DEPTH) },
     mix: { ...DEFAULT_MIX },
     text: { ...DEFAULT_TEXT },
     logo: { ...DEFAULT_LOGO },
@@ -262,13 +271,18 @@ export function createRenderer(d: Design, width: number, height: number): (opts?
   const tone = { ...DEFAULT_TONE, ...d.tone };
   const light = { ...DEFAULT_LIGHT, ...d.light };
   const frame = { ...DEFAULT_FRAME, ...d.frame };
+  const depth = { ...DEFAULT_DEPTH, ...d.depth };
   const ang = (v.angle * Math.PI) / 180;
   const x1 = 0.5 - Math.cos(ang) / 2;
   const y1 = 0.5 - Math.sin(ang) / 2;
   const x2 = 0.5 + Math.cos(ang) / 2;
   const y2 = 0.5 + Math.sin(ang) / 2;
 
-  const main = engine.draw({ w: ref.w, h: ref.h, v, pal, r: makeRng(d.seed), id });
+  let main = engine.draw({ w: ref.w, h: ref.h, v, pal, r: makeRng(d.seed), id });
+  if (depth.bevel > 0 || depth.shadow > 0) {
+    const sh = Math.max(2, ref.w * 0.004);
+    main = `<defs><filter id="${id}d" x="-4%" y="-4%" width="108%" height="108%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="${f(sh * 0.7)}" result="a"/><feSpecularLighting in="a" surfaceScale="5" specularConstant="0.9" specularExponent="24" lighting-color="#ffffff" result="s"><feDistantLight azimuth="225" elevation="52"/></feSpecularLighting><feComposite in="s" in2="SourceAlpha" operator="in" result="s2"/><feColorMatrix in="s2" type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 ${f(depth.bevel / 60)} 0" result="s3"/><feGaussianBlur in="SourceAlpha" stdDeviation="${f(sh * 3)}" result="b"/><feOffset in="b" dx="${f(sh * 0.6)}" dy="${f(sh * 1.6)}" result="o"/><feFlood flood-color="#000" flood-opacity="${f((depth.shadow / 100) * 0.55)}"/><feComposite in2="o" operator="in" result="sd"/><feMerge><feMergeNode in="sd"/><feMergeNode in="SourceGraphic"/><feMergeNode in="s3"/></feMerge></filter></defs><g filter="url(#${id}d)">${main}</g>`;
+  }
   let mix: string | null = null;
   if (d.mix.templateId && TEMPLATE_MAP[d.mix.templateId]) {
     const mt = TEMPLATE_MAP[d.mix.templateId];
