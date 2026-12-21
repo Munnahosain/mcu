@@ -20,14 +20,15 @@ import { blobToDataUrl, copyImage, downloadBlob, encodeGif, encodeVideo, frameTo
 import { Chip, CommitNumber, Divider, Group, Label, OutlineButton, PositionGrid, PrimaryButton, Select, StarButton, TemplateThumb, Thumb } from "./parts";
 
 type Tab = "templates" | "style" | "color" | "effects" | "text" | "motion" | "saved" | "output";
-type Format = "png" | "jpg" | "webp" | "svg";
+type Format = "png" | "jpg" | "webp" | "svg" | "gif" | "mp4" | "webm";
+const isMotionFormat = (f: Format) => f === "gif" || f === "mp4" || f === "webm";
 type MotionFormat = "mp4" | "webm" | "gif" | "svg";
 type Saved = { id: string; name: string; at: number; design: Design };
 
 const SEEN_KEY = "mcustock_aura_forge_seen";
 const newSeed = () => Math.floor(Math.random() * 2147483647);
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-const MIME: Record<Exclude<Format, "svg">, "image/png" | "image/jpeg" | "image/webp"> = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" };
+const MIME: Record<"png" | "jpg" | "webp", "image/png" | "image/jpeg" | "image/webp"> = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" };
 
 function loadSeen(): Set<string> {
   try {
@@ -224,7 +225,7 @@ export default function AuraForgePage() {
   const note = (text: string, error = false) => setStatus({ text, error });
 
   /* ------------------------------------------------------------- export */
-  const renderBlob = useCallback(async (d: Design, fmt: Format, w: number, h: number): Promise<Blob> => {
+  const renderBlob = useCallback(async (d: Design, fmt: "png" | "jpg" | "webp" | "svg", w: number, h: number): Promise<Blob> => {
     if (fmt === "svg") return new Blob([renderDesign(d, w, h, { mode: d.motion.type !== "none" ? "smil" : "static" })], { type: "image/svg+xml" });
     return rasterize(renderDesign(d, w, h), w, h, MIME[fmt], quality / 100, d.transparent);
   }, [quality]);
@@ -243,8 +244,15 @@ export default function AuraForgePage() {
     }
   };
 
-  const download = () => run("download", async () => {
-    const blob = await renderBlob(designRef.current, format, dims.w, dims.h);
+  const download = () => {
+    if (isMotionFormat(format)) {
+      setMotionFormat(format as MotionFormat);
+      return exportMotion(format as MotionFormat);
+    }
+    return downloadStill();
+  };
+  const downloadStill = () => run("download", async () => {
+    const blob = await renderBlob(designRef.current, format as "png" | "jpg" | "webp" | "svg", dims.w, dims.h);
     downloadBlob(blob, `${fileBase}.${format}`);
     note(`Saved ${fileBase}.${format}`);
   });
@@ -272,8 +280,9 @@ export default function AuraForgePage() {
     for (let i = 0; i < batch; i += 1) {
       if (cancelRef.current) throw new Error("Cancelled");
       cursor = variation(cursor, lockColors, lockLayout);
-      const blob = await renderBlob(cursor, format, dims.w, dims.h);
-      files.push({ name: `${slug(template.name)}-${String(i + 1).padStart(2, "0")}-${cursor.seed % 100000}.${format}`, blob });
+      const still = isMotionFormat(format) ? "png" : (format as "png" | "jpg" | "webp" | "svg");
+      const blob = await renderBlob(cursor, still, dims.w, dims.h);
+      files.push({ name: `${slug(template.name)}-${String(i + 1).padStart(2, "0")}-${cursor.seed % 100000}.${still}`, blob });
       setProgress({ done: i + 1, total: batch });
       await new Promise((r) => setTimeout(r, 0));
     }
@@ -282,15 +291,15 @@ export default function AuraForgePage() {
     note(`Exported ${batch} variations`);
   });
 
-  const exportMotion = () => run("motion", async () => {
+  const exportMotion = (fmt: MotionFormat = motionFormat) => run("motion", async () => {
+    if (designRef.current.motion.type === "none") apply((x) => ({ ...x, motion: { ...x.motion, type: "flow" } }), true);
     const d = designRef.current;
-    if (d.motion.type === "none") throw new Error("Pick a motion first.");
-    if (motionFormat === "svg") {
+    if (fmt === "svg") {
       downloadBlob(new Blob([renderDesign(d, dims.w, dims.h, { mode: "smil" })], { type: "image/svg+xml" }), `${fileBase}-animated.svg`);
       note("Saved animated SVG");
       return;
     }
-    const isGif = motionFormat === "gif";
+    const isGif = fmt === "gif";
     const long = isGif ? Math.min(videoLong, 640) : videoLong;
     const size = scaleToLong(dims.w, dims.h, long);
     const useFps = isGif ? Math.min(fps, 20) : fps;
@@ -310,7 +319,7 @@ export default function AuraForgePage() {
       downloadBlob(encodeGif(frames, size.w, size.h, 1000 / (total / d.motion.seconds)), `${fileBase}.gif`);
     } else {
       const blob = await encodeVideo({
-        format: motionFormat,
+        format: fmt as "mp4" | "webm",
         w: size.w,
         h: size.h,
         fps: total / d.motion.seconds,
@@ -319,9 +328,9 @@ export default function AuraForgePage() {
         onProgress: (done) => setProgress({ done, total }),
         draw: async (i) => (await frameToCanvas(compose({ mode: "static", t: tAt(i) }), size.w - (size.w % 2), size.h - (size.h % 2))).canvas,
       });
-      downloadBlob(blob, `${fileBase}.${motionFormat}`);
+      downloadBlob(blob, `${fileBase}.${fmt}`);
     }
-    note(`Saved ${fileBase}.${motionFormat}`);
+    note(`Saved ${fileBase}.${fmt}`);
   });
 
   /* --------------------------------------------------------- size helpers */
@@ -409,7 +418,8 @@ export default function AuraForgePage() {
       exportOptions={[
         { label: `Download ${format.toUpperCase()}`, onClick: download },
         { label: "Copy image", onClick: copy },
-        ...(animated ? [{ label: `Export ${motionFormat.toUpperCase()} animation`, onClick: exportMotion }] : []),
+        { label: "Export GIF", onClick: () => exportMotion("gif") },
+        ...(canVideo ? [{ label: "Export MP4", onClick: () => exportMotion("mp4") }, { label: "Export WebM", onClick: () => exportMotion("webm") }] : []),
       ]}
       isExporting={isBusy}
       hudLeft={<span className="studio-chip studio-mono">{dimsText}</span>}
@@ -666,7 +676,10 @@ export default function AuraForgePage() {
                 <>
                   <SliderRow label="Loop length" value={design.motion.seconds} min={2} max={30} step={1} unit="s" onChange={(v) => apply((d) => ({ ...d, motion: { ...d.motion, seconds: v } }))} />
                   <SliderRow label="Amount" value={design.motion.amount} min={5} max={100} step={1} unit="%" onChange={(v) => apply((d) => ({ ...d, motion: { ...d.motion, amount: v } }))} />
+                </>
+              )}
                   <Divider title="Export" />
+                  {!animated && <p className="text-[13px] text-[var(--text-muted)]">No motion selected, Flow is applied when you export.</p>}
                   <SegmentedToggle<MotionFormat>
                     ariaLabel="Animation format"
                     columns={4}
@@ -692,11 +705,9 @@ export default function AuraForgePage() {
                       </Group>
                     </>
                   )}
-                  <PrimaryButton onClick={exportMotion} disabled={isBusy || ((motionFormat === "mp4" || motionFormat === "webm") && !canVideo)}>
+                  <PrimaryButton onClick={() => exportMotion()} disabled={isBusy || ((motionFormat === "mp4" || motionFormat === "webm") && !canVideo)}>
                     <Film className="h-4 w-4" />{busy === "motion" ? "Exporting..." : `Export ${motionFormat.toUpperCase()}`}
                   </PrimaryButton>
-                </>
-              )}
             </div>
           )}
 
@@ -732,12 +743,12 @@ export default function AuraForgePage() {
                 <SegmentedToggle<string> ariaLabel="Resolution" columns={4} value={String(longSide)} onChange={(v) => setDims((d) => scaleToLong(d.w, d.h, Number(v)))} options={[{ id: "1920", label: "HD" }, { id: "2560", label: "2K" }, { id: "3840", label: "4K" }, { id: "7680", label: "8K" }]} />
               </Group>
               <Group label="Format">
-                <SegmentedToggle<Format> ariaLabel="File format" columns={4} value={format} onChange={setFormat} options={[{ id: "png", label: "PNG" }, { id: "jpg", label: "JPG" }, { id: "webp", label: "WebP" }, { id: "svg", label: "SVG" }]} />
+                <SegmentedToggle<Format> ariaLabel="File format" columns={4} value={format} onChange={(f) => { setFormat(f); if (isMotionFormat(f)) setMotionFormat(f as MotionFormat); }} options={[{ id: "png", label: "PNG" }, { id: "jpg", label: "JPG" }, { id: "webp", label: "WebP" }, { id: "svg", label: "SVG" }, { id: "gif", label: "GIF" }, ...(canVideo ? [{ id: "mp4" as Format, label: "MP4" }, { id: "webm" as Format, label: "WebM" }] : [])]} />
               </Group>
               {(format === "jpg" || format === "webp") && <SliderRow label="Quality" value={quality} min={40} max={100} step={1} unit="%" onChange={setQuality} />}
               <ToggleRow label="Transparent background" checked={design.transparent} onChange={(on) => apply((d) => ({ ...d, transparent: on }), true)} />
               <PrimaryButton onClick={download} disabled={isBusy}>
-                <Download className="h-4 w-4" />{busy === "download" ? "Exporting..." : `Download ${format.toUpperCase()}`}
+                <Download className="h-4 w-4" />{busy === "download" || busy === "motion" ? "Exporting..." : `Download ${format.toUpperCase()}`}
               </PrimaryButton>
               <div className="grid grid-cols-2 gap-2">
                 <OutlineButton onClick={copy} disabled={isBusy}><Copy className="h-4 w-4" />Copy</OutlineButton>
