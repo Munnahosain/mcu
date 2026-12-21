@@ -194,6 +194,17 @@ PT("paper", "Graphite Stone", "graphite", { scale: 4, depth: 5, grain: 14 });
 PT("paper", "Rose Paper", "rose", { grain: 10, soft: 60 });
 PT("paper", "Sage Paper", "sage", { scale: 10, depth: 2.5, grain: 12 });
 
+/* Classic templates get a curated palette that matches their original mood, so they share the premium finish. */
+const DARK_HUES: [string, number][] = [["obsidian", 225], ["midnight", 220], ["ember", 15], ["dusk", 310], ["champagne", 42], ["aurora", 170], ["violet", 265], ["forest", 145]];
+const LIGHT_HUES: [string, number][] = [["ivory", 40], ["sand", 30], ["sage", 110], ["glacier", 205], ["rose", 350], ["solar", 45]];
+const hueGap = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
+for (const t of list) {
+  const hue = t.values.hue ?? 220;
+  const light = t.values.light ?? 50;
+  const table = light < 55 ? DARK_HUES : LIGHT_HUES;
+  t.palette = table.reduce((best, cur) => (hueGap(cur[1], hue) < hueGap(best[1], hue) ? cur : best))[0];
+}
+
 export const TEMPLATES: Template[] = [...premium, ...list];
 export const TEMPLATE_MAP: Record<string, Template> = Object.fromEntries(TEMPLATES.map((t) => [t.id, t]));
 
