@@ -34,6 +34,7 @@ const studios = [
   { label: "Grid Generator", detail: "Build visual grids", href: "/dashboard/grid-generator", icon: "grid3-x3", palette: "teal" },
   { label: "Data Studio", detail: "Trading charts & maps", href: "/dashboard/map-studio", icon: "map-pin", palette: "green" },
   { label: "Color Palette", detail: "Extract color sets", href: "/dashboard/palette", icon: "palette", palette: "purple" },
+  { label: "Kinetic FX", detail: "Animated media effects", href: "/dashboard/kinetic-fx", icon: "sparkles", palette: "blue" },
   { label: "KnitCraft Studio", detail: "Seamless knit patterns", href: "/dashboard/knit-studio", icon: "grid", palette: "teal" },
   { label: "Typebox", detail: "Kinetic typography", href: "/dashboard/typebox", icon: "type", palette: "pink" },
   { label: "Raster Lab", detail: "ASCII image art", href: "/dashboard/ascii", icon: "binary", palette: "yellow" },

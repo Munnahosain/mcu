@@ -1,5 +1,6 @@
 import { Engine, EngineCtx, Param, f, pick, rand, randInt, smoothClosed } from "./core";
 import { ENGINES2 } from "./engines2";
+import { ENGINES3 } from "./engines3";
 
 const P = (key: string, label: string, min: number, max: number, def: number, step = 1): Param => ({ key, label, min, max, step, def });
 const col = (c: EngineCtx, i: number) => c.pal.colors[((i % c.pal.colors.length) + c.pal.colors.length) % c.pal.colors.length];
@@ -306,6 +307,6 @@ const aura: Engine = {
   },
 };
 
-export const ENGINES: Engine[] = [mesh, liquid, waves, stripes, tiles, topo, dots, rays, stars, flow, rings, glass, aura, ...ENGINES2];
+export const ENGINES: Engine[] = [mesh, liquid, waves, stripes, tiles, topo, dots, rays, stars, flow, rings, glass, aura, ...ENGINES2, ...ENGINES3];
 export const ENGINE_MAP: Record<string, Engine> = Object.fromEntries(ENGINES.map((e) => [e.id, e]));
 export { pick, randInt };
