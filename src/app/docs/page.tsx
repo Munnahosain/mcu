@@ -26,6 +26,7 @@ const tools = [
   { icon: Palette, title: "Palette", href: "/dashboard/palette", text: "Extract colors from an image and copy CSS variables or download JSON and SVG swatches." },
   { icon: Type, title: "Typebox", href: "/dashboard/typebox", text: "Create kinetic typography and 3D text treatments with preset effects and vector export." },
   { icon: Palette, title: "Aura Forge", href: "/dashboard/aura-forge", text: "Generate unique abstract backgrounds from 55+ templates, randomise every setting, and export PNG or SVG." },
+  { icon: WandSparkles, title: "Kinetic FX", href: "/dashboard/kinetic-fx", text: "Apply 22 animated effects to your own images and videos, tune them with sliders, and export looping GIF, MP4 or WebM." },
   { icon: TerminalSquare, title: "ASCII", href: "/dashboard/ascii", text: "Convert images into adjustable ASCII art with density, contrast, and character controls." },
   { icon: CalendarDays, title: "Events", href: "/dashboard/events", text: "Browse the 2026 event calendar, generate event ideas, and export planning data." },
 ];

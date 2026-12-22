@@ -17,6 +17,7 @@ export const STARTUP_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "/dashboard/svg-motion", label: "Motion Studio" },
   { value: "/dashboard/bg-remover", label: "Background Remover" },
   { value: "/dashboard/aura-forge", label: "Aura Forge" },
+  { value: "/dashboard/kinetic-fx", label: "Kinetic FX" },
   { value: "/dashboard/bento", label: "Bento" },
   { value: "/dashboard/grid-generator", label: "Grid" },
   { value: "/dashboard/map-studio", label: "Data Studio · Map" },
