@@ -173,8 +173,10 @@ export default function KineticFxPage() {
       note((error as Error).message, true);
     }
     let raf = 0;
+    let dead = false;
     startRef.current = performance.now();
     const tick = (now: number) => {
+      if (dead) return;
       const live = liveRef.current;
       const media = mediaRef.current;
       if (media instanceof HTMLVideoElement && media.readyState >= 2) renderer.setSource(media, media.videoWidth, media.videoHeight);
@@ -185,9 +187,11 @@ export default function KineticFxPage() {
       raf = requestAnimationFrame(tick);
     };
     chooseSample("p01", "Satin").then(() => {
+      if (dead) return;
       raf = requestAnimationFrame(tick);
     });
     return () => {
+      dead = true;
       cancelAnimationFrame(raf);
       renderer.dispose();
       rendererRef.current = null;
