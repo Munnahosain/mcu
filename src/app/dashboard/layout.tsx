@@ -30,6 +30,7 @@ import PersistentMapStudioTab from "./PersistentMapStudioTab";
 import PersistentBentoTab from "./PersistentBentoTab";
 import PersistentTradingTab from "./PersistentTradingTab";
 import PersistentTypeboxTab from "./PersistentTypeboxTab";
+import PersistentShaderStudioTab from "./PersistentShaderStudioTab";
 import { DATA_STUDIO_NAME } from "@/components/dashboard/DataStudioSwitch";
 import "@fontsource/space-grotesk/500.css";
 import "@fontsource/space-grotesk/600.css";
@@ -53,7 +54,6 @@ const navLinks = [
   { name: DATA_STUDIO_NAME, href: "/dashboard/map-studio", icon: "map-pin", color: "green" },
   { name: "Motion Studio", href: "/dashboard/svg-motion", icon: "film", color: "pink" },
   { name: "Shader Studio", href: "/dashboard/shader-studio", icon: "layers3", color: "purple" },
-  { name: "Background Generator", href: "/dashboard/background-generator", icon: "blend", color: "teal" },
   { name: "BG Remover", href: "/dashboard/bg-remover", icon: "eraser", color: "red" },
   { name: "Bento", href: "/dashboard/bento", icon: "layout-dashboard", color: "purple" },
   { name: "Grid", href: "/dashboard/grid-generator", icon: "grid3-x3", color: "pink" },
@@ -341,7 +341,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const isSvgMotion = pathname?.startsWith('/dashboard/svg-motion');
   const isShaderStudio = pathname?.startsWith('/dashboard/shader-studio');
-  const isBackgroundGenerator = pathname?.startsWith('/dashboard/background-generator');
   const isMapStudio = pathname === '/dashboard/map-studio';
   const isKnitStudio = pathname === '/dashboard/knit-studio';
 
@@ -356,7 +355,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
 
   const isFlush = FLUSH_ROUTES.has(pathname || "");
-  const isCanvasRoute = isSvgMotion || isShaderStudio || isBackgroundGenerator || isMapStudio || isKnitStudio;
+  const isCanvasRoute = isSvgMotion || isShaderStudio || isMapStudio || isKnitStudio;
   const routeTitle = getRouteTitle(pathname);
   const showInspector = (hasInspector || INSPECTOR_ROUTES.has(pathname || "")) && !isCanvasRoute && inspectorOpen;
 
@@ -490,7 +489,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <aside ref={setInspectorEl} className={`studio-inspector fixed bottom-0 right-0 top-[var(--studio-chrome-top)] z-[50] ${showInspector ? "hidden lg:flex" : "hidden"}`} aria-label="Properties" />
 
         {/* Mobile bottom navigation */}
-        <nav className={`studio-mobile-nav fixed bottom-0 left-0 right-0 z-[60] lg:hidden ${isSvgMotion || isShaderStudio || isBackgroundGenerator ? "hidden" : ""}`} aria-label="Mobile navigation">
+        <nav className={`studio-mobile-nav fixed bottom-0 left-0 right-0 z-[60] lg:hidden ${isSvgMotion || isShaderStudio ? "hidden" : ""}`} aria-label="Mobile navigation">
           <div className="mx-auto flex h-14 max-w-lg items-center justify-around px-2">
             {railLinks.slice(0, 4).map((link) => {
               const active = isDashboardNavActive(pathname, link.href);
@@ -543,6 +542,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <PersistentBentoTab active={pathname === "/dashboard/bento"} />
               <PersistentTradingTab active={pathname === "/dashboard/trading"} />
               <PersistentTypeboxTab active={pathname === "/dashboard/typebox"} />
+              <PersistentShaderStudioTab active={Boolean(isShaderStudio)} />
             </div>
           </div>
         </main>

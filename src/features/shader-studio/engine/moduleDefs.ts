@@ -502,7 +502,7 @@ export const MODULE_DEFINITIONS: ModuleDefinition[] = [
       { key: 'blendMode', label: 'Blend Mode', type: 'select', options: BLEND_OPTIONS, defaultValue: 'normal' },
       { key: 'mix', label: 'Pass Mix', type: 'slider', min: 0, max: 1, step: 0.01, decimals: 2, defaultValue: 1 },
       { key: 'text', label: 'Headline', type: 'text', placeholder: 'TYPE HEADLINE', defaultValue: 'MCUSTOCK' },
-      { key: 'subtext', label: 'Subtitle', type: 'text', placeholder: 'Optional subtext', defaultValue: 'BACKGROUND GENERATOR' },
+      { key: 'subtext', label: 'Subtitle', type: 'text', placeholder: 'Optional subtext', defaultValue: 'SHADER STUDIO' },
       {
         key: 'fontFamily',
         label: 'Font Style',

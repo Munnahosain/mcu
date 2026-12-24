@@ -562,7 +562,7 @@ app.whenReady().then(async () => {
   const allowedAppPermissions = new Set(["local-fonts", "fullscreen", "clipboard-sanitized-write", "media"]);
   const canGrantAppPermission = (permission, origin, details) => {
     if (!allowedAppPermissions.has(permission) || origin !== getAppWebOrigin()) return false;
-    // Allow microphone (audio-only) for the Background Generator's Audio-Reactive mode, not camera.
+    // Allow microphone (audio-only) for Shader Studio's Audio-Reactive mode, not camera.
     if (permission === "media") {
       if (details?.mediaType) return details.mediaType === "audio";
       if (Array.isArray(details?.mediaTypes)) {

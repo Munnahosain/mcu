@@ -1,11 +1,9 @@
-"use client";
+import type { Metadata } from "next";
 
-import ShaderStudio from "@/components/ShaderStudio/ShaderStudio";
+export const metadata: Metadata = {
+  title: "Shader Studio | MCUSTOCK",
+};
 
-export default function ShaderStudioPage() {
-  return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-      <ShaderStudio />
-    </div>
-  );
+export default function ShaderStudioRoutePage() {
+  return null;
 }

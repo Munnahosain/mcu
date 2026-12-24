@@ -47,6 +47,7 @@ export class WebGLShaderEngine {
   public canvas: HTMLCanvasElement;
   private gl: WebGL2RenderingContext;
   private vao: WebGLVertexArrayObject;
+  private vertShader: WebGLShader;
   private programs: Map<string, ProgramEntry> = new Map();
   private fbos: [FBO, FBO] | null = null;
   private fboWidth = 0;
@@ -79,21 +80,9 @@ export class WebGLShaderEngine {
       gl.STATIC_DRAW
     );
 
-    const vertShader = compileShader(gl, gl.VERTEX_SHADER, FULLSCREEN_VERTEX_SHADER, 'vertex');
-    for (const [key, src] of Object.entries(SHADER_SOURCES)) {
-      const fragShader = compileShader(gl, gl.FRAGMENT_SHADER, src, key);
-      const program = gl.createProgram()!;
-      gl.attachShader(program, vertShader);
-      gl.attachShader(program, fragShader);
-      gl.bindAttribLocation(program, 0, 'a_pos');
-      gl.linkProgram(program);
-      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-        console.error(`[WebGL2 Link Error: ${key}]`, gl.getProgramInfoLog(program));
-      }
-      gl.deleteShader(fragShader);
-      this.programs.set(key, { program, uniforms: new Map() });
-    }
-    gl.deleteShader(vertShader);
+    // Compile the shared vertex shader once; fragment programs compile lazily on first use
+    // so initial mount never stalls compiling all 30+ shaders upfront.
+    this.vertShader = compileShader(gl, gl.VERTEX_SHADER, FULLSCREEN_VERTEX_SHADER, 'vertex');
 
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
@@ -105,6 +94,27 @@ export class WebGLShaderEngine {
     gl.bindTexture(gl.TEXTURE_2D, ft);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
     this.fallbackTex = ft;
+  }
+
+  private getProgram(key: string): ProgramEntry | null {
+    const cached = this.programs.get(key);
+    if (cached) return cached;
+    const src = SHADER_SOURCES[key];
+    if (!src) return null;
+    const gl = this.gl;
+    const fragShader = compileShader(gl, gl.FRAGMENT_SHADER, src, key);
+    const program = gl.createProgram()!;
+    gl.attachShader(program, this.vertShader);
+    gl.attachShader(program, fragShader);
+    gl.bindAttribLocation(program, 0, 'a_pos');
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      console.error(`[WebGL2 Link Error: ${key}]`, gl.getProgramInfoLog(program));
+    }
+    gl.deleteShader(fragShader);
+    const entry: ProgramEntry = { program, uniforms: new Map() };
+    this.programs.set(key, entry);
+    return entry;
   }
 
   private getUniform(entry: ProgramEntry, name: string): WebGLUniformLocation | null {
@@ -359,7 +369,7 @@ export class WebGLShaderEngine {
 
     for (let i = 0; i < activeModules.length; i++) {
       const mod = activeModules[i];
-      const entry = this.programs.get(mod.type);
+      const entry = this.getProgram(mod.type);
       if (!entry) continue;
       const p = mod.params;
 
@@ -643,7 +653,7 @@ export class WebGLShaderEngine {
     }
 
     // Blit final FBO to screen canvas
-    const copyEntry = this.programs.get('copy')!;
+    const copyEntry = this.getProgram('copy')!;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.useProgram(copyEntry.program);
     gl.activeTexture(gl.TEXTURE0);
@@ -674,6 +684,7 @@ export class WebGLShaderEngine {
       gl.deleteProgram(p.program);
     }
     this.programs.clear();
+    gl.deleteShader(this.vertShader);
     gl.deleteTexture(this.fallbackTex);
     gl.deleteVertexArray(this.vao);
   }

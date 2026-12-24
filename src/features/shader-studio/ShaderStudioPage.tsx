@@ -108,7 +108,7 @@ function pickInitialStartup(): { preset: ShaderPreset; stack: StackModule[]; fro
   return { preset, stack: varied, fromShare: false };
 }
 
-export function ShaderStudioPage() {
+export function ShaderStudioPage({ active = true }: { active?: boolean } = {}) {
   const [view, setView] = useState<'studio' | 'gallery'>('studio');
   const [customPresets, setCustomPresets] = useState<ShaderPreset[]>(() => loadSavedPresets());
   const allPresets = useMemo(() => [...customPresets, ...BUILTIN_PRESETS], [customPresets]);
@@ -387,9 +387,9 @@ export function ShaderStudioPage() {
     };
   }, [view]);
 
-  // Animation loop driving WebGL2 + timeline scrubber smoothly
+  // Animation loop driving WebGL2 + timeline scrubber smoothly (pauses cleanly when tab is hidden)
   useEffect(() => {
-    if (view !== 'studio') return;
+    if (!active || view !== 'studio') return;
     let rafId = 0;
     let lastTs = performance.now();
     let frameFloat = timelineRef.current.frame;
@@ -469,7 +469,7 @@ export function ShaderStudioPage() {
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [view, exportingVideo]);
+  }, [active, view, exportingVideo]);
 
   // Handlers
   const applyLockedMedia = useCallback((baseStack: StackModule[], mediaId: string): StackModule[] => {
@@ -804,6 +804,7 @@ export function ShaderStudioPage() {
 
   // Keyboard shortcuts: Space (play/pause), R (randomize), Ctrl+Z (undo), Ctrl+Y/Shift+Z (redo)
   useEffect(() => {
+    if (!active) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -827,7 +828,7 @@ export function ShaderStudioPage() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleRandomize, handleRedo, handleUndo, view]);
+  }, [active, handleRandomize, handleRedo, handleUndo, view]);
 
   // Export PNG (supports standard, 4K Ultra-HD, and Transparent Alpha)
   const handleExportPng = useCallback(

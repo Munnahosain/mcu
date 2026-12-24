@@ -60,30 +60,31 @@ function buildSwissPosterCanvas(): HTMLCanvasElement {
 }
 
 function buildGlassTorusCanvas(): HTMLCanvasElement {
-  const [c, ctx] = makeCanvas(1024, 1024);
+  const size = 512;
+  const [c, ctx] = makeCanvas(size, size);
   ctx.fillStyle = '#070709';
-  ctx.fillRect(0, 0, 1024, 1024);
+  ctx.fillRect(0, 0, size, size);
 
-  const cx = 512;
-  const cy = 512;
+  const cx = size * 0.5;
+  const cy = size * 0.5;
 
   // Sculpted concentric torus rings with specular falloff
-  const img = ctx.createImageData(1024, 1024);
+  const img = ctx.createImageData(size, size);
   const d = img.data;
-  const R = 275; // major radius
-  const r = 135; // tube radius
-  for (let y = 0; y < 1024; y++) {
-    for (let x = 0; x < 1024; x++) {
+  const R = 137.5; // major radius
+  const r = 67.5; // tube radius
+  for (let y = 0; y < size; y++) {
+    const dy = y - cy;
+    for (let x = 0; x < size; x++) {
       const dx = x - cx;
-      const dy = y - cy;
       const dist = Math.sqrt(dx * dx + dy * dy);
       const td = Math.abs(dist - R);
-      const idx = (y * 1024 + x) * 4;
+      const idx = (y * size + x) * 4;
       if (td <= r) {
         const z = Math.sqrt(Math.max(0, 1 - (td / r) * (td / r)));
-        const angle = Math.atan2(dy, dx);
-        const nx = (dist - R) / r * Math.cos(angle);
-        const ny = (dist - R) / r * Math.sin(angle);
+        const invDist = dist > 0.0001 ? 1 / dist : 0;
+        const nx = ((dist - R) / r) * (dx * invDist);
+        const ny = ((dist - R) / r) * (dy * invDist);
         const spec = Math.max(0, nx * -0.5 + ny * -0.6 + z * 0.62);
         const rim = Math.pow(1 - z, 2.2) * 0.55;
         const val = Math.min(255, Math.round((Math.pow(spec, 1.4) * 0.92 + rim) * 255));
@@ -92,7 +93,7 @@ function buildGlassTorusCanvas(): HTMLCanvasElement {
         d[idx + 2] = Math.min(255, val + 8);
       } else {
         // Subtle outer halo falloff
-        const glow = Math.exp(-Math.max(0, td - r) * 0.018) * 32;
+        const glow = Math.exp(-Math.max(0, td - r) * 0.036) * 32;
         d[idx] = glow;
         d[idx + 1] = glow;
         d[idx + 2] = glow + 4;
@@ -105,19 +106,20 @@ function buildGlassTorusCanvas(): HTMLCanvasElement {
 }
 
 function buildRadialRippleCanvas(): HTMLCanvasElement {
-  const [c, ctx] = makeCanvas(1024, 1024);
-  const img = ctx.createImageData(1024, 1024);
+  const size = 512;
+  const [c, ctx] = makeCanvas(size, size);
+  const img = ctx.createImageData(size, size);
   const d = img.data;
-  for (let y = 0; y < 1024; y++) {
-    for (let x = 0; x < 1024; x++) {
-      const u = x / 1024;
-      const v = y / 1024;
+  for (let y = 0; y < size; y++) {
+    const v = y / size;
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
       const d1 = Math.hypot(u - 0.34, v - 0.42);
       const d2 = Math.hypot(u - 0.68, v - 0.6);
       const wave = 0.5 + 0.5 * Math.sin((d1 * 56 - d2 * 34) + Math.sin(d2 * 18) * 1.4);
       const crisp = Math.pow(wave, 1.65);
       const val = Math.round(14 + crisp * 238);
-      const idx = (y * 1024 + x) * 4;
+      const idx = (y * size + x) * 4;
       d[idx] = val;
       d[idx + 1] = val;
       d[idx + 2] = Math.min(255, val + 6);
@@ -129,18 +131,19 @@ function buildRadialRippleCanvas(): HTMLCanvasElement {
 }
 
 function buildSilkFoldCanvas(): HTMLCanvasElement {
-  const [c, ctx] = makeCanvas(768, 768);
-  const img = ctx.createImageData(768, 768);
+  const size = 512;
+  const [c, ctx] = makeCanvas(size, size);
+  const img = ctx.createImageData(size, size);
   const d = img.data;
-  for (let y = 0; y < 768; y++) {
-    for (let x = 0; x < 768; x++) {
-      const u = (x / 768) * 2 - 1;
-      const v = (y / 768) * 2 - 1;
+  for (let y = 0; y < size; y++) {
+    const v = (y / size) * 2 - 1;
+    for (let x = 0; x < size; x++) {
+      const u = (x / size) * 2 - 1;
       const fold1 = Math.sin(u * 2.4 + Math.cos(v * 2.1 + u * 1.2) * 1.8);
       const fold2 = Math.cos(v * 3.1 - Math.sin(u * 2.7) * 1.3);
       const sheen = Math.pow(0.5 + 0.5 * (fold1 * 0.65 + fold2 * 0.35), 1.4);
       // Cohesive twilight-cobalt to warm pearl metallic silk palette
-      const idx = (y * 768 + x) * 4;
+      const idx = (y * size + x) * 4;
       d[idx] = Math.round(24 + sheen * 208 + Math.max(0, fold1) * 28);
       d[idx + 1] = Math.round(28 + sheen * 165 + Math.max(0, fold2) * 22);
       d[idx + 2] = Math.round(58 + sheen * 188 - Math.max(0, fold1) * 18);
@@ -209,25 +212,29 @@ function buildMicroGridCanvas(): HTMLCanvasElement {
 }
 
 function buildVoronoiCausticsCanvas(): HTMLCanvasElement {
-  const size = 512;
+  const size = 384;
   const [c, ctx] = makeCanvas(size, size);
   // Deterministic seed points for crisp organic cell network
-  const pts: [number, number][] = [];
+  const px = new Float32Array(28);
+  const py = new Float32Array(28);
   for (let i = 0; i < 28; i++) {
     const a = i * 2.3999632;
     const rad = Math.sqrt((i + 0.5) / 28) * 0.46;
-    pts.push([0.5 + Math.cos(a) * rad, 0.5 + Math.sin(a) * rad]);
+    px[i] = 0.5 + Math.cos(a) * rad;
+    py[i] = 0.5 + Math.sin(a) * rad;
   }
   const img = ctx.createImageData(size, size);
   const d = img.data;
   for (let y = 0; y < size; y++) {
+    const v = y / size;
     for (let x = 0; x < size; x++) {
       const u = x / size;
-      const v = y / size;
       let d1 = 9;
       let d2 = 9;
-      for (let i = 0; i < pts.length; i++) {
-        const dd = Math.hypot(u - pts[i][0], v - pts[i][1]);
+      for (let i = 0; i < 28; i++) {
+        const dx = u - px[i];
+        const dy = v - py[i];
+        const dd = dx * dx + dy * dy;
         if (dd < d1) {
           d2 = d1;
           d1 = dd;
@@ -235,7 +242,7 @@ function buildVoronoiCausticsCanvas(): HTMLCanvasElement {
           d2 = dd;
         }
       }
-      const edge = Math.max(0, 1 - (d2 - d1) * 26);
+      const edge = Math.max(0, 1 - (Math.sqrt(d2) - Math.sqrt(d1)) * 26);
       const val = Math.round(Math.pow(edge, 1.3) * 245 + 10);
       const idx = (y * size + x) * 4;
       d[idx] = val;
@@ -249,18 +256,19 @@ function buildVoronoiCausticsCanvas(): HTMLCanvasElement {
 }
 
 function buildFlutedRibsCanvas(): HTMLCanvasElement {
-  const [c, ctx] = makeCanvas(768, 768);
-  const img = ctx.createImageData(768, 768);
+  const size = 512;
+  const [c, ctx] = makeCanvas(size, size);
+  const img = ctx.createImageData(size, size);
   const d = img.data;
-  for (let y = 0; y < 768; y++) {
-    for (let x = 0; x < 768; x++) {
-      const proj = (x * 0.78 + y * 0.62) / 36;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const proj = (x * 0.78 + y * 0.62) / 24;
       const frac = proj - Math.floor(proj);
       // Beveled architectural louver shading
       const rib = Math.pow(Math.sin(frac * Math.PI), 0.55);
       const specular = Math.pow(Math.max(0, Math.cos((frac - 0.25) * Math.PI * 2)), 8) * 0.45;
       const val = Math.min(255, Math.round((rib * 0.72 + specular + 0.06) * 255));
-      const idx = (y * 768 + x) * 4;
+      const idx = (y * size + x) * 4;
       d[idx] = val;
       d[idx + 1] = val;
       d[idx + 2] = Math.min(255, val + 6);
@@ -271,7 +279,10 @@ function buildFlutedRibsCanvas(): HTMLCanvasElement {
   return c;
 }
 
+let cachedBuiltinPool: MediaAsset[] | null = null;
+
 export function createBuiltinMediaPool(): MediaAsset[] {
+  if (cachedBuiltinPool) return cachedBuiltinPool;
   const entries: { id: string; name: string; build: () => HTMLCanvasElement }[] = [
     { id: 'proc_typography', name: 'Swiss Poster: FORM 01', build: buildSwissPosterCanvas },
     { id: 'proc_orbs', name: 'Glass Torus Ring', build: buildGlassTorusCanvas },
@@ -283,18 +294,24 @@ export function createBuiltinMediaPool(): MediaAsset[] {
     { id: 'proc_ribs', name: 'Diagonal Louver Ribs', build: buildFlutedRibsCanvas },
   ];
 
-  return entries.map((e) => {
+  // Shared 160px canvas for lightweight thumbnails (avoids encoding 8 full-res JPEGs on mount).
+  const [thumbCanvas, thumbCtx] = makeCanvas(160, 160);
+
+  cachedBuiltinPool = entries.map((e) => {
     const canvas = e.build();
+    thumbCtx.clearRect(0, 0, 160, 160);
+    thumbCtx.drawImage(canvas, 0, 0, 160, 160);
     return {
       id: e.id,
       name: e.name,
       kind: 'procedural',
-      thumbnailUrl: canvas.toDataURL('image/jpeg', 0.8),
+      thumbnailUrl: thumbCanvas.toDataURL('image/jpeg', 0.78),
       width: canvas.width,
       height: canvas.height,
       element: canvas,
     };
   });
+  return cachedBuiltinPool;
 }
 
 export function loadUserMediaFile(file: File): Promise<MediaAsset> {

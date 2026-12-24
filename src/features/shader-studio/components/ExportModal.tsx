@@ -98,7 +98,7 @@ export function ExportModal({
         onImportJson(parsed);
         onClose();
       } else {
-        onToast('Invalid Background Generator JSON file');
+        onToast('Invalid Shader Studio JSON file');
       }
     } catch {
       onToast('Could not parse JSON file');

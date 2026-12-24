@@ -26,7 +26,7 @@ export function TopBar({
   return (
     <div className="h-11 shrink-0 bg-[var(--s-surface-low)] border-b border-[var(--s-outline-variant)] px-4 flex items-center justify-between gap-4 select-none">
       {/* Compact embedded mode tabs — no duplicate app logo/header */}
-      <nav className="flex items-center gap-1 rounded-lg border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] p-0.5" aria-label="Background Generator views">
+      <nav className="flex items-center gap-1 rounded-lg border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] p-0.5" aria-label="Shader Studio views">
         <button
           type="button"
           onClick={() => onToggleView('studio')}
