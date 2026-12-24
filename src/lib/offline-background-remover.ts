@@ -102,6 +102,36 @@ export async function loadOfflineBgModel(onProgress?: (progress: ModelProgress) 
   return segmenterPromise;
 }
 
+
+/** Runs the model once on a tiny image so GPU runtime errors show up now, while online. */
+async function warmUp(segmenter: Segmenter) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const context = canvas.getContext("2d");
+  if (context) { context.fillStyle = "#c33"; context.fillRect(16, 16, 32, 32); }
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (!blob) return;
+  const url = URL.createObjectURL(blob);
+  try { await segmenter(url); } finally { URL.revokeObjectURL(url); }
+}
+
+/**
+ * Downloads the model and proves it runs on this device. If the GPU build loads but cannot run,
+ * the CPU build is downloaded right away, so removal never needs the network later.
+ */
+export async function prepareOfflineBgModel(onProgress?: (progress: ModelProgress) => void) {
+  let segmenter = await loadOfflineBgModel(onProgress);
+  try {
+    await warmUp(segmenter);
+  } catch (error) {
+    if (loadedDevice !== "webgpu" || !isGpuRuntimeError(error)) throw error;
+    rememberCpuOnly();
+    segmenterPromise = null;
+    segmenter = await loadOfflineBgModel(onProgress);
+    await warmUp(segmenter);
+  }
+}
+
 export async function removeBgOffline(file: File, onProgress?: (progress: ModelProgress) => void): Promise<Blob> {
   let segmenter = await loadOfflineBgModel(onProgress);
   const sourceUrl = URL.createObjectURL(file);
@@ -116,8 +146,13 @@ export async function removeBgOffline(file: File, onProgress?: (progress: ModelP
       if (loadedDevice !== "webgpu" || !isGpuRuntimeError(error)) throw error;
       rememberCpuOnly();
       segmenterPromise = null;
-      segmenter = await loadOfflineBgModel(onProgress);
-      segments = await segmenter(sourceUrl);
+      try {
+        segmenter = await loadOfflineBgModel(onProgress);
+        segments = await segmenter(sourceUrl);
+      } catch (fallbackError) {
+        if (typeof navigator !== "undefined" && !navigator.onLine) throw new Error("This device's GPU cannot run the downloaded model, and the CPU version is not downloaded yet. Connect to the internet, press Delete, then Download Model again.");
+        throw fallbackError;
+      }
     }
     const mask = segments[0]?.mask;
     if (!mask?.data || !mask.width || !mask.height) throw new Error("The local model could not create a foreground mask for this image.");
