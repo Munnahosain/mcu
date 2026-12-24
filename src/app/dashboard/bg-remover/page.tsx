@@ -8,7 +8,7 @@ import StudioWorkspace from "@/components/studio/StudioWorkspace";
 
 import { itemId, payForDownload } from "@/lib/feature-credits";
 import { usePersistentState } from "@/lib/usePersistentState";
-import { deleteOfflineBgModel, formatModelBytes, inspectOfflineBgModel, loadOfflineBgModel, removeBgOffline, supportsOfflineBgModel } from "@/lib/offline-background-remover";
+import { deleteOfflineBgModel, formatModelBytes, inspectOfflineBgModel, prepareOfflineBgModel, removeBgOffline, supportsOfflineBgModel } from "@/lib/offline-background-remover";
 
 const BG_REMOVER_IMAGES_KEY = "mcustock_bg_remover_images";
 
@@ -81,7 +81,7 @@ export default function BackgroundRemoverPage() {
   const downloadOfflineModel = async () => {
     setIsDownloadingModel(true); setModelError(""); setModelDownloadProgress(0);
     try {
-      await loadOfflineBgModel((progress) => {
+      await prepareOfflineBgModel((progress) => {
         if (typeof progress.progress === "number") setModelDownloadProgress(Math.max(0, Math.min(100, progress.progress)));
         else if (progress.loaded && progress.total) setModelDownloadProgress(Math.round(progress.loaded / progress.total * 100));
         if (progress.file) setModelProgressLabel(progress.file);
