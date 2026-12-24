@@ -559,18 +559,28 @@ app.on("open-url", (event, value) => {
 app.whenReady().then(async () => {
   if (!gotSingleInstanceLock) return;
 
-  const allowedAppPermissions = new Set(["local-fonts", "fullscreen", "clipboard-sanitized-write"]);
-  const canGrantAppPermission = (permission, origin) =>
-    allowedAppPermissions.has(permission) && origin === getAppWebOrigin();
+  const allowedAppPermissions = new Set(["local-fonts", "fullscreen", "clipboard-sanitized-write", "media"]);
+  const canGrantAppPermission = (permission, origin, details) => {
+    if (!allowedAppPermissions.has(permission) || origin !== getAppWebOrigin()) return false;
+    // Allow microphone (audio-only) for the Background Generator's Audio-Reactive mode, not camera.
+    if (permission === "media") {
+      if (details?.mediaType) return details.mediaType === "audio";
+      if (Array.isArray(details?.mediaTypes)) {
+        return details.mediaTypes.length > 0 && details.mediaTypes.every((type) => type === "audio");
+      }
+      return true;
+    }
+    return true;
+  };
 
   // Keep browser permissions scoped to the app origin and features the UI uses.
-  session.defaultSession.setPermissionCheckHandler((_webContents, permission, requestingOrigin) =>
-    canGrantAppPermission(permission, requestingOrigin)
+  session.defaultSession.setPermissionCheckHandler((_webContents, permission, requestingOrigin, details) =>
+    canGrantAppPermission(permission, requestingOrigin, details)
   );
   session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
     try {
       const requestingUrl = details?.requestingUrl || webContents.getURL();
-      callback(canGrantAppPermission(permission, new URL(requestingUrl).origin));
+      callback(canGrantAppPermission(permission, new URL(requestingUrl).origin, details));
     } catch {
       callback(false);
     }
