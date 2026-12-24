@@ -106,6 +106,33 @@ export async function loadOfflineBgModel(onProgress?: (progress: ModelProgress) 
 }
 
 
+
+const CPU_SIZES = [1024, 768, 512];
+let cpuSizeIndex = 0;
+type SegmenterWithProcessor = Segmenter & { processor?: { image_processor?: { size?: unknown } } };
+
+/**
+ * On the CPU (WASM) build the 1024px model can run out of memory (`std::bad_alloc`), so step the
+ * input size down until it fits. The size that worked is remembered for the next images.
+ */
+async function runSegmenter(segmenter: Segmenter, url: string) {
+  if (loadedDevice !== "wasm") return segmenter(url);
+  const imageProcessor = (segmenter as SegmenterWithProcessor).processor?.image_processor;
+  if (!imageProcessor) return segmenter(url);
+  let firstError: unknown;
+  for (let index = cpuSizeIndex; index < CPU_SIZES.length; index++) {
+    imageProcessor.size = { width: CPU_SIZES[index], height: CPU_SIZES[index] };
+    try {
+      const result = await segmenter(url);
+      cpuSizeIndex = index;
+      return result;
+    } catch (error) {
+      firstError ??= error;
+    }
+  }
+  throw firstError;
+}
+
 /** Runs the model once on a tiny image so GPU runtime errors show up now, while online. */
 async function warmUp(segmenter: Segmenter) {
   const canvas = document.createElement("canvas");
@@ -115,7 +142,7 @@ async function warmUp(segmenter: Segmenter) {
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) return;
   const url = URL.createObjectURL(blob);
-  try { await segmenter(url); } finally { URL.revokeObjectURL(url); }
+  try { await runSegmenter(segmenter, url); } finally { URL.revokeObjectURL(url); }
 }
 
 /**
@@ -142,7 +169,7 @@ export async function removeBgOffline(file: File, onProgress?: (progress: ModelP
   try {
     let segments;
     try {
-      segments = await segmenter(sourceUrl);
+      segments = await runSegmenter(segmenter, sourceUrl);
     } catch (error) {
       // Some GPUs/drivers cap shader storage buffers below what the model needs.
       // Remember that and fall back to the CPU (WASM) build instead of failing every image.
@@ -151,7 +178,7 @@ export async function removeBgOffline(file: File, onProgress?: (progress: ModelP
       segmenterPromise = null;
       try {
         segmenter = await loadOfflineBgModel(onProgress);
-        segments = await segmenter(sourceUrl);
+        segments = await runSegmenter(segmenter, sourceUrl);
       } catch (fallbackError) {
         if (typeof navigator !== "undefined" && !navigator.onLine) throw new Error("This device's GPU cannot run the downloaded model, and the CPU version is not downloaded yet. Connect to the internet, press Delete, then Download Model again.");
         throw fallbackError;
