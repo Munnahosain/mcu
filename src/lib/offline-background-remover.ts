@@ -38,7 +38,7 @@ export async function inspectOfflineBgModel() {
 }
 
 const FORCE_WASM_KEY = "mcustock_bg_force_wasm";
-type GpuNavigator = Navigator & { gpu?: { requestAdapter: () => Promise<{ features: Set<string> } | null> } };
+type GpuNavigator = Navigator & { gpu?: { requestAdapter: () => Promise<{ features: Set<string>; limits?: { maxStorageBuffersPerShaderStage?: number } } | null> } };
 
 /** `navigator.gpu` alone is not enough: the GPU build of this model also needs an adapter with fp16 shaders. */
 async function canUseWebGpu() {
@@ -48,7 +48,10 @@ async function canUseWebGpu() {
     if (localStorage.getItem(FORCE_WASM_KEY) === "1") return false;
   } catch { /* storage blocked: still try the GPU */ }
   try {
-    return Boolean((await gpu.requestAdapter())?.features.has("shader-f16"));
+    const adapter = await gpu.requestAdapter();
+    // The model's shaders bind 17 storage buffers; many GPUs and browsers cap this at 16.
+    const buffers = adapter?.limits?.maxStorageBuffersPerShaderStage ?? 0;
+    return Boolean(adapter?.features.has("shader-f16")) && buffers >= 17;
   } catch {
     return false;
   }
