@@ -23,6 +23,7 @@ interface BgImage {
   ms?: number;
   resultWidth?: number;
   resultHeight?: number;
+  startedAt?: number;
 }
 
 type CutoutFormat = "png" | "webp" | "jpg";
@@ -68,12 +69,20 @@ export default function BackgroundRemoverPage() {
   const [modelProgressLabel, setModelProgressLabel] = useState("");
   const [modelError, setModelError] = useState("");
   const [isDownloadingModel, setIsDownloadingModel] = useState(false);
+  const [modelChecked, setModelChecked] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!isProcessing) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(timer);
+  }, [isProcessing]);
 
   useEffect(() => {
     let cancelled = false;
     void inspectOfflineBgModel().then((status) => {
-      if (!cancelled) { setOfflineModelReady(status.ready); setOfflineModelBytes(status.bytes); }
+      if (!cancelled) { setOfflineModelReady(status.ready); setOfflineModelBytes(status.bytes); setModelChecked(true); }
     });
     return () => { cancelled = true; };
   }, []);
@@ -121,7 +130,7 @@ export default function BackgroundRemoverPage() {
 
     for (const img of pendingImages) {
       setImages((prev) =>
-        prev.map((i) => (i.id === img.id ? { ...i, status: "processing" } : i))
+        prev.map((i) => (i.id === img.id ? { ...i, status: "processing", startedAt: Date.now() } : i))
       );
 
       const startedAt = performance.now();
@@ -183,6 +192,31 @@ export default function BackgroundRemoverPage() {
   const pendingCount = images.filter((i) => i.status === "pending" || i.status === "error").length;
   const canProcess = !isProcessing && offlineModelReady && pendingCount > 0;
 
+  const modelCard = modelChecked && !offlineModelReady ? (
+    <div className="studio-well mx-auto w-full max-w-[520px] space-y-3 p-5" role="region" aria-label="Download the background model">
+      <div>
+        <p className="text-[15px] font-semibold text-[var(--s-on-surface)]">Download the model to start</p>
+        <p className="mt-1 text-[13px] text-[var(--s-on-surface-variant)]">One-time download (about 45–115 MB). After this, images are processed on your device with no limit.</p>
+      </div>
+      {isDownloadingModel ? (
+        <div>
+          <div className="mb-1 flex justify-between text-[12px] text-[var(--s-on-surface-variant)]"><span className="truncate pr-2">{modelProgressLabel || "Downloading model and preparing the local engine…"}</span><span className="studio-mono">{modelDownloadProgress}%</span></div>
+          <div className="studio-meter"><span style={{ width: `${modelDownloadProgress}%` }} /></div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="studio-btn-primary" onClick={downloadOfflineModel} disabled={!supportsOfflineBgModel()}>Download model</button>
+          {offlineModelBytes > 0 && <button type="button" className="studio-hbtn" onClick={removeDownloadedModel}>Delete partial ({formatModelBytes(offlineModelBytes)})</button>}
+        </div>
+      )}
+      {modelError && <p role="alert" className="text-xs text-red-500">{modelError}</p>}
+      <details className="text-[12px] text-[var(--s-on-surface-variant)]">
+        <summary className="cursor-pointer select-none">Model details</summary>
+        <p className="mt-2">Models: BiRefNet (MIT) on GPU, IS-Net (Apache-2.0) on CPU. Images never leave this device. Each cutout you save uses 1 credit. <a href="/THIRD_PARTY_NOTICES.md" target="_blank" rel="noreferrer" className="underline">Licensing details</a>.</p>
+      </details>
+    </div>
+  ) : null;
+
   return (
     <StudioWorkspace
       canvasClassName={images.length === 0 ? "studio-empty-canvas" : ""}
@@ -219,39 +253,14 @@ export default function BackgroundRemoverPage() {
             </div>
             {cutoutFormat === "jpg" && <p className="text-[13px] text-[var(--s-on-surface-variant)]">JPG saves on white.</p>}
             <div className="studio-well space-y-1.5 p-3 text-[12px]">
-              <div className="flex justify-between"><span className="text-[var(--s-on-surface-variant)]">Session Limit</span><span className="studio-mono">{images.length} / 500</span></div>
               <div className="flex justify-between"><span className="text-[var(--s-on-surface-variant)]">Cutouts Ready</span><span className="studio-mono text-[var(--primary)]">{doneCount} Files</span></div>
             </div>
-          </section>
-          <section className="space-y-3">
-            <span className="studio-section-title block">Offline model</span>
-            <details className="text-[13px] text-[var(--s-on-surface-variant)]">
-              <summary className="cursor-pointer select-none">Model details</summary>
-              <p className="mt-2">About 115 MB with WebGPU, or about 45 MB on CPU. Download once; images are processed on this device and never uploaded. Processing is free; each image you download uses 1 credit. Models: BiRefNet (MIT) on GPU, IS-Net (Apache-2.0) on CPU; <a href="/THIRD_PARTY_NOTICES.md" target="_blank" rel="noreferrer" className="underline">licensing details</a>.</p>
-            </details>
-            {offlineModelReady ? (
-              <div className="space-y-2">
-                <p className="text-[13px] font-semibold text-[var(--primary)]">Downloaded{offlineModelBytes ? ` · ${formatModelBytes(offlineModelBytes)}` : ""}</p>
-                <button type="button" className="studio-row-btn" onClick={removeDownloadedModel} disabled={isProcessing}>Remove model</button>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                <button type="button" className="studio-row-btn" onClick={downloadOfflineModel} disabled={isDownloadingModel || !supportsOfflineBgModel()}>{isDownloadingModel ? "Downloading…" : "Download Model"}</button>
-                {offlineModelBytes > 0 && <button type="button" className="studio-row-btn" onClick={removeDownloadedModel} disabled={isDownloadingModel}>Delete partial ({formatModelBytes(offlineModelBytes)})</button>}
-              </div>
-            )}
-            {isDownloadingModel && (
-              <div>
-                <div className="mb-1 flex justify-between text-[12px] text-[var(--s-on-surface-variant)]"><span>{modelProgressLabel || "Downloading model and preparing local engine…"}</span><span>{modelDownloadProgress}%</span></div>
-                <div className="studio-meter"><span style={{ width: `${modelDownloadProgress}%` }} /></div>
-              </div>
-            )}
-            {modelError && <p role="alert" className="text-xs text-red-500">{modelError}</p>}
           </section>
         </div>
       }
       canvas={
         <div className={`min-h-[calc(100dvh-170px)] w-full ${images.length === 0 ? "" : "max-w-[1100px] space-y-4"} max-lg:min-h-0`}>
+          {modelCard}
           {images.length === 0 ? (
             <div
               className="studio-empty-preview flex min-h-[min(62vh,560px)] w-full cursor-pointer flex-col items-center justify-center p-8 text-center"
@@ -317,7 +326,11 @@ export default function BackgroundRemoverPage() {
                         />
                       )}
                       {img.status === "processing" && (
-                        <div className="absolute inset-0 z-10 flex items-center justify-center"><RefreshCw className="h-6 w-6 animate-spin text-[var(--primary)]" /></div>
+                        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 overflow-hidden" role="status" aria-live="polite">
+                          <motion.div aria-hidden className="absolute inset-y-0 w-1/2 bg-gradient-to-r from-transparent via-[var(--primary)]/25 to-transparent" initial={{ x: "-100%" }} animate={{ x: "300%" }} transition={{ duration: 1.6, repeat: Infinity, ease: "linear" }} />
+                          <RefreshCw className="relative h-6 w-6 animate-spin text-[var(--primary)]" />
+                          <span className="studio-chip studio-mono relative !text-[12px]">Removing background · {img.startedAt ? Math.max(0, (now - img.startedAt) / 1000).toFixed(1) : "0.0"}s</span>
+                        </div>
                       )}
                       {img.status === "error" && (
                         <div className="absolute inset-x-0 bottom-0 z-10 bg-[var(--s-surface-low)]/90 p-2 text-center text-[13px] text-[var(--s-on-surface)]">{img.error || "Failed"}</div>
