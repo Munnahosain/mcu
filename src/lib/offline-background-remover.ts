@@ -78,6 +78,9 @@ export async function loadOfflineBgModel(onProgress?: (progress: ModelProgress) 
         revision: OFFLINE_BG_MODEL_REVISION,
         device,
         dtype: device === "webgpu" ? "fp16" : "fp32",
+        // The CPU build runs in a 32-bit WASM heap: skip the memory arena and heavy graph
+        // rewrites, which are what push it into std::bad_alloc on large models.
+        ...(device === "wasm" ? { session_options: { enableCpuMemArena: false, enableMemPattern: false, graphOptimizationLevel: "basic" } } : {}),
         progress_callback: onProgress,
       }) as unknown as Segmenter;
 
@@ -107,7 +110,7 @@ export async function loadOfflineBgModel(onProgress?: (progress: ModelProgress) 
 
 
 
-const CPU_SIZES = [1024, 768, 512];
+const CPU_SIZES = [1024, 768, 512, 384];
 let cpuSizeIndex = 0;
 type SegmenterWithProcessor = Segmenter & { processor?: { image_processor?: { size?: unknown } } };
 
@@ -130,7 +133,8 @@ async function runSegmenter(segmenter: Segmenter, url: string) {
       firstError ??= error;
     }
   }
-  throw firstError;
+  const text = firstError instanceof Error ? firstError.message : String(firstError);
+  throw new Error(`${text} (the CPU model ran out of memory even at ${CPU_SIZES[CPU_SIZES.length - 1]}px; close other tabs or use online removal)`);
 }
 
 /** Runs the model once on a tiny image so GPU runtime errors show up now, while online. */
