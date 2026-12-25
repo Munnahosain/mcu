@@ -149,7 +149,11 @@ async function loadCpuModel(onProgress?: (progress: ModelProgress) => void): Pro
     for (let i = 0; i < plane; i++) { const v = output.data[i]; if (v < min) min = v; if (v > max) max = v; }
     const range = max - min || 1;
     const mask = new Uint8Array(plane);
-    for (let i = 0; i < plane; i++) mask[i] = Math.round(((output.data[i] - min) / range) * 255);
+    for (let i = 0; i < plane; i++) {
+      // Smoothstep: pushes light, half-transparent areas (pale lettering) towards solid and keeps soft edges.
+      const x = Math.min(1, Math.max(0, ((output.data[i] - min) / range - 0.08) / 0.4));
+      mask[i] = Math.round(x * x * (3 - 2 * x) * 255);
+    }
     return [{ mask: { data: mask, width: CPU_SIZE, height: CPU_SIZE, channels: 1 } }];
   };
   return Object.assign(run, { dispose: () => model.dispose?.() }) as Segmenter;
