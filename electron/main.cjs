@@ -1,9 +1,12 @@
-const { app, BrowserWindow, ipcMain, shell, session } = require("electron");
+const { app, BrowserWindow, ipcMain, shell, session, dialog } = require("electron");
 const { exiftool } = require("exiftool-vendored");
 const { autoUpdater } = require("electron-updater");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const crypto = require("node:crypto");
+const { createCleanupService } = require("./cleanup-service.cjs");
+const { createSystemCareService } = require("./system-care-service.cjs");
+const { createHistoryStore } = require("./system-care-history.cjs");
 
 // Prefer Chromium GPU acceleration and WebGL while keeping Electron's normal
 // software rendering fallback when GPU acceleration is unavailable.
@@ -31,6 +34,17 @@ let updateCheckTimer = null;
 let deferredUpdateVersion = "";
 let linkedFiles = null;
 let fileQueue = Promise.resolve();
+const systemCareHistory = createHistoryStore(path.join(app.getPath("userData"), "system-care-history.json"));
+const cleanupService = createCleanupService({
+  platform: process.platform,
+  env: process.env,
+  tempPath: require("node:os").tmpdir(),
+  cachePath: app.getPath("cache"),
+  userDataPath: app.getPath("userData"),
+  logsPath: app.getPath("logs"),
+  history: systemCareHistory,
+});
+const systemCareService = createSystemCareService({ platform: process.platform, userDataPath: app.getPath("userData"), shell, history: systemCareHistory });
 const updateState = {
   status: "idle",
   currentVersion: app.getVersion(),
@@ -372,6 +386,85 @@ function isMainWindowEvent(event) {
     && win
     && win === mainWindow;
 }
+
+ipcMain.handle("mcustock:cleanup:scan", (event) => {
+  if (!isMainWindowEvent(event)) throw new Error("System Care is only available to the main MCUSTOCK window.");
+  return cleanupService.scan();
+});
+
+ipcMain.handle("mcustock:cleanup:clean", (event, scanId, ids) => {
+  if (!isMainWindowEvent(event)) throw new Error("System Care is only available to the main MCUSTOCK window.");
+  return cleanupService.clean(scanId, ids);
+});
+
+ipcMain.handle("mcustock:system-care:storage", (event) => {
+  if (!isMainWindowEvent(event)) throw new Error("System Care is only available to the main MCUSTOCK window.");
+  return systemCareService.storageOverview();
+});
+
+ipcMain.handle("mcustock:system-care:folder-usage", async (event) => {
+  if (!isMainWindowEvent(event)) throw new Error("System Care is only available to the main MCUSTOCK window.");
+  const choice = await dialog.showOpenDialog(mainWindow, { title: "Choose folders to map", properties: ["openDirectory", "multiSelections"] });
+  if (choice.canceled || !choice.filePaths.length) return { canceled: true, folders: [], inaccessible: 0 };
+  return systemCareService.folderUsage(choice.filePaths);
+});
+
+ipcMain.handle("mcustock:system-care:system-status", (event) => {
+  if (!isMainWindowEvent(event)) throw new Error("System Care is only available to the main MCUSTOCK window.");
+  return systemCareService.systemStatus();
+});
+
+ipcMain.handle("mcustock:system-care:history", (event) => {
+  if (!isMainWindowEvent(event)) throw new Error("System Care is only available to the main MCUSTOCK window.");
+  return systemCareHistory.list();
+});
+
+ipcMain.handle("mcustock:system-care:scan-files", async (event, mode) => {
+  if (!isMainWindowEvent(event)) throw new Error("System Care is only available to the main MCUSTOCK window.");
+  const choice = await dialog.showOpenDialog(mainWindow, { title: mode === "duplicates" ? "Choose folders to check for duplicate files" : "Choose folders to find large files", properties: ["openDirectory", "multiSelections"] });
+  if (choice.canceled || !choice.filePaths.length) return { canceled: true, entries: [] };
+  return systemCareService.scanUserFolders(choice.filePaths, mode);
+});
+
+ipcMain.handle("mcustock:system-care:trash-files", (event, scanId, ids) => {
+  if (!isMainWindowEvent(event)) throw new Error("System Care is only available to the main MCUSTOCK window.");
+  return systemCareService.moveReviewedFilesToTrash(scanId, ids);
+});
+
+ipcMain.handle("mcustock:system-care:startup-list", (event) => {
+  if (!isMainWindowEvent(event)) throw new Error("System Care is only available to the main MCUSTOCK window.");
+  return systemCareService.startupItems();
+});
+
+ipcMain.handle("mcustock:system-care:startup-toggle", (event, id, enabled) => {
+  if (!isMainWindowEvent(event)) throw new Error("System Care is only available to the main MCUSTOCK window.");
+  return systemCareService.setStartupItemEnabled(id, enabled);
+});
+
+ipcMain.handle("mcustock:system-care:protection", (event) => {
+  if (!isMainWindowEvent(event)) throw new Error("System Care is only available to the main MCUSTOCK window.");
+  return systemCareService.protectionStatus();
+});
+
+ipcMain.handle("mcustock:system-care:flush-dns", (event) => {
+  if (!isMainWindowEvent(event)) throw new Error("System Care is only available to the main MCUSTOCK window.");
+  return systemCareService.flushDns();
+});
+
+ipcMain.handle("mcustock:system-care:empty-recycle-bin", (event) => {
+  if (!isMainWindowEvent(event)) throw new Error("System Care is only available to the main MCUSTOCK window.");
+  return systemCareService.emptyRecycleBin();
+});
+
+ipcMain.handle("mcustock:system-care:open-applications", (event) => {
+  if (!isMainWindowEvent(event)) throw new Error("System Care is only available to the main MCUSTOCK window.");
+  return systemCareService.openApplicationsSettings();
+});
+
+ipcMain.handle("mcustock:system-care:applications", (event) => {
+  if (!isMainWindowEvent(event)) throw new Error("System Care is only available to the main MCUSTOCK window.");
+  return systemCareService.installedApplications();
+});
 
 ipcMain.handle("mcustock:get-window-state", (event) => {
   if (!isMainWindowEvent(event)) throw new Error("Window controls are only available to the main MCUSTOCK window.");

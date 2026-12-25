@@ -15,6 +15,21 @@ declare global {
   interface Window {
     mcustockDesktop?: {
       isDesktop: boolean;
+      scanSystemCare?: () => Promise<{ supported: boolean; reason?: string; scanId?: string; capped?: boolean; inaccessible?: number; categories: Array<{ id: string; label: string; count: number; bytes: number; available: boolean }>; entries: Array<{ id: string; categoryId: string; name: string; folder: string; size: number; modifiedAt: number }> }>;
+      cleanSystemCareSelection?: (scanId: string, ids: string[]) => Promise<{ removed: number; bytes: number; skipped: number; log: Array<{ name: string; status: "removed" | "skipped"; reason?: string }> }>;
+      getSystemCareStorage?: () => Promise<{ volumes: Array<{ id: string; name: string; totalBytes: number; freeBytes: number }> }>;
+      mapSystemCareFolders?: () => Promise<{ canceled?: boolean; inaccessible: number; folders: Array<{ name: string; totalBytes: number; children: Array<{ name: string; bytes: number; isDirectory: boolean }> }> }>;
+      getSystemCareSystemStatus?: () => Promise<{ cpuPercent: number; memoryTotal: number; memoryFree: number; sampledAt: number }>;
+      getSystemCareHistory?: () => Promise<Array<{ id: string; at: number; action: string; summary: string; bytes: number; items: Array<{ name: string; status: string; reason: string }> }>>;
+      scanSystemCareFiles?: (mode: "large" | "duplicates" | "old-downloads") => Promise<{ canceled?: boolean; scanId?: string; mode?: "large" | "duplicates" | "old-downloads"; entries: Array<{ id: string; name: string; folder: string; size: number; modifiedAt: number; duplicateKey: string }>; capped?: boolean; scannedFiles?: number }>;
+      moveSystemCareFilesToTrash?: (scanId: string, ids: string[]) => Promise<{ moved: number; bytes: number; logs: Array<{ name: string; status: "moved" | "skipped"; reason: string }> }>;
+      getSystemCareStartupItems?: () => Promise<Array<{ id: string; name: string; enabled: boolean; source: string }>>;
+      setSystemCareStartupItem?: (id: string, enabled: boolean) => Promise<{ enabled: boolean }>;
+      getSystemCareProtectionStatus?: () => Promise<{ defender: { available: boolean; realtime?: boolean; signaturesUpdated?: string }; firewall: { available: boolean; profiles?: Array<{ name: string; enabled: boolean }> }; reason?: string }>;
+      flushSystemCareDns?: () => Promise<{ message: string }>;
+      emptySystemCareRecycleBin?: () => Promise<{ message: string }>;
+      openSystemCareApplications?: () => Promise<{ opened: boolean }>;
+      getSystemCareApplications?: () => Promise<{ apps: Array<{ id: string; name: string; version: string; publisher: string; sizeBytes: number }> }>;
       customTitleBar?: boolean;
       getUpdateState?: () => Promise<DesktopUpdateState>;
       checkForUpdates?: () => Promise<DesktopUpdateState>;
