@@ -438,11 +438,21 @@ ipcMain.handle("mcustock:update:defer", async (event) => {
   return publishUpdateState({ prompt: false });
 });
 
-ipcMain.handle("mcustock:update:install", (event) => {
+ipcMain.handle("mcustock:update:install", async (event) => {
   if (!isMainWindowEvent(event)) throw new Error("Updates are only available to the main MCUSTOCK window.");
   if (updateState.status !== "downloaded") return getUpdateState();
   publishUpdateState({ status: "installing", prompt: false });
-  autoUpdater.quitAndInstall(false, true);
+  if (updateCheckTimer) clearInterval(updateCheckTimer);
+  // The installer refuses to continue ("MCUSTOCK AI cannot be closed") while any
+  // MCUSTOCK process is still alive. Stop the exiftool helper first, then make sure
+  // this process really exits even if something delays a normal quit.
+  await Promise.race([
+    exiftool.end().catch(() => undefined),
+    new Promise((resolve) => setTimeout(resolve, 3000)),
+  ]);
+  setImmediate(() => autoUpdater.quitAndInstall(false, true));
+  const forceExit = setTimeout(() => app.exit(0), 6000);
+  forceExit.unref?.();
   return getUpdateState();
 });
 
