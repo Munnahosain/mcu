@@ -30,6 +30,7 @@ declare global {
       emptySystemCareRecycleBin?: () => Promise<{ message: string }>;
       openSystemCareApplications?: () => Promise<{ opened: boolean }>;
       getSystemCareApplications?: () => Promise<{ apps: Array<{ id: string; name: string; version: string; publisher: string; sizeBytes: number }> }>;
+      uninstallSystemCareApplication?: (id: string) => Promise<{ launched: boolean }>;
       customTitleBar?: boolean;
       getUpdateState?: () => Promise<DesktopUpdateState>;
       checkForUpdates?: () => Promise<DesktopUpdateState>;

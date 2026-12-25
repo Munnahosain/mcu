@@ -49,4 +49,5 @@ contextBridge.exposeInMainWorld("mcustockDesktop", {
   emptySystemCareRecycleBin: () => ipcRenderer.invoke("mcustock:system-care:empty-recycle-bin"),
   openSystemCareApplications: () => ipcRenderer.invoke("mcustock:system-care:open-applications"),
   getSystemCareApplications: () => ipcRenderer.invoke("mcustock:system-care:applications"),
+  uninstallSystemCareApplication: (id) => ipcRenderer.invoke("mcustock:system-care:uninstall-application", id),
 });

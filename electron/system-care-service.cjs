@@ -4,13 +4,41 @@ const os = require("node:os");
 const crypto = require("node:crypto");
 const { createReadStream } = require("node:fs");
 const { promisify } = require("node:util");
-const { execFile } = require("node:child_process");
+const { execFile, spawn } = require("node:child_process");
 
 const execFileAsync = promisify(execFile);
 const MAX_FILES = 20_000;
 const MAX_DEPTH = 16;
 const LARGE_FILE_BYTES = 250 * 1024 * 1024;
 const RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+
+function parseWindowsArguments(commandLine) {
+  const args = [];
+  let index = 0;
+  while (index < commandLine.length) {
+    while (/\s/.test(commandLine[index] || "")) index++;
+    if (index >= commandLine.length) break;
+    let value = "";
+    let quoted = false;
+    while (index < commandLine.length) {
+      if (commandLine[index] === "\\") {
+        let slashes = 0;
+        while (commandLine[index] === "\\") { slashes++; index++; }
+        if (commandLine[index] === '"') {
+          value += "\\".repeat(Math.floor(slashes / 2));
+          if (slashes % 2) { value += '"'; index++; }
+          else { quoted = !quoted; index++; }
+        } else value += "\\".repeat(slashes);
+        continue;
+      }
+      if (commandLine[index] === '"') { quoted = !quoted; index++; continue; }
+      if (/\s/.test(commandLine[index]) && !quoted) break;
+      value += commandLine[index++];
+    }
+    args.push(value);
+  }
+  return args;
+}
 
 function safeInside(root, target) {
   const relative = path.relative(path.resolve(root), path.resolve(target));
@@ -23,8 +51,9 @@ async function hashFile(filePath) {
   return hash.digest("hex");
 }
 
-function createSystemCareService({ platform = process.platform, fsApi = fs, shell, userDataPath = os.tmpdir(), makeId = () => crypto.randomUUID(), exec = execFileAsync, history = null } = {}) {
+function createSystemCareService({ platform = process.platform, fsApi = fs, shell, userDataPath = os.tmpdir(), makeId = () => crypto.randomUUID(), exec = execFileAsync, spawnProcess = spawn, history = null } = {}) {
   const fileScans = new Map();
+  const uninstallCommands = new Map();
   const ttl = 10 * 60 * 1000;
   const startupBackupFile = path.join(userDataPath, "system-care-startup-backup.json");
   const assertWindows = () => { if (platform !== "win32") throw new Error("This System Care feature is currently available in the Windows desktop app."); };
@@ -292,24 +321,46 @@ function createSystemCareService({ platform = process.platform, fsApi = fs, shel
 
   async function installedApplications() {
     assertWindows();
-    const script = "$ErrorActionPreference='SilentlyContinue'; $roots=@('HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*'); $apps=foreach($root in $roots){ Get-ItemProperty $root | Where-Object { $_.DisplayName -and ($_.UninstallString -or $_.QuietUninstallString) } | Select-Object DisplayName,DisplayVersion,Publisher,EstimatedSize,PSPath }; $apps | ConvertTo-Json -Compress -Depth 3";
+    const script = "$ErrorActionPreference='SilentlyContinue'; $roots=@('HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*'); $apps=foreach($root in $roots){ Get-ItemProperty $root | Where-Object { $_.DisplayName -and $_.UninstallString } | Select-Object DisplayName,DisplayVersion,Publisher,EstimatedSize,PSPath,UninstallString }; $apps | ConvertTo-Json -Compress -Depth 3";
     const { stdout } = await exec("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { windowsHide: true, maxBuffer: 4 * 1024 * 1024 });
     let rows;
     try { const raw = JSON.parse(stdout.trim() || "[]"); rows = Array.isArray(raw) ? raw : [raw]; } catch { rows = []; }
     const apps = [];
+    uninstallCommands.clear();
     for (const row of rows) {
       if (!row || typeof row !== "object") continue;
       const registryPath = String(row.PSPath || "");
       const name = String(row.DisplayName || "").trim();
       if (!name || !registryPath) continue;
       const id = crypto.createHash("sha256").update(registryPath).digest("hex");
+      uninstallCommands.set(id, { name, command: String(row.UninstallString || "") });
       apps.push({ id, name, version: String(row.DisplayVersion || ""), publisher: String(row.Publisher || ""), sizeBytes: Number(row.EstimatedSize || 0) * 1024 });
     }
     apps.sort((a, b) => a.name.localeCompare(b.name));
     return { apps };
   }
 
-  return { storageOverview, folderUsage, systemStatus, scanUserFolders, moveReviewedFilesToTrash, startupItems, setStartupItemEnabled, protectionStatus, flushDns, emptyRecycleBin, openApplicationsSettings, installedApplications };
+  async function uninstallApplication(id) {
+    assertWindows();
+    const app = typeof id === "string" ? uninstallCommands.get(id) : null;
+    if (!app?.command) throw new Error("Refresh the installed apps list and select an app again.");
+    const commandLine = app.command;
+    const match = commandLine.match(/^\s*(?:"([^"]+\.exe)"|(.+?\.exe))(?:\s+(.*))?\s*$/i);
+    if (!match) throw new Error("This app does not provide a supported Windows uninstaller command.");
+    const executable = (match[1] || match[2]).trim();
+    let args = parseWindowsArguments(match[3] || "");
+    if (/^(?:msiexec(?:\.exe)?)$/i.test(path.basename(executable))) {
+      const installIndex = args.findIndex((arg) => /^\/i$/i.test(arg) || /^\/i\{/i.test(arg));
+      if (installIndex >= 0) args[installIndex] = args[installIndex].replace(/^\/i/i, "/x");
+      else if (args[0]) args[0] = args[0].replace(/^\/i/i, "/x");
+    }
+    const child = spawnProcess(executable, args, { windowsHide: false, detached: false, stdio: "ignore" });
+    await new Promise((resolve, reject) => { child.once("spawn", resolve); child.once("error", reject); });
+    await recordHistory({ action: "Application uninstaller opened", summary: app.name });
+    return { launched: true };
+  }
+
+  return { storageOverview, folderUsage, systemStatus, scanUserFolders, moveReviewedFilesToTrash, startupItems, setStartupItemEnabled, protectionStatus, flushDns, emptyRecycleBin, openApplicationsSettings, installedApplications, uninstallApplication };
 }
 
-module.exports = { createSystemCareService, safeInside };
+module.exports = { createSystemCareService, parseWindowsArguments, safeInside };

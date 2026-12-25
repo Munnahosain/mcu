@@ -466,6 +466,11 @@ ipcMain.handle("mcustock:system-care:applications", (event) => {
   return systemCareService.installedApplications();
 });
 
+ipcMain.handle("mcustock:system-care:uninstall-application", (event, id) => {
+  if (!isMainWindowEvent(event)) throw new Error("System Care is only available to the main MCUSTOCK window.");
+  return systemCareService.uninstallApplication(id);
+});
+
 ipcMain.handle("mcustock:get-window-state", (event) => {
   if (!isMainWindowEvent(event)) throw new Error("Window controls are only available to the main MCUSTOCK window.");
   return { maximized: mainWindow.isMaximized() };

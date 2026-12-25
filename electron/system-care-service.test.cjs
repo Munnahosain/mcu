@@ -3,7 +3,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
-const { createSystemCareService } = require("./system-care-service.cjs");
+const { EventEmitter } = require("node:events");
+const { createSystemCareService, parseWindowsArguments } = require("./system-care-service.cjs");
 
 test("folder review finds exact duplicates and only moves selected copies to Trash", async (t) => {
   const base = await fs.mkdtemp(path.join(os.tmpdir(), "mcustock-system-care-"));
@@ -88,6 +89,26 @@ test("startup toggles preserve and restore the current-user registry command", a
   assert.equal((await service.startupItems())[0].enabled, true);
   assert.ok(calls.some((args) => args[0] === "delete"));
   assert.ok(calls.some((args) => args[0] === "add"));
+});
+
+test("registered application uninstall opens its executable with safely parsed arguments", async () => {
+  let launch;
+  const service = createSystemCareService({
+    platform: "win32",
+    exec: async () => ({ stdout: JSON.stringify({ PSPath: "HKLM:\\Demo", DisplayName: "Demo App", UninstallString: '"C:\\Program Files\\Demo\\unins000.exe" /uninstall /log="a b.log"' }) }),
+    spawnProcess: (executable, args, options) => { launch = { executable, args, options }; const child = new EventEmitter(); setImmediate(() => child.emit("spawn")); return child; },
+  });
+  const { apps } = await service.installedApplications();
+  const result = await service.uninstallApplication(apps[0].id);
+  assert.equal(result.launched, true);
+  assert.equal(launch.executable, "C:\\Program Files\\Demo\\unins000.exe");
+  assert.deepEqual(launch.args, ["/uninstall", "/log=a b.log"]);
+  assert.equal(launch.options.shell, undefined);
+});
+
+test("Windows command-line parser handles quoted paths and escaped quotes", () => {
+  assert.deepEqual(parseWindowsArguments('"C:\\Program Files\\Demo\\tool.exe" /flag "a b"'), ["C:\\Program Files\\Demo\\tool.exe", "/flag", "a b"]);
+  assert.deepEqual(parseWindowsArguments('tool.exe /value:"a \\\"b\\\""'), ["tool.exe", "/value:a \"b\""]);
 });
 
 test("maintenance and storage actions remain Windows-only", async () => {
