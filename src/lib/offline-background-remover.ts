@@ -2,6 +2,11 @@
 
 export const OFFLINE_BG_MODEL_ID = "onnx-community/BiRefNet_lite-ONNX";
 export const OFFLINE_BG_MODEL_REVISION = "de15b22ba131738a16dff04aab8bdf8dc32e3ac1";
+// CPU engine for devices where the GPU build cannot run. IS-Net (Apache-2.0) is far lighter than
+// BiRefNet in a 32-bit WASM heap, which ran out of memory (std::bad_alloc) on many laptops.
+export const CPU_BG_MODEL_ID = "SacredNoir/isnet-general-use-onnx";
+const CPU_BG_MODEL_FILE = "isnet-general-use-q8";
+const CPU_BG_MODEL_REVISION = "main";
 const HF_CACHE_NAME = "transformers-cache";
 
 type ModelProgress = { status?: string; file?: string; progress?: number; loaded?: number; total?: number };
@@ -16,7 +21,7 @@ export function supportsOfflineBgModel() {
 }
 
 function modelCacheUrl(url: string) {
-  return url.includes(OFFLINE_BG_MODEL_ID) || url.includes(OFFLINE_BG_MODEL_ID.replaceAll("/", "%2F"));
+  return [OFFLINE_BG_MODEL_ID, CPU_BG_MODEL_ID].some((id) => url.includes(id) || url.includes(id.replaceAll("/", "%2F")));
 }
 
 export async function inspectOfflineBgModel() {
@@ -24,7 +29,7 @@ export async function inspectOfflineBgModel() {
   try {
     const cache = await caches.open(HF_CACHE_NAME);
     const requests = (await cache.keys()).filter((request) => modelCacheUrl(request.url));
-    const expectedFile = (await canUseWebGpu()) ? "/onnx/model_fp16.onnx" : "/onnx/model.onnx";
+    const expectedFile = (await canUseWebGpu()) ? "/onnx/model_fp16.onnx" : `/${CPU_BG_MODEL_FILE}.onnx`;
     const modelFile = requests.some((request) => request.url.includes(expectedFile));
     let bytes = 0;
     for (const request of requests) {
@@ -72,32 +77,24 @@ export async function loadOfflineBgModel(onProgress?: (progress: ModelProgress) 
       env.useBrowserCache = true;
       env.useFSCache = false;
       env.allowLocalModels = false;
-      // Name the precision for both devices: left out, the CPU build asks for model_quantized.onnx,
-      // which this repository does not ship. Transformers.js adds the file suffix itself.
-      const load = async (device: "webgpu" | "wasm") => await pipeline("image-segmentation", OFFLINE_BG_MODEL_ID, {
+      const loadGpu = async () => await pipeline("image-segmentation", OFFLINE_BG_MODEL_ID, {
         revision: OFFLINE_BG_MODEL_REVISION,
-        device,
-        dtype: device === "webgpu" ? "fp16" : "fp32",
-        // The CPU build runs in a 32-bit WASM heap: skip the memory arena and heavy graph
-        // rewrites, which are what push it into std::bad_alloc on large models.
-        ...(device === "wasm" ? { session_options: { enableCpuMemArena: false, enableMemPattern: false, graphOptimizationLevel: "basic" } } : {}),
+        device: "webgpu",
+        dtype: "fp16",
         progress_callback: onProgress,
       }) as unknown as Segmenter;
 
       if (await canUseWebGpu()) {
         try {
-          const segmenter = await load("webgpu");
+          const segmenter = await loadGpu();
           loadedDevice = "webgpu";
           return segmenter;
         } catch (error) {
           if (!isGpuRuntimeError(error)) throw error;
         }
-        const segmenter = await load("wasm");
         rememberCpuOnly();
-        loadedDevice = "wasm";
-        return segmenter;
       }
-      const segmenter = await load("wasm");
+      const segmenter = await loadCpuModel(onProgress);
       loadedDevice = "wasm";
       return segmenter;
     })().catch((error) => {
@@ -110,31 +107,52 @@ export async function loadOfflineBgModel(onProgress?: (progress: ModelProgress) 
 
 
 
-const CPU_SIZES = [1024, 768, 512, 384];
-let cpuSizeIndex = 0;
-type SegmenterWithProcessor = Segmenter & { processor?: { image_processor?: { size?: unknown } } };
+const CPU_SIZE = 1024;
 
-/**
- * On the CPU (WASM) build the 1024px model can run out of memory (`std::bad_alloc`), so step the
- * input size down until it fits. The size that worked is remembered for the next images.
- */
-async function runSegmenter(segmenter: Segmenter, url: string) {
-  if (loadedDevice !== "wasm") return segmenter(url);
-  const imageProcessor = (segmenter as SegmenterWithProcessor).processor?.image_processor;
-  if (!imageProcessor) return segmenter(url);
-  let firstError: unknown;
-  for (let index = cpuSizeIndex; index < CPU_SIZES.length; index++) {
-    imageProcessor.size = { width: CPU_SIZES[index], height: CPU_SIZES[index] };
-    try {
-      const result = await segmenter(url);
-      cpuSizeIndex = index;
-      return result;
-    } catch (error) {
-      firstError ??= error;
+/** Wraps the IS-Net ONNX file as the same `(imageUrl) => masks` call the GPU pipeline exposes. */
+async function loadCpuModel(onProgress?: (progress: ModelProgress) => void): Promise<Segmenter> {
+  const { AutoModel, Tensor } = await import("@huggingface/transformers");
+  const model = await AutoModel.from_pretrained(CPU_BG_MODEL_ID, {
+    config: { model_type: "custom" },
+    revision: CPU_BG_MODEL_REVISION,
+    subfolder: "",
+    model_file_name: CPU_BG_MODEL_FILE,
+    dtype: "fp32",
+    device: "wasm",
+    // Keep the 32-bit WASM heap small: no memory arena, light graph optimisation.
+    session_options: { enableCpuMemArena: false, enableMemPattern: false, graphOptimizationLevel: "basic" },
+    progress_callback: onProgress,
+  } as never) as unknown as { (inputs: Record<string, unknown>): Promise<Record<string, { data: Float32Array }>>; dispose?: () => Promise<void> | void };
+
+  const run = async (url: string): Promise<Segmentation[]> => {
+    const bitmap = await createImageBitmap(await (await fetch(url)).blob());
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = CPU_SIZE;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) { bitmap.close(); throw new Error("Could not prepare the image for the local model."); }
+    context.drawImage(bitmap, 0, 0, CPU_SIZE, CPU_SIZE);
+    bitmap.close();
+    const rgba = context.getImageData(0, 0, CPU_SIZE, CPU_SIZE).data;
+    const plane = CPU_SIZE * CPU_SIZE;
+    const input = new Float32Array(plane * 3);
+    for (let i = 0; i < plane; i++) {
+      // IS-Net expects (pixel - 128) / 256 per channel, planar RGB.
+      input[i] = (rgba[i * 4] - 128) / 256;
+      input[plane + i] = (rgba[i * 4 + 1] - 128) / 256;
+      input[plane * 2 + i] = (rgba[i * 4 + 2] - 128) / 256;
     }
-  }
-  const text = firstError instanceof Error ? firstError.message : String(firstError);
-  throw new Error(`${text} (the CPU model ran out of memory even at ${CPU_SIZES[CPU_SIZES.length - 1]}px; close other tabs or use online removal)`);
+    const outputs = await model({ input: new Tensor("float32", input, [1, 3, CPU_SIZE, CPU_SIZE]) });
+    const output = outputs.output ?? Object.values(outputs)[0];
+    if (!output?.data || output.data.length < plane) throw new Error("The local model returned no mask.");
+    let min = Infinity;
+    let max = -Infinity;
+    for (let i = 0; i < plane; i++) { const v = output.data[i]; if (v < min) min = v; if (v > max) max = v; }
+    const range = max - min || 1;
+    const mask = new Uint8Array(plane);
+    for (let i = 0; i < plane; i++) mask[i] = Math.round(((output.data[i] - min) / range) * 255);
+    return [{ mask: { data: mask, width: CPU_SIZE, height: CPU_SIZE, channels: 1 } }];
+  };
+  return Object.assign(run, { dispose: () => model.dispose?.() }) as Segmenter;
 }
 
 /** Runs the model once on a tiny image so GPU runtime errors show up now, while online. */
@@ -146,7 +164,7 @@ async function warmUp(segmenter: Segmenter) {
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) return;
   const url = URL.createObjectURL(blob);
-  try { await runSegmenter(segmenter, url); } finally { URL.revokeObjectURL(url); }
+  try { await segmenter(url); } finally { URL.revokeObjectURL(url); }
 }
 
 /**
@@ -173,7 +191,7 @@ export async function removeBgOffline(file: File, onProgress?: (progress: ModelP
   try {
     let segments;
     try {
-      segments = await runSegmenter(segmenter, sourceUrl);
+      segments = await segmenter(sourceUrl);
     } catch (error) {
       // Some GPUs/drivers cap shader storage buffers below what the model needs.
       // Remember that and fall back to the CPU (WASM) build instead of failing every image.
@@ -182,7 +200,7 @@ export async function removeBgOffline(file: File, onProgress?: (progress: ModelP
       segmenterPromise = null;
       try {
         segmenter = await loadOfflineBgModel(onProgress);
-        segments = await runSegmenter(segmenter, sourceUrl);
+        segments = await segmenter(sourceUrl);
       } catch (fallbackError) {
         if (typeof navigator !== "undefined" && !navigator.onLine) throw new Error("This device's GPU cannot run the downloaded model, and the CPU version is not downloaded yet. Connect to the internet, press Delete, then Download Model again.");
         throw fallbackError;

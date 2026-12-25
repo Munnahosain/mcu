@@ -227,7 +227,7 @@ export default function BackgroundRemoverPage() {
             <span className="studio-section-title block">Offline model</span>
             <details className="text-[13px] text-[var(--s-on-surface-variant)]">
               <summary className="cursor-pointer select-none">Model details</summary>
-              <p className="mt-2">About 115 MB with WebGPU, or about 224 MB on CPU. Download once; images are processed on this device and never uploaded. Processing is free; each image you download uses 1 credit. Model weights are MIT-licensed; <a href="/THIRD_PARTY_NOTICES.md" target="_blank" rel="noreferrer" className="underline">licensing details</a>.</p>
+              <p className="mt-2">About 115 MB with WebGPU, or about 45 MB on CPU. Download once; images are processed on this device and never uploaded. Processing is free; each image you download uses 1 credit. Models: BiRefNet (MIT) on GPU, IS-Net (Apache-2.0) on CPU; <a href="/THIRD_PARTY_NOTICES.md" target="_blank" rel="noreferrer" className="underline">licensing details</a>.</p>
             </details>
             {offlineModelReady ? (
               <div className="space-y-2">
