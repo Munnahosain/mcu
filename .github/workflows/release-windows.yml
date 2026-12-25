@@ -43,7 +43,7 @@ jobs:
         working-directory: node_modules/electron-winstaller
         run: node script/select-7z-arch.js
 
-      - name: Use Windows-native process checks for the NSIS installer
+      - name: Use Windows-native process checks and termination for the NSIS installer
         run: node scripts/patch-electron-builder-nsis.cjs
 
       - name: Build and publish installer

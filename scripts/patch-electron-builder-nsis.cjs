@@ -25,6 +25,8 @@ const previousFixes = [
 const fixed = "if (@(Get-CimInstance -ClassName Win32_Process | ? Path -like '$INSTDIR*').Count -gt 0)";
 const powershellSelector = "StrCpy $IsPowerShellAvailable $0";
 const tasklistSelector = "StrCpy $IsPowerShellAvailable 1";
+const weakTaskkill = 'nsExec::Exec `taskkill /IM "${_FILE}" /FI "PID ne $pid"`';
+const forcedTaskkill = 'nsExec::Exec `"$SYSDIR\\taskkill.exe" $0 /T /IM "${_FILE}" /FI "PID ne $pid"`';
 
 let patched = source;
 if (!patched.includes(fixed)) {
@@ -33,7 +35,8 @@ if (!patched.includes(fixed)) {
   patched = patched.replace(previous, fixed);
 }
 if (patched.includes(powershellSelector)) patched = patched.replace(powershellSelector, tasklistSelector);
-if (!patched.includes(fixed) || !patched.includes(tasklistSelector)) {
+if (patched.includes(weakTaskkill)) patched = patched.replace(weakTaskkill, forcedTaskkill);
+if (!patched.includes(fixed) || !patched.includes(tasklistSelector) || !patched.includes(forcedTaskkill)) {
   throw new Error("The NSIS fallback patch did not apply completely.");
 }
 if (patched !== source) {
