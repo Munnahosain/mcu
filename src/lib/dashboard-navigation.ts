@@ -5,7 +5,7 @@ export type DashboardFeature = {
   href: string;
   icon: IconName;
   color: IconPalette;
-  preview?: "motion" | "shader" | "cleanup-temp" | "cleanup-browser" | "cleanup-app" | "storage" | "large" | "duplicates" | "startup" | "security" | "maintenance" | "system-status" | "smart-scan" | "downloads" | "applications" | "history";
+  preview?: "motion" | "shader" | "data" | "cleanup-temp" | "cleanup-browser" | "cleanup-app" | "storage" | "large" | "duplicates" | "startup" | "security" | "maintenance" | "system-status" | "smart-scan" | "downloads" | "applications" | "history" | "assistant" | "settings";
 };
 
 export type DashboardNavigationItem = DashboardFeature & {
@@ -44,9 +44,9 @@ export const DASHBOARD_NAVIGATION: DashboardNavigationItem[] = [
       { name: "Motion Studio", href: "/dashboard/svg-motion", icon: "film", color: "pink", preview: "motion" },
       { name: "Shader Studio", href: "/dashboard/shader-studio", icon: "layers3", color: "purple", preview: "shader" },
       { name: "Kinetic FX", href: "/dashboard/kinetic-fx", icon: "sparkles", color: "blue" },
+      { name: "Data Studio", href: "/dashboard/map-studio", icon: "map-pin", color: "green", preview: "data" },
     ],
   },
-  { type: "link", name: "Data Studio", href: "/dashboard/map-studio", icon: "map-pin", color: "green" },
   {
     type: "group", id: "care", name: "System Care", href: "/dashboard/workspaces/care", icon: "shield-check", color: "green",
     children: [
@@ -62,8 +62,9 @@ export const DASHBOARD_NAVIGATION: DashboardNavigationItem[] = [
       { name: "System Status", href: "/dashboard/cleanup/status", icon: "gauge", color: "teal", preview: "system-status" },
       { name: "Cleanup History", href: "/dashboard/cleanup/history", icon: "history", color: "green", preview: "history" },
       { name: "Security Check", href: "/dashboard/cleanup/security", icon: "shield-check", color: "green", preview: "security" },
-      { name: "Maintenance", href: "/dashboard/cleanup/maintenance", icon: "wrench", color: "purple", preview: "maintenance" },
-      { name: "Applications", href: "/dashboard/cleanup/applications", icon: "box", color: "orange", preview: "applications" },
+      { name: "Applications", href: "/dashboard/cleanup/applications", icon: "layout-dashboard", color: "blue", preview: "applications" },
+      { name: "Assistant", href: "/dashboard/cleanup/assistant", icon: "sparkles", color: "purple", preview: "assistant" },
+      { name: "Settings", href: "/dashboard/cleanup/settings", icon: "settings", color: "purple", preview: "settings" },
     ],
   },
   { type: "link", name: "Events", href: "/dashboard/events", icon: "calendar", color: "blue" },

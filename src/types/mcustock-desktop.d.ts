@@ -29,8 +29,14 @@ declare global {
       flushSystemCareDns?: () => Promise<{ message: string }>;
       emptySystemCareRecycleBin?: () => Promise<{ message: string }>;
       openSystemCareApplications?: () => Promise<{ opened: boolean }>;
-      getSystemCareApplications?: () => Promise<{ apps: Array<{ id: string; name: string; version: string; publisher: string; sizeBytes: number }> }>;
+      getSystemCareApplications?: () => Promise<{ apps: Array<{ id: string; name: string; version: string; publisher: string; sizeBytes: number; canUninstall: boolean; icon: string }> }>;
       uninstallSystemCareApplication?: (id: string) => Promise<{ launched: boolean }>;
+      getSystemCareAssistantStatus?: () => Promise<{ encryptedStorageAvailable: boolean; providers: { claude: boolean; openai: boolean } }>;
+      saveSystemCareAssistantKey?: (provider: "claude" | "openai", key: string) => Promise<{ encryptedStorageAvailable: boolean; providers: { claude: boolean; openai: boolean } }>;
+      removeSystemCareAssistantKey?: (provider: "claude" | "openai") => Promise<{ encryptedStorageAvailable: boolean; providers: { claude: boolean; openai: boolean } }>;
+      askSystemCareAssistant?: (provider: "claude" | "openai", question: string, context: string) => Promise<{ answer: string }>;
+      getSystemCarePreferences?: () => Promise<{ askBeforeCleaning: boolean; largeFileThreshold: number }>;
+      saveSystemCarePreferences?: (patch: { askBeforeCleaning?: boolean; largeFileThreshold?: number }) => Promise<{ askBeforeCleaning: boolean; largeFileThreshold: number }>;
       customTitleBar?: boolean;
       getUpdateState?: () => Promise<DesktopUpdateState>;
       checkForUpdates?: () => Promise<DesktopUpdateState>;

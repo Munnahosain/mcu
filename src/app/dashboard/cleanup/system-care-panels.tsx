@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Icon from "@/components/ui/Icon";
+import Switch from "@/components/ui/Switch";
 import { missingSystemCareBridgeMessage } from "@/lib/system-care-bridge";
 
 const formatBytes = (bytes: number) => {
@@ -50,6 +51,8 @@ export function FileReviewPanel({ mode }: { mode: "large" | "duplicates" | "old-
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
+  const [minimumBytes, setMinimumBytes] = useState(250 * 1024 * 1024);
+  useEffect(() => { void window.mcustockDesktop?.getSystemCarePreferences?.().then((preferences) => setMinimumBytes(preferences.largeFileThreshold)).catch(() => undefined); }, []);
   const selectedEntries = useMemo(() => scan?.entries.filter((entry) => selected.has(entry.id)) ?? [], [scan, selected]);
   const selectedBytes = selectedEntries.reduce((sum, entry) => sum + entry.size, 0);
   async function scanFiles() {
@@ -78,7 +81,7 @@ export function FileReviewPanel({ mode }: { mode: "large" | "duplicates" | "old-
     const keep = new Set([...groups.values()].map((group) => group[0]?.id).filter(Boolean));
     setSelected(new Set(scan.entries.filter((entry) => !keep.has(entry.id)).map((entry) => entry.id)));
   }
-  return <section className="studio-panel overflow-hidden"><div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--s-outline-variant)] p-4"><div><h2 className="text-sm font-semibold text-[var(--s-on-surface)]">{mode === "large" ? "Large files" : mode === "duplicates" ? "Exact duplicates" : "Older files & downloads"}</h2><p className="mt-1 text-xs text-[var(--s-on-surface-variant)]">{mode === "old-downloads" ? "Choose folders to find files older than 90 days. Personal files are only moved to the Recycle Bin after you select and confirm." : mode === "large" ? "Find files 250 MB or larger in folders you choose, including folders on other local drives. Windows and application folders are excluded." : "Find exact content matches in folders you choose, including folders on other local drives. Keep at least one copy; selected extras go to Recycle Bin."}</p></div><button type="button" disabled={busy} onClick={scanFiles} className={primaryClass}>{busy ? "Scanning…" : "Choose folders & scan"}</button></div>
+  return <section className="studio-panel overflow-hidden"><div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--s-outline-variant)] p-4"><div><h2 className="text-sm font-semibold text-[var(--s-on-surface)]">{mode === "large" ? "Large files" : mode === "duplicates" ? "Exact duplicates" : "Older files & downloads"}</h2><p className="mt-1 text-xs text-[var(--s-on-surface-variant)]">{mode === "old-downloads" ? "Choose folders to find files older than 90 days. Personal files are only moved to the Recycle Bin after you select and confirm." : mode === "large" ? `Find files ${formatBytes(minimumBytes)} or larger in folders you choose, including folders on other local drives. Windows and application folders are excluded.` : "Find exact content matches in folders you choose, including folders on other local drives. Keep at least one copy; selected extras go to Recycle Bin."}</p></div><button type="button" disabled={busy} onClick={scanFiles} className={primaryClass}>{busy ? "Scanning…" : "Choose folders & scan"}</button></div>
     {error && <p className="px-4 pt-3 text-sm text-red-500">{error}</p>}{scan && <><div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"><span className="text-xs text-[var(--s-on-surface-variant)]">{scan.entries.length} result{scan.entries.length === 1 ? "" : "s"} · {scan.scannedFiles.toLocaleString()} files checked{scan.capped ? " · scan limit reached" : ""}</span><div className="flex gap-2"><button type="button" onClick={mode === "duplicates" ? selectRemovable : () => setSelected(new Set(scan.entries.map((entry) => entry.id)))} className={buttonClass}>{mode === "duplicates" ? "Select extra copies" : "Select all"}</button><button type="button" onClick={() => setSelected(new Set())} className={buttonClass}>Clear</button><button type="button" disabled={!selected.size || busy} onClick={() => setConfirming(true)} className={primaryClass}>Review · {formatBytes(selectedBytes)}</button></div></div>
       {scan.entries.length ? <div className="max-h-[55vh] overflow-auto"><table className="w-full text-left text-xs"><thead className="sticky top-0 bg-[var(--s-surface-container)] text-[var(--s-on-surface-variant)]"><tr><th className="w-10 p-3" /><th className="p-3">Name</th><th className="hidden p-3 sm:table-cell">Folder</th><th className="p-3 text-right">Size</th></tr></thead><tbody>{scan.entries.map((entry) => <tr key={entry.id} className="border-t border-[var(--s-outline-variant)]"><td className="p-3"><input type="checkbox" aria-label={`Select ${entry.name}`} checked={selected.has(entry.id)} onChange={() => setSelected((current) => { const next = new Set(current); next.has(entry.id) ? next.delete(entry.id) : next.add(entry.id); return next; })} /></td><td className="max-w-[360px] p-3"><span className="block truncate font-medium text-[var(--s-on-surface)]">{entry.name}</span>{mode === "duplicates" && <span className="text-[var(--s-on-surface-variant)]">Exact match group</span>}</td><td className="hidden max-w-[280px] truncate p-3 text-[var(--s-on-surface-variant)] sm:table-cell">{entry.folder}</td><td className="whitespace-nowrap p-3 text-right text-[var(--s-on-surface-variant)]">{formatBytes(entry.size)}</td></tr>)}</tbody></table></div> : <p className="p-6 text-center text-sm text-[var(--s-on-surface-variant)]">No matching files found.</p>}</>}
     {logs.length > 0 && <ul className="max-h-44 overflow-auto border-t border-[var(--s-outline-variant)] p-4 text-xs text-[var(--s-on-surface-variant)]">{logs.map((entry, index) => <li key={`${entry.name}-${index}`} className="py-1"><strong>{entry.status === "moved" ? "Moved to Recycle Bin" : "Skipped"}</strong> · {entry.name} — {entry.reason}</li>)}</ul>}
@@ -147,8 +150,9 @@ export function MaintenancePanel() {
 }
 
 export function ApplicationsPanel() {
-  const [apps, setApps] = useState<Array<{ id: string; name: string; version: string; publisher: string; sizeBytes: number }>>([]);
+  const [apps, setApps] = useState<Array<{ id: string; name: string; version: string; publisher: string; sizeBytes: number; canUninstall: boolean; icon: string }>>([]);
   const [query, setQuery] = useState("");
+  const [sortBy, setSortBy] = useState<"name" | "size">("size");
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [settingsError, setSettingsError] = useState("");
@@ -161,7 +165,7 @@ export function ApplicationsPanel() {
     finally { setBusy(false); }
   }
   useEffect(() => { void refresh(); }, []);
-  const visibleApps = apps.filter((app) => `${app.name} ${app.publisher}`.toLowerCase().includes(query.toLowerCase()));
+  const visibleApps = apps.filter((app) => `${app.name} ${app.publisher}`.toLowerCase().includes(query.toLowerCase())).sort((a, b) => sortBy === "size" ? b.sizeBytes - a.sizeBytes || a.name.localeCompare(b.name) : a.name.localeCompare(b.name));
   async function openSettings() { setSettingsError(""); try { const result = await window.mcustockDesktop?.openSystemCareApplications?.(); if (!result) setSettingsError(unavailable()); } catch (caught) { setSettingsError(caught instanceof Error ? caught.message : "Windows uninstall options could not be opened."); } }
   async function launchUninstaller() {
     if (!pendingApp || !window.mcustockDesktop?.uninstallSystemCareApplication) return;
@@ -170,7 +174,117 @@ export function ApplicationsPanel() {
     catch (caught) { setSettingsError(caught instanceof Error ? caught.message : "The app uninstaller could not be started."); }
     finally { setBusy(false); setPendingApp(null); }
   }
-  return <><section className="studio-panel overflow-hidden"><div className="flex flex-wrap items-center justify-between gap-3 p-4"><div><h2 className="text-sm font-semibold text-[var(--s-on-surface)]">Installed applications</h2><p className="mt-1 text-xs text-[var(--s-on-surface-variant)]">Inventory and registered app uninstaller. Windows may ask for administrator access.</p></div><div className="flex gap-2"><button type="button" disabled={busy} onClick={refresh} className={buttonClass}>Refresh</button><button type="button" onClick={openSettings} className={buttonClass}>Windows app settings</button></div></div>{settingsError && <p role="status" className="px-4 pb-3 text-xs text-red-500">{settingsError}</p>}{actionMessage && <p role="status" className="px-4 pb-3 text-xs text-[var(--s-on-surface-variant)]">{actionMessage}</p>}<div className="border-y border-[var(--s-outline-variant)] p-3"><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Filter installed apps" className="h-10 w-full max-w-md rounded-xl border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] px-3 text-sm text-[var(--s-on-surface)] outline-none focus-visible:border-[var(--primary)]" aria-label="Filter installed applications" /></div>{error ? <p className="p-4 text-sm text-red-500">{error}</p> : busy && !apps.length ? <p className="p-4 text-sm text-[var(--s-on-surface-variant)]">Reading installed apps…</p> : visibleApps.length ? <ul className="max-h-[60vh] overflow-auto">{visibleApps.map((app) => <li key={app.id} className="flex items-center justify-between gap-3 border-b border-[var(--s-outline-variant)] px-4 py-3 last:border-0"><div className="min-w-0"><p className="truncate text-sm font-medium text-[var(--s-on-surface)]">{app.name}</p><p className="truncate text-xs text-[var(--s-on-surface-variant)]">{[app.publisher, app.version].filter(Boolean).join(" · ") || "Publisher or version not provided by Windows"} · {app.sizeBytes ? formatBytes(app.sizeBytes) : "Size unavailable"}</p></div><button type="button" disabled={busy} onClick={() => setPendingApp({ id: app.id, name: app.name })} className={buttonClass}>Uninstall</button></li>)}</ul> : <p className="p-4 text-sm text-[var(--s-on-surface-variant)]">No matching installed apps were found.</p>}</section>{pendingApp && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-4"><section role="dialog" aria-modal="true" aria-labelledby="app-uninstall-title" className="studio-panel w-full max-w-md p-5"><h2 id="app-uninstall-title" className="text-lg font-semibold text-[var(--s-on-surface)]">Open {pendingApp.name} uninstaller?</h2><p className="mt-2 text-sm text-[var(--s-on-surface-variant)]">MCUSTOCK will start the registered Windows uninstaller. Review its prompts before confirming removal; it may ask for administrator access.</p><div className="mt-5 flex justify-end gap-2"><button type="button" disabled={busy} onClick={() => setPendingApp(null)} className={buttonClass}>Cancel</button><button type="button" disabled={busy} onClick={launchUninstaller} className={primaryClass}>{busy ? "Opening…" : "Open uninstaller"}</button></div></section></div>}</>;
+  return <><section className="studio-panel overflow-hidden">
+    <div className="flex flex-wrap items-center justify-between gap-3 p-4"><div><h2 className="text-sm font-semibold text-[var(--s-on-surface)]">Installed applications <span className="ml-1 font-normal text-[var(--s-on-surface-variant)]">{apps.length}</span></h2><p className="mt-1 text-xs text-[var(--s-on-surface-variant)]">Browse installed apps, their registered sizes, and Windows uninstallers.</p></div><div className="flex gap-2"><button type="button" disabled={busy} onClick={refresh} className={buttonClass}>Refresh</button><button type="button" onClick={openSettings} className={buttonClass}>Windows app settings</button></div></div>
+    {settingsError && <p role="status" className="px-4 pb-3 text-xs text-red-500">{settingsError}</p>}{actionMessage && <p role="status" className="px-4 pb-3 text-xs text-[var(--s-on-surface-variant)]">{actionMessage}</p>}
+    <div className="flex flex-wrap gap-2 border-y border-[var(--s-outline-variant)] p-3"><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Filter installed apps" className="h-10 min-w-48 flex-1 rounded-xl border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] px-3 text-sm text-[var(--s-on-surface)] outline-none focus-visible:border-[var(--primary)]" aria-label="Filter installed applications" /><label className="flex h-10 items-center gap-2 rounded-xl border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] px-3 text-xs text-[var(--s-on-surface-variant)]">Sort by<select value={sortBy} onChange={(event) => setSortBy(event.target.value as "name" | "size")} className="bg-transparent text-xs font-medium text-[var(--s-on-surface)] outline-none"><option value="name">Name</option><option value="size">Size</option></select></label></div>
+    {error ? <p className="p-4 text-sm text-red-500">{error}</p> : busy && !apps.length ? <p className="p-4 text-sm text-[var(--s-on-surface-variant)]">Reading installed apps…</p> : visibleApps.length ? <ul className="max-h-[60vh] overflow-auto">{visibleApps.map((app) => <li key={app.id} className="flex items-center justify-between gap-3 border-b border-[var(--s-outline-variant)] px-4 py-3 last:border-0"><div className="flex min-w-0 items-center gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[var(--s-outline-variant)] bg-[var(--s-surface-lowest)]">{app.icon ? <img src={app.icon} alt="" className="h-8 w-8 object-contain" /> : <Icon name="layout-dashboard" className="h-5 w-5" />}</span><span className="min-w-0"><span className="block truncate text-sm font-medium text-[var(--s-on-surface)]">{app.name}</span><span className="block truncate text-xs text-[var(--s-on-surface-variant)]">{[app.publisher, app.version].filter(Boolean).join(" · ") || "Publisher or version not provided by Windows"} · {app.sizeBytes ? formatBytes(app.sizeBytes) : "Size unavailable"}</span></span></div>{app.canUninstall ? <button type="button" disabled={busy} onClick={() => setPendingApp({ id: app.id, name: app.name })} className={buttonClass}>Uninstall</button> : <span className="shrink-0 rounded-full border border-[var(--s-outline-variant)] px-2.5 py-1 text-[11px] text-[var(--s-on-surface-variant)]">Built in</span>}</li>)}</ul> : <p className="p-4 text-sm text-[var(--s-on-surface-variant)]">No matching installed apps were found.</p>}
+  </section>{pendingApp && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-4"><section role="dialog" aria-modal="true" aria-labelledby="app-uninstall-title" className="studio-panel w-full max-w-md p-5"><h2 id="app-uninstall-title" className="text-lg font-semibold text-[var(--s-on-surface)]">Open {pendingApp.name} uninstaller?</h2><p className="mt-2 text-sm text-[var(--s-on-surface-variant)]">MCUSTOCK will start the registered Windows uninstaller. Review its prompts before confirming removal; it may ask for administrator access.</p><div className="mt-5 flex justify-end gap-2"><button type="button" disabled={busy} onClick={() => setPendingApp(null)} className={buttonClass}>Cancel</button><button type="button" disabled={busy} onClick={launchUninstaller} className={primaryClass}>{busy ? "Opening…" : "Open uninstaller"}</button></div></section></div>}</>;
+}
+
+type AssistantProvider = "claude" | "openai";
+type AssistantStatus = { encryptedStorageAvailable: boolean; providers: Record<AssistantProvider, boolean> };
+export function SystemCareAssistantPanel() {
+  const [provider, setProvider] = useState<AssistantProvider>("claude");
+  const [status, setStatus] = useState<AssistantStatus | null>(null);
+  const [key, setKey] = useState("");
+  const [question, setQuestion] = useState("");
+  const [answer, setAnswer] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => { void (async () => {
+    try {
+      if (!window.mcustockDesktop?.getSystemCareAssistantStatus) { setError(unavailable()); return; }
+      setStatus(await window.mcustockDesktop.getSystemCareAssistantStatus());
+    } catch (caught) { setError(caught instanceof Error ? caught.message : "Assistant settings could not be read."); }
+  })(); }, []);
+
+  async function saveKey() {
+    if (!window.mcustockDesktop?.saveSystemCareAssistantKey) { setError(unavailable()); return; }
+    setBusy(true); setError("");
+    try { setStatus(await window.mcustockDesktop.saveSystemCareAssistantKey(provider, key)); setKey(""); }
+    catch (caught) { setError(caught instanceof Error ? caught.message : "The provider key could not be saved."); }
+    finally { setBusy(false); }
+  }
+
+  async function removeKey() {
+    if (!window.mcustockDesktop?.removeSystemCareAssistantKey) { setError(unavailable()); return; }
+    setBusy(true); setError("");
+    try { setStatus(await window.mcustockDesktop.removeSystemCareAssistantKey(provider)); setAnswer(""); }
+    catch (caught) { setError(caught instanceof Error ? caught.message : "The provider key could not be removed."); }
+    finally { setBusy(false); }
+  }
+
+  async function ask() {
+    if (!window.mcustockDesktop?.askSystemCareAssistant) { setError(unavailable()); return; }
+    setBusy(true); setError(""); setAnswer("");
+    try {
+      let context = "";
+      if (window.mcustockDesktop.scanSystemCare) {
+        const scan = await window.mcustockDesktop.scanSystemCare();
+        if (scan.supported) context = scan.categories.filter((category) => category.available).map((category) => `${category.label}: ${category.count} files, ${formatBytes(category.bytes)}`).join("\n");
+      }
+      const result = await window.mcustockDesktop.askSystemCareAssistant(provider, question, context);
+      setAnswer(result.answer);
+    } catch (caught) { setError(caught instanceof Error ? caught.message : "The assistant could not answer this question."); }
+    finally { setBusy(false); }
+  }
+
+  const configured = Boolean(status?.providers[provider]);
+  return <div className="grid gap-4 xl:grid-cols-[0.9fr_1.1fr]">
+    <section className="studio-panel p-4 sm:p-5">
+      <div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[color-mix(in_srgb,var(--primary)_16%,var(--s-surface-lowest))] text-[var(--primary)]"><Icon name="sparkles" className="h-5 w-5" /></span><div><h2 className="text-sm font-semibold text-[var(--s-on-surface)]">Your assistant provider</h2><p className="mt-1 text-xs text-[var(--s-on-surface-variant)]">Use your own API key. It stays encrypted on this device.</p></div></div>
+      <div className="mt-5 flex rounded-xl border border-[var(--s-outline-variant)] bg-[var(--s-surface-lowest)] p-1" role="group" aria-label="Assistant provider">
+        {([{ id: "claude", label: "Claude" }, { id: "openai", label: "ChatGPT" }] as const).map((item) => <button key={item.id} type="button" onClick={() => { setProvider(item.id); setError(""); }} aria-pressed={provider === item.id} className={`min-h-10 flex-1 rounded-lg px-3 text-sm font-medium transition ${provider === item.id ? "bg-[var(--s-surface-high)] text-[var(--s-on-surface)] shadow-sm" : "text-[var(--s-on-surface-variant)] hover:text-[var(--s-on-surface)]"}`}>{item.label}</button>)}
+      </div>
+      <div className="mt-4 rounded-2xl border border-[var(--s-outline-variant)] bg-[var(--s-surface-lowest)] p-4">
+        <div className="flex items-center justify-between gap-3"><div><p className="text-sm font-medium text-[var(--s-on-surface)]">{provider === "claude" ? "Claude" : "ChatGPT"}</p><p className="mt-1 text-xs text-[var(--s-on-surface-variant)]">{configured ? "API key is saved on this device" : "No key saved yet"}</p></div><span className="studio-chip">{configured ? "Connected" : "Not set"}</span></div>
+        {status && !status.encryptedStorageAvailable && <p className="mt-3 text-xs text-amber-500">Windows secure key storage is unavailable in this session.</p>}
+        <label className="mt-4 block text-xs font-medium text-[var(--s-on-surface-variant)]" htmlFor="system-care-api-key">{configured ? "Replace API key" : "API key"}</label>
+        <div className="mt-2 flex flex-wrap gap-2"><input id="system-care-api-key" type="password" autoComplete="off" value={key} onChange={(event) => setKey(event.target.value)} placeholder={provider === "claude" ? "sk-ant-…" : "sk-…"} className="min-h-10 min-w-0 flex-1 rounded-xl border border-[var(--s-outline-variant)] bg-[var(--s-surface-lowest)] px-3 text-sm text-[var(--s-on-surface)] outline-none focus-visible:border-[var(--primary)]" /><button type="button" disabled={busy || !key.trim()} onClick={saveKey} className={primaryClass}>{busy ? "Saving…" : "Save key"}</button></div>
+        {configured && <button type="button" disabled={busy} onClick={removeKey} className="mt-3 text-xs font-medium text-[var(--s-on-surface-variant)] underline decoration-[var(--s-outline-variant)] underline-offset-4 hover:text-[var(--s-on-surface)]">Remove saved key</button>}
+      </div>
+      <p className="mt-4 text-xs leading-relaxed text-[var(--s-on-surface-variant)]">When you ask a question, MCUSTOCK sends the question and a summary of cleanup categories, counts, and sizes to your selected provider. File contents are never shared.</p>
+    </section>
+
+    <section className="studio-panel flex min-h-[360px] flex-col overflow-hidden">
+      <div className="border-b border-[var(--s-outline-variant)] px-4 py-4 sm:px-5"><h2 className="text-sm font-semibold text-[var(--s-on-surface)]">Ask about your PC</h2><p className="mt-1 text-xs text-[var(--s-on-surface-variant)]">Get plain-language help understanding cleanup and storage choices.</p></div>
+      <div className="flex-1 p-4 sm:p-5">{answer ? <div className="rounded-2xl border border-[var(--s-outline-variant)] bg-[var(--s-surface-lowest)] p-4"><p className="studio-eyebrow">{provider === "claude" ? "CLAUDE" : "CHATGPT"}</p><p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-[var(--s-on-surface)]">{answer}</p></div> : <div className="flex h-full min-h-36 flex-col items-center justify-center text-center"><span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--s-outline-variant)] bg-[var(--s-surface-lowest)] text-[var(--primary)]"><Icon name="message-circle" className="h-5 w-5" /></span><p className="mt-3 text-sm font-medium text-[var(--s-on-surface)]">What would you like to understand?</p><p className="mt-1 max-w-sm text-xs leading-relaxed text-[var(--s-on-surface-variant)]">Try asking what the cleanup categories mean or how to safely review large files.</p></div>}</div>
+      {error && <p role="status" className="px-4 text-sm text-red-500 sm:px-5">{error}</p>}
+      <div className="border-t border-[var(--s-outline-variant)] p-3 sm:p-4"><label className="sr-only" htmlFor="system-care-question">Ask the System Care assistant</label><textarea id="system-care-question" rows={3} maxLength={4000} value={question} onChange={(event) => setQuestion(event.target.value)} placeholder={configured ? "Ask anything about cleanup or your PC…" : `Add a ${provider === "claude" ? "Claude" : "ChatGPT"} key to start`} className="w-full resize-y rounded-xl border border-[var(--s-outline-variant)] bg-[var(--s-surface-lowest)] p-3 text-sm text-[var(--s-on-surface)] outline-none placeholder:text-[var(--s-on-surface-variant)] focus-visible:border-[var(--primary)]" />
+      <div className="mt-2 flex items-center justify-between gap-3"><span className="text-[11px] text-[var(--s-on-surface-variant)]">{configured ? "Only cleanup category totals are shared — no file names, paths, or file contents." : "Add your own provider key to start."}</span><button type="button" disabled={busy || !configured || !question.trim()} onClick={ask} className={primaryClass}>{busy ? "Thinking…" : "Ask assistant"}</button></div></div>
+    </section>
+  </div>;
+}
+
+export function SystemCarePreferencesPanel() {
+  const [preferences, setPreferences] = useState<{ askBeforeCleaning: boolean; largeFileThreshold: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => { void (async () => {
+    try {
+      if (!window.mcustockDesktop?.getSystemCarePreferences) { setError(unavailable()); return; }
+      setPreferences(await window.mcustockDesktop.getSystemCarePreferences());
+    } catch (caught) { setError(caught instanceof Error ? caught.message : "System Care settings could not be loaded."); }
+  })(); }, []);
+
+  async function update(patch: { askBeforeCleaning?: boolean; largeFileThreshold?: number }) {
+    if (!window.mcustockDesktop?.saveSystemCarePreferences) { setError(unavailable()); return; }
+    setBusy(true); setError("");
+    try { setPreferences(await window.mcustockDesktop.saveSystemCarePreferences(patch)); }
+    catch (caught) { setError(caught instanceof Error ? caught.message : "This setting could not be saved."); }
+    finally { setBusy(false); }
+  }
+
+  return <div className="grid gap-4 xl:grid-cols-2">
+    <section className="studio-panel overflow-hidden">
+      <div className="border-b border-[var(--s-outline-variant)] px-4 py-4 sm:px-5"><h2 className="text-sm font-semibold text-[var(--s-on-surface)]">Cleaning</h2><p className="mt-1 text-xs text-[var(--s-on-surface-variant)]">Choose how System Care handles safe cache results.</p></div>
+      <div className="flex items-center justify-between gap-4 px-4 py-5 sm:px-5"><div><p className="text-sm font-medium text-[var(--s-on-surface)]">Ask before cleaning</p><p className="mt-1 max-w-md text-xs leading-relaxed text-[var(--s-on-surface-variant)]">Show the selected files and wait for confirmation. Turn this off to let Smart Scan clean only safe cache items after scanning.</p></div><Switch label="Ask before cleaning" checked={preferences?.askBeforeCleaning ?? true} disabled={!preferences || busy} onChange={(checked) => void update({ askBeforeCleaning: checked })} /></div>
+      <div className="border-t border-[var(--s-outline-variant)] px-4 py-5 sm:px-5"><label className="block text-sm font-medium text-[var(--s-on-surface)]" htmlFor="system-care-large-threshold">Large file size</label><p className="mt-1 text-xs text-[var(--s-on-surface-variant)]">Files at or above this size appear in Large Files.</p><div className="mt-3 flex flex-wrap gap-2" id="system-care-large-threshold">{[{ value: 100 * 1024 * 1024, label: "100 MB" }, { value: 250 * 1024 * 1024, label: "250 MB" }, { value: 500 * 1024 * 1024, label: "500 MB" }, { value: 1024 * 1024 * 1024, label: "1 GB" }].map((item) => <button key={item.value} type="button" disabled={!preferences || busy} aria-pressed={preferences?.largeFileThreshold === item.value} onClick={() => void update({ largeFileThreshold: item.value })} className={`min-h-10 rounded-full border px-4 text-sm transition ${preferences?.largeFileThreshold === item.value ? "border-[var(--primary)] bg-[var(--s-surface-high)] text-[var(--s-on-surface)] shadow-sm" : "border-[var(--s-outline-variant)] bg-[var(--s-surface-lowest)] text-[var(--s-on-surface-variant)] hover:text-[var(--s-on-surface)]"}`}>{item.label}</button>)}</div></div>
+      {error && <p role="status" className="border-t border-[var(--s-outline-variant)] px-4 py-3 text-sm text-red-500 sm:px-5">{error}</p>}
+    </section>
+    <section className="studio-panel p-4 sm:p-5"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[color-mix(in_srgb,var(--primary)_16%,var(--s-surface-lowest))] text-[var(--primary)]"><Icon name="shield-check" className="h-5 w-5" /></span><div><h2 className="text-sm font-semibold text-[var(--s-on-surface)]">Your files stay yours</h2><p className="mt-1 text-xs text-[var(--s-on-surface-variant)]">System Care scans locally on this device.</p></div></div><ul className="mt-4 space-y-3 text-xs leading-relaxed text-[var(--s-on-surface-variant)]"><li className="flex gap-2"><Icon name="check" className="mt-0.5 h-4 w-4 shrink-0 text-[var(--primary)]" />Cache files are removed only after a current scan validates them again.</li><li className="flex gap-2"><Icon name="check" className="mt-0.5 h-4 w-4 shrink-0 text-[var(--primary)]" />Large files, older downloads, and duplicate copies go to the Recycle Bin after review.</li><li className="flex gap-2"><Icon name="check" className="mt-0.5 h-4 w-4 shrink-0 text-[var(--primary)]" />The Assistant sends only your question and category totals. It never sends file contents.</li></ul></section>
+  </div>;
 }
 
 export function HistoryPanel() {

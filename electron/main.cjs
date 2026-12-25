@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, session, dialog } = require("electron");
+const { app, BrowserWindow, ipcMain, shell, session, dialog, safeStorage } = require("electron");
 const { exiftool } = require("exiftool-vendored");
 const { autoUpdater } = require("electron-updater");
 const fs = require("node:fs/promises");
@@ -6,6 +6,7 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const { createCleanupService } = require("./cleanup-service.cjs");
 const { createSystemCareService } = require("./system-care-service.cjs");
+const { createSystemCareAssistant } = require("./system-care-assistant.cjs");
 const { createHistoryStore } = require("./system-care-history.cjs");
 
 // Prefer Chromium GPU acceleration and WebGL while keeping Electron's normal
@@ -45,6 +46,7 @@ const cleanupService = createCleanupService({
   history: systemCareHistory,
 });
 const systemCareService = createSystemCareService({ platform: process.platform, userDataPath: app.getPath("userData"), shell, history: systemCareHistory });
+const systemCareAssistant = createSystemCareAssistant({ safeStorage, userDataPath: app.getPath("userData") });
 const updateState = {
   status: "idle",
   currentVersion: app.getVersion(),
@@ -397,6 +399,26 @@ ipcMain.handle("mcustock:cleanup:clean", (event, scanId, ids) => {
   return cleanupService.clean(scanId, ids);
 });
 
+ipcMain.handle("mcustock:system-care:assistant-status", (event) => {
+  if (!isMainWindowEvent(event)) throw new Error("System Care is only available to the main MCUSTOCK window.");
+  return systemCareAssistant.status();
+});
+
+ipcMain.handle("mcustock:system-care:assistant-key-save", (event, provider, key) => {
+  if (!isMainWindowEvent(event)) throw new Error("System Care is only available to the main MCUSTOCK window.");
+  return systemCareAssistant.saveKey(provider, key);
+});
+
+ipcMain.handle("mcustock:system-care:assistant-key-remove", (event, provider) => {
+  if (!isMainWindowEvent(event)) throw new Error("System Care is only available to the main MCUSTOCK window.");
+  return systemCareAssistant.removeKey(provider);
+});
+
+ipcMain.handle("mcustock:system-care:assistant-ask", (event, provider, question, context) => {
+  if (!isMainWindowEvent(event)) throw new Error("System Care is only available to the main MCUSTOCK window.");
+  return systemCareAssistant.ask(provider, question, context);
+});
+
 ipcMain.handle("mcustock:system-care:storage", (event) => {
   if (!isMainWindowEvent(event)) throw new Error("System Care is only available to the main MCUSTOCK window.");
   return systemCareService.storageOverview();
@@ -417,6 +439,16 @@ ipcMain.handle("mcustock:system-care:system-status", (event) => {
 ipcMain.handle("mcustock:system-care:history", (event) => {
   if (!isMainWindowEvent(event)) throw new Error("System Care is only available to the main MCUSTOCK window.");
   return systemCareHistory.list();
+});
+
+ipcMain.handle("mcustock:system-care:preferences", (event) => {
+  if (!isMainWindowEvent(event)) throw new Error("System Care is only available to the main MCUSTOCK window.");
+  return systemCareService.getPreferences();
+});
+
+ipcMain.handle("mcustock:system-care:preferences-save", (event, patch) => {
+  if (!isMainWindowEvent(event)) throw new Error("System Care is only available to the main MCUSTOCK window.");
+  return systemCareService.setPreferences(patch);
 });
 
 ipcMain.handle("mcustock:system-care:scan-files", async (event, mode) => {
@@ -463,7 +495,16 @@ ipcMain.handle("mcustock:system-care:open-applications", (event) => {
 
 ipcMain.handle("mcustock:system-care:applications", (event) => {
   if (!isMainWindowEvent(event)) throw new Error("System Care is only available to the main MCUSTOCK window.");
-  return systemCareService.installedApplications();
+  return systemCareService.installedApplications().then(async (result) => ({
+    apps: await Promise.all(result.apps.map(async (item) => {
+      let icon = "";
+      if (item.iconPath) {
+        try { icon = (await app.getFileIcon(item.iconPath, { size: "small" })).toDataURL(); } catch { /* Apps without a usable registered icon keep the fallback. */ }
+      }
+      const { iconPath: _iconPath, ...safeItem } = item;
+      return { ...safeItem, icon };
+    })),
+  }));
 });
 
 ipcMain.handle("mcustock:system-care:uninstall-application", (event, id) => {

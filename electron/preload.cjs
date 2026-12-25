@@ -50,4 +50,10 @@ contextBridge.exposeInMainWorld("mcustockDesktop", {
   openSystemCareApplications: () => ipcRenderer.invoke("mcustock:system-care:open-applications"),
   getSystemCareApplications: () => ipcRenderer.invoke("mcustock:system-care:applications"),
   uninstallSystemCareApplication: (id) => ipcRenderer.invoke("mcustock:system-care:uninstall-application", id),
+  getSystemCareAssistantStatus: () => ipcRenderer.invoke("mcustock:system-care:assistant-status"),
+  saveSystemCareAssistantKey: (provider, key) => ipcRenderer.invoke("mcustock:system-care:assistant-key-save", provider, key),
+  removeSystemCareAssistantKey: (provider) => ipcRenderer.invoke("mcustock:system-care:assistant-key-remove", provider),
+  askSystemCareAssistant: (provider, question, context) => ipcRenderer.invoke("mcustock:system-care:assistant-ask", provider, question, context),
+  getSystemCarePreferences: () => ipcRenderer.invoke("mcustock:system-care:preferences"),
+  saveSystemCarePreferences: (patch) => ipcRenderer.invoke("mcustock:system-care:preferences-save", patch),
 });

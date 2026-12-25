@@ -9,7 +9,7 @@ const { execFile, spawn } = require("node:child_process");
 const execFileAsync = promisify(execFile);
 const MAX_FILES = 20_000;
 const MAX_DEPTH = 16;
-const LARGE_FILE_BYTES = 250 * 1024 * 1024;
+const LARGE_FILE_THRESHOLDS = new Set([100, 250, 500, 1024].map((value) => value * 1024 * 1024));
 const RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 
 function parseWindowsArguments(commandLine) {
@@ -56,8 +56,37 @@ function createSystemCareService({ platform = process.platform, fsApi = fs, shel
   const uninstallCommands = new Map();
   const ttl = 10 * 60 * 1000;
   const startupBackupFile = path.join(userDataPath, "system-care-startup-backup.json");
+  const settingsFile = path.join(userDataPath, "system-care-preferences.json");
   const assertWindows = () => { if (platform !== "win32") throw new Error("This System Care feature is currently available in the Windows desktop app."); };
   const recordHistory = async (event) => { if (history) await history.record(event).catch(() => undefined); };
+
+  async function getPreferences() {
+    try {
+      const data = JSON.parse(await fsApi.readFile(settingsFile, "utf8"));
+      return { askBeforeCleaning: data?.askBeforeCleaning !== false, largeFileThreshold: LARGE_FILE_THRESHOLDS.has(Number(data?.largeFileThreshold)) ? Number(data.largeFileThreshold) : 250 * 1024 * 1024 };
+    } catch (error) {
+      if (error?.code === "ENOENT") return { askBeforeCleaning: true, largeFileThreshold: 250 * 1024 * 1024 };
+      throw new Error("System Care preferences could not be read.");
+    }
+  }
+
+  async function setPreferences(patch) {
+    if (!patch || typeof patch !== "object" || Array.isArray(patch)) throw new Error("Choose valid System Care preferences.");
+    const current = await getPreferences();
+    const next = { ...current };
+    if (Object.hasOwn(patch, "askBeforeCleaning")) {
+      if (typeof patch.askBeforeCleaning !== "boolean") throw new Error("The cleaning confirmation setting must be on or off.");
+      next.askBeforeCleaning = patch.askBeforeCleaning;
+    }
+    if (Object.hasOwn(patch, "largeFileThreshold")) {
+      const threshold = Number(patch.largeFileThreshold);
+      if (!LARGE_FILE_THRESHOLDS.has(threshold)) throw new Error("Choose a supported large file threshold.");
+      next.largeFileThreshold = threshold;
+    }
+    await fsApi.mkdir(path.dirname(settingsFile), { recursive: true });
+    await fsApi.writeFile(settingsFile, JSON.stringify(next), { encoding: "utf8", mode: 0o600 });
+    return next;
+  }
 
   async function storageOverview() {
     assertWindows();
@@ -159,11 +188,12 @@ function createSystemCareService({ platform = process.platform, fsApi = fs, shel
     }
     for (const root of roots) await walk(root, root, 0);
 
+    const preferences = await getPreferences();
     const groupedBySize = new Map();
     const oldDownloadsCutoff = Date.now() - 90 * 24 * 60 * 60 * 1000;
     for (const item of found) {
       if (mode === "old-downloads" && item.mtimeMs > oldDownloadsCutoff) continue;
-      if (item.size < LARGE_FILE_BYTES && mode === "large") continue;
+      if (item.size < preferences.largeFileThreshold && mode === "large") continue;
       const group = groupedBySize.get(item.size) || [];
       group.push(item);
       groupedBySize.set(item.size, group);
@@ -321,7 +351,7 @@ function createSystemCareService({ platform = process.platform, fsApi = fs, shel
 
   async function installedApplications() {
     assertWindows();
-    const script = "$ErrorActionPreference='SilentlyContinue'; $roots=@('HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*'); $apps=foreach($root in $roots){ Get-ItemProperty $root | Where-Object { $_.DisplayName -and $_.UninstallString } | Select-Object DisplayName,DisplayVersion,Publisher,EstimatedSize,PSPath,UninstallString }; $apps | ConvertTo-Json -Compress -Depth 3";
+    const script = "$ErrorActionPreference='SilentlyContinue'; $roots=@('HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*'); $apps=foreach($root in $roots){ Get-ItemProperty $root | Where-Object { $_.DisplayName -and ($_.UninstallString -or $_.SystemComponent) } | Select-Object DisplayName,DisplayVersion,Publisher,EstimatedSize,PSPath,UninstallString,DisplayIcon,SystemComponent,NoRemove,NoModify }; $apps | ConvertTo-Json -Compress -Depth 3";
     const { stdout } = await exec("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { windowsHide: true, maxBuffer: 4 * 1024 * 1024 });
     let rows;
     try { const raw = JSON.parse(stdout.trim() || "[]"); rows = Array.isArray(raw) ? raw : [raw]; } catch { rows = []; }
@@ -334,7 +364,11 @@ function createSystemCareService({ platform = process.platform, fsApi = fs, shel
       if (!name || !registryPath) continue;
       const id = crypto.createHash("sha256").update(registryPath).digest("hex");
       uninstallCommands.set(id, { name, command: String(row.UninstallString || "") });
-      apps.push({ id, name, version: String(row.DisplayVersion || ""), publisher: String(row.Publisher || ""), sizeBytes: Number(row.EstimatedSize || 0) * 1024 });
+      let iconPath = String(row.DisplayIcon || "").trim();
+      const quotedIcon = iconPath.match(/^\"([^\"]+)\"/);
+      if (quotedIcon) iconPath = quotedIcon[1];
+      else iconPath = iconPath.replace(/,\s*-?\d+\s*$/, "").trim();
+      apps.push({ id, name, version: String(row.DisplayVersion || ""), publisher: String(row.Publisher || ""), sizeBytes: Number(row.EstimatedSize || 0) * 1024, iconPath, canUninstall: Boolean(row.UninstallString) && !Boolean(row.NoRemove) && !Boolean(row.SystemComponent) });
     }
     apps.sort((a, b) => a.name.localeCompare(b.name));
     return { apps };
@@ -360,7 +394,7 @@ function createSystemCareService({ platform = process.platform, fsApi = fs, shel
     return { launched: true };
   }
 
-  return { storageOverview, folderUsage, systemStatus, scanUserFolders, moveReviewedFilesToTrash, startupItems, setStartupItemEnabled, protectionStatus, flushDns, emptyRecycleBin, openApplicationsSettings, installedApplications, uninstallApplication };
+  return { storageOverview, folderUsage, systemStatus, getPreferences, setPreferences, scanUserFolders, moveReviewedFilesToTrash, startupItems, setStartupItemEnabled, protectionStatus, flushDns, emptyRecycleBin, openApplicationsSettings, installedApplications, uninstallApplication };
 }
 
 module.exports = { createSystemCareService, parseWindowsArguments, safeInside };
