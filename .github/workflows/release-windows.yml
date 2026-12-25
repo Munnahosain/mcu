@@ -43,6 +43,9 @@ jobs:
         working-directory: node_modules/electron-winstaller
         run: node script/select-7z-arch.js
 
+      - name: Fix single-process NSIS detection on Windows PowerShell
+        run: node scripts/patch-electron-builder-nsis.cjs
+
       - name: Build and publish installer
         run: npx electron-builder --win nsis --publish always
         env:
