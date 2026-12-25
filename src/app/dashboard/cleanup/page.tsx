@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import Icon, { type IconName } from "@/components/ui/Icon";
+import SystemCareShell from "@/components/dashboard/SystemCareShell";
 import { missingSystemCareBridgeMessage } from "@/lib/system-care-bridge";
-import { ApplicationsPanel, FileReviewPanel, HistoryPanel, MaintenancePanel, SecurityPanel, StartupPanel, StorageMapPanel, SystemCareAssistantPanel, SystemCarePreferencesPanel, SystemStatusPanel } from "./system-care-panels";
+import { ApplicationsPanel, FileReviewPanel, SecurityPanel, StartupPanel, StorageMapPanel, SystemCareAssistantPanel, SystemCarePreferencesPanel } from "./system-care-panels";
 
 type Category = { id: string; label: string; count: number; bytes: number; available: boolean };
 type Entry = { id: string; categoryId: string; name: string; folder: string; size: number; modifiedAt: number };
@@ -20,32 +21,25 @@ const formatBytes = (bytes: number) => {
 
 const routeTitles: Record<string, { title: string; description: string }> = {
   cleanup: { title: "Smart Scan", description: "See what can be safely cleaned and choose what to remove." },
-  temporary: { title: "Temporary Files", description: "Review temporary files left by Windows and your apps." },
-  browser: { title: "Browser Cache", description: "Review cache files browsers can rebuild as you browse." },
-  apps: { title: "App Cache", description: "Review app cache and reports before freeing disk space." },
   storage: { title: "Space Map", description: "Explore your drives and see which folders use the most space." },
   large: { title: "Large Files", description: "Find large files and review them before taking action." },
   duplicates: { title: "Duplicates", description: "Compare matching file contents before reviewing duplicate copies." },
-  downloads: { title: "Old Downloads", description: "Find older downloads and review the files you may no longer need." },
   startup: { title: "Speed", description: "Choose which current-user apps launch when Windows starts." },
-  status: { title: "System Status", description: "Take a quick look at CPU and memory on this device." },
   security: { title: "Protection", description: "Check the security protections Windows already provides." },
-  maintenance: { title: "Maintenance", description: "Review local Windows maintenance actions." },
-  history: { title: "Cleanup History", description: "Review recent cleanup actions recorded on this device." },
   applications: { title: "Applications", description: "Browse installed apps and open their registered uninstallers." },
   assistant: { title: "Assistant", description: "Ask for clear advice about cleanup, storage, and startup choices." },
   settings: { title: "Settings", description: "Choose how System Care scans and cleans this device." },
 };
 
 function SystemCareRouteFrame({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
-  return <main className="relative isolate mx-auto flex min-h-[calc(100dvh-var(--studio-chrome-top))] w-full max-w-[1440px] flex-col gap-5 overflow-hidden px-4 pb-6 pt-4 sm:px-6">
+  return <SystemCareShell><div className="relative isolate mx-auto flex min-h-[calc(100dvh-var(--studio-chrome-top))] w-full max-w-[1440px] flex-col gap-5 overflow-hidden px-0 pb-6 pt-0 sm:px-1">
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 opacity-35" style={{ backgroundImage: "radial-gradient(color-mix(in srgb,var(--primary) 26%,transparent) 1px,transparent 1px)", backgroundSize: "22px 22px" }} />
     <header className="flex flex-wrap items-end justify-between gap-4 px-1 pt-1">
       <div><p className="studio-eyebrow">SYSTEM CARE · YOUR DEVICE</p><h1 className="mt-1 font-[family-name:var(--font-space-grotesk)] text-3xl font-semibold tracking-tight text-[var(--s-on-surface)] sm:text-4xl">{title}</h1><p className="mt-2 max-w-2xl text-sm text-[var(--s-on-surface-variant)]">{description}</p></div>
       <span className="studio-chip">MCUSTOCK</span>
     </header>
     {children}
-  </main>;
+  </div></SystemCareShell>;
 }
 
 export default function SystemCarePage() {
@@ -60,7 +54,7 @@ export default function SystemCarePage() {
   const [cleanupLog, setCleanupLog] = useState<CleanupLogEntry[]>([]);
   const [askBeforeCleaning, setAskBeforeCleaning] = useState(true);
   useEffect(() => { void window.mcustockDesktop?.getSystemCarePreferences?.().then((preferences) => setAskBeforeCleaning(preferences.askBeforeCleaning)).catch(() => undefined); }, []);
-  const inScope = (categoryId: string) => scope === "cleanup" || scope === "all" || (scope === "temporary" ? categoryId === "temporary" : scope === "browser" ? ["chrome-cache", "edge-cache", "brave-cache", "firefox-cache"].includes(categoryId) : scope === "apps" ? categoryId.startsWith("mcustock-") || categoryId.startsWith("app-") || categoryId === "crash-dumps" : false);
+  const inScope = (categoryId: string) => scope === "cleanup" || scope === "all" || categoryId === scope;
   const visibleCategories = scan?.categories.filter((category) => inScope(category.id)) ?? [];
   const visibleEntries = scan?.entries.filter((entry) => inScope(entry.categoryId)) ?? [];
   const selectedEntries = useMemo(() => visibleEntries.filter((entry) => selected.has(entry.id)), [visibleEntries, selected]);
@@ -69,12 +63,8 @@ export default function SystemCarePage() {
   if (scope === "storage") return <SystemCareRouteFrame {...routeTitles.storage}><StorageMapPanel /></SystemCareRouteFrame>;
   if (scope === "large") return <SystemCareRouteFrame {...routeTitles.large}><FileReviewPanel mode="large" /></SystemCareRouteFrame>;
   if (scope === "duplicates") return <SystemCareRouteFrame {...routeTitles.duplicates}><FileReviewPanel mode="duplicates" /></SystemCareRouteFrame>;
-  if (scope === "downloads") return <SystemCareRouteFrame {...routeTitles.downloads}><FileReviewPanel mode="old-downloads" /></SystemCareRouteFrame>;
   if (scope === "startup") return <SystemCareRouteFrame {...routeTitles.startup}><StartupPanel /></SystemCareRouteFrame>;
-  if (scope === "status") return <SystemCareRouteFrame {...routeTitles.status}><SystemStatusPanel /></SystemCareRouteFrame>;
   if (scope === "security") return <SystemCareRouteFrame {...routeTitles.security}><SecurityPanel /></SystemCareRouteFrame>;
-  if (scope === "maintenance") return <SystemCareRouteFrame {...routeTitles.maintenance}><MaintenancePanel /></SystemCareRouteFrame>;
-  if (scope === "history") return <SystemCareRouteFrame {...routeTitles.history}><HistoryPanel /></SystemCareRouteFrame>;
   if (scope === "applications") return <SystemCareRouteFrame {...routeTitles.applications}><ApplicationsPanel /></SystemCareRouteFrame>;
   if (scope === "assistant") return <SystemCareRouteFrame {...routeTitles.assistant}><SystemCareAssistantPanel /></SystemCareRouteFrame>;
   if (scope === "settings") return <SystemCareRouteFrame {...routeTitles.settings}><SystemCarePreferencesPanel /></SystemCareRouteFrame>;
@@ -120,7 +110,7 @@ export default function SystemCarePage() {
     finally { setBusy(false); }
   }
 
-  return <main className="relative isolate mx-auto flex min-h-[calc(100dvh-var(--studio-chrome-top))] w-full max-w-[1360px] flex-col gap-4 overflow-hidden p-4 sm:p-6">
+  return <SystemCareShell><main className="relative isolate mx-auto flex min-h-[calc(100dvh-var(--studio-chrome-top))] w-full max-w-[1360px] flex-col gap-4 overflow-hidden p-4 sm:p-6">
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 opacity-35" style={{ backgroundImage: "radial-gradient(color-mix(in srgb,var(--primary) 26%,transparent) 1px,transparent 1px)", backgroundSize: "22px 22px" }} />
     <header className="relative isolate overflow-hidden rounded-[28px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-low)] p-5 sm:p-7">
       <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 -z-10 h-72 w-72 rounded-full bg-[color-mix(in_srgb,var(--primary)_20%,transparent)] blur-3xl" />
@@ -146,5 +136,5 @@ export default function SystemCarePage() {
       </section>
     </>}
     {confirming && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirming(false); }}><section role="dialog" aria-modal="true" aria-labelledby="cleanup-confirm-title" className="studio-panel w-full max-w-md p-5 shadow-2xl"><h2 id="cleanup-confirm-title" className="text-lg font-semibold text-[var(--s-on-surface)]">Remove selected cache files?</h2><p className="mt-2 text-sm leading-relaxed text-[var(--s-on-surface-variant)]">MCUSTOCK will attempt to remove {selectedEntries.length} selected file{selectedEntries.length === 1 ? "" : "s"} ({formatBytes(selectedBytes)}). Files changed since the scan will be skipped.</p><div className="mt-5 flex justify-end gap-2"><button type="button" onClick={() => setConfirming(false)} className="studio-button min-h-10 px-4">Cancel</button><button type="button" onClick={cleanSelection} className="studio-button-primary min-h-10 px-4">Remove selected files</button></div></section></div>}
-  </main>;
+  </main></SystemCareShell>;
 }

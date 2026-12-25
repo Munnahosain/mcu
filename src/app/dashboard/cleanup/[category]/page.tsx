@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import SystemCarePage from "../page";
 
-const categories = ["temporary", "browser", "apps", "storage", "large", "duplicates", "downloads", "startup", "status", "security", "maintenance", "history", "applications", "assistant", "settings"];
+const categories = ["storage", "large", "duplicates", "startup", "security", "applications", "assistant", "settings"];
 
 export function generateStaticParams() {
   return categories.map((category) => ({ category }));

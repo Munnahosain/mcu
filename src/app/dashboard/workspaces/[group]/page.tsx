@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import Icon from "@/components/ui/Icon";
 import { DASHBOARD_NAVIGATION, findDashboardGroup, type DashboardFeature } from "@/lib/dashboard-navigation";
 import { StudioHud, StudioTopbarBadge } from "@/components/studio/StudioSlots";
+import SystemCareShell from "@/components/dashboard/SystemCareShell";
+import SystemCareHome from "@/components/dashboard/SystemCareHome";
 
 function PhotoPreview({ image, alt, position = "center" }: { image: string; alt: string; position?: string }) {
   return <div role="img" aria-label={alt} className="relative h-full w-full overflow-hidden rounded-lg border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)]">
@@ -84,48 +86,8 @@ function FeaturePreview({ feature, groupId }: { feature: DashboardFeature; group
   </div>;
 }
 
-function CareWorkspaceOverview({ group }: { group: NonNullable<ReturnType<typeof findDashboardGroup>> }) {
-  const smartScan = group.children.find((feature) => feature.preview === "smart-scan");
-  const storage = group.children.find((feature) => feature.preview === "storage");
-  const quickTools = group.children.filter((feature) => ["cleanup-temp", "cleanup-browser", "cleanup-app", "startup", "security", "applications"].includes(feature.preview ?? ""));
-  const otherTools = group.children.filter((feature) => feature !== smartScan && feature !== storage && !quickTools.includes(feature));
-
-  return <div className="relative mx-auto flex w-full max-w-[1440px] flex-col gap-5 p-4 sm:p-6">
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 opacity-35" style={{ backgroundImage: "radial-gradient(color-mix(in srgb,var(--primary) 26%,transparent) 1px,transparent 1px)", backgroundSize: "22px 22px" }} />
-    <header className="flex flex-wrap items-end justify-between gap-4 px-1">
-      <div><p className="studio-eyebrow">SYSTEM CARE · YOUR DEVICE</p><h1 className="mt-1 font-[family-name:var(--font-space-grotesk)] text-3xl font-semibold tracking-tight text-[var(--s-on-surface)] sm:text-4xl">A little room to breathe.</h1><p className="mt-2 max-w-2xl text-sm text-[var(--s-on-surface-variant)]">See what is using space, review cleanup suggestions, and keep an eye on your PC.</p></div>
-      <span className="studio-chip">{group.children.length} tools</span>
-    </header>
-
-    <section className="grid gap-4 xl:grid-cols-[1.35fr_0.85fr]" aria-label="System Care overview">
-      {smartScan && <Link href={smartScan.href} className="group relative flex min-h-[300px] flex-col justify-between overflow-hidden rounded-[28px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-low)] p-6 transition hover:-translate-y-0.5 hover:border-[var(--primary)] sm:p-8">
-        <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 h-80 w-80 rounded-full bg-[color-mix(in_srgb,var(--primary)_18%,transparent)] blur-3xl" />
-        <div className="relative flex items-center justify-between gap-4"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--primary)] text-[var(--s-on-primary)]"><Icon name="search" className="h-6 w-6" /></span><span className="rounded-full border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] px-3 py-1.5 text-xs text-[var(--s-on-surface-variant)]">Ready when you are</span></div>
-        <div className="relative mt-8"><p className="studio-eyebrow">SMART SCAN</p><h2 className="mt-2 font-[family-name:var(--font-space-grotesk)] text-3xl font-semibold tracking-tight text-[var(--s-on-surface)] sm:text-4xl">Find a little space.</h2><p className="mt-2 max-w-lg text-sm leading-relaxed text-[var(--s-on-surface-variant)]">Scan eligible caches and temporary files, review every result, then choose what to clean.</p><span className="studio-button-primary mt-5 inline-flex min-h-11 items-center gap-2 px-5">Start smart scan <Icon name="arrow-right" className="h-4 w-4 transition-transform group-hover:translate-x-1" /></span></div>
-      </Link>}
-      {storage && <Link href={storage.href} className="group relative flex min-h-[300px] flex-col justify-between overflow-hidden rounded-[28px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-low)] p-5 transition hover:-translate-y-0.5 hover:border-[var(--primary)] sm:p-6">
-        <div className="flex items-center justify-between"><span className="studio-eyebrow">YOUR STORAGE</span><span className="studio-icon-btn"><Icon name="arrow-up-right" className="h-4 w-4" /></span></div>
-        <div className="relative my-5 min-h-36 overflow-hidden rounded-2xl"><PhotoPreview image="/system-care-thumbnails/storage-map.jpg" alt="Storage devices on a desk" /></div>
-        <div><h2 className="text-xl font-semibold text-[var(--s-on-surface)]">Space Map</h2><p className="mt-1 text-sm text-[var(--s-on-surface-variant)]">Explore folders and see where your disk space goes.</p></div>
-      </Link>}
-    </section>
-
-    <section aria-label="Quick system tools" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-      {quickTools.map((feature, index) => <Link key={feature.href} href={feature.href} className="group flex min-h-[118px] items-center gap-3 rounded-[22px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-low)] p-3 transition hover:-translate-y-0.5 hover:border-[var(--primary)]">
-        <span className="h-[86px] w-[92px] shrink-0 overflow-hidden rounded-xl"><FeaturePreview feature={feature} groupId="care" /></span>
-        <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[var(--s-on-surface)]">{feature.name}</span><span className="mt-1 block text-xs text-[var(--s-on-surface-variant)]">{feature.preview === "cleanup-temp" ? "Review safe cleanup options" : feature.preview === "cleanup-browser" ? "Clear browser cache" : feature.preview === "cleanup-app" ? "Review app cache" : feature.preview === "startup" ? "Choose startup apps" : feature.preview === "applications" ? "Review installed apps" : "Check built-in protection"}</span></span>
-        <Icon name="arrow-up-right" className="h-4 w-4 shrink-0 text-[var(--s-on-surface-variant)] transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-      </Link>)}
-    </section>
-
-    <section aria-label="More System Care tools" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-      {otherTools.map((feature) => <Link key={feature.href} href={feature.href} className="group studio-panel flex min-h-[154px] items-center gap-4 p-3 transition hover:-translate-y-0.5 hover:border-[var(--primary)]">
-        <div className="h-28 w-32 shrink-0 overflow-hidden rounded-xl"><FeaturePreview feature={feature} groupId="care" /></div>
-        <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[var(--s-on-surface)]">{feature.name}</span><span className="mt-1 block text-xs leading-relaxed text-[var(--s-on-surface-variant)]">Open {feature.name.toLowerCase()} tools</span></span>
-        <Icon name="arrow-up-right" className="h-4 w-4 shrink-0 text-[var(--s-on-surface-variant)] transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-      </Link>)}
-    </section>
-  </div>;
+function CareWorkspaceOverview() {
+  return <SystemCareShell><SystemCareHome /></SystemCareShell>;
 }
 
 export default async function DashboardWorkspaceOverview({ params }: { params: Promise<{ group: string }> }) {
@@ -136,7 +98,7 @@ export default async function DashboardWorkspaceOverview({ params }: { params: P
   if (group.id === "care") return <>
     <StudioTopbarBadge><span className="studio-chip">{group.children.length} tools</span></StudioTopbarBadge>
     <StudioHud left={<span className="studio-hud-label">{group.name}</span>} showInspectorToggle={false} />
-    <CareWorkspaceOverview group={group} />
+    <CareWorkspaceOverview />
   </>;
 
   return <div className="flex min-h-[calc(100dvh-var(--studio-chrome-top))] w-full flex-col bg-[var(--s-surface-lowest)]">
