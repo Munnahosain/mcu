@@ -27,6 +27,8 @@ const powershellSelector = "StrCpy $IsPowerShellAvailable $0";
 const tasklistSelector = "StrCpy $IsPowerShellAvailable 1";
 const weakTaskkill = 'nsExec::Exec `taskkill /IM "${_FILE}" /FI "PID ne $pid"`';
 const forcedTaskkill = 'nsExec::Exec `"$SYSDIR\\taskkill.exe" $0 /T /IM "${_FILE}" /FI "PID ne $pid"`';
+const weakPerUserTaskkill = 'nsExec::Exec `"$CmdPath" /C taskkill $0 /IM "${_FILE}" /FI "PID ne $pid" /FI "USERNAME eq %USERNAME%"`';
+const forcedPerUserTaskkill = 'nsExec::Exec `"$SYSDIR\\taskkill.exe" $0 /T /IM "${_FILE}" /FI "PID ne $pid"`';
 
 let patched = source;
 if (!patched.includes(fixed)) {
@@ -36,7 +38,8 @@ if (!patched.includes(fixed)) {
 }
 if (patched.includes(powershellSelector)) patched = patched.replace(powershellSelector, tasklistSelector);
 if (patched.includes(weakTaskkill)) patched = patched.replace(weakTaskkill, forcedTaskkill);
-if (!patched.includes(fixed) || !patched.includes(tasklistSelector) || !patched.includes(forcedTaskkill)) {
+if (patched.includes(weakPerUserTaskkill)) patched = patched.replace(weakPerUserTaskkill, forcedPerUserTaskkill);
+if (!patched.includes(fixed) || !patched.includes(tasklistSelector) || !patched.includes(forcedTaskkill) || !patched.includes(forcedPerUserTaskkill)) {
   throw new Error("The NSIS fallback patch did not apply completely.");
 }
 if (patched !== source) {
