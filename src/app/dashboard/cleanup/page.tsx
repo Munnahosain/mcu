@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import Icon from "@/components/ui/Icon";
+import { missingSystemCareBridgeMessage } from "@/lib/system-care-bridge";
 import { ApplicationsPanel, FileReviewPanel, HistoryPanel, MaintenancePanel, SecurityPanel, StartupPanel, StorageMapPanel, SystemStatusPanel } from "./system-care-panels";
 
 type Category = { id: string; label: string; count: number; bytes: number; available: boolean };
@@ -50,7 +51,7 @@ export default function SystemCarePage() {
     setSelected(new Set());
     try {
       if (!window.mcustockDesktop?.scanSystemCare) {
-        setScan({ supported: false, reason: "Open the Windows desktop app to scan local system caches.", categories: [], entries: [] });
+        setScan({ supported: false, reason: missingSystemCareBridgeMessage(), categories: [], entries: [] });
       } else setScan(await window.mcustockDesktop.scanSystemCare());
     } catch (error) { setMessage(error instanceof Error ? error.message : "Scan failed. Try again."); }
     finally { setBusy(false); }

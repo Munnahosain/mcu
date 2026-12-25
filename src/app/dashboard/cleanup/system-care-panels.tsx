@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Icon from "@/components/ui/Icon";
+import { missingSystemCareBridgeMessage } from "@/lib/system-care-bridge";
 
 const formatBytes = (bytes: number) => {
   if (!bytes) return "0 B";
@@ -9,7 +10,7 @@ const formatBytes = (bytes: number) => {
   const unit = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
   return `${(bytes / (1024 ** unit)).toFixed(unit ? 1 : 0)} ${units[unit]}`;
 };
-const unavailable = "Open the Windows desktop app to use this system feature.";
+const unavailable = () => missingSystemCareBridgeMessage();
 const buttonClass = "studio-button min-h-10 px-4 text-sm disabled:opacity-50";
 const primaryClass = "studio-button-primary min-h-10 px-4 text-sm disabled:opacity-50";
 
@@ -25,7 +26,7 @@ export function StorageMapPanel() {
   async function load() {
     setBusy(true); setError("");
     try {
-      if (!window.mcustockDesktop?.getSystemCareStorage) { setError(unavailable); return; }
+      if (!window.mcustockDesktop?.getSystemCareStorage) { setError(unavailable()); return; }
       setVolumes((await window.mcustockDesktop.getSystemCareStorage()).volumes);
     } catch (caught) { setError(caught instanceof Error ? caught.message : "Drive information could not be read."); }
     finally { setBusy(false); }
@@ -33,7 +34,7 @@ export function StorageMapPanel() {
   useEffect(() => { void load(); }, []);
   async function mapFolders() {
     setBusy(true); setError("");
-    try { if (!window.mcustockDesktop?.mapSystemCareFolders) { setError(unavailable); return; } const result = await window.mcustockDesktop.mapSystemCareFolders(); if (!result.canceled) setFolderMap(result.folders); }
+    try { if (!window.mcustockDesktop?.mapSystemCareFolders) { setError(unavailable()); return; } const result = await window.mcustockDesktop.mapSystemCareFolders(); if (!result.canceled) setFolderMap(result.folders); }
     catch (caught) { setError(caught instanceof Error ? caught.message : "Folder sizes could not be read."); }
     finally { setBusy(false); }
   }
@@ -54,7 +55,7 @@ export function FileReviewPanel({ mode }: { mode: "large" | "duplicates" | "old-
   async function scanFiles() {
     setBusy(true); setError(""); setLogs([]);
     try {
-      if (!window.mcustockDesktop?.scanSystemCareFiles) { setError(unavailable); return; }
+      if (!window.mcustockDesktop?.scanSystemCareFiles) { setError(unavailable()); return; }
       const next = await window.mcustockDesktop.scanSystemCareFiles(mode);
       if (next.canceled) return;
       setScan(next as ReviewScan); setSelected(new Set());
@@ -90,7 +91,7 @@ export function StartupPanel() {
   const [message, setMessage] = useState("");
   async function refresh() {
     setBusy(true);
-    try { if (!window.mcustockDesktop?.getSystemCareStartupItems) { setMessage(unavailable); return; } setItems(await window.mcustockDesktop.getSystemCareStartupItems()); setMessage(""); }
+    try { if (!window.mcustockDesktop?.getSystemCareStartupItems) { setMessage(unavailable()); return; } setItems(await window.mcustockDesktop.getSystemCareStartupItems()); setMessage(""); }
     catch (error) { setMessage(error instanceof Error ? error.message : "Startup entries could not be loaded."); }
     finally { setBusy(false); }
   }
@@ -110,7 +111,7 @@ export function SystemStatusPanel() {
   const [error, setError] = useState("");
   async function sample() {
     setBusy(true); setError("");
-    try { if (!window.mcustockDesktop?.getSystemCareSystemStatus) { setError(unavailable); return; } setData(await window.mcustockDesktop.getSystemCareSystemStatus()); }
+    try { if (!window.mcustockDesktop?.getSystemCareSystemStatus) { setError(unavailable()); return; } setData(await window.mcustockDesktop.getSystemCareSystemStatus()); }
     catch (caught) { setError(caught instanceof Error ? caught.message : "System status could not be read."); }
     finally { setBusy(false); }
   }
@@ -124,7 +125,7 @@ export function SecurityPanel() {
   const [busy, setBusy] = useState(true);
   useEffect(() => { void (async () => { try { if (window.mcustockDesktop?.getSystemCareProtectionStatus) setData(await window.mcustockDesktop.getSystemCareProtectionStatus()); else setData(null); } catch { setData(null); } finally { setBusy(false); } })(); }, []);
   if (busy) return <Status>Reading Windows security status…</Status>;
-  if (!data) return <Status error>{unavailable}</Status>;
+  if (!data) return <Status error>{unavailable()}</Status>;
   return <section className="grid gap-3 sm:grid-cols-2"><article className="studio-panel p-4"><div className="flex items-center gap-2"><Icon name="shield-check" palette="green" className="h-5 w-5" /><h2 className="text-sm font-semibold text-[var(--s-on-surface)]">Microsoft Defender</h2></div><p className="mt-3 text-sm text-[var(--s-on-surface-variant)]">{data.defender.available ? data.defender.realtime ? "Real-time protection is on." : "Real-time protection is off." : "Status unavailable for this Windows account."}</p>{data.defender.signaturesUpdated && <p className="mt-1 text-xs text-[var(--s-on-surface-variant)]">Signatures updated: {new Date(data.defender.signaturesUpdated).toLocaleString()}</p>}</article><article className="studio-panel p-4"><div className="flex items-center gap-2"><Icon name="shield" palette="blue" className="h-5 w-5" /><h2 className="text-sm font-semibold text-[var(--s-on-surface)]">Windows Firewall</h2></div>{data.firewall.available ? <ul className="mt-3 space-y-2">{data.firewall.profiles?.map((profile) => <li key={profile.name} className="flex justify-between text-sm text-[var(--s-on-surface-variant)]"><span>{profile.name}</span><span>{profile.enabled ? "On" : "Off"}</span></li>)}</ul> : <p className="mt-3 text-sm text-[var(--s-on-surface-variant)]">Status unavailable for this Windows account.</p>}</article><p className="text-xs text-[var(--s-on-surface-variant)] sm:col-span-2">Read-only status from Windows. MCUSTOCK does not replace or modify antivirus settings.</p></section>;
 }
 
@@ -137,7 +138,7 @@ export function MaintenancePanel() {
     setBusy(true); setMessage(""); setError(false);
     try {
       const result = pending === "dns" ? await window.mcustockDesktop?.flushSystemCareDns?.() : await window.mcustockDesktop?.emptySystemCareRecycleBin?.();
-      if (!result) throw new Error(unavailable);
+      if (!result) throw new Error(unavailable());
       setMessage(result.message);
     } catch (caught) { setError(true); setMessage(caught instanceof Error ? caught.message : "Maintenance action failed."); }
     finally { setBusy(false); setPending(null); }
@@ -155,13 +156,13 @@ export function ApplicationsPanel() {
   const [actionMessage, setActionMessage] = useState("");
   async function refresh() {
     setBusy(true); setError("");
-    try { if (!window.mcustockDesktop?.getSystemCareApplications) { setError(unavailable); return; } setApps((await window.mcustockDesktop.getSystemCareApplications()).apps); }
+    try { if (!window.mcustockDesktop?.getSystemCareApplications) { setError(unavailable()); return; } setApps((await window.mcustockDesktop.getSystemCareApplications()).apps); }
     catch (caught) { setError(caught instanceof Error ? caught.message : "Installed apps could not be read."); }
     finally { setBusy(false); }
   }
   useEffect(() => { void refresh(); }, []);
   const visibleApps = apps.filter((app) => `${app.name} ${app.publisher}`.toLowerCase().includes(query.toLowerCase()));
-  async function openSettings() { setSettingsError(""); try { const result = await window.mcustockDesktop?.openSystemCareApplications?.(); if (!result) setSettingsError(unavailable); } catch (caught) { setSettingsError(caught instanceof Error ? caught.message : "Windows uninstall options could not be opened."); } }
+  async function openSettings() { setSettingsError(""); try { const result = await window.mcustockDesktop?.openSystemCareApplications?.(); if (!result) setSettingsError(unavailable()); } catch (caught) { setSettingsError(caught instanceof Error ? caught.message : "Windows uninstall options could not be opened."); } }
   async function launchUninstaller() {
     if (!pendingApp || !window.mcustockDesktop?.uninstallSystemCareApplication) return;
     setBusy(true); setSettingsError(""); setActionMessage("");
@@ -178,7 +179,7 @@ export function HistoryPanel() {
   const [busy, setBusy] = useState(false);
   async function refresh() {
     setBusy(true); setError("");
-    try { if (!window.mcustockDesktop?.getSystemCareHistory) { setError(unavailable); return; } setItems(await window.mcustockDesktop.getSystemCareHistory()); }
+    try { if (!window.mcustockDesktop?.getSystemCareHistory) { setError(unavailable()); return; } setItems(await window.mcustockDesktop.getSystemCareHistory()); }
     catch (caught) { setError(caught instanceof Error ? caught.message : "System Care history could not be read."); }
     finally { setBusy(false); }
   }
