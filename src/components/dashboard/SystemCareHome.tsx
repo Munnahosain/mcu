@@ -4,12 +4,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Icon, { type IconName, type IconPalette } from "@/components/ui/Icon";
 import { missingSystemCareBridgeMessage } from "@/lib/system-care-bridge";
+import SystemCareBubbleMap, { type SystemCareMapNode } from "@/components/dashboard/SystemCareBubbleMap";
 
-type Scan = { supported: boolean; reason?: string; categories: Array<{ id: string; bytes: number }> };
+type Scan = { supported: boolean; reason?: string; categories: Array<{ id: string; bytes: number }>; entries?: Array<{ folder: string; size: number; categoryId: string }> };
 type Volume = { id: string; name: string; totalBytes: number; freeBytes: number };
+type FolderMap = { name: string; path: string; totalBytes: number; children: Array<{ name: string; bytes: number; isDirectory: boolean }> };
 type HomeData = {
   scan: NonNullable<Scan> | null;
   volumes: Volume[];
+  homeFolders: FolderMap[];
   startupCount: number | null;
   enabledStartupCount: number | null;
   appCount: number | null;
@@ -17,7 +20,7 @@ type HomeData = {
   error: string;
 };
 
-const emptyData: HomeData = { scan: null, volumes: [], startupCount: null, enabledStartupCount: null, appCount: null, protection: null, error: "" };
+const emptyData: HomeData = { scan: null, volumes: [], homeFolders: [], startupCount: null, enabledStartupCount: null, appCount: null, protection: null, error: "" };
 const bytesLabel = (bytes: number) => {
   if (!bytes) return "0 MB";
   const units = ["B", "KB", "MB", "GB", "TB"];
@@ -26,10 +29,12 @@ const bytesLabel = (bytes: number) => {
 };
 const safeCategory = (id: string) => id === "temporary" || id === "mcustock-cache" || id.endsWith("-cache");
 
-function MiniStat({ label, value, note, icon, href, palette }: { label: string; value: string; note: string; icon: IconName; href: string; palette: IconPalette }) {
-  return <Link href={href} className="group flex min-h-[150px] flex-col justify-between rounded-[22px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-low)] p-4 transition hover:-translate-y-0.5 hover:border-[var(--primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)]">
-    <div className="flex items-center justify-between gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--s-outline-variant)] bg-[var(--s-surface-lowest)]"><Icon name={icon} palette={palette} className="h-5 w-5" /></span><Icon name="arrow-up-right" className="h-4 w-4 text-[var(--s-on-surface-variant)] transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" /></div>
-    <div><p className="text-sm font-semibold text-[var(--s-on-surface)]">{label}</p><p className="mt-1 text-2xl font-semibold tracking-tight text-[var(--s-on-surface)]">{value}</p><p className="mt-1 text-xs text-[var(--s-on-surface-variant)]">{note}</p></div>
+function MiniStat({ label, value, note, icon, href, palette, tone }: { label: string; value: string; note: string; icon: IconName; href: string; palette: IconPalette; tone: string }) {
+  return <Link href={href} className={`group relative flex min-h-[220px] flex-col justify-between overflow-hidden rounded-[24px] border border-white/10 p-5 text-white shadow-lg transition hover:-translate-y-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)] ${tone}`}>
+    <div aria-hidden="true" className="pointer-events-none absolute -bottom-16 -right-10 h-48 w-48 rounded-full bg-white/15 blur-3xl" />
+    <div className="relative flex items-center justify-between gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/30 bg-white/15"><Icon name={icon} palette={palette} className="h-5 w-5" /></span><Icon name="arrow-up-right" className="h-4 w-4 text-white/75 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" /></div>
+    <div className="relative"><p className="text-sm font-semibold">{label}</p><p className="mt-2 font-[family-name:var(--font-space-grotesk)] text-4xl font-medium tracking-tight">{value}</p><p className="mt-1 text-xs text-white/80">{note}</p></div>
+    <div aria-hidden="true" className="relative mx-auto mt-4 h-1 w-14 rounded-full bg-white/50" />
   </Link>;
 }
 
@@ -58,17 +63,19 @@ export default function SystemCareHome() {
       return;
     }
     try {
-      const [scanResult, storageResult, startupResult, appsResult, protectionResult] = await Promise.all([
+      const [scanResult, storageResult, startupResult, appsResult, protectionResult, mapResult] = await Promise.all([
         bridge.scanSystemCare(),
         bridge.getSystemCareStorage?.().catch(() => ({ volumes: [] })) ?? Promise.resolve({ volumes: [] }),
         bridge.getSystemCareStartupItems?.().catch(() => []) ?? Promise.resolve([]),
         bridge.getSystemCareApplications?.().catch(() => ({ apps: [] })) ?? Promise.resolve({ apps: [] }),
         bridge.getSystemCareProtectionStatus?.().catch(() => null) ?? Promise.resolve(null),
+        bridge.mapSystemCareFolders?.("home").catch(() => ({ folders: [] })) ?? Promise.resolve({ folders: [] }),
       ]);
       const protectionOn = protectionResult?.defender.realtime === true && (protectionResult.firewall.profiles?.some((profile) => profile.enabled) ?? false);
       setData({
         scan: scanResult,
         volumes: storageResult.volumes,
+        homeFolders: mapResult.folders,
         startupCount: startupResult.length,
         enabledStartupCount: startupResult.filter((item) => item.enabled).length,
         appCount: appsResult.apps.length,
@@ -87,6 +94,16 @@ export default function SystemCareHome() {
 
   const reclaimable = useMemo(() => data.scan?.categories.filter((category) => safeCategory(category.id)).reduce((total, category) => total + category.bytes, 0) ?? 0, [data.scan]);
   const reviewBytes = useMemo(() => data.scan?.categories.filter((category) => !safeCategory(category.id)).reduce((total, category) => total + category.bytes, 0) ?? 0, [data.scan]);
+  const homeNodes = useMemo<SystemCareMapNode[]>(() => {
+    const home = data.homeFolders[0];
+    if (!home) return [];
+    const normalize = (value: string) => value.replace(/[\\/]+/g, "\\").toLowerCase();
+    return home.children.filter((child) => child.bytes > 0).slice(0, 8).map((child) => {
+      const path = `${home.path.replace(/[\\/]$/, "")}\\${child.name}`;
+      const reclaimableBytes = data.scan?.entries?.filter((entry) => safeCategory(entry.categoryId) && normalize(entry.folder).startsWith(normalize(path))).reduce((sum, entry) => sum + entry.size, 0) ?? 0;
+      return { id: child.name, name: child.name, path, bytes: child.bytes, reclaimableBytes, isDirectory: child.isDirectory };
+    });
+  }, [data.homeFolders, data.scan]);
 
   return <div className="mx-auto w-full max-w-[1320px] space-y-5">
     <header className="flex flex-wrap items-end justify-between gap-4">
@@ -101,21 +118,15 @@ export default function SystemCareHome() {
         <div className="mt-6"><p className="text-[17px] text-[var(--s-on-surface-variant)]">Ready to reclaim</p><div className="mt-1 flex flex-wrap items-baseline gap-x-3"><span className="font-[family-name:var(--font-space-grotesk)] text-5xl font-semibold tracking-tight text-[var(--s-on-surface)] sm:text-6xl">{busy ? "—" : bytesLabel(reclaimable).split(" ")[0]}</span><span className="text-2xl font-semibold text-[var(--primary)]">{busy ? "" : bytesLabel(reclaimable).split(" ")[1]}</span></div><p className="mt-3 max-w-xl text-sm leading-relaxed text-[var(--s-on-surface-variant)]">Caches and temporary files are checked locally. Personal files need your review before they are moved to the Recycle Bin.</p>{reviewBytes > 0 && <p className="mt-2 text-xs text-[var(--s-on-surface-variant)]">{bytesLabel(reviewBytes)} in items that need review.</p>}{data.error && <p role="status" className="mt-3 text-xs text-amber-300">{data.error}</p>}</div>
         <div className="mt-6 flex flex-wrap items-center gap-3"><Link href="/dashboard/cleanup" className="studio-button-primary inline-flex min-h-11 items-center gap-2 px-5">Review cleanup <Icon name="arrow-right" className="h-4 w-4" /></Link><Link href="/dashboard/cleanup/large" className="inline-flex min-h-10 items-center gap-2 px-2 text-sm font-semibold text-[var(--primary)] hover:underline">Find large files</Link></div>
       </article>
-      <article className="studio-panel flex min-h-[290px] flex-col p-5 sm:p-6"><div className="mb-4 flex items-center justify-between"><div><p className="studio-eyebrow">STORAGE AT A GLANCE</p><h2 className="mt-1 text-lg font-semibold text-[var(--s-on-surface)]">Your disk space</h2></div><Link href="/dashboard/cleanup/storage" aria-label="Open Space Map" className="studio-icon-btn"><Icon name="arrow-up-right" className="h-4 w-4" /></Link></div><DiskSummary volumes={data.volumes} /></article>
+      <article className="studio-panel flex min-h-[290px] flex-col p-4 sm:p-5"><div className="mb-2 flex items-center justify-between"><div><p className="studio-eyebrow">SPACE MAP</p><h2 className="mt-1 text-lg font-semibold text-[var(--s-on-surface)]">Your home folder</h2></div><Link href="/dashboard/cleanup/storage" className="text-xs font-semibold text-[var(--primary)] hover:underline">Open →</Link></div><SystemCareBubbleMap nodes={homeNodes} compact /></article>
     </section>
 
     <section className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4" aria-label="System Care tools">
-      <MiniStat label="Cleanup" value={bytesLabel(reclaimable)} note="Caches and temporary files" icon="eraser" href="/dashboard/cleanup" palette="teal" />
-      <MiniStat label="Speed" value={data.enabledStartupCount === null ? "—" : `${data.enabledStartupCount} on`} note={data.startupCount === null ? "Review startup apps" : `${data.startupCount} startup entries`} icon="gauge" href="/dashboard/cleanup/startup" palette="blue" />
-      <MiniStat label="Protection" value={data.protection ?? "Check status"} note="Windows security status" icon="shield-check" href="/dashboard/cleanup/security" palette="green" />
-      <MiniStat label="Applications" value={data.appCount === null ? "—" : `${data.appCount} apps`} note="Installed on this device" icon="layout-grid" href="/dashboard/cleanup/applications" palette="blue" />
+      <MiniStat label="Cleanup" value={bytesLabel(reclaimable)} note="Caches · temporary files · review" icon="eraser" href="/dashboard/cleanup" palette="teal" tone="bg-gradient-to-br from-rose-500 to-rose-800" />
+      <MiniStat label="Speed" value={data.enabledStartupCount === null ? "—" : `${data.enabledStartupCount}`} note={data.startupCount === null ? "Review startup apps" : `of ${data.startupCount} startup entries on`} icon="gauge" href="/dashboard/cleanup/startup" palette="yellow" tone="bg-gradient-to-br from-lime-600 to-emerald-900" />
+      <MiniStat label="Protection" value={data.protection === "Protected" ? "100" : data.protection ? "Review" : "—"} note="Windows security status" icon="shield-check" href="/dashboard/cleanup/security" palette="blue" tone="bg-gradient-to-br from-indigo-500 to-blue-800" />
+      <MiniStat label="Applications" value={data.appCount === null ? "—" : `${data.appCount}`} note="Installed on this device" icon="layout-grid" href="/dashboard/cleanup/applications" palette="blue" tone="bg-gradient-to-br from-cyan-500 to-sky-900" />
     </section>
 
-    <section className="studio-panel overflow-hidden" aria-label="Files and assistant tools"><div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--s-outline-variant)] px-4 py-4 sm:px-5"><div><p className="studio-eyebrow">FILES</p><h2 className="mt-1 text-lg font-semibold text-[var(--s-on-surface)]">Choose a tool</h2></div></div><div className="grid gap-px bg-[var(--s-outline-variant)] sm:grid-cols-2 xl:grid-cols-4">{[
-      ["Space Map", "See which folders use the most space.", "hard-drive", "/dashboard/cleanup/storage"],
-      ["Large Files", "Find files above your chosen size.", "file", "/dashboard/cleanup/large"],
-      ["Duplicates", "Compare exact copies before moving extras.", "copy", "/dashboard/cleanup/duplicates"],
-      ["Assistant", "Ask for cleanup and storage guidance.", "message-square", "/dashboard/cleanup/assistant"],
-    ].map(([label, description, icon, href]) => <Link key={href} href={href} className="group flex min-h-[94px] items-center gap-3 bg-[var(--s-surface-low)] px-4 py-3 transition hover:bg-[var(--s-surface-container)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[var(--primary)]"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--s-outline-variant)] bg-[var(--s-surface-lowest)] text-[var(--primary)]"><Icon name={icon as IconName} className="h-5 w-5" /></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[var(--s-on-surface)]">{label}</span><span className="mt-1 block text-xs leading-relaxed text-[var(--s-on-surface-variant)]">{description}</span></span><Icon name="arrow-up-right" className="h-4 w-4 shrink-0 text-[var(--s-on-surface-variant)] transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" /></Link>)}</div></section>
   </div>;
 }

@@ -37,7 +37,7 @@ contextBridge.exposeInMainWorld("mcustockDesktop", {
   scanSystemCare: () => ipcRenderer.invoke("mcustock:cleanup:scan"),
   cleanSystemCareSelection: (scanId, ids) => ipcRenderer.invoke("mcustock:cleanup:clean", scanId, ids),
   getSystemCareStorage: () => ipcRenderer.invoke("mcustock:system-care:storage"),
-  mapSystemCareFolders: () => ipcRenderer.invoke("mcustock:system-care:folder-usage"),
+  mapSystemCareFolders: (scope) => ipcRenderer.invoke("mcustock:system-care:folder-usage", scope),
   getSystemCareSystemStatus: () => ipcRenderer.invoke("mcustock:system-care:system-status"),
   getSystemCareHistory: () => ipcRenderer.invoke("mcustock:system-care:history"),
   scanSystemCareFiles: (mode) => ipcRenderer.invoke("mcustock:system-care:scan-files", mode),

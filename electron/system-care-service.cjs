@@ -90,9 +90,10 @@ function createSystemCareService({ platform = process.platform, fsApi = fs, shel
 
   async function storageOverview() {
     assertWindows();
-    const script = "$ErrorActionPreference='Stop'; Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | Select-Object DeviceID,VolumeName,Size,FreeSpace | ConvertTo-Json -Compress";
+    const script = "$ErrorActionPreference='Stop'; $items = @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | Select-Object DeviceID,VolumeName,Size,FreeSpace); $json = ConvertTo-Json -InputObject $items -Compress; [Console]::Out.Write([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json)))";
     const { stdout } = await exec("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { windowsHide: true, maxBuffer: 1024 * 1024 });
-    const raw = JSON.parse(stdout.trim() || "[]");
+    const encoded = stdout.trim();
+    const raw = encoded ? JSON.parse(Buffer.from(encoded, "base64").toString("utf8")) : [];
     const volumes = (Array.isArray(raw) ? raw : [raw]).filter((item) => item?.DeviceID && Number.isFinite(Number(item.Size))).map((item) => ({
       id: String(item.DeviceID), name: String(item.VolumeName || "Local disk"), totalBytes: Number(item.Size), freeBytes: Number(item.FreeSpace),
     }));
@@ -103,22 +104,24 @@ function createSystemCareService({ platform = process.platform, fsApi = fs, shel
     assertWindows();
     if (!Array.isArray(folders) || !folders.length || folders.length > 8) throw new Error("Choose one or more folders to map.");
     let inaccessible = 0;
+    let scannedFiles = 0;
     async function measure(directory, depth = 0) {
-      if (depth > MAX_DEPTH) return 0;
+      if (depth > MAX_DEPTH || scannedFiles >= MAX_FILES) return 0;
       let children;
       try { children = await fsApi.readdir(directory, { withFileTypes: true }); } catch { inaccessible++; return 0; }
       let total = 0;
       for (const child of children) {
+        if (scannedFiles >= MAX_FILES) break;
         if (child.isSymbolicLink()) continue;
         const childPath = path.join(directory, child.name);
         if (child.isDirectory()) total += await measure(childPath, depth + 1);
-        else if (child.isFile()) { try { total += (await fsApi.lstat(childPath)).size; } catch { inaccessible++; } }
+        else if (child.isFile()) { try { total += (await fsApi.lstat(childPath)).size; scannedFiles++; } catch { inaccessible++; } }
       }
       return total;
     }
     const results = [];
     for (const selectedPath of folders) {
-      if (typeof selectedPath !== "string" || !path.isAbsolute(selectedPath) || selectedPath.startsWith("\\\\") || path.resolve(selectedPath).toLowerCase() === path.parse(path.resolve(selectedPath)).root.toLowerCase()) throw new Error("Choose a local folder inside a drive.");
+      if (typeof selectedPath !== "string" || !path.isAbsolute(selectedPath) || selectedPath.startsWith("\\\\")) throw new Error("Choose a local folder or drive.");
       const root = path.resolve(selectedPath);
       if (/(?:^|\\)(?:windows|program files(?: \(x86\))?|programdata|\$recycle\.bin|system volume information)(?:\\|$)/i.test(root.slice(path.parse(root).root.length))) throw new Error("System folders are excluded from storage mapping.");
       const stat = await fsApi.lstat(root);
@@ -135,7 +138,7 @@ function createSystemCareService({ platform = process.platform, fsApi = fs, shel
         } catch { inaccessible++; }
       }
       children.sort((a, b) => b.bytes - a.bytes);
-      results.push({ name: path.basename(root), totalBytes: children.reduce((sum, child) => sum + child.bytes, 0), children: children.slice(0, 250) });
+      results.push({ name: path.basename(root) || path.parse(root).root.replace(/[\\/]$/, ""), path: root, totalBytes: children.reduce((sum, child) => sum + child.bytes, 0), children: children.slice(0, 250), capped: scannedFiles >= MAX_FILES });
     }
     return { folders: results, inaccessible };
   }

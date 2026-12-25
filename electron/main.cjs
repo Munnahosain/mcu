@@ -424,9 +424,15 @@ ipcMain.handle("mcustock:system-care:storage", (event) => {
   return systemCareService.storageOverview();
 });
 
-ipcMain.handle("mcustock:system-care:folder-usage", async (event) => {
+ipcMain.handle("mcustock:system-care:folder-usage", async (event, scope) => {
   if (!isMainWindowEvent(event)) throw new Error("System Care is only available to the main MCUSTOCK window.");
-  const choice = await dialog.showOpenDialog(mainWindow, { title: "Choose folders to map", properties: ["openDirectory", "multiSelections"] });
+  if (scope === "home") return systemCareService.folderUsage([app.getPath("home")]);
+  if (typeof scope === "string") {
+    const drives = await systemCareService.storageOverview();
+    const volume = drives.volumes.find((item) => item.id.toLowerCase() === scope.toLowerCase());
+    if (volume) return systemCareService.folderUsage([`${volume.id}\\`]);
+  }
+  const choice = await dialog.showOpenDialog(mainWindow, { title: "Choose folders to map", defaultPath: app.getPath("home"), properties: ["openDirectory", "multiSelections"] });
   if (choice.canceled || !choice.filePaths.length) return { canceled: true, folders: [], inaccessible: 0 };
   return systemCareService.folderUsage(choice.filePaths);
 });
@@ -453,7 +459,7 @@ ipcMain.handle("mcustock:system-care:preferences-save", (event, patch) => {
 
 ipcMain.handle("mcustock:system-care:scan-files", async (event, mode) => {
   if (!isMainWindowEvent(event)) throw new Error("System Care is only available to the main MCUSTOCK window.");
-  const choice = await dialog.showOpenDialog(mainWindow, { title: mode === "duplicates" ? "Choose folders to check for duplicate files" : "Choose folders to find large files", properties: ["openDirectory", "multiSelections"] });
+  const choice = await dialog.showOpenDialog(mainWindow, { title: mode === "duplicates" ? "Choose folders to check for duplicate files" : "Choose folders to find large files", defaultPath: app.getPath("downloads"), properties: ["openDirectory", "multiSelections"] });
   if (choice.canceled || !choice.filePaths.length) return { canceled: true, entries: [] };
   return systemCareService.scanUserFolders(choice.filePaths, mode);
 });

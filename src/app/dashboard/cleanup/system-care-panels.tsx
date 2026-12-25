@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Icon from "@/components/ui/Icon";
 import Switch from "@/components/ui/Switch";
 import { missingSystemCareBridgeMessage } from "@/lib/system-care-bridge";
+import SystemCareBubbleMap, { type SystemCareMapNode } from "@/components/dashboard/SystemCareBubbleMap";
 
 const formatBytes = (bytes: number) => {
   if (!bytes) return "0 B";
@@ -21,8 +22,11 @@ function Status({ children, error = false }: { children: React.ReactNode; error?
 
 export function StorageMapPanel() {
   const [volumes, setVolumes] = useState<Array<{ id: string; name: string; totalBytes: number; freeBytes: number }> | null>(null);
-  const [folderMap, setFolderMap] = useState<Array<{ name: string; totalBytes: number; children: Array<{ name: string; bytes: number; isDirectory: boolean }> }> | null>(null);
+  const [folderMap, setFolderMap] = useState<Array<{ name: string; path: string; totalBytes: number; capped?: boolean; children: Array<{ name: string; bytes: number; isDirectory: boolean }> }> | null>(null);
+  const [activeScope, setActiveScope] = useState("home");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [mapError, setMapError] = useState("");
   const [busy, setBusy] = useState(false);
   async function load() {
     setBusy(true); setError("");
@@ -32,14 +36,35 @@ export function StorageMapPanel() {
     } catch (caught) { setError(caught instanceof Error ? caught.message : "Drive information could not be read."); }
     finally { setBusy(false); }
   }
-  useEffect(() => { void load(); }, []);
-  async function mapFolders() {
-    setBusy(true); setError("");
-    try { if (!window.mcustockDesktop?.mapSystemCareFolders) { setError(unavailable()); return; } const result = await window.mcustockDesktop.mapSystemCareFolders(); if (!result.canceled) setFolderMap(result.folders); }
-    catch (caught) { setError(caught instanceof Error ? caught.message : "Folder sizes could not be read."); }
-    finally { setBusy(false); }
+  async function mapFolders(scope?: string) {
+    setBusy(true); setMapError("");
+    try {
+      if (!window.mcustockDesktop?.mapSystemCareFolders) { setMapError(unavailable()); return; }
+      const result = await window.mcustockDesktop.mapSystemCareFolders(scope);
+      if (!result.canceled) { setFolderMap(result.folders); setSelectedId(null); if (scope) setActiveScope(scope); else setActiveScope("custom"); }
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : "Folder sizes could not be read.";
+      setMapError(/drive root/i.test(message) ? "Drive roots can be mapped here. Choose a folder for Large Files and Duplicates scans." : message);
+    } finally { setBusy(false); }
   }
-  return <div className="space-y-3"><section className="studio-panel p-4 sm:p-5"><div className="flex items-center justify-between"><h2 className="text-sm font-semibold text-[var(--s-on-surface)]">Local storage</h2><button type="button" disabled={busy} onClick={load} className={buttonClass}>{busy ? "Reading…" : "Refresh"}</button></div>{error ? <p className="mt-4 text-sm text-[var(--s-on-surface-variant)]">{error}</p> : !volumes ? <p className="mt-4 text-sm text-[var(--s-on-surface-variant)]">Reading drive usage…</p> : volumes.length ? <div className="mt-4 grid gap-3 sm:grid-cols-2">{volumes.map((volume) => { const used = Math.max(0, volume.totalBytes - volume.freeBytes); const percent = volume.totalBytes ? Math.min(100, used / volume.totalBytes * 100) : 0; return <article key={volume.id} className="rounded-xl border border-[var(--s-outline-variant)] bg-[var(--s-surface-lowest)] p-4"><div className="flex justify-between gap-3"><div><h3 className="font-semibold text-[var(--s-on-surface)]">{volume.id} {volume.name}</h3><p className="mt-1 text-xs text-[var(--s-on-surface-variant)]">{formatBytes(used)} used of {formatBytes(volume.totalBytes)}</p></div><Icon name="hard-drive" palette="teal" className="h-5 w-5" /></div><div className="mt-4 h-2 overflow-hidden rounded-full bg-[var(--s-surface-container)]"><div className="h-full rounded-full bg-[var(--primary)]" style={{ width: `${percent}%` }} /></div><p className="mt-2 text-xs text-[var(--s-on-surface-variant)]">{formatBytes(volume.freeBytes)} free · {percent.toFixed(0)}% used</p></article>; })}</div> : <p className="mt-4 text-sm text-[var(--s-on-surface-variant)]">No local drives were found.</p>}</section><section className="studio-panel p-4 sm:p-5"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-sm font-semibold text-[var(--s-on-surface)]">Folder space map</h2><p className="mt-1 text-xs text-[var(--s-on-surface-variant)]">Choose folders to measure. This scan does not delete or move files.</p></div><button type="button" disabled={busy} onClick={mapFolders} className={primaryClass}>{busy ? "Measuring…" : "Choose folders"}</button></div>{folderMap?.map((folder) => <div key={folder.name} className="mt-4"><div className="flex justify-between text-xs"><strong className="text-[var(--s-on-surface)]">{folder.name}</strong><span className="text-[var(--s-on-surface-variant)]">{formatBytes(folder.totalBytes)}</span></div><div className="mt-2 space-y-2">{folder.children.map((child) => <div key={child.name} className="grid grid-cols-[minmax(0,1fr)_minmax(72px,2fr)_70px] items-center gap-2 text-xs"><span className="truncate text-[var(--s-on-surface-variant)]">{child.name}{child.isDirectory ? " /" : ""}</span><div className="h-1.5 overflow-hidden rounded-full bg-[var(--s-surface-container)]"><div className="h-full rounded-full bg-[var(--primary)]" style={{ width: `${folder.totalBytes ? Math.max(1, child.bytes / folder.totalBytes * 100) : 0}%` }} /></div><span className="text-right text-[var(--s-on-surface-variant)]">{formatBytes(child.bytes)}</span></div>)}</div></div>)}</section></div>;
+  useEffect(() => { void load(); void mapFolders("home"); }, []);
+
+  const currentFolder = folderMap?.[0] ?? null;
+  const nodes: SystemCareMapNode[] = currentFolder?.children.map((child) => ({ id: child.name, name: child.name, path: `${currentFolder.path.replace(/[\\/]$/, "")}\\${child.name}`, bytes: child.bytes, reclaimableBytes: 0, isDirectory: child.isDirectory })) ?? [];
+  const selected = nodes.find((node) => node.id === selectedId) ?? nodes[0] ?? null;
+  const activeVolume = volumes?.find((volume) => volume.id.toLowerCase() === activeScope.toLowerCase());
+  const mappedBytes = activeVolume ? activeVolume.totalBytes - activeVolume.freeBytes : currentFolder?.totalBytes ?? 0;
+  const mappedUnit = formatBytes(mappedBytes).split(" ");
+
+  return <div className="mx-auto w-full max-w-[1320px] space-y-5">
+    <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="studio-eyebrow">SYSTEM CARE · YOUR DEVICE</p><h2 className="mt-1 font-[family-name:var(--font-space-grotesk)] text-3xl font-semibold tracking-tight text-[var(--s-on-surface)] sm:text-4xl">Space Map</h2><p className="mt-2 max-w-2xl text-sm text-[var(--s-on-surface-variant)]">See what fills your disk. Bigger bubble, more space. Select one to inspect it.</p></div><div className="flex items-end gap-4"><div className="text-right"><p className="studio-eyebrow">MAPPED · {activeVolume ? activeVolume.id : currentFolder?.name ?? "HOME"}</p><p className="mt-1 text-3xl font-semibold tabular-nums text-[var(--s-on-surface)]">{mappedUnit[0]} <span className="text-base text-[var(--primary)]">{mappedUnit[1]}</span></p></div><button type="button" disabled={busy} onClick={() => void mapFolders(activeScope === "custom" ? undefined : activeScope)} className={buttonClass}>{busy ? "Measuring…" : "Rescan"}</button></div></header>
+    <div className="flex flex-wrap items-center gap-2"><div className="inline-flex rounded-full border border-[var(--s-outline-variant)] bg-[var(--s-surface-low)] p-1"><button type="button" aria-pressed={activeScope === "home"} onClick={() => void mapFolders("home")} className={`rounded-full px-4 py-1.5 text-xs font-semibold ${activeScope === "home" ? "bg-[var(--s-surface-high)] text-[var(--s-on-surface)]" : "text-[var(--s-on-surface-variant)]"}`}>Home</button>{volumes?.map((volume) => <button key={volume.id} type="button" aria-pressed={activeScope === volume.id} disabled={busy} onClick={() => void mapFolders(volume.id)} className={`rounded-full px-4 py-1.5 text-xs font-semibold ${activeScope === volume.id ? "bg-[var(--s-surface-high)] text-[var(--s-on-surface)]" : "text-[var(--s-on-surface-variant)]"}`}>{volume.id}</button>)}</div><span className="min-w-0 truncate font-mono text-xs text-[var(--s-on-surface-variant)]">{currentFolder ? `${activeScope === "home" ? "Your home folder" : activeVolume ? "Drive root" : "Mapped folder"} · ${currentFolder.path}` : "Choose Home, a drive, or a folder to map."}</span></div>
+    {error && <Status error>{error}</Status>}{mapError && <Status error>{mapError}</Status>}
+    <div className="grid items-stretch gap-4 xl:grid-cols-12">
+      <section className="studio-panel flex min-h-[500px] flex-col p-4 sm:p-5 xl:col-span-8"><div className="flex items-center justify-between"><span className="studio-chip">{currentFolder?.name ?? "Home"}</span><button type="button" disabled={busy} onClick={() => void mapFolders()} className={buttonClass}>{busy ? "Measuring…" : "Choose folder"}</button></div><div className="my-4 flex-1"><SystemCareBubbleMap nodes={nodes} selectedId={selected?.id} onSelect={setSelectedId} /></div><p className="text-xs text-[var(--s-on-surface-variant)]">{currentFolder?.capped ? "Partial map: stopped after checking 20,000 files." : "Circle size follows measured file size. Mapping reads names and sizes only."}</p></section>
+      <aside className="studio-panel flex max-h-[620px] min-h-[500px] flex-col p-4 sm:p-5 xl:col-span-4"><div className="flex items-start justify-between gap-2"><div><h3 className="text-lg font-semibold text-[var(--s-on-surface)]">{currentFolder?.name ?? "Home"}</h3><p className="font-mono text-[11px] text-[var(--s-on-surface-variant)]">{activeScope === "home" ? "~" : activeVolume?.id ?? "Selected folder"}</p></div><Icon name="folder-open" palette="teal" className="h-5 w-5" /></div>{selected && <div className="my-3 rounded-2xl border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] p-3"><p className="text-sm font-semibold text-[var(--s-on-surface)]">{selected.name}</p><p className="mt-1 text-xs text-[var(--s-on-surface-variant)]">{formatBytes(selected.bytes)} · {selected.isDirectory ? "folder" : "file"}</p></div>}{currentFolder?.capped && <p className="mb-2 rounded-xl bg-amber-400/10 px-3 py-2 text-xs text-amber-200">Some deeper files were skipped after the safe scan limit.</p>}<div className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-1">{nodes.slice(0, 12).map((node, index) => <button key={node.id} type="button" onClick={() => setSelectedId(node.id)} className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left ${node.id === selected?.id ? "bg-[color-mix(in_srgb,var(--primary)_12%,var(--s-surface-lowest))]" : "hover:bg-[var(--s-surface-container)]"}`}><span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--s-surface-lowest)] text-[var(--primary)]"><Icon name={node.isDirectory ? "folder" : "file"} palette={(["blue", "green", "orange", "purple", "teal", "pink", "yellow", "blue"] as const)[index % 8]} className="h-4 w-4" /></span><span className="min-w-0 flex-1 truncate text-xs font-medium text-[var(--s-on-surface)]">{node.name}</span><span className="shrink-0 font-mono text-[10px] tabular-nums text-[var(--s-on-surface-variant)]">{formatBytes(node.bytes)}</span></button>)}</div><p className="mt-3 border-t border-[var(--s-outline-variant)] pt-3 text-[11px] text-[var(--s-on-surface-variant)]">{nodes.length} folders and files · {formatBytes(currentFolder?.totalBytes ?? 0)} mapped</p></aside>
+    </div>
+  </div>;
 }
 
 type ReviewEntry = { id: string; name: string; folder: string; size: number; duplicateKey: string };
@@ -56,13 +81,16 @@ export function FileReviewPanel({ mode }: { mode: "large" | "duplicates" | "old-
   const selectedEntries = useMemo(() => scan?.entries.filter((entry) => selected.has(entry.id)) ?? [], [scan, selected]);
   const selectedBytes = selectedEntries.reduce((sum, entry) => sum + entry.size, 0);
   async function scanFiles() {
-    setBusy(true); setError(""); setLogs([]);
+    setBusy(true); setError(""); setLogs([]); setScan(null); setSelected(new Set());
     try {
       if (!window.mcustockDesktop?.scanSystemCareFiles) { setError(unavailable()); return; }
       const next = await window.mcustockDesktop.scanSystemCareFiles(mode);
       if (next.canceled) return;
       setScan(next as ReviewScan); setSelected(new Set());
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "Folder scan failed."); }
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : "Folder scan failed.";
+      setError(/drive root/i.test(message) ? "Choose a folder inside the drive, such as Downloads or Documents. Personal-file scans skip the whole drive root." : message);
+    }
     finally { setBusy(false); }
   }
   async function moveToTrash() {
