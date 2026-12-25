@@ -23,12 +23,22 @@ const previousFixes = [
   "if (@(Get-CimInstance -ClassName Win32_Process | ? {$_.Path -and $_.Path.StartsWith('$INSTDIR', 'CurrentCultureIgnoreCase')}).Count -gt 0)",
 ];
 const fixed = "if (@(Get-CimInstance -ClassName Win32_Process | ? Path -like '$INSTDIR*').Count -gt 0)";
+const powershellSelector = "StrCpy $IsPowerShellAvailable $0";
+const tasklistSelector = "StrCpy $IsPowerShellAvailable 1";
 
-if (source.includes(fixed)) {
-  process.stdout.write("NSIS single-process detection is already fixed.\n");
-} else {
-  const previous = [buggy, ...previousFixes].find((candidate) => source.includes(candidate));
+let patched = source;
+if (!patched.includes(fixed)) {
+  const previous = [buggy, ...previousFixes].find((candidate) => patched.includes(candidate));
   if (!previous) throw new Error("The electron-builder NSIS process check changed; refusing to patch an unknown template.");
-  fs.writeFileSync(templatePath, source.replace(previous, fixed));
-  process.stdout.write("Patched NSIS single-process detection for Windows PowerShell 5.1.\n");
+  patched = patched.replace(previous, fixed);
+}
+if (patched.includes(powershellSelector)) patched = patched.replace(powershellSelector, tasklistSelector);
+if (!patched.includes(fixed) || !patched.includes(tasklistSelector)) {
+  throw new Error("The NSIS fallback patch did not apply completely.");
+}
+if (patched !== source) {
+  fs.writeFileSync(templatePath, patched);
+  process.stdout.write("Enabled NSIS tasklist detection and termination for Windows app updates.\n");
+} else {
+  process.stdout.write("NSIS tasklist detection and termination fallback is already enabled.\n");
 }
