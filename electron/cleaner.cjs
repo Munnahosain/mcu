@@ -7,6 +7,8 @@ const fsSync = require("node:fs");
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
+const { createAssistant } = require("./cleaner-assistant.cjs");
+const { createStore } = require("./cleaner-store.cjs");
 
 const DAY = 86_400_000;
 const env = (name, fallback) => process.env[name] || fallback;
@@ -66,6 +68,38 @@ async function dirSize(root, minAgeMs = 0) {
 
 /* ------------------------------------------------------------ cleanup */
 
+const OLD_DOWNLOAD_AGE = 90 * DAY;
+
+/** Cache folders of common desktop apps. Settings, logins and documents live elsewhere. */
+function appCacheDirs() {
+  const apps = ["discord", "Slack", "Code", path.join("Microsoft", "Teams")];
+  return apps.flatMap((name) => ["Cache", "Code Cache", "GPUCache", "CachedData"].map((leaf) => path.join(ROAMING, name, leaf)));
+}
+
+/** Installers that updaters and Windows Update keep after they are done. */
+async function updateLeftoverDirs() {
+  const dirs = [path.join(WINDIR, "SoftwareDistribution", "Download")];
+  try {
+    for (const name of await fs.readdir(LOCAL)) if (name.endsWith("-updater")) dirs.push(path.join(LOCAL, name, "pending"));
+  } catch { /* no local app data */ }
+  return dirs;
+}
+
+/** Listed one by one so each file can be reviewed; cleaning moves it to the Recycle Bin. */
+async function oldDownloads() {
+  const cutoff = Date.now() - OLD_DOWNLOAD_AGE;
+  const found = [];
+  await walk(path.join(HOME, "Downloads"), (file, stat) => {
+    if (stat.mtimeMs < cutoff && stat.atimeMs < cutoff && stat.size >= 1024 * 1024) found.push({ file, stat });
+  }, { skip: skipSystem });
+  found.sort((a, b) => b.stat.size - a.stat.size);
+  return found.slice(0, 100).map(({ file, stat }) => {
+    const id = newId();
+    registry.set(id, { kind: "file", name: path.basename(file), file, bytes: stat.size, mtime: stat.mtimeMs });
+    return { id, name: path.basename(file), path: file, description: "In Downloads and unused for 90 days.", sizeBytes: stat.size, fileCount: 1, category: "downloads", safety: "review" };
+  });
+}
+
 async function browserCacheDirs() {
   const dirs = [];
   const chromium = [
@@ -88,6 +122,8 @@ async function cleanupGroups() {
     { key: "temp", name: "Temporary files", category: "system", safety: "safe", minAge: DAY, dirs: [path.join(LOCAL, "Temp")], description: "Leftovers from installers and apps. Anything touched in the last day is kept." },
     { key: "wintemp", name: "Windows temp", category: "system", safety: "safe", minAge: DAY, dirs: [path.join(WINDIR, "Temp")], description: "System-wide temporary files. Files Windows still uses are skipped." },
     { key: "browser", name: "Browser caches", category: "browser", safety: "safe", minAge: 0, dirs: await browserCacheDirs(), description: "Chrome, Edge, Brave and Firefox rebuild these as you browse. Logins and history stay." },
+    { key: "apps", name: "App caches", category: "apps", safety: "safe", minAge: DAY, dirs: appCacheDirs(), description: "Discord, Slack, Teams and VS Code rebuild these." },
+    { key: "updates", name: "Update leftovers", category: "system", safety: "review", minAge: 7 * DAY, dirs: await updateLeftoverDirs(), description: "Downloaded installers older than a week." },
     { key: "crash", name: "Crash reports", category: "logs", safety: "safe", minAge: 0, dirs: [path.join(LOCAL, "CrashDumps")], description: "Dump files left after an app crashed." },
     { key: "dev", name: "Developer caches", category: "dev", safety: "review", minAge: 0, dirs: [path.join(LOCAL, "npm-cache"), path.join(ROAMING, "npm-cache"), path.join(LOCAL, "pip", "cache"), path.join(LOCAL, "Yarn", "Cache")], description: "npm, pip and Yarn caches. The next install downloads packages again." },
   ];
@@ -121,6 +157,7 @@ async function scanCleanup() {
     registry.set("clean:recycle", { kind: "recycle", name: "Recycle Bin", bytes: bin.bytes });
     items.push({ id: "clean:recycle", name: "Recycle Bin", path: "Recycle Bin", description: "Files you already deleted. Emptying it removes them permanently.", sizeBytes: bin.bytes, fileCount: bin.files, category: "trash", safety: "permanent" });
   }
+  items.push(...await oldDownloads());
   return items;
 }
 
@@ -247,10 +284,18 @@ async function startupItems() {
 async function setStartup(id, enabled) {
   const item = registry.get(id);
   if (item?.kind !== "startup") throw new Error("Refresh the list and try again.");
-  if (item.hive !== "HKCU") throw new Error("This item is for all users. Change it in Task Manager.");
   const name = item.name.replaceAll("'", "''");
-  await ps(`New-Item -Path 'HKCU:\\${APPROVED}' -ErrorAction SilentlyContinue | Out-Null; Set-ItemProperty -Path 'HKCU:\\${APPROVED}' -Name '${name}' -Type Binary -Value ([byte[]](${enabled ? 2 : 3},0,0,0,0,0,0,0,0,0,0,0))`);
-  return { enabled: Boolean(enabled) };
+  const key = `${item.hive}:\\${APPROVED}`;
+  const script = `New-Item -Path '${key}' -ErrorAction SilentlyContinue | Out-Null; Set-ItemProperty -Path '${key}' -Name '${name}' -Type Binary -Value ([byte[]](${enabled ? 2 : 3},0,0,0,0,0,0,0,0,0,0,0))`;
+  if (item.hive === "HKCU") await ps(script);
+  else {
+    // Windows asks for administrator permission; only this one value is written.
+    const encoded = Buffer.from(script, "utf16le").toString("base64");
+    await ps(`Start-Process powershell.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-EncodedCommand','${encoded}'`);
+  }
+  const now = (await startupItems()).find((entry) => entry.id === id);
+  if (now?.enabled !== Boolean(enabled)) throw new Error("Windows did not allow the change.");
+  return { enabled: now.enabled };
 }
 
 async function installedApps() {
@@ -285,7 +330,9 @@ async function protection() {
 
 /* ----------------------------------------------------------------- IPC */
 
-function registerCleaner({ ipcMain, shell, dialog, isTrusted, getWindow }) {
+function registerCleaner({ ipcMain, shell, dialog, safeStorage, userDataPath, isTrusted, getWindow }) {
+  const store = createStore(userDataPath);
+  const assistant = createAssistant({ safeStorage, userDataPath });
   let busy = null;
   const state = { current: "" };
 
@@ -316,6 +363,19 @@ function registerCleaner({ ipcMain, shell, dialog, isTrusted, getWindow }) {
   handle("apps", () => installedApps());
   handle("protection", () => protection());
 
+  handle("settings", () => store.settings());
+  handle("settings-save", async (patch) => {
+    // Turning the safety prompt off is itself confirmed natively.
+    if (patch?.askBeforeCleaning === false && !(await confirm("Stop asking before cleaning?", "Cleaning will start as soon as you press Clean.", "Stop asking"))) return store.settings();
+    return store.saveSettings(patch);
+  });
+  handle("history", () => store.history());
+  handle("history-clear", () => store.clearHistory());
+  handle("assistant-status", () => assistant.status());
+  handle("assistant-key-save", (provider, key) => assistant.saveKey(provider, key));
+  handle("assistant-key-remove", (provider) => assistant.removeKey(provider));
+  handle("assistant-ask", (provider, question, context) => assistant.ask(provider, question, context));
+
   handle("open", (id) => {
     const item = registry.get(String(id));
     const target = item?.file || item?.dir;
@@ -333,7 +393,8 @@ function registerCleaner({ ipcMain, shell, dialog, isTrusted, getWindow }) {
     const total = picked.reduce((sum, [, v]) => sum + v.bytes, 0);
     const lines = picked.slice(0, 12).map(([, v]) => `• ${v.name} (${gb(v.bytes)})${v.kind === "file" ? " → Recycle Bin" : " — permanent"}`);
     if (picked.length > 12) lines.push(`…and ${picked.length - 12} more`);
-    if (!(await confirm(`Clean ${gb(total)}?`, lines.join("\n"), "Clean"))) return { cancelled: true };
+    const { askBeforeCleaning } = await store.settings();
+    if (askBeforeCleaning && !(await confirm(`Clean ${gb(total)}?`, lines.join("\n"), "Clean"))) return { cancelled: true };
 
     return exclusive(async () => {
       const done = [];
@@ -360,6 +421,10 @@ function registerCleaner({ ipcMain, shell, dialog, isTrusted, getWindow }) {
           done.push(id);
         } catch { skipped += 1; }
       }
+      if (done.length) {
+        const names = picked.filter(([id]) => done.includes(id)).map(([, v]) => v.name);
+        await store.record({ action: "Cleaned", bytes, count: done.length, names: names.slice(0, 20) }).catch(() => undefined);
+      }
       return { cancelled: false, done, bytes, skipped };
     });
   });
@@ -370,8 +435,9 @@ function registerCleaner({ ipcMain, shell, dialog, isTrusted, getWindow }) {
     if (!(await confirm(`Uninstall ${item.name}?`, "Its own uninstaller will open.", "Uninstall"))) return { cancelled: true };
     // The command comes from the Windows registry, never from the page.
     spawn(item.uninstall, { shell: true, detached: true, stdio: "ignore" }).unref();
+    await store.record({ action: "Uninstaller opened", bytes: 0, count: 1, names: [item.name] }).catch(() => undefined);
     return { cancelled: false };
   });
 }
 
-module.exports = { registerCleaner, _test: { walk, dirSize, emptyDir, scanDuplicates, scanSpace, registry } };
+module.exports = { registerCleaner, _test: { oldDownloads, walk, dirSize, emptyDir, scanDuplicates, scanSpace, registry } };

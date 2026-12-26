@@ -1,7 +1,10 @@
 /* Cleaner: same motion as the reference design, coloured by the app theme. */
 .cl-card { border: 1px solid var(--card-border); background: var(--card-bg); backdrop-filter: blur(18px); border-radius: 24px; }
 .cl-soft { background: color-mix(in srgb, var(--primary) 12%, transparent); }
-.cl-dots { background-image: radial-gradient(color-mix(in srgb, var(--foreground) 14%, transparent) 1px, transparent 1px); background-size: 16px 16px; }
+.cl-bg-mist { background: radial-gradient(60% 50% at 20% 10%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 70%), radial-gradient(50% 45% at 85% 70%, color-mix(in srgb, var(--primary) 11%, transparent), transparent 70%); }
+.cl-bg-grid { background-image: linear-gradient(color-mix(in srgb, var(--foreground) 7%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--foreground) 7%, transparent) 1px, transparent 1px); background-size: 32px 32px; }
+.cl-bg-grain { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.22'/%3E%3C/svg%3E"); }
+.cl-bg-dots { background-image: radial-gradient(color-mix(in srgb, var(--foreground) 14%, transparent) 1px, transparent 1px); background-size: 16px 16px; }
 .cl-hero {
   background:
     radial-gradient(58% 72% at 62% 80%, color-mix(in srgb, var(--primary) 22%, transparent) 0%, transparent 70%),

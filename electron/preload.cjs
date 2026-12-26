@@ -35,6 +35,14 @@ contextBridge.exposeInMainWorld("mcustockDesktop", {
   // Used by web builds that predate linked files.
   writeMetadata: async (file, metadata) => ipcRenderer.invoke("mcustock:write-metadata", await linkFile(file), metadata),
   cleaner: {
+    settings: (...args) => ipcRenderer.invoke("mcustock:cleaner:settings", ...args),
+    saveSettings: (...args) => ipcRenderer.invoke("mcustock:cleaner:settings-save", ...args),
+    history: (...args) => ipcRenderer.invoke("mcustock:cleaner:history", ...args),
+    clearHistory: (...args) => ipcRenderer.invoke("mcustock:cleaner:history-clear", ...args),
+    assistantStatus: (...args) => ipcRenderer.invoke("mcustock:cleaner:assistant-status", ...args),
+    saveKey: (...args) => ipcRenderer.invoke("mcustock:cleaner:assistant-key-save", ...args),
+    removeKey: (...args) => ipcRenderer.invoke("mcustock:cleaner:assistant-key-remove", ...args),
+    ask: (...args) => ipcRenderer.invoke("mcustock:cleaner:assistant-ask", ...args),
     disk: (...args) => ipcRenderer.invoke("mcustock:cleaner:disk", ...args),
     progress: (...args) => ipcRenderer.invoke("mcustock:cleaner:progress", ...args),
     scanCleanup: (...args) => ipcRenderer.invoke("mcustock:cleaner:scan-cleanup", ...args),

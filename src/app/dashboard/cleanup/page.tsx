@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
-  AppWindow, Brush, Bubbles, Check, ChevronLeft, ChevronRight, Copy, FileText, Folder, Gauge, Loader2, Radar, RefreshCw, Search, ShieldCheck, Trash2,
+  AppWindow, Brush, Bubbles, Check, ChevronLeft, ChevronRight, Copy, FileText, Folder, Gauge, Loader2, Radar, RefreshCw, Search, ShieldCheck, Trash2, History, MessageCircle, Settings,
 } from "@/components/ui/kit-icons";
 import { PresetChips } from "@/components/ui/SettingsKit";
 import Switch from "@/components/ui/Switch";
+import { AssistantView, Bubble, HistoryView, SettingsView } from "./extras";
 import "./cleaner.css";
 
-type View = "scan" | "cleanup" | "protection" | "speed" | "apps" | "space" | "large" | "duplicates";
+type View = "scan" | "cleanup" | "protection" | "speed" | "apps" | "space" | "large" | "duplicates" | "assistant" | "history" | "settings";
 
 const NAV: [View, string, typeof Radar][] = [
   ["scan", "Smart Scan", Radar],
@@ -19,6 +20,9 @@ const NAV: [View, string, typeof Radar][] = [
   ["space", "Space Map", Bubbles],
   ["large", "Large Files", FileText],
   ["duplicates", "Duplicates", Copy],
+  ["assistant", "Assistant", MessageCircle],
+  ["history", "History", History],
+  ["settings", "Settings", Settings],
 ];
 
 const size = (bytes: number) => {
@@ -29,7 +33,7 @@ const size = (bytes: number) => {
 const sum = (items: { sizeBytes: number }[]) => items.reduce((total, i) => total + i.sizeBytes, 0);
 
 const subscribe = () => () => {};
-const getEnv = () => (window.mcustockDesktop?.cleaner ? "ready" : window.mcustockDesktop?.isDesktop ? "outdated" : "web");
+const getEnv = () => (window.mcustockDesktop?.cleaner?.settings ? "ready" : window.mcustockDesktop?.isDesktop ? "outdated" : "web");
 
 export default function CleanerPage() {
   const environment = useSyncExternalStore(subscribe, getEnv, () => "loading");
@@ -65,7 +69,7 @@ function Cleaner({ api }: { api: CleanerBridge }) {
   const [checks, setChecks] = useState<CleanerCheck[] | null>(null);
   const [trail, setTrail] = useState<{ id: string; name: string }[]>([{ id: "home", name: "Home" }]);
   const [space, setSpace] = useState<CleanerNode[] | null>(null);
-  const [minMb, setMinMb] = useState(500);
+  const [settings, setSettings] = useState<CleanerSettings>({ askBeforeCleaning: true, largeMb: 500, background: "dots" });
   const [query, setQuery] = useState("");
 
   const run = useCallback(async (label: string, job: () => Promise<void>) => {
@@ -111,6 +115,7 @@ function Cleaner({ api }: { api: CleanerBridge }) {
 
   useEffect(() => {
     void api.disk().then(setDisk).catch(() => {});
+    void api.settings().then(setSettings).catch(() => {});
   }, [api]);
 
   const go = (next: View) => {
@@ -126,6 +131,8 @@ function Cleaner({ api }: { api: CleanerBridge }) {
     if (next === "apps" && !apps) void run("Reading", async () => setApps(await api.apps()));
     if (next === "space" && !space) void run("Mapping", () => scanSpace(trail));
   };
+
+  const saveSettings = (patch: Partial<CleanerSettings>) => void api.saveSettings(patch).then(setSettings).catch(() => setNotice("Setting could not be saved."));
 
   const list = view === "cleanup" ? junk : view === "large" ? large : view === "duplicates" ? dupes : null;
   const picked = (list ?? []).filter((i) => selected.has(i.id));
@@ -190,7 +197,7 @@ function Cleaner({ api }: { api: CleanerBridge }) {
               <span className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold capitalize ${item.safety === "safe" ? "cl-soft text-primary" : item.safety === "review" ? "bg-amber-500/15 text-amber-500" : "bg-rose-500/15 text-rose-500"}`}>{item.safety}</span>
             )}
             <span className="w-20 shrink-0 text-right font-mono text-[13px] font-semibold tabular-nums text-foreground">{size(item.sizeBytes)}</span>
-            {!item.category && (
+            {(!item.category || item.category === "downloads") && (
               <button type="button" onClick={() => void api.open(item.id)} aria-label="Show in folder" title="Show in folder" className="shrink-0 text-[var(--text-muted)] hover:text-foreground"><Folder size={16} /></button>
             )}
           </div>
@@ -219,17 +226,17 @@ function Cleaner({ api }: { api: CleanerBridge }) {
         {top.map((node, i) => {
           const d = Math.max(compact ? 44 : 62, Math.sqrt(node.sizeBytes / max) * base);
           return (
-            <div key={node.id} className={`!absolute ${i % 2 ? "cl-float-b" : "cl-float"}`} style={{ left: `${slots[i][0]}%`, top: `${slots[i][1]}%`, width: d, height: d, translate: "-50% -50%", animationDelay: `${i * -0.7}s` }}>
-              <button
-                type="button"
-                title={node.path}
-                onClick={() => (compact ? go("space") : node.folder && void run("Mapping", () => scanSpace([...trail, node])))}
-                className={`cl-soft flex h-full w-full flex-col items-center justify-center rounded-full border border-primary/50 px-2 text-center transition-[scale] hover:scale-105`}
-              >
-                <span className="w-full truncate text-[11px] font-semibold text-foreground">{node.name}</span>
-                <span className="font-mono text-[10px] text-[var(--text-muted)]">{size(node.sizeBytes)}</span>
-              </button>
-            </div>
+            <Bubble
+              key={node.id}
+              x={slots[i][0]}
+              y={slots[i][1]}
+              diameter={d}
+              index={i}
+              title={node.path}
+              name={node.name}
+              size={size(node.sizeBytes)}
+              onOpen={() => (compact ? go("space") : node.folder && void run("Mapping", () => scanSpace([...trail, node])))}
+            />
           );
         })}
       </div>
@@ -258,7 +265,7 @@ function Cleaner({ api }: { api: CleanerBridge }) {
 
   return (
     <div className="cl-root mono-icons relative mx-auto flex w-full max-w-[1320px] flex-col gap-4 lg:flex-row">
-      <div aria-hidden className="cl-dots pointer-events-none !absolute inset-0 opacity-50" />
+      <div aria-hidden className={`cl-bg-${settings.background} pointer-events-none !absolute inset-0 opacity-50`} />
       <div aria-hidden className="cl-aurora pointer-events-none !absolute -top-24 right-10 h-72 w-72 rounded-full bg-primary/15 blur-3xl" />
 
       <aside className="cl-card flex shrink-0 gap-1 overflow-x-auto p-2 lg:w-52 lg:flex-col lg:self-start lg:overflow-visible">
@@ -340,8 +347,8 @@ function Cleaner({ api }: { api: CleanerBridge }) {
           <>
             {heading("Large Files")}
             <div className="cl-card flex flex-wrap items-center gap-3 p-3">
-              <div className="w-72"><PresetChips label="Minimum size" values={[100, 250, 500, 1000]} current={minMb} unit=" MB" onPick={setMinMb} /></div>
-              <button type="button" disabled={Boolean(busy)} onClick={() => void run("Scanning", async () => { setSelected(new Set()); setLarge(await api.scanLarge(minMb)); })} className="ml-auto flex items-center gap-2 rounded-full bg-primary px-5 py-2 text-[13px] font-semibold text-[var(--brand-ink,#071b17)] disabled:opacity-50"><Search size={14} /> Scan</button>
+              <div className="w-72"><PresetChips label="Minimum size" values={[100, 250, 500, 1000]} current={settings.largeMb} unit=" MB" onPick={(largeMb) => saveSettings({ largeMb })} /></div>
+              <button type="button" disabled={Boolean(busy)} onClick={() => void run("Scanning", async () => { setSelected(new Set()); setLarge(await api.scanLarge(settings.largeMb)); })} className="ml-auto flex items-center gap-2 rounded-full bg-primary px-5 py-2 text-[13px] font-semibold text-[var(--brand-ink,#071b17)] disabled:opacity-50"><Search size={14} /> Scan</button>
             </div>
             {fileList(large, "No large files")}
           </>
@@ -361,6 +368,25 @@ function Cleaner({ api }: { api: CleanerBridge }) {
             <p className="text-2xl font-extrabold tabular-nums text-foreground">{size(sum(picked))} <span className="text-[13px] font-semibold text-[var(--text-muted)]">{picked.length} selected</span></p>
             {cleanButton("Clean", sum(picked), () => void clean(picked.map((i) => i.id)), Boolean(busy))}
           </div>
+        )}
+
+        {view === "assistant" && (
+          <>
+            {heading("Assistant")}
+            <AssistantView api={api} summary={[disk ? `Disk ${disk.label}: ${size(disk.totalBytes - disk.usedBytes)} free of ${size(disk.totalBytes)}` : "", ...(junk ?? []).filter((i) => i.category !== "downloads").map((i) => `${i.name}: ${size(i.sizeBytes)}`)].filter(Boolean).join("\n")} onSettings={() => go("settings")} />
+          </>
+        )}
+        {view === "history" && (
+          <>
+            {heading("History")}
+            <HistoryView api={api} format={size} />
+          </>
+        )}
+        {view === "settings" && (
+          <>
+            {heading("Settings")}
+            <SettingsView api={api} settings={settings} onSave={saveSettings} />
+          </>
         )}
 
         {view === "protection" && (
@@ -400,8 +426,8 @@ function Cleaner({ api }: { api: CleanerBridge }) {
                       <span className="cl-soft flex h-10 w-10 items-center justify-center rounded-xl text-sm font-bold text-primary">{item.name.charAt(0).toUpperCase()}</span>
                       <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-foreground">{item.name}</p><p className="truncate font-mono text-[11px] text-[var(--text-muted)]" title={item.command}>{item.command}</p></div>
                       {item.needsAdmin && <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11.5px] font-semibold text-amber-500">Admin</span>}
-                      <div className={item.needsAdmin ? "pointer-events-none opacity-40" : ""}>
-                        <Switch label={item.name} disabled={item.needsAdmin || Boolean(busy)} checked={item.enabled} onChange={() => void run("Saving", async () => { const r = await api.startupSet(item.id, !item.enabled); setStartup((prev) => prev?.map((s) => (s.id === item.id ? { ...s, enabled: r.enabled } : s)) ?? null); })} />
+                      <div>
+                        <Switch label={item.name} disabled={Boolean(busy)} checked={item.enabled} onChange={() => void run("Saving", async () => { const r = await api.startupSet(item.id, !item.enabled); setStartup((prev) => prev?.map((s) => (s.id === item.id ? { ...s, enabled: r.enabled } : s)) ?? null); })} />
                       </div>
                     </div>
                   ))}

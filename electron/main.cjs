@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, session, dialog } = require("electron");
+const { app, BrowserWindow, ipcMain, shell, session, dialog, safeStorage } = require("electron");
 const { exiftool } = require("exiftool-vendored");
 const { autoUpdater } = require("electron-updater");
 const fs = require("node:fs/promises");
@@ -378,6 +378,8 @@ registerCleaner({
   ipcMain,
   shell,
   dialog,
+  safeStorage,
+  userDataPath: app.getPath("userData"),
   getWindow: () => mainWindow,
   // Only our own site in the main window may reach the disk engine.
   isTrusted: (event) => {
