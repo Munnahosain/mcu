@@ -214,7 +214,7 @@ function Cleaner({ api }: { api: CleanerBridge }) {
         {top.map((node, i) => {
           const d = Math.max(compact ? 44 : 62, Math.sqrt(node.sizeBytes / max) * base);
           return (
-            <div key={node.id} className={`!absolute ${compact ? "" : "cl-float"}`} style={{ left: `${slots[i][0]}%`, top: `${slots[i][1]}%`, width: d, height: d, translate: "-50% -50%", animationDelay: `${i * -0.7}s` }}>
+            <div key={node.id} className={`!absolute ${i % 2 ? "cl-float-b" : "cl-float"}`} style={{ left: `${slots[i][0]}%`, top: `${slots[i][1]}%`, width: d, height: d, translate: "-50% -50%", animationDelay: `${i * -0.7}s` }}>
               <button
                 type="button"
                 title={node.path}
@@ -236,6 +236,7 @@ function Cleaner({ api }: { api: CleanerBridge }) {
       {(n === 1 || n === 3) && [18, 36, 56, 74, 86].map((left, i) => (
         <span key={left} aria-hidden className={`pointer-events-none !absolute rounded-full bg-white/60 ${n === 1 ? "cl-rise" : "cl-bokeh"}`} style={{ left: `${left}%`, bottom: `${8 + (i % 3) * 7}%`, width: n === 1 ? 4 : 12, height: n === 1 ? 4 : 12, animationDelay: `${i * 0.9}s` }} />
       ))}
+      {n === 4 && <span aria-hidden className="cl-aurora pointer-events-none !absolute -right-10 -top-12 h-40 w-40 rounded-full bg-white/25 blur-2xl" style={{ animationDuration: "7s" }} />}
       <span className="flex items-center gap-2.5 text-[15px] font-semibold"><span className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/25 bg-white/15"><Icon size={16} /></span>{title}</span>
       <span className="flex items-baseline gap-2"><span className="text-[40px] font-semibold leading-none tabular-nums">{value}</span><span className="text-sm text-white/85">{unit}</span></span>
       {n === 2 ? (

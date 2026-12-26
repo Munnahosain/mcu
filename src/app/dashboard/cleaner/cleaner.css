@@ -26,10 +26,12 @@
 @keyframes cl-shimmer { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
 .cl-shimmer { animation: cl-shimmer 1.8s ease-in-out infinite; }
 @keyframes cl-float { 50% { transform: translateY(-5px); } }
-.cl-float { animation: cl-float 5.6s ease-in-out infinite; }
+.cl-float { animation: cl-float 5.2s ease-in-out infinite; }
+@keyframes cl-float-b { 50% { transform: translate(3px, 5px); } }
+.cl-float-b { animation: cl-float-b 6.4s ease-in-out infinite; }
 @keyframes cl-aurora { 50% { transform: translate(-4%, 6%) scale(1.08); } }
 .cl-aurora { animation: cl-aurora 18s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .cl-enter, .cl-rise, .cl-bokeh, .cl-shimmer, .cl-float, .cl-aurora { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .cl-enter, .cl-rise, .cl-bokeh, .cl-shimmer, .cl-float, .cl-float-b, .cl-aurora { animation: none; } }
 
 /* globals.css sets an unlayered radius on every button, which beats utility classes. */
 .cl-root button.rounded-full, .cl-root button.cl-pill { border-radius: 999px; }
