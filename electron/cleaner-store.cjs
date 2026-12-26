@@ -2,7 +2,7 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
 
-const DEFAULTS = { askBeforeCleaning: true, largeMb: 500, background: "dots" };
+const DEFAULTS = { askBeforeCleaning: true, largeMb: 500, background: "dots", scanOnStart: true };
 const SIZES = [100, 250, 500, 1000];
 const BACKGROUNDS = ["mist", "grid", "dots", "grain"];
 const MAX_HISTORY = 100;
@@ -24,6 +24,7 @@ function createStore(userDataPath) {
     const saved = await read(settingsFile, {});
     return {
       askBeforeCleaning: saved.askBeforeCleaning !== false,
+      scanOnStart: saved.scanOnStart !== false,
       largeMb: SIZES.includes(saved.largeMb) ? saved.largeMb : DEFAULTS.largeMb,
       background: BACKGROUNDS.includes(saved.background) ? saved.background : DEFAULTS.background,
     };
@@ -31,6 +32,7 @@ function createStore(userDataPath) {
   const saveSettings = async (patch) => {
     const next = { ...(await settings()) };
     if (typeof patch?.askBeforeCleaning === "boolean") next.askBeforeCleaning = patch.askBeforeCleaning;
+    if (typeof patch?.scanOnStart === "boolean") next.scanOnStart = patch.scanOnStart;
     if (SIZES.includes(patch?.largeMb)) next.largeMb = patch.largeMb;
     if (BACKGROUNDS.includes(patch?.background)) next.background = patch.background;
     await write(settingsFile, next);

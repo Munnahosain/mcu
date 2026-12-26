@@ -100,6 +100,10 @@ export function SettingsView({ api, settings, onSave }: { api: CleanerBridge; se
           <span className="text-sm font-semibold text-foreground">Ask before cleaning</span>
           <Switch label="Ask before cleaning" checked={settings.askBeforeCleaning} onChange={() => onSave({ askBeforeCleaning: !settings.askBeforeCleaning })} />
         </div>
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-sm font-semibold text-foreground">Scan when the app opens</span>
+          <Switch label="Scan when the app opens" checked={settings.scanOnStart} onChange={() => onSave({ scanOnStart: !settings.scanOnStart })} />
+        </div>
         <Choices label="Background" options={["mist", "grid", "dots", "grain"].map((id) => ({ id: id as CleanerSettings["background"], label: id[0].toUpperCase() + id.slice(1) }))} value={settings.background} onChange={(background) => onSave({ background })} />
         <PresetChips label="Large file size" values={[100, 250, 500, 1000]} current={settings.largeMb} unit=" MB" onPick={(largeMb) => onSave({ largeMb })} />
       </section>

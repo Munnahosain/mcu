@@ -20,11 +20,20 @@ declare global {
   type CleanerStartup = { id: string; name: string; command: string; location: string; needsAdmin: boolean; enabled: boolean };
   type CleanerApp = { id: string; name: string; publisher: string; version: string; sizeBytes: number; builtIn: boolean };
   type CleanerCheck = { id: string; title: string; subtitle: string; ok: boolean; statusLabel: string; icon: string };
-  type CleanerSettings = { askBeforeCleaning: boolean; largeMb: number; background: "mist" | "grid" | "dots" | "grain" };
+  type CleanerSettings = { askBeforeCleaning: boolean; scanOnStart: boolean; largeMb: number; background: "mist" | "grid" | "dots" | "grain" };
   type CleanerHistory = { at: number; action: string; bytes: number; count: number; names: string[] };
   type CleanerProvider = "claude" | "openai";
   type CleanerKeys = { encryptedStorageAvailable: boolean; providers: Record<CleanerProvider, boolean> };
+  type CleanerDrive = { label: string; totalBytes: number; usedBytes: number };
+  type CleanerSnapshot = {
+    scanning: boolean; stage: string; current: string; version: number;
+    stamps: Partial<Record<"disk" | "space" | "protection" | "startup" | "apps" | "junk", number>>;
+    disk: (CleanerDrive & { drives: CleanerDrive[] }) | null;
+    space: CleanerNode[] | null; protection: CleanerCheck[] | null; startup: CleanerStartup[] | null; apps: CleanerApp[] | null; junk: CleanerItem[] | null;
+  };
   type CleanerBridge = {
+    snapshot: () => Promise<CleanerSnapshot>;
+    startScan: () => Promise<void>;
     settings: () => Promise<CleanerSettings>;
     saveSettings: (patch: Partial<CleanerSettings>) => Promise<CleanerSettings>;
     history: () => Promise<CleanerHistory[]>;
@@ -33,12 +42,12 @@ declare global {
     saveKey: (provider: CleanerProvider, key: string) => Promise<CleanerKeys>;
     removeKey: (provider: CleanerProvider) => Promise<CleanerKeys>;
     ask: (provider: CleanerProvider, question: string, context: string) => Promise<{ answer: string }>;
-    disk: () => Promise<{ label: string; totalBytes: number; usedBytes: number }>;
+    disk: () => Promise<CleanerDrive & { drives: CleanerDrive[] }>;
     progress: () => Promise<string>;
     scanCleanup: () => Promise<CleanerItem[]>;
     scanLarge: (minMb: number) => Promise<CleanerItem[]>;
     scanDuplicates: () => Promise<CleanerItem[]>;
-    scanSpace: (nodeId: string) => Promise<{ path: string; nodes: CleanerNode[] }>;
+    scanSpace: (nodeId: string, fresh?: boolean) => Promise<{ path: string; nodes: CleanerNode[] }>;
     startupList: () => Promise<CleanerStartup[]>;
     startupSet: (id: string, enabled: boolean) => Promise<{ enabled: boolean }>;
     apps: () => Promise<CleanerApp[]>;

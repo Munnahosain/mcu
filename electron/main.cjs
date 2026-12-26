@@ -1,3 +1,5 @@
+// Disk scans read many folders at once; this must be set before the first file operation.
+process.env.UV_THREADPOOL_SIZE ||= "16";
 const { app, BrowserWindow, ipcMain, shell, session, dialog, safeStorage } = require("electron");
 const { exiftool } = require("exiftool-vendored");
 const { autoUpdater } = require("electron-updater");

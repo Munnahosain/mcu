@@ -21,37 +21,65 @@ const DRIVE = path.parse(HOME).root;
 const registry = new Map(); // id -> { kind, ... }
 const newId = () => crypto.randomUUID();
 
+let errorLog = null; // set once the user-data folder is known
+const logError = (where, error) => {
+  if (errorLog) fs.appendFile(errorLog, `${new Date().toISOString()} ${where}: ${error?.stderr || error?.message || error}\n`).catch(() => undefined);
+};
+
+const psArgs = (script) => ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
+  `[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ErrorActionPreference='SilentlyContinue'; ${script}; exit 0`];
 const ps = (script) => new Promise((resolve, reject) => {
-  execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
-    `[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ErrorActionPreference='SilentlyContinue'; ${script}`],
-  { windowsHide: true, maxBuffer: 16 * 1024 * 1024, timeout: 60_000 },
-  (error, stdout) => (error && !stdout ? reject(error) : resolve(String(stdout).trim())));
+  execFile("powershell.exe", psArgs(script), { windowsHide: true, maxBuffer: 16 * 1024 * 1024, timeout: 90_000 }, (error, stdout, stderr) => {
+    if (!error) return resolve(String(stdout).trim());
+    logError("powershell", { stderr: stderr || error.message });
+    // The command line itself is never shown to the user.
+    reject(new Error("Windows could not read this information. Try Rescan."));
+  });
 });
+// @( … ) lets a script made of statements such as foreach feed the pipeline.
+const jsonScript = (script) => `@(${script}) | ConvertTo-Json -Depth 4 -Compress`;
 const psJson = async (script) => {
-  const out = await ps(`${script} | ConvertTo-Json -Depth 4 -Compress`);
+  const out = await ps(jsonScript(script));
   if (!out) return [];
   const value = JSON.parse(out);
   return Array.isArray(value) ? value : [value];
 };
 
-/** Visits every regular file below `root`. Symlinks and junctions are never followed. */
-async function walk(root, onFile, { skip, state } = {}) {
-  const stack = [root];
-  while (stack.length) {
-    const dir = stack.pop();
+/**
+ * Visits every regular file below `root`, several folders at a time.
+ * Symlinks and junctions are never followed.
+ */
+async function walk(root, onFile, { skip, state, concurrency = 16 } = {}) {
+  const queue = [root];
+  let active = 0;
+  const visit = async (dir) => {
     let entries;
-    try { entries = await fs.readdir(dir, { withFileTypes: true }); } catch { continue; }
+    try { entries = await fs.readdir(dir, { withFileTypes: true }); } catch { return; }
     if (state) state.current = dir;
+    const files = [];
     for (const entry of entries) {
       if (entry.isSymbolicLink()) continue;
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
-        if (!skip?.(full, entry.name)) stack.push(full);
-      } else if (entry.isFile()) {
-        try { await onFile(full, await fs.lstat(full)); } catch { /* locked or gone */ }
-      }
+        if (!skip?.(full, entry.name)) queue.push(full);
+      } else if (entry.isFile()) files.push(full);
     }
-  }
+    for (let i = 0; i < files.length; i += 32) {
+      await Promise.all(files.slice(i, i + 32).map(async (file) => {
+        try { await onFile(file, await fs.lstat(file), dir); } catch { /* locked or gone */ }
+      }));
+    }
+  };
+  await new Promise((resolve) => {
+    const next = () => {
+      if (!queue.length && !active) return resolve();
+      while (queue.length && active < concurrency) {
+        active += 1;
+        visit(queue.pop()).finally(() => { active -= 1; next(); });
+      }
+    };
+    next();
+  });
 }
 
 async function dirSize(root, minAgeMs = 0) {
@@ -176,12 +204,32 @@ async function emptyDir(root, minAge) {
 
 /* ---------------------------------------------------------- files scan */
 
-const skipSystem = (full, name) => ["$Recycle.Bin", "System Volume Information", "Windows", "Program Files", "Program Files (x86)", "ProgramData", "AppData", "node_modules", ".git"].includes(name);
+// System and program folders are left alone on every drive.
+const SKIPPED = new Set(["$recycle.bin", "system volume information", "windows", "windows.old", "program files", "program files (x86)", "programdata", "appdata", "recovery", "windowsapps", "steamapps", "epic games", "riot games", "node_modules", ".git"]);
+const skipSystem = (_full, name) => SKIPPED.has(name.toLowerCase());
 
-async function scanLargeFiles(minMb, state) {
+let driveCache = null;
+/** Roots of every fixed drive, system drive first. */
+async function driveRoots(refresh = false) {
+  if (driveCache && !refresh) return driveCache;
+  let roots = [DRIVE];
+  if (process.platform === "win32") {
+    try {
+      const rows = await psJson("Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | Select-Object DeviceID");
+      const found = rows.map((r) => `${r.DeviceID}\\`).filter((r) => /^[A-Za-z]:\\$/.test(r));
+      roots = [...new Set([DRIVE.toUpperCase(), ...found.map((r) => r.toUpperCase())])];
+    } catch { /* fall back to the system drive */ }
+  }
+  driveCache = roots;
+  return roots;
+}
+
+async function scanLargeFiles(minMb, state, roots) {
   const min = Math.max(50, Math.min(4096, Number(minMb) || 500)) * 1024 * 1024;
   const found = [];
-  await walk(HOME, (file, stat) => { if (stat.size >= min) found.push({ file, stat }); }, { skip: skipSystem, state });
+  for (const root of roots || await driveRoots()) {
+    await walk(root, (file, stat) => { if (stat.size >= min) found.push({ file, stat }); }, { skip: skipSystem, state });
+  }
   found.sort((a, b) => b.stat.size - a.stat.size);
   return found.slice(0, 300).map(({ file, stat }) => {
     const id = newId();
@@ -211,10 +259,10 @@ async function regroup(groups, keyOf) {
   return out;
 }
 
-async function scanDuplicates(state) {
+async function scanDuplicates(state, roots) {
   const all = [];
-  for (const folder of ["Documents", "Downloads", "Desktop", "Pictures", "Videos", "Music"]) {
-    await walk(path.join(HOME, folder), (file, stat) => { if (stat.size >= 1024 * 1024) all.push({ file, size: stat.size, mtime: stat.mtimeMs }); }, { skip: skipSystem, state });
+  for (const root of roots || await driveRoots()) {
+    await walk(root, (file, stat) => { if (stat.size >= 1024 * 1024) all.push({ file, size: stat.size, mtime: stat.mtimeMs }); }, { skip: skipSystem, state });
   }
   let groups = await regroup([all], (i) => i.size);
   groups = await regroup(groups, (i) => { if (state) state.current = i.file; return hashFile(i.file, 65536); });
@@ -235,9 +283,51 @@ async function scanDuplicates(state) {
 
 /* ----------------------------------------------------------- space map */
 
-async function scanSpace(nodeId, state) {
-  const root = nodeId === "drive" ? DRIVE : !nodeId || nodeId === "home" ? HOME : registry.get(nodeId)?.kind === "folder" ? registry.get(nodeId).dir : null;
+// One walk records the size of every folder below a root, so drilling in is instant.
+const indexes = new Map(); // root -> Promise<Map<folder, bytes>>
+const inside = (parent, child) => child === parent || child.startsWith(parent.endsWith(path.sep) ? parent : parent + path.sep);
+
+function indexTree(root, state, concurrency) {
+  for (const [known, index] of indexes) if (inside(known, root)) return index;
+  const job = (async () => {
+    const sizes = new Map();
+    await walk(root, (_file, stat, dir) => { sizes.set(dir, (sizes.get(dir) || 0) + stat.size); }, { state, concurrency });
+    const totals = new Map();
+    for (const [dir, bytes] of sizes) {
+      for (let at = dir; ; at = path.dirname(at)) {
+        totals.set(at, (totals.get(at) || 0) + bytes);
+        if (at === root || path.dirname(at) === at) break;
+      }
+    }
+    return totals;
+  })();
+  indexes.set(root, job);
+  return job;
+}
+
+async function usage(root) {
+  const stat = await fs.statfs(root);
+  const total = stat.blocks * stat.bsize;
+  return { label: root.replace(/\\$/, ""), totalBytes: total, usedBytes: total - stat.bavail * stat.bsize };
+}
+
+async function scanSpace(nodeId, state, fresh = false) {
+  if (fresh) indexes.clear();
+  if (!nodeId || nodeId === "computer") {
+    const nodes = [];
+    for (const root of await driveRoots(fresh)) {
+      try {
+        const info = await usage(root);
+        const id = `drive:${info.label}`;
+        registry.set(id, { kind: "folder", dir: root });
+        nodes.push({ id, name: info.label || root, path: root, sizeBytes: info.usedBytes, folder: true });
+      } catch { /* drive not ready */ }
+    }
+    return { path: "", nodes };
+  }
+  const root = registry.get(nodeId)?.kind === "folder" ? registry.get(nodeId).dir : null;
   if (!root) throw new Error("That folder is no longer part of the scan. Rescan and try again.");
+  const index = await indexTree(root, state);
   const entries = await fs.readdir(root, { withFileTypes: true });
   const nodes = [];
   let looseBytes = 0;
@@ -245,8 +335,7 @@ async function scanSpace(nodeId, state) {
     if (entry.isSymbolicLink()) continue;
     const full = path.join(root, entry.name);
     if (entry.isDirectory()) {
-      if (state) state.current = full;
-      const { bytes } = await dirSize(full);
+      const bytes = index.get(full) || 0;
       if (bytes < 1024 * 1024) continue;
       const id = newId();
       registry.set(id, { kind: "folder", dir: full });
@@ -260,9 +349,11 @@ async function scanSpace(nodeId, state) {
 }
 
 async function disk() {
-  const stat = await fs.statfs(DRIVE);
-  const total = stat.blocks * stat.bsize;
-  return { label: DRIVE.replace(/\\$/, ""), totalBytes: total, usedBytes: total - stat.bavail * stat.bsize };
+  const drives = [];
+  for (const root of await driveRoots()) {
+    try { drives.push(await usage(root)); } catch { /* drive not ready */ }
+  }
+  return { ...(drives[0] || await usage(DRIVE)), drives };
 }
 
 /* ------------------------------------------------- startup, apps, safety */
@@ -270,9 +361,11 @@ async function disk() {
 const RUN = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 const APPROVED = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run";
 
+const startupScript = `foreach($h in 'HKCU','HKLM'){ $k=Get-Item "\${h}:\\${RUN}"; $a=Get-Item "\${h}:\\${APPROVED}"; foreach($n in $k.Property){ $b=$null; if($a){$b=$a.GetValue($n)}; [pscustomobject]@{hive=$h;name=$n;command=[string]$k.GetValue($n);enabled=(-not $b -or ($b[0] % 2) -eq 0)} } }`;
+
 async function startupItems() {
   if (process.platform !== "win32") return [];
-  const rows = await psJson(`foreach($h in 'HKCU','HKLM'){ $k=Get-Item "\${h}:\\${RUN}"; $a=Get-Item "\${h}:\\${APPROVED}"; foreach($n in $k.Property){ $b=$a.GetValue($n); [pscustomobject]@{hive=$h;name=$n;command=[string]$k.GetValue($n);enabled=(-not $b -or ($b[0] % 2) -eq 0)} } }`);
+  const rows = await psJson(startupScript);
   return rows.filter((r) => r.name).map((r) => {
     const id = `startup:${r.hive}:${r.name}`;
     registry.set(id, { kind: "startup", hive: r.hive, name: r.name });
@@ -335,6 +428,7 @@ function registerCleaner({ ipcMain, shell, dialog, safeStorage, userDataPath, is
   const assistant = createAssistant({ safeStorage, userDataPath });
   let busy = null;
   const state = { current: "" };
+  errorLog = path.join(userDataPath, "cleaner-errors.log");
 
   const confirm = async (message, detail, button) => {
     const { response } = await dialog.showMessageBox(getWindow(), { type: "warning", title: "MCUSTOCK System Care", message, detail, buttons: ["Cancel", button], defaultId: 0, cancelId: 0, noLink: true });
@@ -350,14 +444,51 @@ function registerCleaner({ ipcMain, shell, dialog, safeStorage, userDataPath, is
     busy = fn();
     try { return await busy; } finally { busy = null; state.current = ""; }
   };
+
+  // Read-only scan that runs when the app opens, so the page has results waiting.
+  const snapshot = { scanning: false, stage: "", version: 0, stamps: {}, disk: null, space: null, protection: null, startup: null, apps: null, junk: null };
+  const publish = (key, value) => {
+    snapshot[key] = value;
+    snapshot.version += 1;
+    snapshot.stamps[key] = snapshot.version;
+  };
+  const step = async (key, job) => {
+    try { publish(key, await job()); } catch (error) { logError(key, error); }
+  };
+  const runScan = async () => {
+    if (snapshot.scanning) return;
+    snapshot.scanning = true;
+    snapshot.stage = "Scanning";
+    try {
+      await Promise.all([
+        step("disk", disk),
+        step("space", async () => (await scanSpace("computer", state, true)).nodes),
+        step("protection", protection),
+        step("startup", startupItems),
+        step("apps", installedApps),
+      ]);
+      await step("junk", () => exclusive(scanCleanup));
+      snapshot.stage = "Mapping drives";
+      for (const root of await driveRoots()) await indexTree(root, null, 6).catch((error) => logError("index", error));
+    } finally {
+      snapshot.scanning = false;
+      snapshot.stage = "";
+      snapshot.version += 1;
+    }
+  };
+  if (process.platform === "win32") {
+    setTimeout(() => void store.settings().then((settings) => settings.scanOnStart && runScan()).catch((error) => logError("startup-scan", error)), 4000).unref?.();
+  }
   const gb = (n) => (n >= 1e9 ? `${(n / 1024 ** 3).toFixed(1)} GB` : `${Math.round(n / 1024 ** 2)} MB`);
 
   handle("disk", () => disk());
+  handle("snapshot", () => ({ ...snapshot, current: state.current }));
+  handle("start-scan", () => { void runScan(); });
   handle("progress", () => state.current);
   handle("scan-cleanup", () => exclusive(scanCleanup));
   handle("scan-large", (minMb) => exclusive(() => scanLargeFiles(minMb, state)));
   handle("scan-duplicates", () => exclusive(() => scanDuplicates(state)));
-  handle("scan-space", (nodeId) => exclusive(() => scanSpace(String(nodeId || "home"), state)));
+  handle("scan-space", (nodeId, fresh) => scanSpace(String(nodeId || "computer"), state, Boolean(fresh)));
   handle("startup-list", () => startupItems());
   handle("startup-set", (id, enabled) => setStartup(String(id), Boolean(enabled)));
   handle("apps", () => installedApps());
@@ -419,8 +550,10 @@ function registerCleaner({ ipcMain, shell, dialog, safeStorage, userDataPath, is
           }
           registry.delete(id);
           done.push(id);
-        } catch { skipped += 1; }
+        } catch (error) { logError("clean", error); skipped += 1; }
       }
+      if (snapshot.junk) publish("junk", snapshot.junk.filter((item) => !done.includes(item.id)));
+      indexes.clear();
       if (done.length) {
         const names = picked.filter(([id]) => done.includes(id)).map(([, v]) => v.name);
         await store.record({ action: "Cleaned", bytes, count: done.length, names: names.slice(0, 20) }).catch(() => undefined);
@@ -440,4 +573,4 @@ function registerCleaner({ ipcMain, shell, dialog, safeStorage, userDataPath, is
   });
 }
 
-module.exports = { registerCleaner, _test: { oldDownloads, walk, dirSize, emptyDir, scanDuplicates, scanSpace, registry } };
+module.exports = { registerCleaner, _test: { jsonScript, psArgs, startupScript, oldDownloads, walk, dirSize, emptyDir, scanDuplicates, scanSpace, registry } };
