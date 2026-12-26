@@ -1,10 +1,8 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import Icon from "@/components/ui/Icon";
 import { DASHBOARD_NAVIGATION, findDashboardGroup, type DashboardFeature } from "@/lib/dashboard-navigation";
 import { StudioHud, StudioTopbarBadge } from "@/components/studio/StudioSlots";
-import SystemCareShell from "@/components/dashboard/SystemCareShell";
-import SystemCareHome from "@/components/dashboard/SystemCareHome";
 
 function PhotoPreview({ image, alt, position = "center" }: { image: string; alt: string; position?: string }) {
   return <div role="img" aria-label={alt} className="relative h-full w-full overflow-hidden rounded-lg border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)]">
@@ -33,28 +31,6 @@ function DataPreview() {
   return <PhotoPreview image="/studio-thumbnails/data-map.jpg" alt="City map and planning notes for Data Studio" />;
 }
 
-function CarePreview({ kind }: { kind: "cleanup-temp" | "cleanup-browser" | "cleanup-app" | "storage" | "large" | "duplicates" | "startup" | "security" | "system-status" | "smart-scan" | "downloads" | "applications" | "assistant" | "settings" | "history" }) {
-  const images: Record<string, { src: string; alt: string }> = {
-    "smart-scan": { src: "/system-care-thumbnails/smart-scan.jpg", alt: "Clean desktop setup representing a device smart scan" },
-    "cleanup-temp": { src: "/system-care-thumbnails/temporary-files.jpg", alt: "Windows desktop and recycle bin representing temporary files" },
-    "cleanup-browser": { src: "/system-care-thumbnails/browser-cache.jpg", alt: "Browser website open on a laptop" },
-    "cleanup-app": { src: "/system-care-thumbnails/app-cache.png", alt: "Desktop and phone showing applications" },
-    applications: { src: "/studio-thumbnails/bento-workspace.jpg", alt: "Applications open on a design workstation" },
-    assistant: { src: "/studio-thumbnails/aura-flow.jpg", alt: "Abstract light suggesting an AI assistant" },
-    settings: { src: "/studio-thumbnails/palette-paint.jpg", alt: "A palette of preferences and color options" },
-    storage: { src: "/system-care-thumbnails/storage-map.jpg", alt: "External solid state drive representing storage" },
-    large: { src: "/system-care-thumbnails/large-files.jpg", alt: "Storage device and memory cards representing large files" },
-    duplicates: { src: "/system-care-thumbnails/duplicates.jpg", alt: "Photography equipment representing duplicate image review" },
-    downloads: { src: "/system-care-thumbnails/old-downloads.jpg", alt: "Older desktop files and recycle bin" },
-    startup: { src: "/system-care-thumbnails/startup-apps.jpg", alt: "Windows startup screen" },
-    "system-status": { src: "/system-care-thumbnails/system-status.jpg", alt: "Computer motherboard representing system status" },
-    history: { src: "/system-care-thumbnails/cleanup-history.jpg", alt: "Calendar page representing cleanup history" },
-    security: { src: "/system-care-thumbnails/security-check.jpg", alt: "Digital security and protection" },
-  };
-  const image = images[kind];
-  return <PhotoPreview image={image.src} alt={image.alt} />;
-}
-
 function DesignPreview({ feature }: { feature: DashboardFeature }) {
   const previews: Record<string, { image: string; alt: string; position?: string }> = {
     "/dashboard/3d-icon-studio": { image: "/studio-thumbnails/icon-3d.jpg", alt: "Glossy 3D object render for 3D Icon Studio" },
@@ -76,7 +52,6 @@ function FeaturePreview({ feature, groupId }: { feature: DashboardFeature; group
   if (feature.preview === "motion") return <MotionPreview />;
   if (feature.preview === "shader") return <ShaderPreview />;
   if (feature.href.endsWith("/kinetic-fx")) return <KineticPreview />;
-  if (groupId === "care" && feature.preview && ["cleanup-temp", "cleanup-browser", "cleanup-app", "storage", "large", "duplicates", "startup", "security", "system-status", "smart-scan", "downloads", "applications", "assistant", "settings", "history"].includes(feature.preview)) return <CarePreview kind={feature.preview as Parameters<typeof CarePreview>[0]["kind"]} />;
   if (groupId === "design") return <DesignPreview feature={feature} />;
   return <div className={`relative flex h-full items-center justify-center overflow-hidden rounded-lg border border-[var(--s-outline-variant)] ${groupId === "design" ? "bg-[var(--s-surface-container)]" : "bg-[var(--s-surface-low)]"}`}>
     <div aria-hidden="true" className="absolute inset-0 opacity-45" style={{ backgroundImage: "radial-gradient(circle, color-mix(in srgb, var(--primary) 25%, transparent) 1px, transparent 1px)", backgroundSize: "16px 16px" }} />
@@ -86,20 +61,11 @@ function FeaturePreview({ feature, groupId }: { feature: DashboardFeature; group
   </div>;
 }
 
-function CareWorkspaceOverview() {
-  return <SystemCareShell><SystemCareHome /></SystemCareShell>;
-}
-
 export default async function DashboardWorkspaceOverview({ params }: { params: Promise<{ group: string }> }) {
   const { group: groupId } = await params;
+  if (groupId === "care") redirect("/dashboard/cleanup");
   const group = findDashboardGroup(groupId);
   if (!group) notFound();
-
-  if (group.id === "care") return <>
-    <StudioTopbarBadge><span className="studio-chip">{group.children.length} tools</span></StudioTopbarBadge>
-    <StudioHud left={<span className="studio-hud-label">{group.name}</span>} showInspectorToggle={false} />
-    <CareWorkspaceOverview />
-  </>;
 
   return <div className="flex min-h-[calc(100dvh-var(--studio-chrome-top))] w-full flex-col bg-[var(--s-surface-lowest)]">
     <StudioTopbarBadge><span className="studio-chip">{group.children.length} tools</span></StudioTopbarBadge>

@@ -1,0 +1,377 @@
+// MCUSTOCK Cleaner engine (Windows). The web page never sends file paths: it only
+// sends ids that this module handed out during a scan, and every destructive action
+// is confirmed in a native dialog owned by the main process.
+const { execFile, spawn } = require("node:child_process");
+const crypto = require("node:crypto");
+const fsSync = require("node:fs");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
+
+const DAY = 86_400_000;
+const env = (name, fallback) => process.env[name] || fallback;
+const HOME = os.homedir();
+const LOCAL = env("LOCALAPPDATA", path.join(HOME, "AppData", "Local"));
+const ROAMING = env("APPDATA", path.join(HOME, "AppData", "Roaming"));
+const WINDIR = env("WINDIR", "C:\\Windows");
+const DRIVE = path.parse(HOME).root;
+
+const registry = new Map(); // id -> { kind, ... }
+const newId = () => crypto.randomUUID();
+
+const ps = (script) => new Promise((resolve, reject) => {
+  execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
+    `[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ErrorActionPreference='SilentlyContinue'; ${script}`],
+  { windowsHide: true, maxBuffer: 16 * 1024 * 1024, timeout: 60_000 },
+  (error, stdout) => (error && !stdout ? reject(error) : resolve(String(stdout).trim())));
+});
+const psJson = async (script) => {
+  const out = await ps(`${script} | ConvertTo-Json -Depth 4 -Compress`);
+  if (!out) return [];
+  const value = JSON.parse(out);
+  return Array.isArray(value) ? value : [value];
+};
+
+/** Visits every regular file below `root`. Symlinks and junctions are never followed. */
+async function walk(root, onFile, { skip, state } = {}) {
+  const stack = [root];
+  while (stack.length) {
+    const dir = stack.pop();
+    let entries;
+    try { entries = await fs.readdir(dir, { withFileTypes: true }); } catch { continue; }
+    if (state) state.current = dir;
+    for (const entry of entries) {
+      if (entry.isSymbolicLink()) continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (!skip?.(full, entry.name)) stack.push(full);
+      } else if (entry.isFile()) {
+        try { await onFile(full, await fs.lstat(full)); } catch { /* locked or gone */ }
+      }
+    }
+  }
+}
+
+async function dirSize(root, minAgeMs = 0) {
+  let bytes = 0;
+  let files = 0;
+  const cutoff = Date.now() - minAgeMs;
+  await walk(root, (_file, stat) => {
+    if (minAgeMs && stat.mtimeMs > cutoff) return;
+    bytes += stat.size;
+    files += 1;
+  });
+  return { bytes, files };
+}
+
+/* ------------------------------------------------------------ cleanup */
+
+async function browserCacheDirs() {
+  const dirs = [];
+  const chromium = [
+    path.join(LOCAL, "Google", "Chrome", "User Data"),
+    path.join(LOCAL, "Microsoft", "Edge", "User Data"),
+    path.join(LOCAL, "BraveSoftware", "Brave-Browser", "User Data"),
+  ];
+  for (const base of chromium) {
+    let profiles = [];
+    try { profiles = (await fs.readdir(base)).filter((n) => n === "Default" || n.startsWith("Profile ")); } catch { continue; }
+    for (const profile of profiles) for (const leaf of ["Cache", "Code Cache", "GPUCache"]) dirs.push(path.join(base, profile, leaf));
+  }
+  const firefox = path.join(LOCAL, "Mozilla", "Firefox", "Profiles");
+  try { for (const p of await fs.readdir(firefox)) dirs.push(path.join(firefox, p, "cache2")); } catch { /* not installed */ }
+  return dirs;
+}
+
+async function cleanupGroups() {
+  return [
+    { key: "temp", name: "Temporary files", category: "system", safety: "safe", minAge: DAY, dirs: [path.join(LOCAL, "Temp")], description: "Leftovers from installers and apps. Anything touched in the last day is kept." },
+    { key: "wintemp", name: "Windows temp", category: "system", safety: "safe", minAge: DAY, dirs: [path.join(WINDIR, "Temp")], description: "System-wide temporary files. Files Windows still uses are skipped." },
+    { key: "browser", name: "Browser caches", category: "browser", safety: "safe", minAge: 0, dirs: await browserCacheDirs(), description: "Chrome, Edge, Brave and Firefox rebuild these as you browse. Logins and history stay." },
+    { key: "crash", name: "Crash reports", category: "logs", safety: "safe", minAge: 0, dirs: [path.join(LOCAL, "CrashDumps")], description: "Dump files left after an app crashed." },
+    { key: "dev", name: "Developer caches", category: "dev", safety: "review", minAge: 0, dirs: [path.join(LOCAL, "npm-cache"), path.join(ROAMING, "npm-cache"), path.join(LOCAL, "pip", "cache"), path.join(LOCAL, "Yarn", "Cache")], description: "npm, pip and Yarn caches. The next install downloads packages again." },
+  ];
+}
+
+async function recycleBinInfo() {
+  if (process.platform !== "win32") return { bytes: 0, files: 0 };
+  try {
+    const [info] = await psJson("$items=(New-Object -ComObject Shell.Application).Namespace(10).Items(); [pscustomobject]@{bytes=[double]($items | Measure-Object -Property Size -Sum).Sum; files=$items.Count}");
+    return { bytes: Number(info?.bytes) || 0, files: Number(info?.files) || 0 };
+  } catch { return { bytes: 0, files: 0 }; }
+}
+
+async function scanCleanup() {
+  const items = [];
+  for (const group of await cleanupGroups()) {
+    let bytes = 0;
+    let files = 0;
+    const present = [];
+    for (const dir of group.dirs) {
+      const size = await dirSize(dir, group.minAge);
+      if (size.files) { bytes += size.bytes; files += size.files; present.push(dir); }
+    }
+    if (!files) continue;
+    const id = `clean:${group.key}`;
+    registry.set(id, { kind: "cleanup", name: group.name, bytes, dirs: present, minAge: group.minAge });
+    items.push({ id, name: group.name, path: present.join(" · "), description: group.description, sizeBytes: bytes, fileCount: files, category: group.category, safety: group.safety });
+  }
+  const bin = await recycleBinInfo();
+  if (bin.files) {
+    registry.set("clean:recycle", { kind: "recycle", name: "Recycle Bin", bytes: bin.bytes });
+    items.push({ id: "clean:recycle", name: "Recycle Bin", path: "Recycle Bin", description: "Files you already deleted. Emptying it removes them permanently.", sizeBytes: bin.bytes, fileCount: bin.files, category: "trash", safety: "permanent" });
+  }
+  return items;
+}
+
+/** Deletes the files inside a cache folder; the folder itself stays. */
+async function emptyDir(root, minAge) {
+  let bytes = 0;
+  let count = 0;
+  let skipped = 0;
+  const cutoff = Date.now() - minAge;
+  await walk(root, async (file, stat) => {
+    if (minAge && stat.mtimeMs > cutoff) return;
+    try { await fs.unlink(file); bytes += stat.size; count += 1; } catch { skipped += 1; }
+  });
+  return { bytes, count, skipped };
+}
+
+/* ---------------------------------------------------------- files scan */
+
+const skipSystem = (full, name) => ["$Recycle.Bin", "System Volume Information", "Windows", "Program Files", "Program Files (x86)", "ProgramData", "AppData", "node_modules", ".git"].includes(name);
+
+async function scanLargeFiles(minMb, state) {
+  const min = Math.max(50, Math.min(4096, Number(minMb) || 500)) * 1024 * 1024;
+  const found = [];
+  await walk(HOME, (file, stat) => { if (stat.size >= min) found.push({ file, stat }); }, { skip: skipSystem, state });
+  found.sort((a, b) => b.stat.size - a.stat.size);
+  return found.slice(0, 300).map(({ file, stat }) => {
+    const id = newId();
+    registry.set(id, { kind: "file", name: path.basename(file), file, bytes: stat.size, mtime: stat.mtimeMs });
+    return { id, name: path.basename(file), path: file, sizeBytes: stat.size, lastModified: stat.mtimeMs };
+  });
+}
+
+const hashFile = (file, limit) => new Promise((resolve, reject) => {
+  const hash = crypto.createHash("sha256");
+  fsSync.createReadStream(file, limit ? { end: limit - 1 } : {}).on("data", (d) => hash.update(d)).on("end", () => resolve(hash.digest("hex"))).on("error", reject);
+});
+
+async function regroup(groups, keyOf) {
+  const out = [];
+  for (const group of groups) {
+    const map = new Map();
+    for (const item of group) {
+      try {
+        const key = await keyOf(item);
+        if (!map.has(key)) map.set(key, []);
+        map.get(key).push(item);
+      } catch { /* unreadable */ }
+    }
+    for (const next of map.values()) if (next.length > 1) out.push(next);
+  }
+  return out;
+}
+
+async function scanDuplicates(state) {
+  const all = [];
+  for (const folder of ["Documents", "Downloads", "Desktop", "Pictures", "Videos", "Music"]) {
+    await walk(path.join(HOME, folder), (file, stat) => { if (stat.size >= 1024 * 1024) all.push({ file, size: stat.size, mtime: stat.mtimeMs }); }, { skip: skipSystem, state });
+  }
+  let groups = await regroup([all], (i) => i.size);
+  groups = await regroup(groups, (i) => { if (state) state.current = i.file; return hashFile(i.file, 65536); });
+  groups = await regroup(groups, (i) => { if (state) state.current = i.file; return hashFile(i.file); });
+  const items = [];
+  groups.sort((a, b) => b[0].size * (b.length - 1) - a[0].size * (a.length - 1));
+  for (const group of groups.slice(0, 200)) {
+    const groupId = newId();
+    group.sort((a, b) => b.mtime - a.mtime); // newest copy is kept
+    group.forEach((entry, index) => {
+      const id = newId();
+      registry.set(id, { kind: "file", name: path.basename(entry.file), file: entry.file, bytes: entry.size, mtime: entry.mtime, group: groupId, groupSize: group.length });
+      items.push({ id, name: path.basename(entry.file), path: entry.file, sizeBytes: entry.size, lastModified: entry.mtime, duplicateGroupId: groupId, keep: index === 0 });
+    });
+  }
+  return items;
+}
+
+/* ----------------------------------------------------------- space map */
+
+async function scanSpace(nodeId, state) {
+  const root = nodeId === "drive" ? DRIVE : !nodeId || nodeId === "home" ? HOME : registry.get(nodeId)?.kind === "folder" ? registry.get(nodeId).dir : null;
+  if (!root) throw new Error("That folder is no longer part of the scan. Rescan and try again.");
+  const entries = await fs.readdir(root, { withFileTypes: true });
+  const nodes = [];
+  let looseBytes = 0;
+  for (const entry of entries) {
+    if (entry.isSymbolicLink()) continue;
+    const full = path.join(root, entry.name);
+    if (entry.isDirectory()) {
+      if (state) state.current = full;
+      const { bytes } = await dirSize(full);
+      if (bytes < 1024 * 1024) continue;
+      const id = newId();
+      registry.set(id, { kind: "folder", dir: full });
+      nodes.push({ id, name: entry.name, path: full, sizeBytes: bytes, folder: true });
+    } else if (entry.isFile()) {
+      try { looseBytes += (await fs.lstat(full)).size; } catch { /* locked */ }
+    }
+  }
+  if (looseBytes > 1024 * 1024) nodes.push({ id: "loose", name: "Files here", path: root, sizeBytes: looseBytes, folder: false });
+  return { path: root, nodes: nodes.sort((a, b) => b.sizeBytes - a.sizeBytes) };
+}
+
+async function disk() {
+  const stat = await fs.statfs(DRIVE);
+  const total = stat.blocks * stat.bsize;
+  return { label: DRIVE.replace(/\\$/, ""), totalBytes: total, usedBytes: total - stat.bavail * stat.bsize };
+}
+
+/* ------------------------------------------------- startup, apps, safety */
+
+const RUN = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+const APPROVED = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run";
+
+async function startupItems() {
+  if (process.platform !== "win32") return [];
+  const rows = await psJson(`foreach($h in 'HKCU','HKLM'){ $k=Get-Item "\${h}:\\${RUN}"; $a=Get-Item "\${h}:\\${APPROVED}"; foreach($n in $k.Property){ $b=$a.GetValue($n); [pscustomobject]@{hive=$h;name=$n;command=[string]$k.GetValue($n);enabled=(-not $b -or ($b[0] % 2) -eq 0)} } }`);
+  return rows.filter((r) => r.name).map((r) => {
+    const id = `startup:${r.hive}:${r.name}`;
+    registry.set(id, { kind: "startup", hive: r.hive, name: r.name });
+    return { id, name: r.name, command: r.command, location: r.hive === "HKCU" ? "Registry (current user)" : "Registry (all users)", needsAdmin: r.hive !== "HKCU", enabled: Boolean(r.enabled) };
+  });
+}
+
+/** Same switch Task Manager uses. Current-user items only; nothing is deleted. */
+async function setStartup(id, enabled) {
+  const item = registry.get(id);
+  if (item?.kind !== "startup") throw new Error("Refresh the list and try again.");
+  if (item.hive !== "HKCU") throw new Error("This item is for all users. Change it in Task Manager.");
+  const name = item.name.replaceAll("'", "''");
+  await ps(`New-Item -Path 'HKCU:\\${APPROVED}' -ErrorAction SilentlyContinue | Out-Null; Set-ItemProperty -Path 'HKCU:\\${APPROVED}' -Name '${name}' -Type Binary -Value ([byte[]](${enabled ? 2 : 3},0,0,0,0,0,0,0,0,0,0,0))`);
+  return { enabled: Boolean(enabled) };
+}
+
+async function installedApps() {
+  if (process.platform !== "win32") return [];
+  const rows = await psJson("Get-ItemProperty 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' | Where-Object { $_.DisplayName -and -not $_.SystemComponent -and -not $_.ParentKeyName } | Select-Object DisplayName,Publisher,DisplayVersion,EstimatedSize,UninstallString");
+  const seen = new Set();
+  return rows.filter((r) => !seen.has(`${r.DisplayName}|${r.DisplayVersion}`) && seen.add(`${r.DisplayName}|${r.DisplayVersion}`)).map((r) => {
+    const id = newId();
+    registry.set(id, { kind: "app", name: r.DisplayName, uninstall: r.UninstallString || "" });
+    return { id, name: r.DisplayName, publisher: r.Publisher || "", version: r.DisplayVersion || "", sizeBytes: (Number(r.EstimatedSize) || 0) * 1024, builtIn: !r.UninstallString };
+  });
+}
+
+async function protection() {
+  if (process.platform !== "win32") return [];
+  const [d] = await psJson("$s=Get-MpComputerStatus; [pscustomobject]@{av=$s.AntivirusEnabled;rt=$s.RealTimeProtectionEnabled;age=$s.AntivirusSignatureAge;scan=$s.QuickScanAge}").catch(() => []);
+  const fw = await psJson("Get-NetFirewallProfile | Select-Object Name,@{n='on';e={[bool]($_.Enabled -eq 'True' -or $_.Enabled -eq 1)}}").catch(() => []);
+  const checks = [];
+  const add = (id, title, subtitle, ok, statusLabel, icon) => checks.push({ id, title, subtitle, ok, statusLabel, icon });
+  if (d && d.av !== null) {
+    add("av", "Antivirus", "Microsoft Defender", Boolean(d.av), d.av ? "On" : "Off", "shield");
+    add("rt", "Real-time protection", "Checks files as they are opened", Boolean(d.rt), d.rt ? "On" : "Off", "bolt");
+    add("sig", "Definitions", `${d.age} day(s) old`, d.age <= 3, d.age <= 3 ? "Up to date" : "Old", "clock");
+    add("scan", "Last quick scan", d.scan > 3650 ? "Never" : `${d.scan} day(s) ago`, d.scan <= 14, d.scan <= 14 ? "Recent" : "Due", "check");
+  }
+  if (fw.length) {
+    const on = fw.every((p) => p.on);
+    add("fw", "Firewall", "Blocks unwanted network connections", on, on ? "On" : "Off", "globe");
+  }
+  return checks;
+}
+
+/* ----------------------------------------------------------------- IPC */
+
+function registerCleaner({ ipcMain, shell, dialog, isTrusted, getWindow }) {
+  let busy = null;
+  const state = { current: "" };
+
+  const confirm = async (message, detail, button) => {
+    const { response } = await dialog.showMessageBox(getWindow(), { type: "warning", title: "MCUSTOCK System Care", message, detail, buttons: ["Cancel", button], defaultId: 0, cancelId: 0, noLink: true });
+    return response === 1;
+  };
+  const handle = (name, fn) => ipcMain.handle(`mcustock:cleaner:${name}`, async (event, ...args) => {
+    if (!isTrusted(event)) throw new Error("System Care is only available inside the MCUSTOCK desktop app.");
+    return fn(...args);
+  });
+  // One disk-heavy job at a time.
+  const exclusive = async (fn) => {
+    if (busy) await busy.catch(() => undefined);
+    busy = fn();
+    try { return await busy; } finally { busy = null; state.current = ""; }
+  };
+  const gb = (n) => (n >= 1e9 ? `${(n / 1024 ** 3).toFixed(1)} GB` : `${Math.round(n / 1024 ** 2)} MB`);
+
+  handle("disk", () => disk());
+  handle("progress", () => state.current);
+  handle("scan-cleanup", () => exclusive(scanCleanup));
+  handle("scan-large", (minMb) => exclusive(() => scanLargeFiles(minMb, state)));
+  handle("scan-duplicates", () => exclusive(() => scanDuplicates(state)));
+  handle("scan-space", (nodeId) => exclusive(() => scanSpace(String(nodeId || "home"), state)));
+  handle("startup-list", () => startupItems());
+  handle("startup-set", (id, enabled) => setStartup(String(id), Boolean(enabled)));
+  handle("apps", () => installedApps());
+  handle("protection", () => protection());
+
+  handle("open", (id) => {
+    const item = registry.get(String(id));
+    const target = item?.file || item?.dir;
+    if (target) shell.showItemInFolder(target);
+  });
+
+  handle("clean", async (ids) => {
+    const picked = [...new Set(Array.isArray(ids) ? ids : [])].map((id) => [id, registry.get(id)]).filter(([, v]) => v && ["cleanup", "recycle", "file"].includes(v.kind));
+    if (!picked.length) return { cancelled: true };
+    // Never remove every copy of a duplicate.
+    const perGroup = new Map();
+    for (const [, v] of picked) if (v.group) perGroup.set(v.group, (perGroup.get(v.group) || 0) + 1);
+    for (const [, v] of picked) if (v.group && perGroup.get(v.group) >= v.groupSize) throw new Error("Keep at least one copy of each duplicate.");
+
+    const total = picked.reduce((sum, [, v]) => sum + v.bytes, 0);
+    const lines = picked.slice(0, 12).map(([, v]) => `• ${v.name} (${gb(v.bytes)})${v.kind === "file" ? " → Recycle Bin" : " — permanent"}`);
+    if (picked.length > 12) lines.push(`…and ${picked.length - 12} more`);
+    if (!(await confirm(`Clean ${gb(total)}?`, lines.join("\n"), "Clean"))) return { cancelled: true };
+
+    return exclusive(async () => {
+      const done = [];
+      let bytes = 0;
+      let skipped = 0;
+      for (const [id, v] of picked) {
+        try {
+          if (v.kind === "file") {
+            const stat = await fs.lstat(v.file);
+            if (!stat.isFile() || stat.size !== v.bytes || stat.mtimeMs !== v.mtime) { skipped += 1; continue; } // changed since the scan
+            await shell.trashItem(v.file);
+            bytes += v.bytes;
+          } else if (v.kind === "recycle") {
+            await ps("Clear-RecycleBin -Force");
+            bytes += v.bytes;
+          } else {
+            for (const dir of v.dirs) {
+              const result = await emptyDir(dir, v.minAge);
+              bytes += result.bytes;
+              skipped += result.skipped;
+            }
+          }
+          registry.delete(id);
+          done.push(id);
+        } catch { skipped += 1; }
+      }
+      return { cancelled: false, done, bytes, skipped };
+    });
+  });
+
+  handle("uninstall", async (id) => {
+    const item = registry.get(String(id));
+    if (item?.kind !== "app" || !item.uninstall) throw new Error("This app cannot be removed from here.");
+    if (!(await confirm(`Uninstall ${item.name}?`, "Its own uninstaller will open.", "Uninstall"))) return { cancelled: true };
+    // The command comes from the Windows registry, never from the page.
+    spawn(item.uninstall, { shell: true, detached: true, stdio: "ignore" }).unref();
+    return { cancelled: false };
+  });
+}
+
+module.exports = { registerCleaner, _test: { walk, dirSize, emptyDir, scanDuplicates, scanSpace, registry } };

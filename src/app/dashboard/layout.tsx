@@ -32,7 +32,8 @@ import PersistentTradingTab from "./PersistentTradingTab";
 import PersistentTypeboxTab from "./PersistentTypeboxTab";
 import PersistentShaderStudioTab from "./PersistentShaderStudioTab";
 import { DATA_STUDIO_NAME } from "@/components/dashboard/DataStudioSwitch";
-import { DASHBOARD_COMMAND_LINKS as commandLinks, DASHBOARD_RAIL_LINKS as railLinks } from "@/lib/dashboard-navigation";
+import { DASHBOARD_COMMAND_LINKS as commandLinks, DASHBOARD_RAIL_LINKS as railLinks, findParentGroup } from "@/lib/dashboard-navigation";
+import { ChevronLeft } from "@/components/ui/kit-icons";
 import "@fontsource/space-grotesk/500.css";
 import "@fontsource/space-grotesk/600.css";
 import "@fontsource/geist-sans/400.css";
@@ -329,6 +330,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const isFlush = FLUSH_ROUTES.has(pathname || "");
   const isCanvasRoute = isSvgMotion || isShaderStudio || isMapStudio || isKnitStudio;
   const routeTitle = getRouteTitle(pathname);
+  const parentGroup = findParentGroup(pathname);
   const showInspector = (hasInspector || INSPECTOR_ROUTES.has(pathname || "")) && !isCanvasRoute && inspectorOpen;
 
   const toggleInspector = () => setInspectorOpen((open) => !open);
@@ -368,6 +370,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <span className="block h-7 w-9 shrink-0" aria-hidden="true" />
             <span className="studio-divider-v" aria-hidden="true" />
             <div className="flex min-w-0 items-center gap-2">
+              {parentGroup && (
+                <Link href={parentGroup.href} data-no-drag className="studio-hbtn" style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties} aria-label={`Back to ${parentGroup.name}`} title={`Back to ${parentGroup.name}`}>
+                  <ChevronLeft size={16} />
+                </Link>
+              )}
               <span className="studio-title whitespace-nowrap">{routeTitle}</span>
               <span ref={setBadgeEl} className="flex min-w-0 items-center gap-2 empty:hidden" />
             </div>

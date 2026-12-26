@@ -5,7 +5,7 @@ export type DashboardFeature = {
   href: string;
   icon: IconName;
   color: IconPalette;
-  preview?: "motion" | "shader" | "data" | "cleanup-temp" | "cleanup-browser" | "cleanup-app" | "storage" | "large" | "duplicates" | "startup" | "security" | "maintenance" | "system-status" | "smart-scan" | "downloads" | "applications" | "history" | "assistant" | "settings";
+  preview?: "motion" | "shader" | "data";
 };
 
 export type DashboardNavigationItem = DashboardFeature & {
@@ -47,21 +47,7 @@ export const DASHBOARD_NAVIGATION: DashboardNavigationItem[] = [
       { name: "Data Studio", href: "/dashboard/map-studio", icon: "map-pin", color: "green", preview: "data" },
     ],
   },
-  {
-    type: "group", id: "care", name: "System Care", href: "/dashboard/workspaces/care", icon: "shield-check", color: "green",
-    children: [
-      { name: "Smart Scan", href: "/dashboard/workspaces/care", icon: "search", color: "teal", preview: "smart-scan" },
-      { name: "Cleanup", href: "/dashboard/cleanup", icon: "eraser", color: "orange" },
-      { name: "Protection", href: "/dashboard/cleanup/security", icon: "shield-check", color: "green" },
-      { name: "Speed", href: "/dashboard/cleanup/startup", icon: "gauge", color: "blue" },
-      { name: "Applications", href: "/dashboard/cleanup/applications", icon: "layout-grid", color: "blue" },
-      { name: "Space Map", href: "/dashboard/cleanup/storage", icon: "hard-drive", color: "teal", preview: "storage" },
-      { name: "Large Files", href: "/dashboard/cleanup/large", icon: "file", color: "orange", preview: "large" },
-      { name: "Duplicates", href: "/dashboard/cleanup/duplicates", icon: "copy", color: "pink", preview: "duplicates" },
-      { name: "Assistant", href: "/dashboard/cleanup/assistant", icon: "sparkles", color: "purple", preview: "assistant" },
-      { name: "Settings", href: "/dashboard/cleanup/settings", icon: "settings", color: "purple", preview: "settings" },
-    ],
-  },
+  { type: "link", name: "System Care", href: "/dashboard/cleanup", icon: "shield-check", color: "green" },
   { type: "link", name: "Events", href: "/dashboard/events", icon: "calendar", color: "blue" },
   { type: "link", name: "Analytics", href: "/dashboard/analytics", icon: "bar-chart3", color: "teal" },
   { type: "link", name: "History & Downloads", href: "/dashboard/downloads", icon: "history", color: "green" },
@@ -81,6 +67,13 @@ export const DASHBOARD_COMMAND_LINKS: DashboardFeature[] = [
 
 export function findDashboardGroup(id: string): DashboardNavigationGroup | null {
   return DASHBOARD_NAVIGATION.find((item): item is DashboardNavigationGroup => item.type === "group" && item.id === id) ?? null;
+}
+
+/** The group whose page lists this tool, if any. */
+export function findParentGroup(pathname: string | null) {
+  if (!pathname) return null;
+  return DASHBOARD_NAVIGATION.find((item): item is DashboardNavigationGroup =>
+    item.type === "group" && item.children.some((child) => pathname === child.href || pathname.startsWith(`${child.href}/`))) ?? null;
 }
 
 export function isNavigationItemActive(pathname: string | null, item: DashboardNavigationItem) {

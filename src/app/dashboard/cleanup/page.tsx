@@ -1,140 +1,466 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { usePathname } from "next/navigation";
-import Icon, { type IconName } from "@/components/ui/Icon";
-import SystemCareShell from "@/components/dashboard/SystemCareShell";
-import { missingSystemCareBridgeMessage } from "@/lib/system-care-bridge";
-import { ApplicationsPanel, FileReviewPanel, SecurityPanel, StartupPanel, StorageMapPanel, SystemCareAssistantPanel, SystemCarePreferencesPanel } from "./system-care-panels";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  AppWindow, Brush, Bubbles, Check, ChevronLeft, ChevronRight, Copy, FileText, Folder, Gauge, Loader2, Radar, RefreshCw, Search, ShieldCheck, Trash2,
+} from "@/components/ui/kit-icons";
+import { PresetChips } from "@/components/ui/SettingsKit";
+import Switch from "@/components/ui/Switch";
+import "./cleaner.css";
 
-type Category = { id: string; label: string; count: number; bytes: number; available: boolean };
-type Entry = { id: string; categoryId: string; name: string; folder: string; size: number; modifiedAt: number };
-type Scan = { supported: boolean; reason?: string; scanId?: string; capped?: boolean; inaccessible?: number; categories: Category[]; entries: Entry[] };
-type CleanupLogEntry = { name: string; status: "removed" | "skipped"; reason?: string };
+type View = "scan" | "cleanup" | "protection" | "speed" | "apps" | "space" | "large" | "duplicates";
 
-const formatBytes = (bytes: number) => {
-  if (!bytes) return "0 B";
-  const units = ["B", "KB", "MB", "GB"];
-  const unit = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
-  return `${(bytes / (1024 ** unit)).toFixed(unit ? 1 : 0)} ${units[unit]}`;
+const NAV: [View, string, typeof Radar][] = [
+  ["scan", "Smart Scan", Radar],
+  ["cleanup", "Cleanup", Brush],
+  ["protection", "Protection", ShieldCheck],
+  ["speed", "Speed", Gauge],
+  ["apps", "Applications", AppWindow],
+  ["space", "Space Map", Bubbles],
+  ["large", "Large Files", FileText],
+  ["duplicates", "Duplicates", Copy],
+];
+
+const size = (bytes: number) => {
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+  if (bytes >= 1024 ** 2) return `${Math.round(bytes / 1024 ** 2)} MB`;
+  return `${Math.round(bytes / 1024)} KB`;
 };
+const sum = (items: { sizeBytes: number }[]) => items.reduce((total, i) => total + i.sizeBytes, 0);
 
-const routeTitles: Record<string, { title: string; description: string }> = {
-  cleanup: { title: "Smart Scan", description: "See what can be safely cleaned and choose what to remove." },
-  storage: { title: "Space Map", description: "Explore your drives and see which folders use the most space." },
-  large: { title: "Large Files", description: "Find large files and review them before taking action." },
-  duplicates: { title: "Duplicates", description: "Compare matching file contents before reviewing duplicate copies." },
-  startup: { title: "Speed", description: "Choose which current-user apps launch when Windows starts." },
-  security: { title: "Protection", description: "Check the security protections Windows already provides." },
-  applications: { title: "Applications", description: "Browse installed apps and open their registered uninstallers." },
-  assistant: { title: "Assistant", description: "Ask for clear advice about cleanup, storage, and startup choices." },
-  settings: { title: "Settings", description: "Choose how System Care scans and cleans this device." },
-};
+const subscribe = () => () => {};
+const getEnv = () => (window.mcustockDesktop?.cleaner ? "ready" : window.mcustockDesktop?.isDesktop ? "outdated" : "web");
 
-function SystemCareRouteFrame({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
-  return <SystemCareShell><div className="relative isolate mx-auto flex min-h-[calc(100dvh-var(--studio-chrome-top))] w-full max-w-[1440px] flex-col gap-5 overflow-hidden px-0 pb-6 pt-0 sm:px-1">
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 opacity-35" style={{ backgroundImage: "radial-gradient(color-mix(in srgb,var(--primary) 26%,transparent) 1px,transparent 1px)", backgroundSize: "22px 22px" }} />
-    <header className="flex flex-wrap items-end justify-between gap-4 px-1 pt-1">
-      <div><p className="studio-eyebrow">SYSTEM CARE · YOUR DEVICE</p><h1 className="mt-1 font-[family-name:var(--font-space-grotesk)] text-3xl font-semibold tracking-tight text-[var(--s-on-surface)] sm:text-4xl">{title}</h1><p className="mt-2 max-w-2xl text-sm text-[var(--s-on-surface-variant)]">{description}</p></div>
-      <span className="studio-chip">MCUSTOCK</span>
-    </header>
-    {children}
-  </div></SystemCareShell>;
+export default function CleanerPage() {
+  const environment = useSyncExternalStore(subscribe, getEnv, () => "loading");
+  if (environment === "loading") return null;
+  if (environment !== "ready") {
+    return (
+      <div className="mono-icons flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
+        <span className="cl-orb flex h-14 w-14 items-center justify-center rounded-full"><Brush size={24} /></span>
+        <h1 className="text-xl font-semibold text-foreground">{environment === "web" ? "Desktop app required" : "Update the desktop app"}</h1>
+        {environment === "web" && (
+          <a href="https://github.com/Munnahosain/mcu/releases/latest" target="_blank" rel="noreferrer" className="rounded-full bg-primary px-5 py-2 text-sm font-semibold text-[var(--brand-ink,#071b17)]">
+            Download
+          </a>
+        )}
+      </div>
+    );
+  }
+  return <Cleaner api={window.mcustockDesktop!.cleaner!} />;
 }
 
-export default function SystemCarePage() {
-  const pathname = usePathname();
-  const routeCategory = pathname?.split("/").pop() ?? "all";
-  const scope = routeCategory;
-  const [scan, setScan] = useState<Scan | null>(null);
+function Cleaner({ api }: { api: CleanerBridge }) {
+  const [view, setView] = useState<View>("scan");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [current, setCurrent] = useState("");
+  const [notice, setNotice] = useState("");
+  const [disk, setDisk] = useState<{ label: string; totalBytes: number; usedBytes: number } | null>(null);
+  const [junk, setJunk] = useState<CleanerItem[] | null>(null);
+  const [large, setLarge] = useState<CleanerItem[] | null>(null);
+  const [dupes, setDupes] = useState<CleanerItem[] | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [busy, setBusy] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const [message, setMessage] = useState("");
-  const [cleanupLog, setCleanupLog] = useState<CleanupLogEntry[]>([]);
-  const [askBeforeCleaning, setAskBeforeCleaning] = useState(true);
-  useEffect(() => { void window.mcustockDesktop?.getSystemCarePreferences?.().then((preferences) => setAskBeforeCleaning(preferences.askBeforeCleaning)).catch(() => undefined); }, []);
-  const inScope = (categoryId: string) => scope === "cleanup" || scope === "all" || categoryId === scope;
-  const visibleCategories = scan?.categories.filter((category) => inScope(category.id)) ?? [];
-  const visibleEntries = scan?.entries.filter((entry) => inScope(entry.categoryId)) ?? [];
-  const selectedEntries = useMemo(() => visibleEntries.filter((entry) => selected.has(entry.id)), [visibleEntries, selected]);
-  const selectedBytes = selectedEntries.reduce((sum, entry) => sum + entry.size, 0);
+  const [startup, setStartup] = useState<CleanerStartup[] | null>(null);
+  const [apps, setApps] = useState<CleanerApp[] | null>(null);
+  const [checks, setChecks] = useState<CleanerCheck[] | null>(null);
+  const [trail, setTrail] = useState<{ id: string; name: string }[]>([{ id: "home", name: "Home" }]);
+  const [space, setSpace] = useState<CleanerNode[] | null>(null);
+  const [minMb, setMinMb] = useState(500);
+  const [query, setQuery] = useState("");
 
-  if (scope === "storage") return <SystemCareRouteFrame {...routeTitles.storage}><StorageMapPanel /></SystemCareRouteFrame>;
-  if (scope === "large") return <SystemCareRouteFrame {...routeTitles.large}><FileReviewPanel mode="large" /></SystemCareRouteFrame>;
-  if (scope === "duplicates") return <SystemCareRouteFrame {...routeTitles.duplicates}><FileReviewPanel mode="duplicates" /></SystemCareRouteFrame>;
-  if (scope === "startup") return <SystemCareRouteFrame {...routeTitles.startup}><StartupPanel /></SystemCareRouteFrame>;
-  if (scope === "security") return <SystemCareRouteFrame {...routeTitles.security}><SecurityPanel /></SystemCareRouteFrame>;
-  if (scope === "applications") return <SystemCareRouteFrame {...routeTitles.applications}><ApplicationsPanel /></SystemCareRouteFrame>;
-  if (scope === "assistant") return <SystemCareRouteFrame {...routeTitles.assistant}><SystemCareAssistantPanel /></SystemCareRouteFrame>;
-  if (scope === "settings") return <SystemCareRouteFrame {...routeTitles.settings}><SystemCarePreferencesPanel /></SystemCareRouteFrame>;
+  const run = useCallback(async (label: string, job: () => Promise<void>) => {
+    setBusy(label);
+    setNotice("");
+    try {
+      await job();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : "Something went wrong.");
+    } finally {
+      setBusy(null);
+      setCurrent("");
+    }
+  }, []);
 
-  async function runScan(preserveCleanupResult = false) {
-    setBusy(true);
-    if (!preserveCleanupResult) { setMessage(""); setCleanupLog([]); }
+  useEffect(() => {
+    if (!busy) return;
+    const timer = window.setInterval(() => void api.progress().then(setCurrent).catch(() => {}), 400);
+    return () => window.clearInterval(timer);
+  }, [api, busy]);
+
+  const scanJunk = useCallback(async () => {
+    const items = await api.scanCleanup();
+    setJunk(items);
+    setSelected(new Set(items.filter((i) => i.safety === "safe").map((i) => i.id)));
+    return items;
+  }, [api]);
+
+  const scanSpace = useCallback(async (nodes: { id: string; name: string }[]) => {
+    const result = await api.scanSpace(nodes[nodes.length - 1].id);
+    setTrail(nodes);
+    setSpace(result.nodes);
+  }, [api]);
+
+  const smartScan = () => run("Scanning", async () => {
+    await scanJunk();
+    setStartup(await api.startupList());
+    setChecks(await api.protection());
+    setApps(await api.apps());
+    setDisk(await api.disk());
+    await scanSpace([{ id: "home", name: "Home" }]);
+  });
+
+  useEffect(() => {
+    void api.disk().then(setDisk).catch(() => {});
+  }, [api]);
+
+  const go = (next: View) => {
+    setView(next);
+    setQuery("");
+    if (next === "cleanup" || next === "large" || next === "duplicates") {
+      setSelected(new Set(next === "cleanup" ? (junk ?? []).filter((i) => i.safety === "safe").map((i) => i.id) : []));
+    }
+    if (busy) return;
+    if (next === "cleanup" && !junk) void run("Scanning", async () => void (await scanJunk()));
+    if (next === "protection" && !checks) void run("Checking", async () => setChecks(await api.protection()));
+    if (next === "speed" && !startup) void run("Reading", async () => setStartup(await api.startupList()));
+    if (next === "apps" && !apps) void run("Reading", async () => setApps(await api.apps()));
+    if (next === "space" && !space) void run("Mapping", () => scanSpace(trail));
+  };
+
+  const list = view === "cleanup" ? junk : view === "large" ? large : view === "duplicates" ? dupes : null;
+  const picked = (list ?? []).filter((i) => selected.has(i.id));
+
+  const clean = (ids: string[]) => run("Cleaning", async () => {
+    const result = await api.clean(ids);
+    if (result.cancelled) return;
+    const done = new Set(result.done);
+    const keep = (items: CleanerItem[] | null) => items?.filter((i) => !done.has(i.id)) ?? null;
+    setJunk(keep);
+    setLarge(keep);
+    setDupes(keep);
     setSelected(new Set());
-    try {
-      if (!window.mcustockDesktop?.scanSystemCare) {
-        setScan({ supported: false, reason: missingSystemCareBridgeMessage(), categories: [], entries: [] });
-      } else {
-        const nextScan = await window.mcustockDesktop.scanSystemCare();
-        setScan(nextScan);
-        if (scope === "cleanup" && !askBeforeCleaning && nextScan.supported && nextScan.scanId) {
-          const safeCategories = new Set(nextScan.categories.filter((category) => category.id === "temporary" || category.id === "mcustock-cache" || category.id.endsWith("-cache")).map((category) => category.id));
-          const safeIds = nextScan.entries.filter((entry) => safeCategories.has(entry.categoryId)).map((entry) => entry.id);
-          if (safeIds.length && window.mcustockDesktop.cleanSystemCareSelection) {
-            const cleaned = await window.mcustockDesktop.cleanSystemCareSelection(nextScan.scanId, safeIds);
-            setCleanupLog(cleaned.log);
-            setMessage(`Smart Scan cleaned ${cleaned.removed} safe cache files (${formatBytes(cleaned.bytes)}). ${cleaned.skipped ? `${cleaned.skipped} changed or unavailable files were skipped.` : ""}`);
-            setScan(await window.mcustockDesktop.scanSystemCare());
-          }
-        }
-      }
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Scan failed. Try again."); }
-    finally { setBusy(false); }
-  }
+    setDisk(await api.disk());
+    setNotice(`Freed ${size(result.bytes ?? 0)}${result.skipped ? ` · ${result.skipped} skipped` : ""}`);
+  });
 
-  function toggle(id: string) {
-    setSelected((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
-  }
+  const safe = useMemo(() => (junk ?? []).filter((i) => i.safety === "safe"), [junk]);
+  const score = checks?.length ? Math.round((checks.filter((c) => c.ok).length / checks.length) * 100) : null;
+  const used = disk ? Math.round((disk.usedBytes / disk.totalBytes) * 100) : 0;
 
-  async function cleanSelection() {
-    if (!scan?.scanId || !window.mcustockDesktop?.cleanSystemCareSelection) return;
-    setBusy(true); setConfirming(false); setMessage("");
-    try {
-      const result = await window.mcustockDesktop.cleanSystemCareSelection(scan.scanId, selectedEntries.map((entry) => entry.id));
-      setMessage(`Removed ${result.removed} file${result.removed === 1 ? "" : "s"} (${formatBytes(result.bytes)}). ${result.skipped ? `${result.skipped} changed or unavailable file${result.skipped === 1 ? " was" : "s were"} skipped.` : ""}`);
-      setCleanupLog(result.log);
-      await runScan(true);
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Cleanup failed. Scan again and retry."); }
-    finally { setBusy(false); }
-  }
+  const toggle = (id: string) => setSelected((prev) => {
+    const next = new Set(prev);
+    if (!next.delete(id)) next.add(id);
+    return next;
+  });
 
-  return <SystemCareShell><main className="relative isolate mx-auto flex min-h-[calc(100dvh-var(--studio-chrome-top))] w-full max-w-[1360px] flex-col gap-4 overflow-hidden p-4 sm:p-6">
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 opacity-35" style={{ backgroundImage: "radial-gradient(color-mix(in srgb,var(--primary) 26%,transparent) 1px,transparent 1px)", backgroundSize: "22px 22px" }} />
-    <header className="relative isolate overflow-hidden rounded-[28px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-low)] p-5 sm:p-7">
-      <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 -z-10 h-72 w-72 rounded-full bg-[color-mix(in_srgb,var(--primary)_20%,transparent)] blur-3xl" />
-      <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-        <div className="flex items-start gap-4"><div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--primary)] text-[var(--s-on-primary)] shadow-lg shadow-[color-mix(in_srgb,var(--primary)_22%,transparent)]"><Icon name="shield-check" className="h-6 w-6" /></div><div><p className="studio-eyebrow">LOCAL MAINTENANCE · WINDOWS</p><h1 className="mt-1 font-[family-name:var(--font-space-grotesk)] text-3xl font-semibold tracking-tight text-[var(--s-on-surface)] sm:text-4xl">{routeTitles[scope]?.title ?? "System Care"}</h1><p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--s-on-surface-variant)]">{routeTitles[scope]?.description ?? "Review eligible caches and temporary files, then choose what to remove."}</p></div></div>
-        <button type="button" onClick={() => runScan()} disabled={busy} className="studio-button-primary inline-flex min-h-11 shrink-0 items-center justify-center gap-2 px-5 disabled:opacity-60"><Icon name={busy ? "loader-circle" : "search"} className={`h-4 w-4 ${busy ? "animate-spin" : ""}`} />{busy ? "Scanning…" : scope === "cleanup" && !askBeforeCleaning ? "Smart scan & clean safe" : scan ? "Scan again" : "Smart scan"}</button>
+  const heading = (title: string, onRescan?: () => void) => (
+    <header className="flex items-center justify-between gap-3">
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={() => go("scan")} aria-label="Back to Smart Scan" title="Back to Smart Scan" className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--hover-bg)] hover:text-foreground">
+          <ChevronLeft size={18} />
+        </button>
+        <h1 className="text-[28px] font-bold tracking-[-0.03em] text-foreground">{title}</h1>
       </div>
-      <div className="mt-6 grid gap-2 sm:grid-cols-3" aria-label="Cleanup safeguards">
-        {[{ icon: "check", title: "You choose", text: "Nothing is removed before review." }, { icon: "calendar-clock", title: "Recent files stay", text: "Fresh temporary files are skipped." }, { icon: "shield-check", title: "Personal files stay safe", text: "Only eligible cache locations are scanned." }].map((item) => <div key={item.title} className="flex items-center gap-3 rounded-2xl border border-[var(--s-outline-variant)] bg-[color-mix(in_srgb,var(--s-surface-lowest)_72%,transparent)] px-3.5 py-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--primary)_13%,var(--s-surface-lowest))] text-[var(--primary)]"><Icon name={item.icon as IconName} className="h-4 w-4" /></span><div><p className="text-xs font-semibold text-[var(--s-on-surface)]">{item.title}</p><p className="mt-0.5 text-[11px] text-[var(--s-on-surface-variant)]">{item.text}</p></div></div>)}
-      </div>
+      {onRescan && (
+        <button type="button" onClick={onRescan} disabled={Boolean(busy)} className="cl-pill flex items-center gap-2 rounded-full px-4 py-2 text-[13px] font-semibold text-foreground disabled:opacity-50">
+          <RefreshCw size={14} className={busy ? "animate-spin" : ""} /> Rescan
+        </button>
+      )}
     </header>
+  );
 
-    {message && <div role="status" className="studio-panel border-[color-mix(in_srgb,var(--primary)_35%,var(--s-outline-variant))] px-4 py-3 text-sm text-[var(--s-on-surface)]">{message}{cleanupLog.length > 0 && <ul className="mt-2 max-h-36 space-y-1 overflow-auto border-t border-[var(--s-outline-variant)] pt-2 text-xs text-[var(--s-on-surface-variant)]">{cleanupLog.map((entry, index) => <li key={`${entry.name}-${index}`}><span className={entry.status === "removed" ? "text-[var(--primary)]" : "text-[var(--s-on-surface-variant)]"}>{entry.status === "removed" ? "Removed" : "Skipped"}</span> · {entry.name}{entry.reason ? ` — ${entry.reason}` : ""}</li>)}</ul>}</div>}
-    {!scan ? <section className="studio-panel relative flex min-h-64 flex-col items-center justify-center overflow-hidden p-8 text-center"><div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-60" style={{ backgroundImage: "radial-gradient(color-mix(in srgb,var(--primary) 17%,transparent) 1px,transparent 1px)", backgroundSize: "20px 20px" }} /><div className="relative mb-4 flex h-16 w-16 items-center justify-center rounded-[22px] border border-[var(--s-outline-variant)] bg-[var(--s-surface-lowest)] text-[var(--primary)] shadow-xl"><Icon name="search" className="h-7 w-7" /></div><h2 className="relative font-[family-name:var(--font-space-grotesk)] text-xl font-semibold text-[var(--s-on-surface)]">Ready to check your system</h2><p className="relative mt-2 max-w-md text-sm leading-relaxed text-[var(--s-on-surface-variant)]">A smart scan finds eligible caches and temporary files. You can review every result before anything is removed.</p><button type="button" onClick={() => runScan()} disabled={busy} className="studio-button-primary relative mt-5 inline-flex min-h-11 items-center gap-2 px-5">{busy ? "Scanning…" : "Start smart scan"}<Icon name="arrow-right" className="h-4 w-4" /></button></section> : !scan.supported ? <section className="studio-panel p-5 text-sm text-[var(--s-on-surface-variant)]">{scan.reason}</section> : <>
-      {scan.inaccessible ? <p role="status" className="studio-panel px-4 py-3 text-xs text-[var(--s-on-surface-variant)]">{scan.inaccessible} folder{scan.inaccessible === 1 ? " was" : "s were"} unavailable to scan. Locked or restricted files were skipped.</p> : null}
-      <section className="studio-panel overflow-hidden" aria-label="Cleanup categories">
-        <div className="flex items-center justify-between border-b border-[var(--s-outline-variant)] px-4 py-3"><div><h2 className="text-sm font-semibold text-[var(--s-on-surface)]">What the scan found</h2><p className="mt-1 text-xs text-[var(--s-on-surface-variant)]">Each category stays separate so you can review its files below.</p></div><span className="studio-chip">{visibleCategories.length} categories</span></div>
-        {visibleCategories.length ? <ul className="divide-y divide-[var(--s-outline-variant)]">{visibleCategories.map((category) => { const review = category.id === "mcustock-logs" || category.id === "crash-dumps"; return <li key={category.id} className="flex items-center gap-3 px-4 py-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)]"><Icon name={["chrome-cache", "edge-cache", "brave-cache", "firefox-cache"].includes(category.id) ? "globe" : category.id === "crash-dumps" ? "activity" : "folder"} palette={category.available ? "teal" : "blue"} className="h-5 w-5" /></div><div className="min-w-0 flex-1"><h3 className="truncate text-sm font-medium text-[var(--s-on-surface)]">{category.label}</h3><p className="mt-0.5 text-xs text-[var(--s-on-surface-variant)]">{category.count.toLocaleString()} eligible files · selected files are checked again before removal</p></div><span className={`shrink-0 rounded-full border border-[var(--s-outline-variant)] bg-[var(--s-surface-container)] px-2.5 py-1 text-[10px] font-medium ${review ? "text-amber-500" : "text-[var(--s-on-surface-variant)]"}`}>{category.available ? review ? "Review" : "Safe" : "Not found"}</span><span className="w-20 shrink-0 text-right text-sm font-semibold tabular-nums text-[var(--s-on-surface)]">{formatBytes(category.bytes)}</span></li>; })}</ul> : <p className="px-4 py-5 text-sm text-[var(--s-on-surface-variant)]">No categories are available in this view.</p>}
+  const fileList = (items: CleanerItem[] | null, emptyText: string) => {
+    if (!items) return null;
+    if (!items.length) return <p className="cl-card py-14 text-center text-sm font-semibold text-foreground">{emptyText}</p>;
+    return (
+      <section className="cl-card space-y-1 p-3">
+        {items.map((item, index) => (
+          <div key={item.id} className={`flex items-center gap-3 rounded-2xl px-3 py-3 hover:bg-[var(--hover-bg)] ${index && items[index - 1].duplicateGroupId !== item.duplicateGroupId ? "border-t border-[var(--card-border)]" : ""}`}>
+            <button type="button" role="checkbox" aria-checked={selected.has(item.id)} aria-label={item.name} onClick={() => toggle(item.id)} className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${selected.has(item.id) ? "border-primary bg-primary text-[var(--brand-ink,#071b17)]" : "border-[var(--input-border)]"}`}>
+              {selected.has(item.id) && <Check size={13} />}
+            </button>
+            <span className="cl-soft flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-primary">
+              {item.category === "trash" ? <Trash2 size={18} /> : item.duplicateGroupId ? <Copy size={18} /> : item.category ? <Brush size={18} /> : <FileText size={18} />}
+            </span>
+            <div className="min-w-0 flex-1" title={item.description}>
+              <p className="truncate text-[14px] font-semibold text-foreground">{item.name}</p>
+              <p className="truncate font-mono text-[11px] text-[var(--text-muted)]" title={item.path}>{item.path}</p>
+            </div>
+            {item.safety && (
+              <span className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold capitalize ${item.safety === "safe" ? "cl-soft text-primary" : item.safety === "review" ? "bg-amber-500/15 text-amber-500" : "bg-rose-500/15 text-rose-500"}`}>{item.safety}</span>
+            )}
+            <span className="w-20 shrink-0 text-right font-mono text-[13px] font-semibold tabular-nums text-foreground">{size(item.sizeBytes)}</span>
+            {!item.category && (
+              <button type="button" onClick={() => void api.open(item.id)} aria-label="Show in folder" title="Show in folder" className="shrink-0 text-[var(--text-muted)] hover:text-foreground"><Folder size={16} /></button>
+            )}
+          </div>
+        ))}
       </section>
-      <section className="studio-panel overflow-hidden">
-        <div className="flex flex-col gap-3 border-b border-[var(--s-outline-variant)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="text-sm font-semibold text-[var(--s-on-surface)]">Scan results <span className="ml-1 text-xs font-normal text-[var(--s-on-surface-variant)]">{visibleEntries.length} files · {formatBytes(visibleEntries.reduce((sum, entry) => sum + entry.size, 0))}</span></h2>{scan.capped && <p className="mt-1 text-xs text-[var(--s-on-surface-variant)]">Showing the first 12,000 files. Run cleanup, then scan again for more.</p>}</div><div className="flex items-center gap-2"><button type="button" onClick={() => setSelected(new Set(visibleEntries.map((entry) => entry.id)))} className="studio-button min-h-9 px-3 text-xs">Select all</button><button type="button" onClick={() => setSelected(new Set())} className="studio-button min-h-9 px-3 text-xs">Clear</button><button type="button" disabled={!selectedEntries.length || busy} onClick={() => askBeforeCleaning ? setConfirming(true) : void cleanSelection()} className="studio-button-primary min-h-9 px-3 text-xs disabled:opacity-50">{askBeforeCleaning ? "Review removal" : "Clean selected"} · {formatBytes(selectedBytes)}</button></div></div>
-      {visibleEntries.length ? <div className="max-h-[min(52vh,600px)] overflow-auto"><table className="w-full text-left text-xs"><thead className="sticky top-0 z-10 bg-[var(--s-surface-container)] text-[var(--s-on-surface-variant)]"><tr><th className="w-10 px-4 py-2"><span className="sr-only">Select</span></th><th className="px-2 py-2 font-medium">File</th><th className="hidden px-2 py-2 font-medium sm:table-cell">Category</th><th className="px-4 py-2 text-right font-medium">Size</th></tr></thead><tbody>{visibleEntries.map((entry) => <tr key={entry.id} className="border-t border-[var(--s-outline-variant)]/60 hover:bg-[var(--s-surface-container)]"><td className="px-4 py-2"><input aria-label={`Select ${entry.name}`} type="checkbox" checked={selected.has(entry.id)} onChange={() => toggle(entry.id)} className="accent-[var(--primary)]" /></td><td className="max-w-[420px] px-2 py-2"><div className="truncate font-medium text-[var(--s-on-surface)]">{entry.name}</div><div className="truncate text-[var(--s-on-surface-variant)]">{entry.folder}</div></td><td className="hidden px-2 py-2 text-[var(--s-on-surface-variant)] sm:table-cell">{scan.categories.find((category) => category.id === entry.categoryId)?.label}</td><td className="whitespace-nowrap px-4 py-2 text-right text-[var(--s-on-surface-variant)]">{formatBytes(entry.size)}</td></tr>)}</tbody></table></div> : <div className="p-8 text-center"><p className="text-sm font-medium text-[var(--s-on-surface)]">No eligible files found</p><p className="mt-1 text-xs text-[var(--s-on-surface-variant)]">Cache/report age rules and available system folders determine scan results.</p></div>}
-      </section>
-    </>}
-    {confirming && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirming(false); }}><section role="dialog" aria-modal="true" aria-labelledby="cleanup-confirm-title" className="studio-panel w-full max-w-md p-5 shadow-2xl"><h2 id="cleanup-confirm-title" className="text-lg font-semibold text-[var(--s-on-surface)]">Remove selected cache files?</h2><p className="mt-2 text-sm leading-relaxed text-[var(--s-on-surface-variant)]">MCUSTOCK will attempt to remove {selectedEntries.length} selected file{selectedEntries.length === 1 ? "" : "s"} ({formatBytes(selectedBytes)}). Files changed since the scan will be skipped.</p><div className="mt-5 flex justify-end gap-2"><button type="button" onClick={() => setConfirming(false)} className="studio-button min-h-10 px-4">Cancel</button><button type="button" onClick={cleanSelection} className="studio-button-primary min-h-10 px-4">Remove selected files</button></div></section></div>}
-  </main></SystemCareShell>;
+    );
+  };
+
+  const cleanButton = (label: string, bytes: number, onClick: () => void, disabled: boolean) => (
+    <button type="button" onClick={onClick} disabled={disabled} className="cl-pill group flex items-center gap-3.5 rounded-full py-2 pl-2 pr-6 transition-transform hover:-translate-y-0.5 disabled:opacity-50">
+      <span className="cl-orb flex h-12 w-12 items-center justify-center rounded-full transition-transform group-hover:-rotate-12"><Brush size={20} /></span>
+      <span className="text-left">
+        <span className="block text-[14.5px] font-bold text-foreground">{label}</span>
+        <span className="block font-mono text-[11.5px] text-[var(--text-muted)]">{size(bytes)}</span>
+      </span>
+    </button>
+  );
+
+  const bubbles = (nodes: CleanerNode[], compact: boolean) => {
+    const slots = [[44, 52], [80, 72], [80, 24], [17, 68], [14, 36], [34, 17], [53, 85], [62, 17], [92, 48], [33, 87], [72, 90]];
+    const top = nodes.slice(0, compact ? 7 : slots.length);
+    const max = top[0]?.sizeBytes || 1;
+    const base = compact ? 118 : 190;
+    return (
+      <div className="relative h-full w-full overflow-hidden">
+        {top.map((node, i) => {
+          const d = Math.max(compact ? 44 : 62, Math.sqrt(node.sizeBytes / max) * base);
+          return (
+            <div key={node.id} className={`!absolute ${i % 2 ? "cl-float-b" : "cl-float"}`} style={{ left: `${slots[i][0]}%`, top: `${slots[i][1]}%`, width: d, height: d, translate: "-50% -50%", animationDelay: `${i * -0.7}s` }}>
+              <button
+                type="button"
+                title={node.path}
+                onClick={() => (compact ? go("space") : node.folder && void run("Mapping", () => scanSpace([...trail, node])))}
+                className={`cl-soft flex h-full w-full flex-col items-center justify-center rounded-full border border-primary/50 px-2 text-center transition-[scale] hover:scale-105`}
+              >
+                <span className="w-full truncate text-[11px] font-semibold text-foreground">{node.name}</span>
+                <span className="font-mono text-[10px] text-[var(--text-muted)]">{size(node.sizeBytes)}</span>
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const tile = (n: number, target: View, title: string, Icon: typeof Radar, value: string, unit: string) => (
+    <button type="button" onClick={() => go(target)} className={`cl-tile cl-tile-${n} cl-enter flex min-h-[210px] flex-col justify-between p-5 text-left transition-transform hover:-translate-y-1`} style={{ animationDelay: `${n * 40}ms` }}>
+      {(n === 1 || n === 3) && [18, 36, 56, 74, 86].map((left, i) => (
+        <span key={left} aria-hidden className={`pointer-events-none !absolute rounded-full bg-white/60 ${n === 1 ? "cl-rise" : "cl-bokeh"}`} style={{ left: `${left}%`, bottom: `${8 + (i % 3) * 7}%`, width: n === 1 ? 4 : 12, height: n === 1 ? 4 : 12, animationDelay: `${i * 0.9}s` }} />
+      ))}
+      {n === 4 && <span aria-hidden className="cl-aurora pointer-events-none !absolute -right-10 -top-12 h-40 w-40 rounded-full bg-white/25 blur-2xl" style={{ animationDuration: "7s" }} />}
+      <span className="flex items-center gap-2.5 text-[15px] font-semibold"><span className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/25 bg-white/15"><Icon size={16} /></span>{title}</span>
+      <span className="flex items-baseline gap-2"><span className="text-[40px] font-semibold leading-none tabular-nums">{value}</span><span className="text-sm text-white/85">{unit}</span></span>
+      {n === 2 ? (
+        <span className="relative block h-7 overflow-hidden rounded-full border border-white/30 bg-black/20 p-1"><span className="relative block h-full w-3/5 overflow-hidden rounded-full bg-white/80"><span className="cl-shimmer !absolute inset-y-0 w-1/2 bg-gradient-to-r from-transparent via-white to-transparent" /></span></span>
+      ) : (
+        <span className="flex w-fit items-center gap-1 rounded-full border border-white/35 bg-white/10 px-4 py-1.5 text-[12.5px] font-medium">Open <ChevronRight size={13} /></span>
+      )}
+    </button>
+  );
+
+  const [junkValue, junkUnit] = junk ? size(sum(safe)).split(" ") : ["—", ""];
+  const heavy = startup?.filter((s) => s.enabled).length;
+  const shownApps = (apps ?? []).filter((a) => a.name.toLowerCase().includes(query.toLowerCase())).sort((a, b) => b.sizeBytes - a.sizeBytes);
+
+  return (
+    <div className="cl-root mono-icons relative mx-auto flex w-full max-w-[1320px] flex-col gap-4 lg:flex-row">
+      <div aria-hidden className="cl-dots pointer-events-none !absolute inset-0 opacity-50" />
+      <div aria-hidden className="cl-aurora pointer-events-none !absolute -top-24 right-10 h-72 w-72 rounded-full bg-primary/15 blur-3xl" />
+
+      <aside className="cl-card flex shrink-0 gap-1 overflow-x-auto p-2 lg:w-52 lg:flex-col lg:self-start lg:overflow-visible">
+        {NAV.map(([id, label, Icon]) => (
+          <button key={id} type="button" onClick={() => go(id)} aria-current={view === id ? "page" : undefined} className={`flex shrink-0 items-center gap-3 whitespace-nowrap rounded-xl border px-3.5 py-2.5 text-[13.5px] ${view === id ? "cl-soft border-primary/40 font-semibold text-foreground" : "border-transparent text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]"}`}>
+            <Icon size={17} className={view === id ? "text-primary" : ""} />
+            <span className="flex-1 text-left">{label}</span>
+            {id === "cleanup" && safe.length > 0 && <span className="font-mono text-[10.5px] text-primary">{size(sum(safe))}</span>}
+          </button>
+        ))}
+        {disk && (
+          <div className="mt-3 hidden rounded-2xl border border-[var(--card-border)] p-3 lg:block">
+            <p className="flex justify-between text-[12px] font-semibold text-foreground"><span>{disk.label}</span><span>{used}%</span></p>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--input-bg)]"><div className="h-full rounded-full bg-primary transition-[width] duration-700" style={{ width: `${used}%` }} /></div>
+            <p className="mt-2 font-mono text-[10.5px] text-[var(--text-muted)]">{size(disk.totalBytes - disk.usedBytes)} free</p>
+          </div>
+        )}
+      </aside>
+
+      <main key={view} className="cl-enter relative min-w-0 flex-1 space-y-4">
+        {busy && (
+          <div role="status" className="cl-card space-y-2 p-4">
+            <p className="flex items-center gap-2 text-[13px] font-semibold text-foreground"><Loader2 size={15} className="animate-spin" /> {busy}</p>
+            <div className="relative h-1.5 overflow-hidden rounded-full bg-[var(--input-bg)]"><span className="cl-shimmer !absolute inset-y-0 w-2/5 rounded-full bg-primary" /></div>
+            <p className="truncate font-mono text-[11px] text-[var(--text-muted)]">{current || "\u00a0"}</p>
+          </div>
+        )}
+        {notice && <p role="alert" className="cl-card px-4 py-3 text-[13px] font-semibold text-foreground">{notice}</p>}
+
+        {view === "scan" && (
+          <>
+            <div className="grid gap-4 xl:grid-cols-12">
+              <section className="cl-card cl-hero flex min-h-[340px] flex-col justify-between p-8 xl:col-span-8">
+                <p className="flex items-center gap-2 font-mono text-[11.5px] uppercase tracking-[0.14em] text-primary"><span className="h-2 w-2 rounded-full bg-primary" />{busy ? busy : junk ? "Scan complete" : "Ready"}</p>
+                <div>
+                  <p className="text-[15px] font-semibold text-[var(--text-secondary)]">Ready to reclaim</p>
+                  <p className="mt-1 flex items-baseline gap-3"><span className="text-[84px] font-extrabold leading-none tracking-[-0.04em] tabular-nums text-foreground">{junkValue}</span><span className="text-2xl font-semibold text-[var(--text-secondary)]">{junkUnit}</span></p>
+                </div>
+                <div className="flex flex-wrap items-center gap-5">
+                  {junk ? cleanButton("Clean", sum(safe), () => void clean(safe.map((i) => i.id)), Boolean(busy) || !safe.length) : (
+                    <button type="button" onClick={() => void smartScan()} disabled={Boolean(busy)} className="cl-pill group flex items-center gap-3.5 rounded-full py-2 pl-2 pr-6 disabled:opacity-50">
+                      <span className="cl-orb flex h-12 w-12 items-center justify-center rounded-full"><Radar size={20} className={busy ? "animate-spin" : ""} /></span>
+                      <span className="text-[14.5px] font-bold text-foreground">Smart Scan</span>
+                    </button>
+                  )}
+                  {junk && (
+                    <>
+                      <button type="button" onClick={() => go("cleanup")} className="flex items-center gap-1 text-sm font-semibold text-primary">Review <ChevronRight size={15} /></button>
+                      <button type="button" onClick={() => void smartScan()} disabled={Boolean(busy)} aria-label="Scan again" title="Scan again" className="text-[var(--text-muted)] hover:text-foreground"><RefreshCw size={17} /></button>
+                    </>
+                  )}
+                </div>
+              </section>
+              <section className="cl-card flex min-h-[340px] flex-col p-5 xl:col-span-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-[15px] font-bold text-foreground">Space map</h2>
+                  <button type="button" onClick={() => go("space")} className="flex items-center text-[12.5px] font-semibold text-primary">Open <ChevronRight size={13} /></button>
+                </div>
+                <div className="relative min-h-[260px] flex-1">{space ? bubbles(space, true) : <Bubbles size={46} className="!absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-[var(--text-muted)] opacity-40" />}</div>
+              </section>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {tile(1, "cleanup", "Cleanup", Brush, junkValue, junkUnit)}
+              {tile(2, "speed", "Speed", Gauge, heavy === undefined ? "—" : String(heavy), "at login")}
+              {tile(3, "protection", "Protection", ShieldCheck, score === null ? "—" : String(score), "/ 100")}
+              {tile(4, "apps", "Applications", AppWindow, apps ? String(apps.length) : "—", "apps")}
+            </div>
+          </>
+        )}
+
+        {view === "cleanup" && (
+          <>
+            {heading("Cleanup", () => void run("Scanning", async () => void (await scanJunk())))}
+            {fileList(junk, "Nothing to clean")}
+          </>
+        )}
+
+        {view === "large" && (
+          <>
+            {heading("Large Files")}
+            <div className="cl-card flex flex-wrap items-center gap-3 p-3">
+              <div className="w-72"><PresetChips label="Minimum size" values={[100, 250, 500, 1000]} current={minMb} unit=" MB" onPick={setMinMb} /></div>
+              <button type="button" disabled={Boolean(busy)} onClick={() => void run("Scanning", async () => { setSelected(new Set()); setLarge(await api.scanLarge(minMb)); })} className="ml-auto flex items-center gap-2 rounded-full bg-primary px-5 py-2 text-[13px] font-semibold text-[var(--brand-ink,#071b17)] disabled:opacity-50"><Search size={14} /> Scan</button>
+            </div>
+            {fileList(large, "No large files")}
+          </>
+        )}
+
+        {view === "duplicates" && (
+          <>
+            {heading("Duplicates", () => void run("Comparing", async () => { setSelected(new Set()); setDupes(await api.scanDuplicates()); }))}
+            {!dupes && <div className="cl-card flex justify-center py-14"><button type="button" disabled={Boolean(busy)} onClick={() => void run("Comparing", async () => setDupes(await api.scanDuplicates()))} className="flex items-center gap-2 rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-[var(--brand-ink,#071b17)] disabled:opacity-50"><Search size={15} /> Find duplicates</button></div>}
+            {dupes && dupes.length > 0 && <button type="button" onClick={() => setSelected(new Set(dupes.filter((i) => !i.keep).map((i) => i.id)))} className="text-[13px] font-semibold text-primary">Select extra copies</button>}
+            {fileList(dupes, "No duplicates")}
+          </>
+        )}
+
+        {(view === "cleanup" || view === "large" || view === "duplicates") && picked.length > 0 && (
+          <div className="cl-card !sticky bottom-3 flex items-center justify-between gap-4 bg-[var(--background)] px-6 py-3">
+            <p className="text-2xl font-extrabold tabular-nums text-foreground">{size(sum(picked))} <span className="text-[13px] font-semibold text-[var(--text-muted)]">{picked.length} selected</span></p>
+            {cleanButton("Clean", sum(picked), () => void clean(picked.map((i) => i.id)), Boolean(busy))}
+          </div>
+        )}
+
+        {view === "protection" && (
+          <>
+            {heading("Protection", () => void run("Checking", async () => setChecks(await api.protection())))}
+            {score !== null && (
+              <section className="cl-card flex justify-center p-8">
+                <div className="flex h-44 w-44 items-center justify-center rounded-full transition-all duration-700" style={{ background: `conic-gradient(var(--primary) ${score}%, var(--input-bg) 0)` }}>
+                  <div className="flex h-36 w-36 flex-col items-center justify-center rounded-full bg-[var(--background)]"><span className="text-5xl font-bold text-foreground">{score}</span><span className="text-xs text-[var(--text-muted)]">/ 100</span></div>
+                </div>
+              </section>
+            )}
+            {checks && (
+              <section className="cl-card space-y-1 p-3">
+                {checks.map((c) => (
+                  <div key={c.id} className="flex items-center gap-3 px-3 py-3">
+                    <span className="cl-soft flex h-10 w-10 items-center justify-center rounded-xl text-primary"><ShieldCheck size={18} /></span>
+                    <div className="min-w-0 flex-1"><p className="text-sm font-semibold text-foreground">{c.title}</p><p className="text-xs text-[var(--text-muted)]">{c.subtitle}</p></div>
+                    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${c.ok ? "cl-soft text-primary" : "bg-amber-500/15 text-amber-500"}`}>{c.statusLabel}</span>
+                  </div>
+                ))}
+                {!checks.length && <p className="py-8 text-center text-sm font-semibold text-foreground">No status available</p>}
+              </section>
+            )}
+          </>
+        )}
+
+        {view === "speed" && (
+          <>
+            {heading("Speed", () => void run("Reading", async () => setStartup(await api.startupList())))}
+            {startup && (
+              <>
+                <section className="cl-tile cl-tile-1 flex items-baseline gap-3 p-6"><span className="text-5xl font-semibold tabular-nums">{heavy}</span><span className="text-sm">of {startup.length} start at login</span></section>
+                <section className="cl-card space-y-1 p-3">
+                  {startup.map((item) => (
+                    <div key={item.id} className="flex items-center gap-3 px-3 py-3">
+                      <span className="cl-soft flex h-10 w-10 items-center justify-center rounded-xl text-sm font-bold text-primary">{item.name.charAt(0).toUpperCase()}</span>
+                      <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-foreground">{item.name}</p><p className="truncate font-mono text-[11px] text-[var(--text-muted)]" title={item.command}>{item.command}</p></div>
+                      {item.needsAdmin && <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11.5px] font-semibold text-amber-500">Admin</span>}
+                      <div className={item.needsAdmin ? "pointer-events-none opacity-40" : ""}>
+                        <Switch label={item.name} disabled={item.needsAdmin || Boolean(busy)} checked={item.enabled} onChange={() => void run("Saving", async () => { const r = await api.startupSet(item.id, !item.enabled); setStartup((prev) => prev?.map((s) => (s.id === item.id ? { ...s, enabled: r.enabled } : s)) ?? null); })} />
+                      </div>
+                    </div>
+                  ))}
+                  {!startup.length && <p className="py-8 text-center text-sm font-semibold text-foreground">No startup apps</p>}
+                </section>
+              </>
+            )}
+          </>
+        )}
+
+        {view === "apps" && (
+          <>
+            {heading("Applications", () => void run("Reading", async () => setApps(await api.apps())))}
+            <label className="cl-card flex items-center gap-2 px-4 py-2.5"><Search size={15} className="text-[var(--text-muted)]" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label="Search applications" className="w-full !border-0 !bg-transparent text-sm text-foreground outline-none" /></label>
+            {apps && (
+              <section className="cl-card space-y-1 p-3">
+                {shownApps.map((a) => (
+                  <div key={a.id} className="flex items-center gap-3 rounded-2xl px-3 py-2.5 hover:bg-[var(--hover-bg)]">
+                    <span className="cl-soft flex h-10 w-10 items-center justify-center rounded-xl text-sm font-bold text-primary">{a.name.charAt(0).toUpperCase()}</span>
+                    <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-foreground">{a.name}</p><p className="truncate text-xs text-[var(--text-muted)]">{[a.publisher, a.version].filter(Boolean).join(" · ")}</p></div>
+                    <span className="w-20 text-right font-mono text-[13px] text-foreground">{a.sizeBytes ? size(a.sizeBytes) : "—"}</span>
+                    <button type="button" disabled={a.builtIn || Boolean(busy)} onClick={() => void run("Opening uninstaller", async () => void (await api.uninstall(a.id)))} aria-label={`Uninstall ${a.name}`} title="Uninstall" className="text-[var(--text-muted)] hover:text-rose-500 disabled:opacity-25"><Trash2 size={16} /></button>
+                  </div>
+                ))}
+              </section>
+            )}
+          </>
+        )}
+
+        {view === "space" && (
+          <>
+            {heading("Space Map", () => void run("Mapping", () => scanSpace(trail)))}
+            <nav className="flex flex-wrap items-center gap-1 text-[13px]">
+              {trail.map((t, i) => (
+                <span key={t.id} className="flex items-center gap-1">
+                  {i > 0 && <ChevronRight size={13} />}
+                  <button type="button" disabled={Boolean(busy)} onClick={() => void run("Mapping", () => scanSpace(trail.slice(0, i + 1)))} className={i === trail.length - 1 ? "font-semibold text-foreground" : "text-primary"}>{t.name}</button>
+                </span>
+              ))}
+              {trail[0].id === "home" && <button type="button" disabled={Boolean(busy)} onClick={() => void run("Mapping", () => scanSpace([{ id: "drive", name: disk?.label ?? "Drive" }]))} className="ml-auto text-primary">Whole drive</button>}
+              {trail[0].id === "drive" && <button type="button" disabled={Boolean(busy)} onClick={() => void run("Mapping", () => scanSpace([{ id: "home", name: "Home" }]))} className="ml-auto text-primary">Home</button>}
+            </nav>
+            {space && (
+              <div className="grid gap-4 xl:grid-cols-[1fr_300px]">
+                <section className="cl-card h-[520px] p-3">{bubbles(space, false)}</section>
+                <section className="cl-card max-h-[520px] overflow-y-auto p-2">
+                  {space.map((n) => (
+                    <div key={n.id} className="flex items-center gap-2 rounded-xl px-3 py-2 hover:bg-[var(--hover-bg)]">
+                      <button type="button" disabled={!n.folder || Boolean(busy)} onClick={() => void run("Mapping", () => scanSpace([...trail, n]))} className="min-w-0 flex-1 truncate text-left text-[13px] font-semibold text-foreground">{n.name}</button>
+                      <span className="font-mono text-[11.5px] text-[var(--text-muted)]">{size(n.sizeBytes)}</span>
+                      {n.folder && <button type="button" onClick={() => void api.open(n.id)} aria-label="Show in folder" title="Show in folder" className="text-[var(--text-muted)] hover:text-foreground"><Folder size={15} /></button>}
+                    </div>
+                  ))}
+                </section>
+              </div>
+            )}
+          </>
+        )}
+      </main>
+    </div>
+  );
 }
