@@ -1,5 +1,6 @@
 "use client";
 
+import { inlineSvgImages } from "@/lib/inline-svg-images";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import JSZip from "jszip";
@@ -93,7 +94,7 @@ function svgFor(logo: BrandLogo, img: HTMLImageElement, variant: Variant, darkBg
   const filter = variant === "full" ? "" : ` filter="url(#tint)"`;
   const defs = variant === "full" ? "" : `<defs><filter id="tint" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${FILTERS[variant]}"/></filter></defs>`;
   const bg = variant === "inverted" ? `<rect width="${W}" height="${H}" fill="${darkBg}"/>` : "";
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${defs}${bg}<image href="${href}" x="${pad}" y="${pad}" width="${w}" height="${h}"${filter}/></svg>`;
+  return inlineSvgImages(`<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${defs}${bg}<image href="${href}" x="${pad}" y="${pad}" width="${w}" height="${h}"${filter}/></svg>`);
 }
 
 const slug = (s: string) => (s || "brand").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "brand";

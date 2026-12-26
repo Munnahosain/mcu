@@ -44,6 +44,7 @@ import { analyzeParts, logoToDataUrl, subsetLogo, type PartRole } from "@/lib/lo
 import { iconShapeIndexes, whiteLogoUrl, type IconFocus } from "@/lib/logo-construction/icon-focus";
 import type { ParsedLogo } from "@/lib/logo-construction/engine";
 import { suggestFonts } from "@/lib/logo-construction/font-match";
+import { inlineSvgImages } from '@/lib/inline-svg-images';
 import IconFocusPicker from "./IconFocusPicker";
 import {
   type DetectOptions,
@@ -564,13 +565,13 @@ export default function BentoBuilder({ active = true }: { active?: boolean }) {
   <title>Bento Layout</title>
   <defs>
 ${SVG_DEFS}
-    <style>@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400..800&amp;display=swap');</style>
+    <style>@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400..800&amp;family=Inter:wght@400..800&amp;family=Manrope:wght@400..800&amp;family=DM+Sans:wght@400..800&amp;family=Space+Grotesk:wght@400..700&amp;family=Montserrat:wght@400..800&amp;family=Poppins:wght@400;500;600;700;800&amp;family=Playfair+Display:wght@400..800&amp;display=swap');</style>
   </defs>
   <rect x="0" y="0" width="${canvasWidth}" height="${canvasHeight}" fill="${bgColor}" />
 ${rectangles}
 </svg>`;
 
-    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(inlineSvgImages(svg));
   };
 
   const rowHeight = useMemo(() => {

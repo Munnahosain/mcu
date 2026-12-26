@@ -1,6 +1,6 @@
 {
   "name": "mcustock-ai",
-  "version": "0.1.17",
+  "version": "0.1.26",
   "private": true,
   "workspaces": [
     "electron"
@@ -9,6 +9,7 @@
     "dev": "next dev --webpack -p 3000 -H 0.0.0.0",
     "desktop": "electron .",
     "build": "next build --webpack",
+    "pre-dist": "node scripts/patch-electron-builder-nsis.cjs",
     "dist": "npm run build && electron-builder --win nsis --publish never",
     "icon:windows": "node scripts/create-windows-icon.cjs",
     "start": "next start",

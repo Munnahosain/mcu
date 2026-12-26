@@ -28,6 +28,12 @@ contextBridge.exposeInMainWorld("mcustockDesktop", {
     ipcRenderer.on("mcustock:window-maximized", listener);
     return () => ipcRenderer.removeListener("mcustock:window-maximized", listener);
   },
+  openExternalLogin: (loginUrl) => ipcRenderer.invoke("mcustock:open-external-login", loginUrl),
+  linkFile,
+  readLinkedFile: (ref) => ipcRenderer.invoke("mcustock:read-file", ref),
+  writeLinkedMetadata: (ref, metadata, options) => ipcRenderer.invoke("mcustock:write-metadata", ref, metadata, options),
+  // Used by web builds that predate linked files.
+  writeMetadata: async (file, metadata) => ipcRenderer.invoke("mcustock:write-metadata", await linkFile(file), metadata),
   cleaner: {
     disk: (...args) => ipcRenderer.invoke("mcustock:cleaner:disk", ...args),
     progress: (...args) => ipcRenderer.invoke("mcustock:cleaner:progress", ...args),
@@ -43,10 +49,4 @@ contextBridge.exposeInMainWorld("mcustockDesktop", {
     clean: (...args) => ipcRenderer.invoke("mcustock:cleaner:clean", ...args),
     uninstall: (...args) => ipcRenderer.invoke("mcustock:cleaner:uninstall", ...args),
   },
-  openExternalLogin: (loginUrl) => ipcRenderer.invoke("mcustock:open-external-login", loginUrl),
-  linkFile,
-  readLinkedFile: (ref) => ipcRenderer.invoke("mcustock:read-file", ref),
-  writeLinkedMetadata: (ref, metadata, options) => ipcRenderer.invoke("mcustock:write-metadata", ref, metadata, options),
-  // Used by web builds that predate linked files.
-  writeMetadata: async (file, metadata) => ipcRenderer.invoke("mcustock:write-metadata", await linkFile(file), metadata),
 });

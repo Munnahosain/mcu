@@ -30,7 +30,10 @@ import PersistentMapStudioTab from "./PersistentMapStudioTab";
 import PersistentBentoTab from "./PersistentBentoTab";
 import PersistentTradingTab from "./PersistentTradingTab";
 import PersistentTypeboxTab from "./PersistentTypeboxTab";
+import PersistentShaderStudioTab from "./PersistentShaderStudioTab";
 import { DATA_STUDIO_NAME } from "@/components/dashboard/DataStudioSwitch";
+import { DASHBOARD_COMMAND_LINKS as commandLinks, DASHBOARD_RAIL_LINKS as railLinks, findParentGroup } from "@/lib/dashboard-navigation";
+import { ChevronLeft } from "@/components/ui/kit-icons";
 import "@fontsource/space-grotesk/500.css";
 import "@fontsource/space-grotesk/600.css";
 import "@fontsource/geist-sans/400.css";
@@ -46,36 +49,7 @@ function isDashboardNavActive(pathname: string | null, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-const navLinks = [
-  { name: "Overview", href: "/dashboard", icon: "layout-dashboard", color: "teal" },
-  { name: "Metadata", href: "/dashboard/generator", icon: "sparkles", color: "purple" },
-  { name: "3D Icon Studio", href: "/dashboard/3d-icon-studio", icon: "box", color: "orange" },
-  { name: DATA_STUDIO_NAME, href: "/dashboard/map-studio", icon: "map-pin", color: "green" },
-  { name: "Motion Studio", href: "/dashboard/svg-motion", icon: "film", color: "pink" },
-  { name: "BG Remover", href: "/dashboard/bg-remover", icon: "eraser", color: "red" },
-  { name: "Bento", href: "/dashboard/bento", icon: "layout-dashboard", color: "purple" },
-  { name: "Grid", href: "/dashboard/grid-generator", icon: "grid3-x3", color: "pink" },
-  { name: "Palette", href: "/dashboard/palette", icon: "pipette", color: "purple" },
-  { name: "KnitCraft", href: "/dashboard/knit-studio", icon: "grid", color: "teal" },
-  { name: "Typebox", href: "/dashboard/typebox", icon: "type", color: "pink" },
-  { name: "Raster Lab", href: "/dashboard/ascii", icon: "binary", color: "yellow" },
-  { name: "Aura Forge", href: "/dashboard/aura-forge", icon: "palette", color: "purple" },
-  { name: "Kinetic FX", href: "/dashboard/kinetic-fx", icon: "sparkles", color: "blue" },
-  { name: "Cleaner", href: "/dashboard/cleaner", icon: "trash2", color: "teal" },
-  { name: "Events", href: "/dashboard/events", icon: "calendar", color: "blue" },
-  { name: "Analytics", href: "/dashboard/analytics", icon: "bar-chart3", color: "teal" },
-  { name: "History & Downloads", href: "/dashboard/downloads", icon: "history", color: "green" },
-] as const;
-
-
-
-const commandLinks = [
-  ...navLinks,
-  { name: "Settings", href: "/dashboard/settings", icon: "settings" },
-  { name: "Billing & Usage", href: "/dashboard/billing", icon: "credit-card" },
-] as const;
-
-const railLinks = navLinks;
+const navLinks = railLinks;
 
 /** Routes with an inspector reserve its width on the first render to avoid shifting previews. */
 const INSPECTOR_ROUTES = new Set([
@@ -339,6 +313,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const planSparkleCount = planTier === 'free' ? 1 : planTier === 'creator' ? 2 : planTier === 'pro' ? 3 : 4;
 
   const isSvgMotion = pathname?.startsWith('/dashboard/svg-motion');
+  const isShaderStudio = pathname?.startsWith('/dashboard/shader-studio');
   const isMapStudio = pathname === '/dashboard/map-studio';
   const isKnitStudio = pathname === '/dashboard/knit-studio';
 
@@ -353,8 +328,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
 
   const isFlush = FLUSH_ROUTES.has(pathname || "");
-  const isCanvasRoute = isSvgMotion || isMapStudio || isKnitStudio;
+  const isCanvasRoute = isSvgMotion || isShaderStudio || isMapStudio || isKnitStudio;
   const routeTitle = getRouteTitle(pathname);
+  const parentGroup = findParentGroup(pathname);
   const showInspector = (hasInspector || INSPECTOR_ROUTES.has(pathname || "")) && !isCanvasRoute && inspectorOpen;
 
   const toggleInspector = () => setInspectorOpen((open) => !open);
@@ -394,6 +370,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <span className="block h-7 w-9 shrink-0" aria-hidden="true" />
             <span className="studio-divider-v" aria-hidden="true" />
             <div className="flex min-w-0 items-center gap-2">
+              {parentGroup && (
+                <Link href={parentGroup.href} data-no-drag className="studio-hbtn" style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties} aria-label={`Back to ${parentGroup.name}`} title={`Back to ${parentGroup.name}`}>
+                  <ChevronLeft size={16} />
+                </Link>
+              )}
               <span className="studio-title whitespace-nowrap">{routeTitle}</span>
               <span ref={setBadgeEl} className="flex min-w-0 items-center gap-2 empty:hidden" />
             </div>
@@ -464,7 +445,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <aside className="studio-rail studio-chrome-rail fixed bottom-0 left-0 top-[var(--studio-chrome-top)] z-[55] hidden flex-col items-center justify-between py-2.5 lg:flex" aria-label="Workspace tools">
           <nav className="no-scrollbar flex w-full flex-col items-center gap-1 overflow-y-auto px-2">
             {railLinks.map((link) => {
-              const active = pendingHref ? pendingHref === link.href : isDashboardNavActive(pathname, link.href);
+              const active = pendingHref ? pendingHref === link.href : isDashboardNavActive(pathname, link.href) || (link.type === "group" && link.children.some((child) => isDashboardNavActive(pathname, child.href)));
               return (
                 <Link key={link.href} href={link.href} scroll={false} onPointerDown={() => setPendingNav({ href: link.href, from: pathname })} onMouseEnter={(event) => { router.prefetch(link.href); showRailTip(link.name, `var(--c-${link.color})`, event.currentTarget); }} onMouseLeave={hideRailTip} onFocus={(event) => showRailTip(link.name, `var(--c-${link.color})`, event.currentTarget)} onBlur={hideRailTip} onClick={hideRailTip} aria-current={active ? "page" : undefined} aria-label={link.name} className="studio-rail-link" style={{ "--rail-accent": `var(--c-${link.color})` } as React.CSSProperties}>
                   <Icon name={link.icon} palette={link.color} className="h-5 w-5" />
@@ -487,17 +468,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <aside ref={setInspectorEl} className={`studio-inspector fixed bottom-0 right-0 top-[var(--studio-chrome-top)] z-[50] ${showInspector ? "hidden lg:flex" : "hidden"}`} aria-label="Properties" />
 
         {/* Mobile bottom navigation */}
-        <nav className={`studio-mobile-nav fixed bottom-0 left-0 right-0 z-[60] lg:hidden ${isSvgMotion ? "hidden" : ""}`} aria-label="Mobile navigation">
+        <nav className={`studio-mobile-nav fixed bottom-0 left-0 right-0 z-[60] lg:hidden ${isSvgMotion || isShaderStudio ? "hidden" : ""}`} aria-label="Mobile navigation">
           <div className="mx-auto flex h-14 max-w-lg items-center justify-around px-2">
             {railLinks.slice(0, 4).map((link) => {
-              const active = isDashboardNavActive(pathname, link.href);
+              const active = isDashboardNavActive(pathname, link.href) || (link.type === "group" && link.children.some((child) => isDashboardNavActive(pathname, child.href)));
               return (
                 <Link key={link.href} href={link.href} scroll={false} onClick={() => setIsMobileMoreOpen(false)} aria-current={active ? "page" : undefined} aria-label={link.name} className="studio-rail-link !h-10 !w-10">
                   <Icon name={link.icon} palette={link.color} className="h-[18px] w-[18px]" />
                 </Link>
               );
             })}
-            <button type="button" onClick={() => setIsMobileMoreOpen((open) => !open)} aria-label="More tools" aria-expanded={isMobileMoreOpen} data-active={isMobileMoreOpen || navLinks.slice(4).some((item) => isDashboardNavActive(pathname, item.href))} className="studio-rail-link !h-10 !w-10">
+            <button type="button" onClick={() => setIsMobileMoreOpen((open) => !open)} aria-label="More tools" aria-expanded={isMobileMoreOpen} data-active={isMobileMoreOpen || navLinks.slice(4).some((item) => isDashboardNavActive(pathname, item.href) || (item.type === "group" && item.children.some((child) => isDashboardNavActive(pathname, child.href))))} className="studio-rail-link !h-10 !w-10">
               <MoreHorizontal className="h-5 w-5" />
             </button>
           </div>
@@ -505,7 +486,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             {isMobileMoreOpen ? (
               <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: 0.15, ease: [0.2, 0, 0, 1] }} className="studio-popover absolute bottom-[calc(100%+8px)] left-3 right-3 mx-auto grid max-h-[min(60dvh,420px)] max-w-lg grid-cols-2 gap-0.5 overflow-y-auto p-1.5">
                 {navLinks.slice(4).map((link) => (
-                  <Link key={link.href} href={link.href} onClick={() => setIsMobileMoreOpen(false)} data-active={isDashboardNavActive(pathname, link.href)} className="studio-menu-item min-h-11">
+                  <Link key={link.href} href={link.href} onClick={() => setIsMobileMoreOpen(false)} data-active={isDashboardNavActive(pathname, link.href) || (link.type === "group" && link.children.some((child) => isDashboardNavActive(pathname, child.href)))} className="studio-menu-item min-h-11">
                     <Icon name={link.icon} palette={link.color} className="h-4 w-4 shrink-0" />
                     <span className="truncate">{link.name}</span>
                   </Link>
@@ -540,6 +521,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <PersistentBentoTab active={pathname === "/dashboard/bento"} />
               <PersistentTradingTab active={pathname === "/dashboard/trading"} />
               <PersistentTypeboxTab active={pathname === "/dashboard/typebox"} />
+              <PersistentShaderStudioTab active={Boolean(isShaderStudio)} />
             </div>
           </div>
         </main>

@@ -290,11 +290,11 @@ function registerCleaner({ ipcMain, shell, dialog, isTrusted, getWindow }) {
   const state = { current: "" };
 
   const confirm = async (message, detail, button) => {
-    const { response } = await dialog.showMessageBox(getWindow(), { type: "warning", title: "MCUSTOCK Cleaner", message, detail, buttons: ["Cancel", button], defaultId: 0, cancelId: 0, noLink: true });
+    const { response } = await dialog.showMessageBox(getWindow(), { type: "warning", title: "MCUSTOCK System Care", message, detail, buttons: ["Cancel", button], defaultId: 0, cancelId: 0, noLink: true });
     return response === 1;
   };
   const handle = (name, fn) => ipcMain.handle(`mcustock:cleaner:${name}`, async (event, ...args) => {
-    if (!isTrusted(event)) throw new Error("The cleaner is only available inside the MCUSTOCK desktop app.");
+    if (!isTrusted(event)) throw new Error("System Care is only available inside the MCUSTOCK desktop app.");
     return fn(...args);
   });
   // One disk-heavy job at a time.

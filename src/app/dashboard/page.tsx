@@ -30,6 +30,7 @@ const studios = [
   { label: "BG Remover", detail: "Clean cutouts", href: "/dashboard/bg-remover", icon: "eraser", palette: "red" },
   { label: "3D Icon Studio", detail: "3D SVG icons", href: "/dashboard/3d-icon-studio", icon: "box", palette: "orange" },
   { label: "SVG Motion", detail: "Animate vectors", href: "/dashboard/svg-motion", icon: "film", palette: "pink" },
+  { label: "Shader Studio", detail: "WebGL2 shaders & FX", href: "/dashboard/shader-studio", icon: "layers3", palette: "purple" },
   { label: "Bento & Grid", detail: "Compose layouts", href: "/dashboard/bento", icon: "layers3", palette: "blue" },
   { label: "Grid Generator", detail: "Build visual grids", href: "/dashboard/grid-generator", icon: "grid3-x3", palette: "teal" },
   { label: "Data Studio", detail: "Trading charts & maps", href: "/dashboard/map-studio", icon: "map-pin", palette: "green" },

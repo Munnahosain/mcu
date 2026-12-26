@@ -1,0 +1,194 @@
+/* Scoped styles for MCUSTOCK Shader Studio.
+ * Strictly scoped under `.shader-studio-root` so nothing leaks to other routes.
+ * Uses MCUSTOCK studio design tokens so dark/light modes and all 10 palettes apply automatically.
+ */
+
+.shader-studio-root {
+  --ss-font-display: var(--font-display), "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --ss-font-sans: var(--font-sans), "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --ss-font-mono: var(--font-mono-studio), "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-family: var(--ss-font-sans);
+  background-color: var(--s-surface);
+  color: var(--s-on-surface);
+}
+
+.shader-studio-root ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.shader-studio-root ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.shader-studio-root ::-webkit-scrollbar-thumb {
+  background: var(--s-outline-variant);
+  border-radius: 999px;
+}
+
+.shader-studio-root ::-webkit-scrollbar-thumb:hover {
+  background: var(--s-outline);
+}
+
+.shader-studio-root .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Precision range slider matching MCUSTOCK tokens */
+.shader-studio-root input[type="range"].studio-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 18px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.shader-studio-root input[type="range"].studio-slider:focus {
+  outline: none;
+}
+
+.shader-studio-root input[type="range"].studio-slider::-webkit-slider-runnable-track {
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--primary) 0%,
+    var(--primary) var(--pct, 50%),
+    var(--s-surface-highest) var(--pct, 50%),
+    var(--s-surface-highest) 100%
+  );
+}
+
+.shader-studio-root input[type="range"].studio-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--s-on-surface);
+  border: 2px solid var(--s-surface-lowest);
+  margin-top: -4.5px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  transition: transform 0.12s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.shader-studio-root input[type="range"].studio-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.14);
+}
+
+.shader-studio-root input[type="range"].studio-slider:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.shader-studio-root input[type="range"].studio-slider::-moz-range-track {
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--s-surface-highest);
+}
+
+.shader-studio-root input[type="range"].studio-slider::-moz-range-progress {
+  height: 3px;
+  border-radius: 999px;
+  background: var(--primary);
+}
+
+.shader-studio-root input[type="range"].studio-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--s-on-surface);
+  border: 2px solid var(--s-surface-lowest);
+}
+
+/* Hue spectrum slider */
+.shader-studio-root input[type="range"].hue-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    #ef4444,
+    #f59e0b,
+    #eab308,
+    #22c55e,
+    #06b6d4,
+    #3b82f6,
+    #a855f7,
+    #ec4899,
+    #ef4444
+  );
+  cursor: pointer;
+}
+
+.shader-studio-root input[type="range"].hue-slider:focus {
+  outline: none;
+}
+
+.shader-studio-root input[type="range"].hue-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #fafafa;
+  border: 2px solid var(--s-surface-lowest);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  transition: transform 0.12s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.shader-studio-root input[type="range"].hue-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+
+.shader-studio-root input[type="range"].hue-slider:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.shader-studio-root input[type="range"].hue-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #fafafa;
+  border: 2px solid var(--s-surface-lowest);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+/* Native select matching MCUSTOCK surface tokens */
+.shader-studio-root select.studio-select {
+  background-color: var(--s-surface-container);
+  color: var(--s-on-surface);
+  border: 1px solid var(--s-outline-variant);
+  border-radius: 6px;
+  padding: 5px 26px 5px 9px;
+  font-size: 12px;
+  line-height: 1.3;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23859489' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 7px center;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.shader-studio-root select.studio-select:hover {
+  border-color: var(--s-outline);
+  background-color: var(--s-surface-high);
+}
+
+.shader-studio-root select.studio-select:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+.shader-studio-root select.studio-select option,
+.shader-studio-root select.studio-select optgroup {
+  background-color: var(--s-surface-low);
+  color: var(--s-on-surface);
+}

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
-  AppWindow, Brush, Bubbles, Check, ChevronRight, Copy, FileText, Folder, Gauge, Loader2, Radar, RefreshCw, Search, ShieldCheck, Trash2,
+  AppWindow, Brush, Bubbles, Check, ChevronLeft, ChevronRight, Copy, FileText, Folder, Gauge, Loader2, Radar, RefreshCw, Search, ShieldCheck, Trash2,
 } from "@/components/ui/kit-icons";
 import { PresetChips } from "@/components/ui/SettingsKit";
 import Switch from "@/components/ui/Switch";
@@ -155,7 +155,12 @@ function Cleaner({ api }: { api: CleanerBridge }) {
 
   const heading = (title: string, onRescan?: () => void) => (
     <header className="flex items-center justify-between gap-3">
-      <h1 className="text-[28px] font-bold tracking-[-0.03em] text-foreground">{title}</h1>
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={() => go("scan")} aria-label="Back to Smart Scan" title="Back to Smart Scan" className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--hover-bg)] hover:text-foreground">
+          <ChevronLeft size={18} />
+        </button>
+        <h1 className="text-[28px] font-bold tracking-[-0.03em] text-foreground">{title}</h1>
+      </div>
       {onRescan && (
         <button type="button" onClick={onRescan} disabled={Boolean(busy)} className="cl-pill flex items-center gap-2 rounded-full px-4 py-2 text-[13px] font-semibold text-foreground disabled:opacity-50">
           <RefreshCw size={14} className={busy ? "animate-spin" : ""} /> Rescan
