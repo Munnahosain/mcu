@@ -12,9 +12,34 @@ declare global {
     error?: string;
   };
 
+  type CleanerItem = {
+    id: string; name: string; path: string; sizeBytes: number; description?: string; fileCount?: number;
+    lastModified?: number; category?: string; safety?: "safe" | "review" | "permanent"; duplicateGroupId?: string; keep?: boolean;
+  };
+  type CleanerNode = { id: string; name: string; path: string; sizeBytes: number; folder: boolean };
+  type CleanerStartup = { id: string; name: string; command: string; location: string; needsAdmin: boolean; enabled: boolean };
+  type CleanerApp = { id: string; name: string; publisher: string; version: string; sizeBytes: number; builtIn: boolean };
+  type CleanerCheck = { id: string; title: string; subtitle: string; ok: boolean; statusLabel: string; icon: string };
+  type CleanerBridge = {
+    disk: () => Promise<{ label: string; totalBytes: number; usedBytes: number }>;
+    progress: () => Promise<string>;
+    scanCleanup: () => Promise<CleanerItem[]>;
+    scanLarge: (minMb: number) => Promise<CleanerItem[]>;
+    scanDuplicates: () => Promise<CleanerItem[]>;
+    scanSpace: (nodeId: string) => Promise<{ path: string; nodes: CleanerNode[] }>;
+    startupList: () => Promise<CleanerStartup[]>;
+    startupSet: (id: string, enabled: boolean) => Promise<{ enabled: boolean }>;
+    apps: () => Promise<CleanerApp[]>;
+    protection: () => Promise<CleanerCheck[]>;
+    open: (id: string) => Promise<void>;
+    clean: (ids: string[]) => Promise<{ cancelled: boolean; done?: string[]; bytes?: number; skipped?: number }>;
+    uninstall: (id: string) => Promise<{ cancelled: boolean }>;
+  };
+
   interface Window {
     mcustockDesktop?: {
       isDesktop: boolean;
+      cleaner?: CleanerBridge;
       customTitleBar?: boolean;
       getUpdateState?: () => Promise<DesktopUpdateState>;
       checkForUpdates?: () => Promise<DesktopUpdateState>;

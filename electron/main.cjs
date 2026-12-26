@@ -1,8 +1,9 @@
-const { app, BrowserWindow, ipcMain, shell, session } = require("electron");
+const { app, BrowserWindow, ipcMain, shell, session, dialog } = require("electron");
 const { exiftool } = require("exiftool-vendored");
 const { autoUpdater } = require("electron-updater");
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const { registerCleaner } = require("./cleaner.cjs");
 const crypto = require("node:crypto");
 
 // Prefer Chromium GPU acceleration and WebGL while keeping Electron's normal
@@ -372,6 +373,22 @@ function isMainWindowEvent(event) {
     && win
     && win === mainWindow;
 }
+
+registerCleaner({
+  ipcMain,
+  shell,
+  dialog,
+  getWindow: () => mainWindow,
+  // Only our own site in the main window may reach the disk engine.
+  isTrusted: (event) => {
+    if (!isMainWindowEvent(event)) return false;
+    try {
+      return ALLOWED_ORIGINS.has(new URL(event.senderFrame.url).origin);
+    } catch {
+      return false;
+    }
+  },
+});
 
 ipcMain.handle("mcustock:get-window-state", (event) => {
   if (!isMainWindowEvent(event)) throw new Error("Window controls are only available to the main MCUSTOCK window.");

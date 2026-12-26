@@ -127,3 +127,8 @@ export type IconGlyph = (props: SVGProps<SVGSVGElement> & { size?: number | stri
 
 
 export const Send = make(<><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z" /><path d="m21.854 2.147-10.94 10.939" /></>);
+export const Brush = make(<><path d="m9.06 11.9 8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08" /><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3 3 0 0 0-3-3.02z" /></>);
+export const ShieldCheck = make(<><path d="M20 13c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V5l8-3 8 3Z" /><path d="m9 12 2 2 4-4" /></>);
+export const Radar = make(<><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="5" /><path d="M12 12 19 5" /></>);
+export const AppWindow = make(<><rect x="2" y="4" width="20" height="16" rx="2" /><path d="M2 8h20" /><path d="M6 4v4" /><path d="M10 4v4" /></>);
+export const Bubbles = make(<><circle cx="9" cy="14" r="6" /><circle cx="17" cy="7" r="4" /><circle cx="18" cy="18" r="2" /></>);

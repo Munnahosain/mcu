@@ -61,6 +61,7 @@ const navLinks = [
   { name: "Raster Lab", href: "/dashboard/ascii", icon: "binary", color: "yellow" },
   { name: "Aura Forge", href: "/dashboard/aura-forge", icon: "palette", color: "purple" },
   { name: "Kinetic FX", href: "/dashboard/kinetic-fx", icon: "sparkles", color: "blue" },
+  { name: "Cleaner", href: "/dashboard/cleaner", icon: "trash2", color: "teal" },
   { name: "Events", href: "/dashboard/events", icon: "calendar", color: "blue" },
   { name: "Analytics", href: "/dashboard/analytics", icon: "bar-chart3", color: "teal" },
   { name: "History & Downloads", href: "/dashboard/downloads", icon: "history", color: "green" },

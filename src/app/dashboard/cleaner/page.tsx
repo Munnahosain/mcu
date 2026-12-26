@@ -1,0 +1,460 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  AppWindow, Brush, Bubbles, Check, ChevronRight, Copy, FileText, Folder, Gauge, Loader2, Radar, RefreshCw, Search, ShieldCheck, Trash2,
+} from "@/components/ui/kit-icons";
+import { PresetChips } from "@/components/ui/SettingsKit";
+import Switch from "@/components/ui/Switch";
+import "./cleaner.css";
+
+type View = "scan" | "cleanup" | "protection" | "speed" | "apps" | "space" | "large" | "duplicates";
+
+const NAV: [View, string, typeof Radar][] = [
+  ["scan", "Smart Scan", Radar],
+  ["cleanup", "Cleanup", Brush],
+  ["protection", "Protection", ShieldCheck],
+  ["speed", "Speed", Gauge],
+  ["apps", "Applications", AppWindow],
+  ["space", "Space Map", Bubbles],
+  ["large", "Large Files", FileText],
+  ["duplicates", "Duplicates", Copy],
+];
+
+const size = (bytes: number) => {
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+  if (bytes >= 1024 ** 2) return `${Math.round(bytes / 1024 ** 2)} MB`;
+  return `${Math.round(bytes / 1024)} KB`;
+};
+const sum = (items: { sizeBytes: number }[]) => items.reduce((total, i) => total + i.sizeBytes, 0);
+
+const subscribe = () => () => {};
+const getEnv = () => (window.mcustockDesktop?.cleaner ? "ready" : window.mcustockDesktop?.isDesktop ? "outdated" : "web");
+
+export default function CleanerPage() {
+  const environment = useSyncExternalStore(subscribe, getEnv, () => "loading");
+  if (environment === "loading") return null;
+  if (environment !== "ready") {
+    return (
+      <div className="mono-icons flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
+        <span className="cl-orb flex h-14 w-14 items-center justify-center rounded-full"><Brush size={24} /></span>
+        <h1 className="text-xl font-semibold text-foreground">{environment === "web" ? "Desktop app required" : "Update the desktop app"}</h1>
+        {environment === "web" && (
+          <a href="https://github.com/Munnahosain/mcu/releases/latest" target="_blank" rel="noreferrer" className="rounded-full bg-primary px-5 py-2 text-sm font-semibold text-[var(--brand-ink,#071b17)]">
+            Download
+          </a>
+        )}
+      </div>
+    );
+  }
+  return <Cleaner api={window.mcustockDesktop!.cleaner!} />;
+}
+
+function Cleaner({ api }: { api: CleanerBridge }) {
+  const [view, setView] = useState<View>("scan");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [current, setCurrent] = useState("");
+  const [notice, setNotice] = useState("");
+  const [disk, setDisk] = useState<{ label: string; totalBytes: number; usedBytes: number } | null>(null);
+  const [junk, setJunk] = useState<CleanerItem[] | null>(null);
+  const [large, setLarge] = useState<CleanerItem[] | null>(null);
+  const [dupes, setDupes] = useState<CleanerItem[] | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [startup, setStartup] = useState<CleanerStartup[] | null>(null);
+  const [apps, setApps] = useState<CleanerApp[] | null>(null);
+  const [checks, setChecks] = useState<CleanerCheck[] | null>(null);
+  const [trail, setTrail] = useState<{ id: string; name: string }[]>([{ id: "home", name: "Home" }]);
+  const [space, setSpace] = useState<CleanerNode[] | null>(null);
+  const [minMb, setMinMb] = useState(500);
+  const [query, setQuery] = useState("");
+
+  const run = useCallback(async (label: string, job: () => Promise<void>) => {
+    setBusy(label);
+    setNotice("");
+    try {
+      await job();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : "Something went wrong.");
+    } finally {
+      setBusy(null);
+      setCurrent("");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!busy) return;
+    const timer = window.setInterval(() => void api.progress().then(setCurrent).catch(() => {}), 400);
+    return () => window.clearInterval(timer);
+  }, [api, busy]);
+
+  const scanJunk = useCallback(async () => {
+    const items = await api.scanCleanup();
+    setJunk(items);
+    setSelected(new Set(items.filter((i) => i.safety === "safe").map((i) => i.id)));
+    return items;
+  }, [api]);
+
+  const scanSpace = useCallback(async (nodes: { id: string; name: string }[]) => {
+    const result = await api.scanSpace(nodes[nodes.length - 1].id);
+    setTrail(nodes);
+    setSpace(result.nodes);
+  }, [api]);
+
+  const smartScan = () => run("Scanning", async () => {
+    await scanJunk();
+    setStartup(await api.startupList());
+    setChecks(await api.protection());
+    setApps(await api.apps());
+    setDisk(await api.disk());
+    await scanSpace([{ id: "home", name: "Home" }]);
+  });
+
+  useEffect(() => {
+    void api.disk().then(setDisk).catch(() => {});
+  }, [api]);
+
+  const go = (next: View) => {
+    setView(next);
+    setQuery("");
+    if (next === "cleanup" || next === "large" || next === "duplicates") {
+      setSelected(new Set(next === "cleanup" ? (junk ?? []).filter((i) => i.safety === "safe").map((i) => i.id) : []));
+    }
+    if (busy) return;
+    if (next === "cleanup" && !junk) void run("Scanning", async () => void (await scanJunk()));
+    if (next === "protection" && !checks) void run("Checking", async () => setChecks(await api.protection()));
+    if (next === "speed" && !startup) void run("Reading", async () => setStartup(await api.startupList()));
+    if (next === "apps" && !apps) void run("Reading", async () => setApps(await api.apps()));
+    if (next === "space" && !space) void run("Mapping", () => scanSpace(trail));
+  };
+
+  const list = view === "cleanup" ? junk : view === "large" ? large : view === "duplicates" ? dupes : null;
+  const picked = (list ?? []).filter((i) => selected.has(i.id));
+
+  const clean = (ids: string[]) => run("Cleaning", async () => {
+    const result = await api.clean(ids);
+    if (result.cancelled) return;
+    const done = new Set(result.done);
+    const keep = (items: CleanerItem[] | null) => items?.filter((i) => !done.has(i.id)) ?? null;
+    setJunk(keep);
+    setLarge(keep);
+    setDupes(keep);
+    setSelected(new Set());
+    setDisk(await api.disk());
+    setNotice(`Freed ${size(result.bytes ?? 0)}${result.skipped ? ` · ${result.skipped} skipped` : ""}`);
+  });
+
+  const safe = useMemo(() => (junk ?? []).filter((i) => i.safety === "safe"), [junk]);
+  const score = checks?.length ? Math.round((checks.filter((c) => c.ok).length / checks.length) * 100) : null;
+  const used = disk ? Math.round((disk.usedBytes / disk.totalBytes) * 100) : 0;
+
+  const toggle = (id: string) => setSelected((prev) => {
+    const next = new Set(prev);
+    if (!next.delete(id)) next.add(id);
+    return next;
+  });
+
+  const heading = (title: string, onRescan?: () => void) => (
+    <header className="flex items-center justify-between gap-3">
+      <h1 className="text-[28px] font-bold tracking-[-0.03em] text-foreground">{title}</h1>
+      {onRescan && (
+        <button type="button" onClick={onRescan} disabled={Boolean(busy)} className="cl-pill flex items-center gap-2 rounded-full px-4 py-2 text-[13px] font-semibold text-foreground disabled:opacity-50">
+          <RefreshCw size={14} className={busy ? "animate-spin" : ""} /> Rescan
+        </button>
+      )}
+    </header>
+  );
+
+  const fileList = (items: CleanerItem[] | null, emptyText: string) => {
+    if (!items) return null;
+    if (!items.length) return <p className="cl-card py-14 text-center text-sm font-semibold text-foreground">{emptyText}</p>;
+    return (
+      <section className="cl-card space-y-1 p-3">
+        {items.map((item, index) => (
+          <div key={item.id} className={`flex items-center gap-3 rounded-2xl px-3 py-3 hover:bg-[var(--hover-bg)] ${index && items[index - 1].duplicateGroupId !== item.duplicateGroupId ? "border-t border-[var(--card-border)]" : ""}`}>
+            <button type="button" role="checkbox" aria-checked={selected.has(item.id)} aria-label={item.name} onClick={() => toggle(item.id)} className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${selected.has(item.id) ? "border-primary bg-primary text-[var(--brand-ink,#071b17)]" : "border-[var(--input-border)]"}`}>
+              {selected.has(item.id) && <Check size={13} />}
+            </button>
+            <span className="cl-soft flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-primary">
+              {item.category === "trash" ? <Trash2 size={18} /> : item.duplicateGroupId ? <Copy size={18} /> : item.category ? <Brush size={18} /> : <FileText size={18} />}
+            </span>
+            <div className="min-w-0 flex-1" title={item.description}>
+              <p className="truncate text-[14px] font-semibold text-foreground">{item.name}</p>
+              <p className="truncate font-mono text-[11px] text-[var(--text-muted)]" title={item.path}>{item.path}</p>
+            </div>
+            {item.safety && (
+              <span className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold capitalize ${item.safety === "safe" ? "cl-soft text-primary" : item.safety === "review" ? "bg-amber-500/15 text-amber-500" : "bg-rose-500/15 text-rose-500"}`}>{item.safety}</span>
+            )}
+            <span className="w-20 shrink-0 text-right font-mono text-[13px] font-semibold tabular-nums text-foreground">{size(item.sizeBytes)}</span>
+            {!item.category && (
+              <button type="button" onClick={() => void api.open(item.id)} aria-label="Show in folder" title="Show in folder" className="shrink-0 text-[var(--text-muted)] hover:text-foreground"><Folder size={16} /></button>
+            )}
+          </div>
+        ))}
+      </section>
+    );
+  };
+
+  const cleanButton = (label: string, bytes: number, onClick: () => void, disabled: boolean) => (
+    <button type="button" onClick={onClick} disabled={disabled} className="cl-pill group flex items-center gap-3.5 rounded-full py-2 pl-2 pr-6 transition-transform hover:-translate-y-0.5 disabled:opacity-50">
+      <span className="cl-orb flex h-12 w-12 items-center justify-center rounded-full transition-transform group-hover:-rotate-12"><Brush size={20} /></span>
+      <span className="text-left">
+        <span className="block text-[14.5px] font-bold text-foreground">{label}</span>
+        <span className="block font-mono text-[11.5px] text-[var(--text-muted)]">{size(bytes)}</span>
+      </span>
+    </button>
+  );
+
+  const bubbles = (nodes: CleanerNode[], compact: boolean) => {
+    const slots = [[44, 52], [80, 72], [80, 24], [17, 68], [14, 36], [34, 17], [53, 85], [62, 17], [92, 48], [33, 87], [72, 90]];
+    const top = nodes.slice(0, compact ? 7 : slots.length);
+    const max = top[0]?.sizeBytes || 1;
+    const base = compact ? 118 : 190;
+    return (
+      <div className="relative h-full w-full overflow-hidden">
+        {top.map((node, i) => {
+          const d = Math.max(compact ? 44 : 62, Math.sqrt(node.sizeBytes / max) * base);
+          return (
+            <div key={node.id} className={`!absolute ${compact ? "" : "cl-float"}`} style={{ left: `${slots[i][0]}%`, top: `${slots[i][1]}%`, width: d, height: d, translate: "-50% -50%", animationDelay: `${i * -0.7}s` }}>
+              <button
+                type="button"
+                title={node.path}
+                onClick={() => (compact ? go("space") : node.folder && void run("Mapping", () => scanSpace([...trail, node])))}
+                className={`cl-soft flex h-full w-full flex-col items-center justify-center rounded-full border border-primary/50 px-2 text-center transition-[scale] hover:scale-105`}
+              >
+                <span className="w-full truncate text-[11px] font-semibold text-foreground">{node.name}</span>
+                <span className="font-mono text-[10px] text-[var(--text-muted)]">{size(node.sizeBytes)}</span>
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const tile = (n: number, target: View, title: string, Icon: typeof Radar, value: string, unit: string) => (
+    <button type="button" onClick={() => go(target)} className={`cl-tile cl-tile-${n} cl-enter flex min-h-[210px] flex-col justify-between p-5 text-left transition-transform hover:-translate-y-1`} style={{ animationDelay: `${n * 40}ms` }}>
+      {(n === 1 || n === 3) && [18, 36, 56, 74, 86].map((left, i) => (
+        <span key={left} aria-hidden className={`pointer-events-none !absolute rounded-full bg-white/60 ${n === 1 ? "cl-rise" : "cl-bokeh"}`} style={{ left: `${left}%`, bottom: `${8 + (i % 3) * 7}%`, width: n === 1 ? 4 : 12, height: n === 1 ? 4 : 12, animationDelay: `${i * 0.9}s` }} />
+      ))}
+      <span className="flex items-center gap-2.5 text-[15px] font-semibold"><span className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/25 bg-white/15"><Icon size={16} /></span>{title}</span>
+      <span className="flex items-baseline gap-2"><span className="text-[40px] font-semibold leading-none tabular-nums">{value}</span><span className="text-sm text-white/85">{unit}</span></span>
+      {n === 2 ? (
+        <span className="relative block h-7 overflow-hidden rounded-full border border-white/30 bg-black/20 p-1"><span className="relative block h-full w-3/5 overflow-hidden rounded-full bg-white/80"><span className="cl-shimmer !absolute inset-y-0 w-1/2 bg-gradient-to-r from-transparent via-white to-transparent" /></span></span>
+      ) : (
+        <span className="flex w-fit items-center gap-1 rounded-full border border-white/35 bg-white/10 px-4 py-1.5 text-[12.5px] font-medium">Open <ChevronRight size={13} /></span>
+      )}
+    </button>
+  );
+
+  const [junkValue, junkUnit] = junk ? size(sum(safe)).split(" ") : ["—", ""];
+  const heavy = startup?.filter((s) => s.enabled).length;
+  const shownApps = (apps ?? []).filter((a) => a.name.toLowerCase().includes(query.toLowerCase())).sort((a, b) => b.sizeBytes - a.sizeBytes);
+
+  return (
+    <div className="cl-root mono-icons relative mx-auto flex w-full max-w-[1320px] flex-col gap-4 lg:flex-row">
+      <div aria-hidden className="cl-dots pointer-events-none !absolute inset-0 opacity-50" />
+      <div aria-hidden className="cl-aurora pointer-events-none !absolute -top-24 right-10 h-72 w-72 rounded-full bg-primary/15 blur-3xl" />
+
+      <aside className="cl-card flex shrink-0 gap-1 overflow-x-auto p-2 lg:w-52 lg:flex-col lg:self-start lg:overflow-visible">
+        {NAV.map(([id, label, Icon]) => (
+          <button key={id} type="button" onClick={() => go(id)} aria-current={view === id ? "page" : undefined} className={`flex shrink-0 items-center gap-3 whitespace-nowrap rounded-xl border px-3.5 py-2.5 text-[13.5px] ${view === id ? "cl-soft border-primary/40 font-semibold text-foreground" : "border-transparent text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]"}`}>
+            <Icon size={17} className={view === id ? "text-primary" : ""} />
+            <span className="flex-1 text-left">{label}</span>
+            {id === "cleanup" && safe.length > 0 && <span className="font-mono text-[10.5px] text-primary">{size(sum(safe))}</span>}
+          </button>
+        ))}
+        {disk && (
+          <div className="mt-3 hidden rounded-2xl border border-[var(--card-border)] p-3 lg:block">
+            <p className="flex justify-between text-[12px] font-semibold text-foreground"><span>{disk.label}</span><span>{used}%</span></p>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--input-bg)]"><div className="h-full rounded-full bg-primary transition-[width] duration-700" style={{ width: `${used}%` }} /></div>
+            <p className="mt-2 font-mono text-[10.5px] text-[var(--text-muted)]">{size(disk.totalBytes - disk.usedBytes)} free</p>
+          </div>
+        )}
+      </aside>
+
+      <main key={view} className="cl-enter relative min-w-0 flex-1 space-y-4">
+        {busy && (
+          <div role="status" className="cl-card space-y-2 p-4">
+            <p className="flex items-center gap-2 text-[13px] font-semibold text-foreground"><Loader2 size={15} className="animate-spin" /> {busy}</p>
+            <div className="relative h-1.5 overflow-hidden rounded-full bg-[var(--input-bg)]"><span className="cl-shimmer !absolute inset-y-0 w-2/5 rounded-full bg-primary" /></div>
+            <p className="truncate font-mono text-[11px] text-[var(--text-muted)]">{current || "\u00a0"}</p>
+          </div>
+        )}
+        {notice && <p role="alert" className="cl-card px-4 py-3 text-[13px] font-semibold text-foreground">{notice}</p>}
+
+        {view === "scan" && (
+          <>
+            <div className="grid gap-4 xl:grid-cols-12">
+              <section className="cl-card cl-hero flex min-h-[340px] flex-col justify-between p-8 xl:col-span-8">
+                <p className="flex items-center gap-2 font-mono text-[11.5px] uppercase tracking-[0.14em] text-primary"><span className="h-2 w-2 rounded-full bg-primary" />{busy ? busy : junk ? "Scan complete" : "Ready"}</p>
+                <div>
+                  <p className="text-[15px] font-semibold text-[var(--text-secondary)]">Ready to reclaim</p>
+                  <p className="mt-1 flex items-baseline gap-3"><span className="text-[84px] font-extrabold leading-none tracking-[-0.04em] tabular-nums text-foreground">{junkValue}</span><span className="text-2xl font-semibold text-[var(--text-secondary)]">{junkUnit}</span></p>
+                </div>
+                <div className="flex flex-wrap items-center gap-5">
+                  {junk ? cleanButton("Clean", sum(safe), () => void clean(safe.map((i) => i.id)), Boolean(busy) || !safe.length) : (
+                    <button type="button" onClick={() => void smartScan()} disabled={Boolean(busy)} className="cl-pill group flex items-center gap-3.5 rounded-full py-2 pl-2 pr-6 disabled:opacity-50">
+                      <span className="cl-orb flex h-12 w-12 items-center justify-center rounded-full"><Radar size={20} className={busy ? "animate-spin" : ""} /></span>
+                      <span className="text-[14.5px] font-bold text-foreground">Smart Scan</span>
+                    </button>
+                  )}
+                  {junk && (
+                    <>
+                      <button type="button" onClick={() => go("cleanup")} className="flex items-center gap-1 text-sm font-semibold text-primary">Review <ChevronRight size={15} /></button>
+                      <button type="button" onClick={() => void smartScan()} disabled={Boolean(busy)} aria-label="Scan again" title="Scan again" className="text-[var(--text-muted)] hover:text-foreground"><RefreshCw size={17} /></button>
+                    </>
+                  )}
+                </div>
+              </section>
+              <section className="cl-card flex min-h-[340px] flex-col p-5 xl:col-span-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-[15px] font-bold text-foreground">Space map</h2>
+                  <button type="button" onClick={() => go("space")} className="flex items-center text-[12.5px] font-semibold text-primary">Open <ChevronRight size={13} /></button>
+                </div>
+                <div className="relative min-h-[260px] flex-1">{space ? bubbles(space, true) : <Bubbles size={46} className="!absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-[var(--text-muted)] opacity-40" />}</div>
+              </section>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {tile(1, "cleanup", "Cleanup", Brush, junkValue, junkUnit)}
+              {tile(2, "speed", "Speed", Gauge, heavy === undefined ? "—" : String(heavy), "at login")}
+              {tile(3, "protection", "Protection", ShieldCheck, score === null ? "—" : String(score), "/ 100")}
+              {tile(4, "apps", "Applications", AppWindow, apps ? String(apps.length) : "—", "apps")}
+            </div>
+          </>
+        )}
+
+        {view === "cleanup" && (
+          <>
+            {heading("Cleanup", () => void run("Scanning", async () => void (await scanJunk())))}
+            {fileList(junk, "Nothing to clean")}
+          </>
+        )}
+
+        {view === "large" && (
+          <>
+            {heading("Large Files")}
+            <div className="cl-card flex flex-wrap items-center gap-3 p-3">
+              <div className="w-72"><PresetChips label="Minimum size" values={[100, 250, 500, 1000]} current={minMb} unit=" MB" onPick={setMinMb} /></div>
+              <button type="button" disabled={Boolean(busy)} onClick={() => void run("Scanning", async () => { setSelected(new Set()); setLarge(await api.scanLarge(minMb)); })} className="ml-auto flex items-center gap-2 rounded-full bg-primary px-5 py-2 text-[13px] font-semibold text-[var(--brand-ink,#071b17)] disabled:opacity-50"><Search size={14} /> Scan</button>
+            </div>
+            {fileList(large, "No large files")}
+          </>
+        )}
+
+        {view === "duplicates" && (
+          <>
+            {heading("Duplicates", () => void run("Comparing", async () => { setSelected(new Set()); setDupes(await api.scanDuplicates()); }))}
+            {!dupes && <div className="cl-card flex justify-center py-14"><button type="button" disabled={Boolean(busy)} onClick={() => void run("Comparing", async () => setDupes(await api.scanDuplicates()))} className="flex items-center gap-2 rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-[var(--brand-ink,#071b17)] disabled:opacity-50"><Search size={15} /> Find duplicates</button></div>}
+            {dupes && dupes.length > 0 && <button type="button" onClick={() => setSelected(new Set(dupes.filter((i) => !i.keep).map((i) => i.id)))} className="text-[13px] font-semibold text-primary">Select extra copies</button>}
+            {fileList(dupes, "No duplicates")}
+          </>
+        )}
+
+        {(view === "cleanup" || view === "large" || view === "duplicates") && picked.length > 0 && (
+          <div className="cl-card !sticky bottom-3 flex items-center justify-between gap-4 bg-[var(--background)] px-6 py-3">
+            <p className="text-2xl font-extrabold tabular-nums text-foreground">{size(sum(picked))} <span className="text-[13px] font-semibold text-[var(--text-muted)]">{picked.length} selected</span></p>
+            {cleanButton("Clean", sum(picked), () => void clean(picked.map((i) => i.id)), Boolean(busy))}
+          </div>
+        )}
+
+        {view === "protection" && (
+          <>
+            {heading("Protection", () => void run("Checking", async () => setChecks(await api.protection())))}
+            {score !== null && (
+              <section className="cl-card flex justify-center p-8">
+                <div className="flex h-44 w-44 items-center justify-center rounded-full transition-all duration-700" style={{ background: `conic-gradient(var(--primary) ${score}%, var(--input-bg) 0)` }}>
+                  <div className="flex h-36 w-36 flex-col items-center justify-center rounded-full bg-[var(--background)]"><span className="text-5xl font-bold text-foreground">{score}</span><span className="text-xs text-[var(--text-muted)]">/ 100</span></div>
+                </div>
+              </section>
+            )}
+            {checks && (
+              <section className="cl-card space-y-1 p-3">
+                {checks.map((c) => (
+                  <div key={c.id} className="flex items-center gap-3 px-3 py-3">
+                    <span className="cl-soft flex h-10 w-10 items-center justify-center rounded-xl text-primary"><ShieldCheck size={18} /></span>
+                    <div className="min-w-0 flex-1"><p className="text-sm font-semibold text-foreground">{c.title}</p><p className="text-xs text-[var(--text-muted)]">{c.subtitle}</p></div>
+                    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${c.ok ? "cl-soft text-primary" : "bg-amber-500/15 text-amber-500"}`}>{c.statusLabel}</span>
+                  </div>
+                ))}
+                {!checks.length && <p className="py-8 text-center text-sm font-semibold text-foreground">No status available</p>}
+              </section>
+            )}
+          </>
+        )}
+
+        {view === "speed" && (
+          <>
+            {heading("Speed", () => void run("Reading", async () => setStartup(await api.startupList())))}
+            {startup && (
+              <>
+                <section className="cl-tile cl-tile-1 flex items-baseline gap-3 p-6"><span className="text-5xl font-semibold tabular-nums">{heavy}</span><span className="text-sm">of {startup.length} start at login</span></section>
+                <section className="cl-card space-y-1 p-3">
+                  {startup.map((item) => (
+                    <div key={item.id} className="flex items-center gap-3 px-3 py-3">
+                      <span className="cl-soft flex h-10 w-10 items-center justify-center rounded-xl text-sm font-bold text-primary">{item.name.charAt(0).toUpperCase()}</span>
+                      <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-foreground">{item.name}</p><p className="truncate font-mono text-[11px] text-[var(--text-muted)]" title={item.command}>{item.command}</p></div>
+                      {item.needsAdmin && <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11.5px] font-semibold text-amber-500">Admin</span>}
+                      <div className={item.needsAdmin ? "pointer-events-none opacity-40" : ""}>
+                        <Switch label={item.name} disabled={item.needsAdmin || Boolean(busy)} checked={item.enabled} onChange={() => void run("Saving", async () => { const r = await api.startupSet(item.id, !item.enabled); setStartup((prev) => prev?.map((s) => (s.id === item.id ? { ...s, enabled: r.enabled } : s)) ?? null); })} />
+                      </div>
+                    </div>
+                  ))}
+                  {!startup.length && <p className="py-8 text-center text-sm font-semibold text-foreground">No startup apps</p>}
+                </section>
+              </>
+            )}
+          </>
+        )}
+
+        {view === "apps" && (
+          <>
+            {heading("Applications", () => void run("Reading", async () => setApps(await api.apps())))}
+            <label className="cl-card flex items-center gap-2 px-4 py-2.5"><Search size={15} className="text-[var(--text-muted)]" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label="Search applications" className="w-full !border-0 !bg-transparent text-sm text-foreground outline-none" /></label>
+            {apps && (
+              <section className="cl-card space-y-1 p-3">
+                {shownApps.map((a) => (
+                  <div key={a.id} className="flex items-center gap-3 rounded-2xl px-3 py-2.5 hover:bg-[var(--hover-bg)]">
+                    <span className="cl-soft flex h-10 w-10 items-center justify-center rounded-xl text-sm font-bold text-primary">{a.name.charAt(0).toUpperCase()}</span>
+                    <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-foreground">{a.name}</p><p className="truncate text-xs text-[var(--text-muted)]">{[a.publisher, a.version].filter(Boolean).join(" · ")}</p></div>
+                    <span className="w-20 text-right font-mono text-[13px] text-foreground">{a.sizeBytes ? size(a.sizeBytes) : "—"}</span>
+                    <button type="button" disabled={a.builtIn || Boolean(busy)} onClick={() => void run("Opening uninstaller", async () => void (await api.uninstall(a.id)))} aria-label={`Uninstall ${a.name}`} title="Uninstall" className="text-[var(--text-muted)] hover:text-rose-500 disabled:opacity-25"><Trash2 size={16} /></button>
+                  </div>
+                ))}
+              </section>
+            )}
+          </>
+        )}
+
+        {view === "space" && (
+          <>
+            {heading("Space Map", () => void run("Mapping", () => scanSpace(trail)))}
+            <nav className="flex flex-wrap items-center gap-1 text-[13px]">
+              {trail.map((t, i) => (
+                <span key={t.id} className="flex items-center gap-1">
+                  {i > 0 && <ChevronRight size={13} />}
+                  <button type="button" disabled={Boolean(busy)} onClick={() => void run("Mapping", () => scanSpace(trail.slice(0, i + 1)))} className={i === trail.length - 1 ? "font-semibold text-foreground" : "text-primary"}>{t.name}</button>
+                </span>
+              ))}
+              {trail[0].id === "home" && <button type="button" disabled={Boolean(busy)} onClick={() => void run("Mapping", () => scanSpace([{ id: "drive", name: disk?.label ?? "Drive" }]))} className="ml-auto text-primary">Whole drive</button>}
+              {trail[0].id === "drive" && <button type="button" disabled={Boolean(busy)} onClick={() => void run("Mapping", () => scanSpace([{ id: "home", name: "Home" }]))} className="ml-auto text-primary">Home</button>}
+            </nav>
+            {space && (
+              <div className="grid gap-4 xl:grid-cols-[1fr_300px]">
+                <section className="cl-card h-[520px] p-3">{bubbles(space, false)}</section>
+                <section className="cl-card max-h-[520px] overflow-y-auto p-2">
+                  {space.map((n) => (
+                    <div key={n.id} className="flex items-center gap-2 rounded-xl px-3 py-2 hover:bg-[var(--hover-bg)]">
+                      <button type="button" disabled={!n.folder || Boolean(busy)} onClick={() => void run("Mapping", () => scanSpace([...trail, n]))} className="min-w-0 flex-1 truncate text-left text-[13px] font-semibold text-foreground">{n.name}</button>
+                      <span className="font-mono text-[11.5px] text-[var(--text-muted)]">{size(n.sizeBytes)}</span>
+                      {n.folder && <button type="button" onClick={() => void api.open(n.id)} aria-label="Show in folder" title="Show in folder" className="text-[var(--text-muted)] hover:text-foreground"><Folder size={15} /></button>}
+                    </div>
+                  ))}
+                </section>
+              </div>
+            )}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}

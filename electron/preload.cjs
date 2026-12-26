@@ -28,6 +28,21 @@ contextBridge.exposeInMainWorld("mcustockDesktop", {
     ipcRenderer.on("mcustock:window-maximized", listener);
     return () => ipcRenderer.removeListener("mcustock:window-maximized", listener);
   },
+  cleaner: {
+    disk: (...args) => ipcRenderer.invoke("mcustock:cleaner:disk", ...args),
+    progress: (...args) => ipcRenderer.invoke("mcustock:cleaner:progress", ...args),
+    scanCleanup: (...args) => ipcRenderer.invoke("mcustock:cleaner:scan-cleanup", ...args),
+    scanLarge: (...args) => ipcRenderer.invoke("mcustock:cleaner:scan-large", ...args),
+    scanDuplicates: (...args) => ipcRenderer.invoke("mcustock:cleaner:scan-duplicates", ...args),
+    scanSpace: (...args) => ipcRenderer.invoke("mcustock:cleaner:scan-space", ...args),
+    startupList: (...args) => ipcRenderer.invoke("mcustock:cleaner:startup-list", ...args),
+    startupSet: (...args) => ipcRenderer.invoke("mcustock:cleaner:startup-set", ...args),
+    apps: (...args) => ipcRenderer.invoke("mcustock:cleaner:apps", ...args),
+    protection: (...args) => ipcRenderer.invoke("mcustock:cleaner:protection", ...args),
+    open: (...args) => ipcRenderer.invoke("mcustock:cleaner:open", ...args),
+    clean: (...args) => ipcRenderer.invoke("mcustock:cleaner:clean", ...args),
+    uninstall: (...args) => ipcRenderer.invoke("mcustock:cleaner:uninstall", ...args),
+  },
   openExternalLogin: (loginUrl) => ipcRenderer.invoke("mcustock:open-external-login", loginUrl),
   linkFile,
   readLinkedFile: (ref) => ipcRenderer.invoke("mcustock:read-file", ref),
