@@ -79,3 +79,10 @@
 .cl-app { opacity: 0.28; animation: cl-app 1.98s ease-in-out infinite; }
 @keyframes cl-app { 0%, 100% { opacity: 0.28; } 18% { opacity: 1; } 40% { opacity: 0.28; } }
 @media (prefers-reduced-motion: reduce) { .cl-drop, .cl-lid, .cl-needle, .cl-rev-arc, .cl-ripple, .cl-tick, .cl-app { animation: none; } }
+/* In light mode the icon on the theme colour stays white. */
+html.light .cl-root .cl-orb, html.light .cl-root .cl-orb * { color: #fff !important; }
+/* A bubble holds still under the mouse, or it slides out from under it and flickers. */
+.cl-float:hover, .cl-float-b:hover { animation-play-state: paused; }
+.cl-root button.cl-bubble:hover, .cl-root button.cl-bubble:active { transform: none !important; }
+.cl-bubble canvas { transition: filter 200ms; }
+.cl-bubble:hover canvas { filter: brightness(1.25) saturate(1.1); }

@@ -174,7 +174,7 @@ async function cleanupGroups() {
 async function recycleBinInfo() {
   if (process.platform !== "win32") return { bytes: 0, files: 0 };
   try {
-    const [info] = await psJson("$items=(New-Object -ComObject Shell.Application).Namespace(10).Items(); [pscustomobject]@{bytes=[double]($items | Measure-Object -Property Size -Sum).Sum; files=$items.Count}");
+    const [info] = await psJson("$items=(New-Object -ComObject Shell.Application).Namespace(10).Items(); $sum=[double]0; foreach($i in $items){ $s=$i.ExtendedProperty('System.Size'); if(-not $s){$s=$i.Size}; $sum+=[double]$s }; [pscustomobject]@{bytes=$sum; files=$items.Count}");
     return { bytes: Number(info?.bytes) || 0, files: Number(info?.files) || 0 };
   } catch { return { bytes: 0, files: 0 }; }
 }

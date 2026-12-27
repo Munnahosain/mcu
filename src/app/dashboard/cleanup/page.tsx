@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
-  AppWindow, Brush, Bubbles, Check, ChevronLeft, ChevronRight, Copy, FileText, Folder, Gauge, Loader2, Radar, RefreshCw, Search, ShieldCheck, Trash2, History, MessageCircle, Settings,
+  AppWindow, Broom, Bubbles, Check, ChevronLeft, ChevronRight, Copy, FileText, Folder, Gauge, Loader2, Radar, RefreshCw, Search, ShieldCheck, Trash2, History, MessageCircle, Settings,
 } from "@/components/ui/kit-icons";
 import { PresetChips } from "@/components/ui/SettingsKit";
 import Switch from "@/components/ui/Switch";
@@ -17,7 +17,7 @@ type View = "scan" | "cleanup" | "protection" | "speed" | "apps" | "space" | "la
 type Tool = [View, string, typeof Radar];
 const GROUPS: { label: string; Icon: typeof Radar; tools: Tool[] }[] = [
   { label: "Home", Icon: Radar, tools: [["scan", "Smart Scan", Radar]] },
-  { label: "Clean", Icon: Brush, tools: [["cleanup", "Cleanup", Brush]] },
+  { label: "Clean", Icon: Broom, tools: [["cleanup", "Cleanup", Broom]] },
   { label: "Files", Icon: Folder, tools: [["space", "Space Map", Bubbles], ["large", "Large Files", FileText], ["duplicates", "Duplicates", Copy]] },
   { label: "System", Icon: Gauge, tools: [["protection", "Protection", ShieldCheck], ["speed", "Speed", Gauge], ["apps", "Applications", AppWindow]] },
   { label: "Assistant", Icon: MessageCircle, tools: [["assistant", "Assistant", MessageCircle]] },
@@ -25,6 +25,10 @@ const GROUPS: { label: string; Icon: typeof Radar; tools: Tool[] }[] = [
 const EXTRA: Tool[] = [["history", "History", History], ["settings", "Settings", Settings]];
 const RING = 2 * Math.PI * 108;
 const FULL = 85; // percent used at which a drive turns red
+const CHOICES = "mcu_cleanup_choices";
+const savedChoices = (): Record<string, boolean> => {
+  try { return JSON.parse(localStorage.getItem(CHOICES) || "{}"); } catch { return {}; }
+};
 
 const size = (bytes: number) => {
   if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
@@ -42,7 +46,7 @@ export default function CleanerPage() {
   if (environment !== "ready") {
     return (
       <div className="mono-icons flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
-        <span className="cl-orb flex h-14 w-14 items-center justify-center rounded-full"><Brush size={24} /></span>
+        <span className="cl-orb flex h-14 w-14 items-center justify-center rounded-full"><Broom size={24} /></span>
         <h1 className="text-xl font-semibold text-foreground">{environment === "web" ? "Desktop app required" : "Update the desktop app"}</h1>
         {environment === "web" && (
           <a href="https://github.com/Munnahosain/mcu/releases/latest" target="_blank" rel="noreferrer" className="rounded-full bg-primary px-5 py-2 text-sm font-semibold text-[var(--brand-ink,#071b17)]">
@@ -83,6 +87,9 @@ function Cleaner({ api }: { api: CleanerBridge }) {
   const [space, setSpace] = useState<CleanerNode[] | null>(null);
   const [settings, setSettings] = useState<CleanerSettings>({ askBeforeCleaning: true, scanOnStart: true, largeMb: 500, background: "dots" });
   const [query, setQuery] = useState("");
+  // What the user ticked or unticked in the cleanup list. The rest follows the default.
+  const [choices, setChoices] = useState<Record<string, boolean>>(savedChoices);
+  const isOn = useCallback((item: CleanerItem) => choices[item.id] ?? (item.safety === "safe" || item.category === "trash"), [choices]);
   const [peek, setPeek] = useState<string | null>(null);
 
   const run = useCallback(async (label: string, job: () => Promise<void>) => {
@@ -112,7 +119,6 @@ function Cleaner({ api }: { api: CleanerBridge }) {
   const scanJunk = useCallback(async () => {
     const items = await api.scanCleanup();
     setJunk(items);
-    setSelected(new Set(items.filter((i) => i.safety === "safe").map((i) => i.id)));
     return items;
   }, [api]);
 
@@ -142,7 +148,6 @@ function Cleaner({ api }: { api: CleanerBridge }) {
       if (fresh("apps")) setApps(snap.apps);
       if (fresh("junk")) {
         setJunk(snap.junk);
-        setSelected(new Set((snap.junk ?? []).filter((i) => i.safety === "safe").map((i) => i.id)));
       }
       applied.current = { ...snap.stamps };
       setBackground({ stage: snap.stage, current: snap.current, percent: snap.percent ?? null });
@@ -161,6 +166,14 @@ function Cleaner({ api }: { api: CleanerBridge }) {
     void api.startScan().then(() => setWatch((n) => n + 1)).catch(() => setNotice("The scan could not start."));
   };
 
+  // Windows writes to the drive all the time, so keep the free space current.
+  useEffect(() => {
+    const read = () => { if (!document.hidden) void api.disk().then(setDisk).catch(() => {}); };
+    const timer = window.setInterval(read, 5000);
+    window.addEventListener("focus", read);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", read); };
+  }, [api]);
+
   useEffect(() => {
     void api.disk().then(setDisk).catch(() => {});
     void api.settings().then(setSettings).catch(() => {});
@@ -170,7 +183,7 @@ function Cleaner({ api }: { api: CleanerBridge }) {
     setView(next);
     setQuery("");
     if (next === "cleanup" || next === "large" || next === "duplicates") {
-      setSelected(new Set(next === "cleanup" ? (junk ?? []).filter((i) => i.safety === "safe").map((i) => i.id) : []));
+      setSelected(new Set());
     }
     if (busy) return;
     if (next === "cleanup" && !junk) void run("Scanning", async () => void (await scanJunk()));
@@ -192,7 +205,8 @@ function Cleaner({ api }: { api: CleanerBridge }) {
   };
 
   const list = view === "cleanup" ? junk : view === "large" ? large : view === "duplicates" ? dupes : null;
-  const picked = (list ?? []).filter((i) => selected.has(i.id));
+  const ticked = (item: CleanerItem) => (view === "cleanup" || view === "scan" ? isOn(item) : selected.has(item.id));
+  const picked = (list ?? []).filter(ticked);
 
   const junkBytes = sum((junk ?? []).filter((i) => i.category !== "downloads"));
   const heat = junk ? junkHeat(junkBytes) : 0.12;
@@ -239,16 +253,29 @@ function Cleaner({ api }: { api: CleanerBridge }) {
     else setNotice("Nothing could be removed. The files are in use.");
   });
 
-  const safe = useMemo(() => (junk ?? []).filter((i) => i.safety === "safe"), [junk]);
+  // What one press of Clean removes: the same ticks as the cleanup list.
+  const safe = useMemo(() => (junk ?? []).filter(isOn), [junk, isOn]);
+  const bin = junk?.find((i) => i.category === "trash");
   const score = checks?.length ? Math.round((checks.filter((c) => c.ok).length / checks.length) * 100) : null;
 
   const tools = GROUPS.find((g) => g.tools.some(([id]) => id === view))?.tools ?? [];
 
-  const toggle = (id: string) => setSelected((prev) => {
-    const next = new Set(prev);
-    if (!next.delete(id)) next.add(id);
+  const choose = (item: CleanerItem) => setChoices((prev) => {
+    const next = { ...prev, [item.id]: !isOn(item) };
+    try {
+      // Only the fixed categories keep the same id from one scan to the next.
+      localStorage.setItem(CHOICES, JSON.stringify(Object.fromEntries(Object.entries(next).filter(([id]) => id.startsWith("clean:")))));
+    } catch { /* remembered for this visit only */ }
     return next;
   });
+  const toggle = (item: CleanerItem) => {
+    if (view === "cleanup") return choose(item);
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(item.id)) next.add(item.id);
+      return next;
+    });
+  };
 
   const heading = (title: string, onRescan?: () => void) => (
     <header className="flex items-center justify-between gap-3">
@@ -276,11 +303,11 @@ function Cleaner({ api }: { api: CleanerBridge }) {
           return (
           <div key={item.id}>
           <div style={{ animationDelay: `${Math.min(index, 8) * 30}ms` }} className={`flex items-center gap-3 rounded-2xl px-3 py-3 hover:bg-[var(--hover-bg)] ${leaving.has(item.id) ? "cl-leave" : ""} ${index && items[index - 1].duplicateGroupId !== item.duplicateGroupId ? "border-t border-[var(--card-border)]" : ""}`}>
-            <button type="button" role="checkbox" aria-checked={selected.has(item.id)} aria-label={item.name} onClick={() => toggle(item.id)} className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${selected.has(item.id) ? "border-primary bg-primary text-[var(--brand-ink,#071b17)]" : "border-[var(--input-border)]"}`}>
-              {selected.has(item.id) && <Check size={13} />}
+            <button type="button" role="checkbox" aria-checked={ticked(item)} aria-label={item.name} onClick={() => toggle(item)} className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${ticked(item) ? "border-primary bg-primary text-[var(--brand-ink,#071b17)]" : "border-[var(--input-border)]"}`}>
+              {ticked(item) && <Check size={13} />}
             </button>
             <span className="cl-soft flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-primary">
-              {item.category === "trash" ? <Trash2 size={18} /> : item.duplicateGroupId ? <Copy size={18} /> : item.category ? <Brush size={18} /> : <FileText size={18} />}
+              {item.category === "trash" ? <Trash2 size={18} /> : item.duplicateGroupId ? <Copy size={18} /> : item.category ? <Broom size={18} /> : <FileText size={18} />}
             </span>
             <div className="min-w-0 flex-1" title={item.description}>
               <p className="truncate text-[14px] font-semibold text-foreground">{item.name}</p>
@@ -309,7 +336,7 @@ function Cleaner({ api }: { api: CleanerBridge }) {
 
   const cleanButton = (label: string, bytes: number, onClick: () => void, disabled: boolean) => (
     <button type="button" onClick={onClick} disabled={disabled} className="cl-pill group flex items-center gap-3.5 rounded-full py-2 pl-2 pr-6 disabled:opacity-50">
-      <span className="cl-orb flex h-12 w-12 items-center justify-center rounded-full transition-transform group-hover:-rotate-12"><Brush size={20} /></span>
+      <span className="cl-orb flex h-12 w-12 items-center justify-center rounded-full transition-transform group-hover:-rotate-12"><Broom size={20} /></span>
       <span className="text-left">
         <span className="block text-[14.5px] font-bold text-foreground">{label}</span>
         <span className="block font-mono text-[11.5px] text-[var(--text-muted)]">{size(bytes)}</span>
@@ -441,6 +468,12 @@ function Cleaner({ api }: { api: CleanerBridge }) {
                   </button>
                 </div>
                 <p className="h-4 max-w-full truncate font-mono text-[11px] text-[var(--text-muted)]">{working ? (busy ? current : background.current) : ""}</p>
+                {bin && !working && (
+                  <button type="button" role="checkbox" aria-checked={isOn(bin)} onClick={() => choose(bin)} title={bin.description} className="cl-pill flex items-center gap-2 rounded-full px-4 py-1.5 text-[12.5px] font-semibold text-foreground">
+                    <span className={`flex h-4 w-4 items-center justify-center rounded border ${isOn(bin) ? "border-primary bg-primary text-[var(--brand-ink,#071b17)]" : "border-[var(--input-border)]"}`}>{isOn(bin) && <Check size={11} />}</span>
+                    <Trash2 size={14} /> Recycle Bin <span className="font-mono text-[11.5px] text-[var(--text-muted)]">{size(bin.sizeBytes)}</span>
+                  </button>
+                )}
                 <div className="flex min-h-16 flex-wrap items-center justify-center gap-5">
                   {working ? (
                     cancel && <button type="button" onClick={cancel} className="cl-pill rounded-full px-6 py-2.5 text-sm font-semibold text-rose-500">Cancel</button>
@@ -462,7 +495,7 @@ function Cleaner({ api }: { api: CleanerBridge }) {
               </section>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              {tile(1, "clean", "cleanup", "Cleanup", "Clean junk files", Brush, junk ? sum(safe) : null, junkUnit, (v) => size(v).split(" ")[0])}
+              {tile(1, "clean", "cleanup", "Cleanup", "Clean junk files", Broom, junk ? sum(safe) : null, junkUnit, (v) => size(v).split(" ")[0])}
               {tile(2, "speed", "speed", "Speed", "Manage startup apps", Gauge, heavy ?? null, "at login")}
               {tile(3, "protect", "protection", "Protection", "Check PC safety", ShieldCheck, score, "/ 100")}
               {tile(4, "apps", "apps", "Applications", "Uninstall apps", AppWindow, apps ? apps.length : null, "apps")}
