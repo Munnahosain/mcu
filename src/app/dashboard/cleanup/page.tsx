@@ -8,6 +8,7 @@ import { PresetChips } from "@/components/ui/SettingsKit";
 import Switch from "@/components/ui/Switch";
 import { AssistantView, Bubble, Count, FileList, Freed, HistoryView, SettingsView } from "./extras";
 import { Cooling, Heat, heatColor, junkHeat } from "./heat";
+import { TileArt, type ArtKind } from "./tiles";
 import "./cleaner.css";
 
 type View = "scan" | "cleanup" | "protection" | "speed" | "apps" | "space" | "large" | "duplicates" | "assistant" | "history" | "settings";
@@ -345,19 +346,15 @@ function Cleaner({ api }: { api: CleanerBridge }) {
     );
   };
 
-  const tile = (n: number, target: View, title: string, Icon: typeof Radar, value: number | null, unit: string, format: (v: number) => string = (v) => String(Math.round(v))) => (
-    <button type="button" onClick={() => go(target)} className={`cl-tile cl-tile-${n} flex min-h-[210px] flex-col justify-between p-5 text-left`}>
-      {(n === 1 || n === 3) && [18, 36, 56, 74, 86].map((left, i) => (
-        <span key={left} aria-hidden className={`pointer-events-none !absolute rounded-full bg-white/60 ${n === 1 ? "cl-rise" : "cl-bokeh"}`} style={{ left: `${left}%`, bottom: `${8 + (i % 3) * 7}%`, width: n === 1 ? 4 : 12, height: n === 1 ? 4 : 12, animationDelay: `${i * 0.9}s` }} />
-      ))}
-      {n === 4 && <span aria-hidden className="cl-aurora pointer-events-none !absolute -right-10 -top-12 h-40 w-40 rounded-full bg-white/25 blur-2xl" style={{ animationDuration: "7s" }} />}
+  const tile = (n: number, art: ArtKind, target: View, title: string, action: string, Icon: typeof Radar, value: number | null, unit: string, format: (v: number) => string = (v) => String(Math.round(v))) => (
+    <button type="button" onClick={() => go(target)} className={`cl-tile cl-tile-${n} group flex min-h-[210px] flex-col justify-between gap-4 p-5 text-left`}>
       <span className="flex items-center gap-2.5 text-[15px] font-semibold"><span className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/25 bg-white/15"><Icon size={16} /></span>{title}</span>
-      <span className="flex items-baseline gap-2"><span className="text-[40px] font-semibold leading-none tabular-nums">{value !== null ? <Count value={value} format={format} /> : scanning ? <Loader2 size={30} className="animate-spin" /> : "0"}</span><span className="text-sm text-white/85">{unit}</span></span>
-      {n === 2 ? (
-        <span className="relative block h-7 overflow-hidden rounded-full border border-white/30 bg-black/20 p-1"><span className="relative block h-full w-3/5 overflow-hidden rounded-full bg-white/80"><span className="cl-shimmer !absolute inset-y-0 w-1/2 bg-gradient-to-r from-transparent via-white to-transparent" /></span></span>
-      ) : (
-        <span className="flex w-fit items-center gap-1 rounded-full border border-white/35 bg-white/10 px-4 py-1.5 text-[12.5px] font-medium">Open <ChevronRight size={13} /></span>
-      )}
+      <TileArt kind={art} />
+      <span className="relative flex items-baseline gap-2"><span className="text-[40px] font-semibold leading-none tabular-nums">{value !== null ? <Count value={value} format={format} /> : scanning ? <Loader2 size={30} className="animate-spin" /> : "0"}</span><span className="text-sm text-white/85">{unit}</span></span>
+      <span className="relative flex items-center justify-between gap-2 border-t border-white/20 pt-3 text-[13px] font-semibold">
+        {action}
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/15 transition-all group-hover:translate-x-1 group-hover:bg-white group-hover:text-black"><ChevronRight size={15} /></span>
+      </span>
     </button>
   );
 
@@ -425,13 +422,13 @@ function Cleaner({ api }: { api: CleanerBridge }) {
               <section className="cl-card cl-hero flex min-h-[380px] flex-col items-center justify-center gap-4 p-6 xl:col-span-8">
                 <Heat mode="field" heat={heat} mid={0.62} className="pointer-events-none !absolute inset-0 -z-10 h-full w-full" />
                 <div className="relative h-72 w-72">
-                  <Heat mode="fan" heat={heat} className="pointer-events-none !absolute -inset-6 h-[336px] w-[336px] max-w-none" />
+                  <Heat mode="fan" heat={heat} className="pointer-events-none !absolute -inset-6 h-[calc(100%+3rem)] w-[calc(100%+3rem)] max-w-none" />
                   {working && (
                   <svg viewBox="0 0 240 240" className={`!absolute inset-0 h-full w-full -rotate-90 ${progress === null ? "animate-spin" : ""}`} aria-hidden>
                     <circle cx="120" cy="120" r="108" fill="none" strokeWidth="6" strokeLinecap="round" stroke={heatColor(heat)} className="transition-[stroke-dashoffset] duration-700" strokeDasharray={RING} strokeDashoffset={RING * (1 - (progress ?? 25) / 100)} />
                   </svg>
                   )}
-                  <button type="button" onClick={() => smartScan()} disabled={working} aria-label="Smart Scan" title="Smart Scan" className="cl-ring-core !absolute inset-[69px] flex flex-col items-center justify-center rounded-full">
+                  <button type="button" onClick={() => smartScan()} disabled={working} aria-label="Smart Scan" title="Smart Scan" className="cl-ring-core !absolute inset-[22%] flex flex-col items-center justify-center rounded-full">
                     {working ? (
                       <><span className="text-4xl font-extrabold tabular-nums text-foreground">{progress === null ? <Loader2 size={44} className="animate-spin text-primary" /> : `${progress}%`}</span><span className="mt-1 text-[13px] font-semibold text-[var(--text-secondary)]">{busy || "Scanning"}</span></>
                     ) : junk ? (
@@ -465,10 +462,10 @@ function Cleaner({ api }: { api: CleanerBridge }) {
               </section>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              {tile(1, "cleanup", "Cleanup", Brush, junk ? sum(safe) : null, junkUnit, (v) => size(v).split(" ")[0])}
-              {tile(2, "speed", "Speed", Gauge, heavy ?? null, "at login")}
-              {tile(3, "protection", "Protection", ShieldCheck, score, "/ 100")}
-              {tile(4, "apps", "Applications", AppWindow, apps ? apps.length : null, "apps")}
+              {tile(1, "clean", "cleanup", "Cleanup", "Clean junk files", Brush, junk ? sum(safe) : null, junkUnit, (v) => size(v).split(" ")[0])}
+              {tile(2, "speed", "speed", "Speed", "Manage startup apps", Gauge, heavy ?? null, "at login")}
+              {tile(3, "protect", "protection", "Protection", "Check PC safety", ShieldCheck, score, "/ 100")}
+              {tile(4, "apps", "apps", "Applications", "Uninstall apps", AppWindow, apps ? apps.length : null, "apps")}
             </div>
             {disk && (
               <div className="cl-card grid gap-5 p-5 sm:grid-cols-2 xl:grid-cols-3">

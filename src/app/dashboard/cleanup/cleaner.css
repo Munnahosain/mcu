@@ -19,10 +19,6 @@
 
 @keyframes cl-enter { from { opacity: 0; transform: translateY(10px) scale(0.99); } to { opacity: 1; transform: none; } }
 .cl-enter { animation: cl-enter 320ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-@keyframes cl-rise { 0% { transform: translateY(14px) scale(0.7); opacity: 0; } 20% { opacity: 0.7; } 100% { transform: translateY(-68px); opacity: 0; } }
-.cl-rise { animation: cl-rise 5.5s linear infinite; }
-@keyframes cl-bokeh { 0%, 100% { transform: none; opacity: 0.5; } 50% { transform: translateY(-14px) scale(1.18); opacity: 0.9; } }
-.cl-bokeh { animation: cl-bokeh 4.8s ease-in-out infinite; }
 @keyframes cl-shimmer { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
 .cl-shimmer { animation: cl-shimmer 1.8s ease-in-out infinite; }
 @keyframes cl-float { 50% { transform: translateY(-5px); } }
@@ -31,14 +27,14 @@
 .cl-float-b { animation: cl-float-b 6.4s ease-in-out infinite; }
 @keyframes cl-aurora { 50% { transform: translate(-4%, 6%) scale(1.08); } }
 .cl-aurora { animation: cl-aurora 18s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .cl-enter, .cl-rise, .cl-bokeh, .cl-shimmer, .cl-float, .cl-float-b, .cl-aurora { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .cl-enter, .cl-shimmer, .cl-float, .cl-float-b, .cl-aurora { animation: none; } }
 
 /* globals.css sets an unlayered radius on every button, which beats utility classes. */
 .cl-root button.rounded-full, .cl-root button.cl-pill { border-radius: 999px; }
 .cl-root button.rounded-2xl { border-radius: 16px; }
 .cl-root button.rounded-md { border-radius: 6px; }
 .cl-root button.cl-tile { border-radius: 24px; }
-.cl-root button.cl-ring-core { border-radius: 999px; background: color-mix(in srgb, var(--background) 72%, transparent); }
+.cl-root button.cl-ring-core { border-radius: 999px; background: color-mix(in srgb, var(--background) 90%, transparent); }
 .cl-root button.cl-ring-core:not(:disabled):hover { background: color-mix(in srgb, var(--primary) 10%, var(--background)); }
 .cl-root nav button.rounded-full { border-radius: 999px; }
 .cl-root button.cl-ring-core:disabled { opacity: 1; cursor: default; }
@@ -65,3 +61,21 @@
 /* Heat: these colours mean temperature, so they do not follow the theme. */
 .cl-bubble { position: relative; isolation: isolate; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95), 0 0 10px rgba(0, 0, 0, 0.7); }
 .cl-cooling { background: #05080d; animation: cl-fade 320ms ease-out; }
+/* Home cards: one moving picture each. */
+.cl-art { position: absolute; right: 14px; top: 46px; width: 104px; height: 104px; z-index: 0; pointer-events: none; color: #fff; opacity: 0.85; overflow: visible; transition: scale 260ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 200ms; }
+.cl-tile:hover .cl-art, .cl-tile:focus-visible .cl-art { scale: 1.12; opacity: 1; }
+.cl-drop { animation: cl-drop 2.1s cubic-bezier(0.5, 0, 0.9, 0.6) infinite both; }
+@keyframes cl-drop { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: 1; } 70% { transform: translateY(36px); opacity: 1; } 80%, 100% { transform: translateY(46px); opacity: 0; } }
+.cl-lid { transform-box: fill-box; transform-origin: 100% 100%; animation: cl-lid 2.1s ease-in-out infinite; }
+@keyframes cl-lid { 50% { transform: translateY(-4px) rotate(7deg); } }
+.cl-needle { transform-origin: 50px 72px; animation: cl-needle 3s cubic-bezier(0.45, 0, 0.3, 1) infinite; }
+@keyframes cl-needle { 0%, 100% { transform: rotate(-78deg); } 45% { transform: rotate(62deg); } 55% { transform: rotate(50deg); } 65% { transform: rotate(66deg); } }
+.cl-rev-arc { stroke-dasharray: 100; animation: cl-rev 3s cubic-bezier(0.45, 0, 0.3, 1) infinite; }
+@keyframes cl-rev { 0%, 100% { stroke-dashoffset: 93; } 45% { stroke-dashoffset: 16; } 55% { stroke-dashoffset: 22; } 65% { stroke-dashoffset: 13; } }
+.cl-ripple { transform-origin: 50px 50px; animation: cl-ripple 2.4s ease-out infinite; }
+@keyframes cl-ripple { from { transform: scale(0.75); opacity: 0.7; } to { transform: scale(1.5); opacity: 0; } }
+.cl-tick { stroke-dasharray: 100; animation: cl-tick 2.4s ease-in-out infinite; }
+@keyframes cl-tick { 0% { stroke-dashoffset: 100; } 35%, 90% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 0; opacity: 0.2; } }
+.cl-app { opacity: 0.28; animation: cl-app 1.98s ease-in-out infinite; }
+@keyframes cl-app { 0%, 100% { opacity: 0.28; } 18% { opacity: 1; } 40% { opacity: 0.28; } }
+@media (prefers-reduced-motion: reduce) { .cl-drop, .cl-lid, .cl-needle, .cl-rev-arc, .cl-ripple, .cl-tick, .cl-app { animation: none; } }
