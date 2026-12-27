@@ -20,13 +20,13 @@ declare global {
   type CleanerStartup = { id: string; name: string; command: string; location: string; needsAdmin: boolean; enabled: boolean };
   type CleanerApp = { id: string; name: string; publisher: string; version: string; sizeBytes: number; builtIn: boolean };
   type CleanerCheck = { id: string; title: string; subtitle: string; ok: boolean; statusLabel: string; icon: string };
-  type CleanerSettings = { askBeforeCleaning: boolean; scanOnStart: boolean; largeMb: number; background: "mist" | "grid" | "dots" | "grain" };
+  type CleanerSettings = { askBeforeCleaning: boolean; scanOnStart: boolean; largeMb: number; background: "mist" | "grid" | "dots" | "grain"; excluded?: string[] };
   type CleanerHistory = { at: number; action: string; bytes: number; count: number; names: string[] };
   type CleanerProvider = "claude" | "openai";
   type CleanerKeys = { encryptedStorageAvailable: boolean; providers: Record<CleanerProvider, boolean> };
   type CleanerDrive = { label: string; totalBytes: number; usedBytes: number };
   type CleanerSnapshot = {
-    scanning: boolean; stage: string; current: string; version: number;
+    scanning: boolean; stage: string; current: string; version: number; percent?: number | null;
     stamps: Partial<Record<"disk" | "space" | "protection" | "startup" | "apps" | "junk", number>>;
     disk: (CleanerDrive & { drives: CleanerDrive[] }) | null;
     space: CleanerNode[] | null; protection: CleanerCheck[] | null; startup: CleanerStartup[] | null; apps: CleanerApp[] | null; junk: CleanerItem[] | null;
@@ -43,7 +43,12 @@ declare global {
     removeKey: (provider: CleanerProvider) => Promise<CleanerKeys>;
     ask: (provider: CleanerProvider, question: string, context: string) => Promise<{ answer: string }>;
     disk: () => Promise<CleanerDrive & { drives: CleanerDrive[] }>;
-    progress: () => Promise<string>;
+    progress: () => Promise<string | { current: string; percent: number | null }>;
+    cancel?: () => Promise<void>; // desktop 0.1.29 and newer
+    files?: (id: string) => Promise<{ total: number; files: CleanerItem[] }>;
+    keepFile?: (id: string) => Promise<CleanerSettings>;
+    excludeFolder?: () => Promise<CleanerSettings>;
+    removeExclusion?: (path: string) => Promise<CleanerSettings>;
     scanCleanup: () => Promise<CleanerItem[]>;
     scanLarge: (minMb: number) => Promise<CleanerItem[]>;
     scanDuplicates: () => Promise<CleanerItem[]>;
