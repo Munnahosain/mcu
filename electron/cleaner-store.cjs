@@ -6,6 +6,7 @@ const DEFAULTS = { askBeforeCleaning: true, largeMb: 500, background: "dots", sc
 const SIZES = [100, 250, 500, 1000];
 const BACKGROUNDS = ["mist", "grid", "dots", "grain"];
 const MAX_HISTORY = 100;
+const MAX_EXCLUDED = 200;
 
 function createStore(userDataPath) {
   const settingsFile = path.join(userDataPath, "cleaner-settings.json");
@@ -27,6 +28,7 @@ function createStore(userDataPath) {
       scanOnStart: saved.scanOnStart !== false,
       largeMb: SIZES.includes(saved.largeMb) ? saved.largeMb : DEFAULTS.largeMb,
       background: BACKGROUNDS.includes(saved.background) ? saved.background : DEFAULTS.background,
+      excluded: Array.isArray(saved.excluded) ? saved.excluded.filter((p) => typeof p === "string" && p) : [],
     };
   };
   const saveSettings = async (patch) => {
@@ -39,6 +41,15 @@ function createStore(userDataPath) {
     return next;
   };
 
+  const setKept = async (change) => {
+    const next = await settings();
+    next.excluded = change(next.excluded).slice(-MAX_EXCLUDED);
+    await write(settingsFile, next);
+    return next;
+  };
+  const exclude = (target) => setKept((list) => [...list.filter((p) => p !== target), target]);
+  const include = (target) => setKept((list) => list.filter((p) => p !== target));
+
   const history = async () => {
     const list = await read(historyFile, []);
     return Array.isArray(list) ? list : [];
@@ -46,7 +57,7 @@ function createStore(userDataPath) {
   const record = async (entry) => write(historyFile, [{ at: Date.now(), ...entry }, ...(await history())].slice(0, MAX_HISTORY));
   const clearHistory = async () => write(historyFile, []);
 
-  return { settings, saveSettings, history, record, clearHistory };
+  return { settings, saveSettings, exclude, include, history, record, clearHistory };
 }
 
 module.exports = { createStore };

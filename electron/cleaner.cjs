@@ -45,15 +45,25 @@ const psJson = async (script) => {
   return Array.isArray(value) ? value : [value];
 };
 
+// Folders and files the user chose to keep. Scans and cleaning pass over them.
+let excluded = [];
+const fold = (p) => (process.platform === "win32" ? p.toLowerCase() : p);
+const setExcluded = (list) => { excluded = (list || []).map((p) => fold(path.resolve(p))); };
+const isExcluded = (target) => {
+  if (!excluded.length) return false;
+  const full = fold(path.resolve(target));
+  return excluded.some((kept) => inside(kept, full));
+};
+
 /**
  * Visits every regular file below `root`, several folders at a time.
  * Symlinks and junctions are never followed.
  */
-async function walk(root, onFile, { skip, state, job, concurrency = 16 } = {}) {
+async function walk(root, onFile, { skip, state, job, concurrency = 16, everything = false } = {}) {
   const queue = [root];
   let active = 0;
   const visit = async (dir) => {
-    if (job?.cancelled) return;
+    if (job?.cancelled || (!everything && isExcluded(dir))) return;
     let entries;
     try { entries = await fs.readdir(dir, { withFileTypes: true }); } catch { return; }
     if (state) state.current = dir;
@@ -63,7 +73,7 @@ async function walk(root, onFile, { skip, state, job, concurrency = 16 } = {}) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         if (!skip?.(full, entry.name)) queue.push(full);
-      } else if (entry.isFile()) files.push(full);
+      } else if (entry.isFile() && (everything || !isExcluded(full))) files.push(full);
     }
     for (let i = 0; i < files.length && !job?.cancelled; i += 32) {
       await Promise.all(files.slice(i, i + 32).map(async (file) => {
@@ -214,6 +224,34 @@ async function emptyDir(root, minAge, job) {
   return { bytes, count, skipped };
 }
 
+const PEEK_LIMIT = 200;
+
+/** What one cleanup category would delete, biggest first. */
+async function listFiles(id) {
+  const group = registry.get(id);
+  if (group?.kind !== "cleanup") throw new Error("Rescan and try again.");
+  const cutoff = Date.now() - group.minAge;
+  let found = [];
+  let total = 0;
+  const trim = () => { found.sort((a, b) => b.stat.size - a.stat.size); found = found.slice(0, PEEK_LIMIT); };
+  for (const dir of group.dirs) {
+    await walk(dir, (file, stat) => {
+      if (group.minAge && stat.mtimeMs > cutoff) return;
+      total += 1;
+      found.push({ file, stat });
+      if (found.length >= PEEK_LIMIT * 20) trim();
+    });
+  }
+  trim();
+  const files = found.map(({ file, stat }) => {
+    // "peek" ids can be shown or kept, never passed to clean.
+    const fileId = `peek:${crypto.createHash("sha1").update(file).digest("hex")}`;
+    registry.set(fileId, { kind: "peek", file });
+    return { id: fileId, name: path.basename(file), path: file, sizeBytes: stat.size, lastModified: stat.mtimeMs };
+  });
+  return { total, files };
+}
+
 /* ---------------------------------------------------------- files scan */
 
 // System and program folders are left alone on every drive.
@@ -308,7 +346,7 @@ function indexTree(root, state, concurrency) {
   for (const [known, index] of indexes) if (inside(known, root)) return index;
   const job = (async () => {
     const sizes = new Map();
-    await walk(root, (_file, stat, dir) => { sizes.set(dir, (sizes.get(dir) || 0) + stat.size); }, { state, concurrency });
+    await walk(root, (_file, stat, dir) => { sizes.set(dir, (sizes.get(dir) || 0) + stat.size); }, { state, concurrency, everything: true });
     const totals = new Map();
     for (const [dir, bytes] of sizes) {
       for (let at = dir; ; at = path.dirname(at)) {
@@ -376,27 +414,38 @@ async function disk() {
 /* ------------------------------------------------- startup, apps, safety */
 
 const RUN = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-const APPROVED = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run";
+const APPROVED = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved";
+const STARTUP_DIR = "Microsoft\\Windows\\Start Menu\\Programs\\Startup";
 
-const startupScript = `foreach($h in 'HKCU','HKLM'){ $k=Get-Item "\${h}:\\${RUN}"; $a=Get-Item "\${h}:\\${APPROVED}"; foreach($n in $k.Property){ $b=$null; if($a){$b=$a.GetValue($n)}; [pscustomobject]@{hive=$h;name=$n;command=[string]$k.GetValue($n);enabled=(-not $b -or ($b[0] % 2) -eq 0)} } }`;
+// Two places Windows starts programs from: the registry and the Startup folders.
+const startupScript = `foreach($h in 'HKCU','HKLM'){
+  $k=Get-Item "\${h}:\\${RUN}"; $a=Get-Item "\${h}:\\${APPROVED}\\Run"
+  foreach($n in $k.Property){ $b=$null; if($a){$b=$a.GetValue($n)}; [pscustomobject]@{hive=$h;source='run';name=$n;command=[string]$k.GetValue($n);enabled=(-not $b -or ($b[0] % 2) -eq 0)} }
+  $root=if($h -eq 'HKCU'){$env:APPDATA}else{$env:ProgramData}; $f=Get-Item "\${h}:\\${APPROVED}\\StartupFolder"; $w=New-Object -ComObject WScript.Shell
+  foreach($i in Get-ChildItem -LiteralPath "$root\\${STARTUP_DIR}" -File){ if($i.Name -eq 'desktop.ini'){continue}; $b=$null; if($f){$b=$f.GetValue($i.Name)}; $t=$i.FullName; if($i.Extension -eq '.lnk'){$t=$w.CreateShortcut($i.FullName).TargetPath}; [pscustomobject]@{hive=$h;source='folder';name=$i.Name;command=[string]$t;enabled=(-not $b -or ($b[0] % 2) -eq 0)} }
+}`;
 
 async function startupItems() {
   if (process.platform !== "win32") return [];
   const rows = await psJson(startupScript);
   return rows.filter((r) => r.name).map((r) => {
-    const id = `startup:${r.hive}:${r.name}`;
-    registry.set(id, { kind: "startup", hive: r.hive, name: r.name });
-    return { id, name: r.name, command: r.command, location: r.hive === "HKCU" ? "Registry (current user)" : "Registry (all users)", needsAdmin: r.hive !== "HKCU", enabled: Boolean(r.enabled) };
+    const folder = r.source === "folder";
+    const id = `startup:${r.hive}:${r.source}:${r.name}`;
+    registry.set(id, { kind: "startup", hive: r.hive, source: r.source, name: r.name });
+    const who = r.hive === "HKCU" ? "current user" : "all users";
+    return { id, name: folder ? r.name.replace(/\.(lnk|url|bat|cmd|exe)$/i, "") : r.name, command: r.command, location: `${folder ? "Startup folder" : "Registry"} (${who})`, needsAdmin: r.hive !== "HKCU", enabled: Boolean(r.enabled) };
   });
 }
 
-/** Same switch Task Manager uses. Current-user items only; nothing is deleted. */
+// PowerShell also treats curly quotes as string delimiters.
+const quote = (text) => text.replace(/['\u2018\u2019\u201a\u201b]/g, "$&$&");
+
+/** Same switch Task Manager uses; nothing is deleted. */
 async function setStartup(id, enabled) {
   const item = registry.get(id);
   if (item?.kind !== "startup") throw new Error("Refresh the list and try again.");
-  const name = item.name.replaceAll("'", "''");
-  const key = `${item.hive}:\\${APPROVED}`;
-  const script = `New-Item -Path '${key}' -ErrorAction SilentlyContinue | Out-Null; Set-ItemProperty -Path '${key}' -Name '${name}' -Type Binary -Value ([byte[]](${enabled ? 2 : 3},0,0,0,0,0,0,0,0,0,0,0))`;
+  const key = `${item.hive}:\\${APPROVED}\\${item.source === "folder" ? "StartupFolder" : "Run"}`;
+  const script = `New-Item -Path '${key}' -ErrorAction SilentlyContinue | Out-Null; Set-ItemProperty -Path '${key}' -Name '${quote(item.name)}' -Type Binary -Value ([byte[]](${enabled ? 2 : 3},0,0,0,0,0,0,0,0,0,0,0))`;
   if (item.hive === "HKCU") await ps(script);
   else {
     // Windows asks for administrator permission; only this one value is written.
@@ -456,11 +505,12 @@ function registerCleaner({ ipcMain, shell, dialog, safeStorage, userDataPath, is
     if (!isTrusted(event)) throw new Error("System Care is only available inside the MCUSTOCK desktop app.");
     return fn(...args);
   });
+  const loadExcluded = async () => setExcluded((await store.settings()).excluded);
   // One disk-heavy job at a time.
   const exclusive = async (fn) => {
     if (busy) await busy.catch(() => undefined);
     Object.assign(state, { done: 0, total: 0, cancelled: false });
-    busy = fn();
+    busy = loadExcluded().then(fn);
     try { return await busy; } finally { busy = null; Object.assign(state, { current: "", done: 0, total: 0, cancelled: false }); }
   };
 
@@ -516,7 +566,31 @@ function registerCleaner({ ipcMain, shell, dialog, safeStorage, userDataPath, is
   handle("cancel", () => { stopped = true; if (busy) state.cancelled = true; });
   handle("start-scan", () => { void runScan(); });
   handle("progress", () => ({ current: state.current, percent: percent() }));
-  handle("scan-cleanup", () => exclusive(() => scanCleanup(state)));
+  handle("scan-cleanup", () => exclusive(async () => {
+    const items = await scanCleanup(state);
+    if (snapshot.junk) publish("junk", items);
+    return items;
+  }));
+  handle("files", async (id) => { await loadExcluded(); return listFiles(String(id)); });
+  // Kept paths only ever come from a scan id or the native folder picker.
+  const keep = async (target) => {
+    const next = await store.exclude(target);
+    setExcluded(next.excluded);
+    return next;
+  };
+  handle("keep-file", async (id) => {
+    const item = registry.get(String(id));
+    return item?.kind === "peek" ? keep(item.file) : store.settings();
+  });
+  handle("exclude-folder", async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(getWindow(), { title: "Keep this folder", properties: ["openDirectory"] });
+    return canceled || !filePaths[0] ? store.settings() : keep(filePaths[0]);
+  });
+  handle("exclude-remove", async (target) => {
+    const next = await store.include(String(target));
+    setExcluded(next.excluded);
+    return next;
+  });
   handle("scan-large", (minMb) => exclusive(() => scanLargeFiles(minMb, state)));
   handle("scan-duplicates", () => exclusive(() => scanDuplicates(state)));
   handle("scan-space", (nodeId, fresh) => scanSpace(String(nodeId || "computer"), state, Boolean(fresh)));
@@ -569,6 +643,7 @@ function registerCleaner({ ipcMain, shell, dialog, safeStorage, userDataPath, is
         const before = bytes;
         try {
           if (v.kind === "file") {
+            if (isExcluded(v.file)) { skipped += 1; continue; }
             const stat = await fs.lstat(v.file);
             if (!stat.isFile() || stat.size !== v.bytes || stat.mtimeMs !== v.mtime) { skipped += 1; continue; } // changed since the scan
             await shell.trashItem(v.file);
@@ -614,4 +689,4 @@ function registerCleaner({ ipcMain, shell, dialog, safeStorage, userDataPath, is
   });
 }
 
-module.exports = { registerCleaner, _test: { jsonScript, psArgs, startupScript, oldDownloads, walk, dirSize, emptyDir, scanDuplicates, scanSpace, registry } };
+module.exports = { registerCleaner, _test: { jsonScript, psArgs, startupScript, oldDownloads, listFiles, setExcluded, walk, dirSize, emptyDir, scanDuplicates, scanSpace, registry } };

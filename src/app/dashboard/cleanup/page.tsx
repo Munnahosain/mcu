@@ -6,7 +6,7 @@ import {
 } from "@/components/ui/kit-icons";
 import { PresetChips } from "@/components/ui/SettingsKit";
 import Switch from "@/components/ui/Switch";
-import { AssistantView, Bubble, Count, Freed, HistoryView, SettingsView } from "./extras";
+import { AssistantView, Bubble, Count, FileList, Freed, HistoryView, SettingsView } from "./extras";
 import "./cleaner.css";
 
 type View = "scan" | "cleanup" | "protection" | "speed" | "apps" | "space" | "large" | "duplicates" | "assistant" | "history" | "settings";
@@ -79,6 +79,7 @@ function Cleaner({ api }: { api: CleanerBridge }) {
   const [space, setSpace] = useState<CleanerNode[] | null>(null);
   const [settings, setSettings] = useState<CleanerSettings>({ askBeforeCleaning: true, scanOnStart: true, largeMb: 500, background: "dots" });
   const [query, setQuery] = useState("");
+  const [peek, setPeek] = useState<string | null>(null);
 
   const run = useCallback(async (label: string, job: () => Promise<void>) => {
     setBusy(label);
@@ -177,6 +178,15 @@ function Cleaner({ api }: { api: CleanerBridge }) {
 
   const saveSettings = (patch: Partial<CleanerSettings>) => void api.saveSettings(patch).then(setSettings).catch(() => setNotice("Setting could not be saved."));
 
+  // Sizes change once something is kept, so the cleanup list is read again.
+  const kept = (next: CleanerSettings) => {
+    setSettings(next);
+    setPeek(null);
+    setLarge(null);
+    setDupes(null);
+    if (!busy) void run("Scanning", async () => void (await scanJunk()));
+  };
+
   const list = view === "cleanup" ? junk : view === "large" ? large : view === "duplicates" ? dupes : null;
   const picked = (list ?? []).filter((i) => selected.has(i.id));
 
@@ -232,8 +242,11 @@ function Cleaner({ api }: { api: CleanerBridge }) {
     if (!items.length) return <p className="cl-card py-14 text-center text-sm font-semibold text-foreground">{emptyText}</p>;
     return (
       <section className="cl-card space-y-1 p-3">
-        {items.map((item, index) => (
-          <div key={item.id} style={{ animationDelay: `${Math.min(index, 8) * 30}ms` }} className={`flex items-center gap-3 rounded-2xl px-3 py-3 hover:bg-[var(--hover-bg)] ${leaving.has(item.id) ? "cl-leave" : ""} ${index && items[index - 1].duplicateGroupId !== item.duplicateGroupId ? "border-t border-[var(--card-border)]" : ""}`}>
+        {items.map((item, index) => {
+          const canPeek = Boolean(api.files) && item.id.startsWith("clean:") && item.category !== "trash";
+          return (
+          <div key={item.id}>
+          <div style={{ animationDelay: `${Math.min(index, 8) * 30}ms` }} className={`flex items-center gap-3 rounded-2xl px-3 py-3 hover:bg-[var(--hover-bg)] ${leaving.has(item.id) ? "cl-leave" : ""} ${index && items[index - 1].duplicateGroupId !== item.duplicateGroupId ? "border-t border-[var(--card-border)]" : ""}`}>
             <button type="button" role="checkbox" aria-checked={selected.has(item.id)} aria-label={item.name} onClick={() => toggle(item.id)} className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${selected.has(item.id) ? "border-primary bg-primary text-[var(--brand-ink,#071b17)]" : "border-[var(--input-border)]"}`}>
               {selected.has(item.id) && <Check size={13} />}
             </button>
@@ -251,8 +264,16 @@ function Cleaner({ api }: { api: CleanerBridge }) {
             {(!item.category || item.category === "downloads") && (
               <button type="button" onClick={() => void api.open(item.id)} aria-label="Show in folder" title="Show in folder" className="shrink-0 text-[var(--text-muted)] hover:text-foreground"><Folder size={16} /></button>
             )}
+            {canPeek && (
+              <button type="button" disabled={Boolean(busy)} onClick={() => setPeek(peek === item.id ? null : item.id)} aria-expanded={peek === item.id} aria-label={`Files in ${item.name}`} title="View files" className="shrink-0 text-[var(--text-muted)] hover:text-foreground">
+                <ChevronRight size={16} className={`transition-transform ${peek === item.id ? "rotate-90" : ""}`} />
+              </button>
+            )}
           </div>
-        ))}
+          {canPeek && peek === item.id && <FileList api={api} id={item.id} format={size} onKept={kept} />}
+          </div>
+          );
+        })}
       </section>
     );
   };
@@ -480,7 +501,7 @@ function Cleaner({ api }: { api: CleanerBridge }) {
         {view === "settings" && (
           <>
             {heading("Settings")}
-            <SettingsView api={api} settings={settings} onSave={saveSettings} />
+            <SettingsView api={api} settings={settings} onSave={saveSettings} onKept={kept} />
           </>
         )}
 
