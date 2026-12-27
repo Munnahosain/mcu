@@ -22,6 +22,54 @@ function Choices<T extends string>({ label, options, value, onChange }: { label:
   );
 }
 
+/** Counts towards a new value instead of jumping to it. */
+export function Count({ value, format }: { value: number; format: (n: number) => React.ReactNode }) {
+  const [shown, setShown] = useState(0);
+  const from = useRef(0);
+  useEffect(() => {
+    const start = from.current;
+    const began = performance.now();
+    const length = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 900;
+    let frame = 0;
+    const step = (now: number) => {
+      const t = length ? Math.max(0, Math.min(1, (now - began) / length)) : 1;
+      from.current = start + (value - start) * (1 - Math.pow(1 - t, 3));
+      setShown(t === 1 ? value : from.current);
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return <>{format(shown)}</>;
+}
+
+/** Shown once a clean has finished. */
+export function Freed({ bytes, skipped, format, onClose }: { bytes: number; skipped: number; format: (n: number) => string; onClose: () => void }) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [onClose]);
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Cleaning finished" className="cl-veil fixed inset-0 z-50 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="cl-done relative flex w-full max-w-sm flex-col items-center gap-4 rounded-[28px] border border-[var(--card-border)] bg-[var(--background)] p-8 text-center" onClick={(e) => e.stopPropagation()}>
+        <div className="relative flex h-24 w-24 items-center justify-center">
+          {Array.from({ length: 12 }, (_, i) => (
+            <span key={i} aria-hidden className="cl-spark !absolute h-2 w-2 rounded-full bg-primary" style={{ "--a": `${i * 30}deg` } as React.CSSProperties} />
+          ))}
+          <svg viewBox="0 0 96 96" className="h-24 w-24" aria-hidden>
+            <circle cx="48" cy="48" r="42" fill="none" stroke="var(--primary)" strokeWidth="6" className="cl-draw" pathLength={100} />
+            <path d="M30 50 43 62 67 36" fill="none" stroke="var(--primary)" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" className="cl-draw cl-draw-late" pathLength={100} />
+          </svg>
+        </div>
+        <p className="text-5xl font-extrabold tracking-[-0.03em] tabular-nums text-foreground"><Count value={bytes} format={format} /></p>
+        <p className="text-sm font-semibold text-[var(--text-secondary)]">freed{skipped ? ` · ${skipped} skipped` : ""}</p>
+        <button type="button" autoFocus onClick={onClose} className={primaryButton}>Done</button>
+      </div>
+    </div>
+  );
+}
+
 /** A floating space-map bubble that can also be dragged out of the way. */
 export function Bubble({ x, y, diameter, index, title, name, size, onOpen }: {
   x: number; y: number; diameter: number; index: number; title: string; name: string; size: string; onOpen: () => void;
@@ -52,7 +100,7 @@ export function Bubble({ x, y, diameter, index, title, name, size, onOpen }: {
       className={`!absolute touch-none ${index % 2 ? "cl-float-b" : "cl-float"}`}
       style={{ left: `${x}%`, top: `${y}%`, width: diameter, height: diameter, translate: `calc(-50% + ${offset.x}px) calc(-50% + ${offset.y}px)`, animationDelay: `${index * -0.7}s` }}
     >
-      <button type="button" title={title} onPointerDown={start} onClick={() => { if (!dragged.current) onOpen(); }} className="cl-soft flex h-full w-full cursor-grab flex-col items-center justify-center rounded-full border border-primary/50 px-2 text-center transition-[scale] hover:scale-105 active:cursor-grabbing">
+      <button type="button" title={title} onPointerDown={start} onClick={() => { if (!dragged.current) onOpen(); }} className="cl-soft cl-pop flex h-full w-full cursor-grab flex-col items-center justify-center rounded-full border border-primary/50 px-2 text-center transition-[scale] hover:scale-105 active:cursor-grabbing" style={{ animationDelay: `${index * 45}ms` }}>
         <span className="w-full truncate text-[11px] font-semibold text-foreground">{name}</span>
         <span className="font-mono text-[10px] text-[var(--text-muted)]">{size}</span>
       </button>

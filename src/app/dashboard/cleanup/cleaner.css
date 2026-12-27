@@ -57,3 +57,23 @@
 .cl-root button.cl-ring-core:not(:disabled):hover { background: color-mix(in srgb, var(--primary) 10%, var(--background)); }
 .cl-root nav button.rounded-full { border-radius: 999px; }
 .cl-root button.cl-ring-core:disabled { opacity: 1; cursor: default; }
+
+/* Cleaned rows slide away. */
+@keyframes cl-leave { to { opacity: 0; transform: translateX(48px) scale(0.96); } }
+.cl-leave { animation: cl-leave 360ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+/* Space map: zoom into a folder, bubbles pop in one after another. */
+@keyframes cl-zoom { from { opacity: 0; transform: scale(0.82); } }
+.cl-zoom { animation: cl-zoom 420ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+@keyframes cl-pop { from { opacity: 0; scale: 0.3; } }
+.cl-pop { animation: cl-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
+/* The "freed" card. */
+.cl-veil { background: color-mix(in srgb, var(--background) 70%, transparent); animation: cl-fade 240ms ease-out; }
+@keyframes cl-fade { from { opacity: 0; } }
+.cl-done { animation: cl-pop 480ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.cl-draw { stroke-dasharray: 100; animation: cl-draw 700ms ease-out backwards; }
+.cl-draw-late { animation-delay: 520ms; animation-duration: 400ms; }
+@keyframes cl-draw { from { stroke-dashoffset: 100; } }
+@keyframes cl-spark { 0% { opacity: 0; transform: rotate(var(--a)) translateY(-30px) scale(1); } 30% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(-84px) scale(0.3); } }
+.cl-spark { opacity: 0; animation: cl-spark 900ms ease-out 620ms; }
+.cl-paused *, .cl-paused *::before, .cl-paused *::after { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) { .cl-leave, .cl-zoom, .cl-pop, .cl-veil, .cl-done, .cl-draw, .cl-spark { animation: none; } }
