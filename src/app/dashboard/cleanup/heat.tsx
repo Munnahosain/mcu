@@ -1,7 +1,8 @@
 "use client";
 
-// Fire, lava, ice and the cooling turbine, all drawn live by one shared WebGL context
-// (browsers only allow a handful), then copied into each canvas that asks for it.
+// The temperature of the PC: flowing light, a glass fan and glass spheres, icy blue when
+// clean and ember red when full. One shared WebGL context draws them all (browsers only
+// allow a handful) and copies each picture into the canvas that asked for it.
 import { useEffect, useRef } from "react";
 
 const VERTEX = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
@@ -9,191 +10,118 @@ const VERTEX = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); 
 const FRAGMENT = `
 precision highp float;
 uniform vec2 res;
-uniform float time, heat, mode, angle, blur, steam, seed;
+uniform float time, heat, mode, angle, spin, pulse, mid, seed;
 
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-vec2 hash2(vec2 p){ return vec2(hash(p), hash(p + 19.19)); }
 float noise(vec2 p){
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y);
 }
-float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++){ v += a * noise(p); p = p * 2.03 + 11.7; a *= 0.5; } return v; }
-// Thin branching needles, like frost growing on glass.
-float feather(vec2 p){
-  float v = 0.0, a = 0.6;
-  vec2 w = vec2(fbm(p * 0.7), fbm(p * 0.7 + 4.2)) * 2.4;
-  for (int i = 0; i < 4; i++){
-    vec2 q = mat2(0.8, 0.6, -0.6, 0.8) * (p + w);
-    v += a * pow(1.0 - abs(2.0 * noise(q * vec2(1.0, 4.5)) - 1.0), 5.0);
-    p = mat2(0.5, 0.87, -0.87, 0.5) * p * 1.9 + 7.3; a *= 0.66;
-  }
-  return v;
+float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++){ v += a * noise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= 0.5; } return v; }
+// Ice blue, then gold, orange and red. It passes through pale light, never green.
+vec3 temp(float x){
+  vec3 c = mix(vec3(0.16, 0.52, 1.0), vec3(0.42, 0.82, 1.0), smoothstep(0.0, 0.26, x));
+  c = mix(c, vec3(1.0, 0.9, 0.72), smoothstep(0.3, 0.42, x));
+  c = mix(c, vec3(1.0, 0.66, 0.08), smoothstep(0.42, 0.55, x));
+  c = mix(c, vec3(1.0, 0.38, 0.02), smoothstep(0.58, 0.74, x));
+  return mix(c, vec3(1.0, 0.11, 0.05), smoothstep(0.76, 0.94, x));
 }
-// Distance to the nearest border between cells: cracks in rock and in ice.
-float cracks(vec2 p){
-  vec2 i = floor(p), f = fract(p); float a = 8.0, b = 8.0;
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++){
-    vec2 g = vec2(float(x), float(y)); float d = length(g + hash2(i + g) - f);
-    if (d < a){ b = a; a = d; } else if (d < b) b = d;
-  }
-  return b - a;
-}
-vec3 fireColor(float t){
-  vec3 c = mix(vec3(0.32, 0.01, 0.0), vec3(0.95, 0.16, 0.01), smoothstep(0.0, 0.42, t));
-  c = mix(c, vec3(1.0, 0.56, 0.05), smoothstep(0.36, 0.72, t));
-  return mix(c, vec3(1.0, 0.92, 0.62), smoothstep(0.7, 1.0, t));
-}
+// The bright part of the same light: white frost when cold, yellow flame when hot.
+vec3 glint(float x){ return mix(vec3(0.9, 0.98, 1.0), vec3(1.0, 0.86, 0.3), smoothstep(0.34, 0.6, x)); }
 void over(inout vec4 base, vec3 c, float a){ a = clamp(a, 0.0, 1.0); base = vec4(c * a, a) + base * (1.0 - a); }
 
+// Ribbons of light drifting across a card.
 vec4 field(vec2 uv){
-  float aspect = res.x / res.y; vec2 p = vec2(uv.x * aspect, uv.y);
+  float aspect = res.x / res.y;
+  vec2 p = vec2((uv.x - 0.5) * aspect, uv.y - mid);
   vec4 col = vec4(0.0);
-  float warm = smoothstep(0.2, 0.45, heat), flame = smoothstep(0.36, 0.68, heat), lava = smoothstep(0.66, 0.95, heat);
-  float cold = 1.0 - smoothstep(0.08, 0.34, heat);
-
-  if (cold > 0.0){
-    float n = fbm(p * 7.0 + seed);
-    float edge = min(min(uv.x, 1.0 - uv.x) * aspect, min(uv.y, 1.0 - uv.y));
-    float frost = smoothstep(0.22, 0.0, edge + (n - 0.5) * 0.26);
-    float needle = smoothstep(0.35, 1.3, feather(p * 17.0));
-    float haze = fbm(p * 34.0);
-    over(col, mix(vec3(0.5, 0.72, 0.92), vec3(0.95, 0.98, 1.0), needle), frost * (0.2 + haze * 0.34 + needle * 0.42) * cold);
-    float mist = fbm(vec2(p.x * 1.7 - time * 0.09, p.y * 3.2 + time * 0.03));
-    over(col, vec3(0.62, 0.84, 1.0), smoothstep(0.42, 0.95, mist) * (1.0 - uv.y) * 0.55 * cold);
-    vec2 g = p * 16.0; g.y += time * 0.55; vec2 id = floor(g);
-    vec2 d = fract(g) - 0.5 - (hash2(id) - 0.5) * 0.6; d.x += sin(time + hash(id) * 6.28) * 0.12;
-    over(col, vec3(0.9, 0.97, 1.0), step(0.86, hash(id + 3.0)) * smoothstep(0.09, 0.0, length(d)) * 0.8 * cold);
+  float edge = smoothstep(0.0, 0.3, uv.x) * smoothstep(1.0, 0.7, uv.x);
+  over(col, temp(heat), (1.0 - smoothstep(0.0, 0.75, length(p * vec2(0.75, 1.0)))) * (0.09 + 0.1 * heat));
+  for (int i = 0; i < 6; i++){
+    float k = float(i);
+    float y = (k - 2.5) * 0.04 + sin(p.x * (1.7 + k * 0.33) + angle * 1.3 + k * 1.9) * (0.06 + 0.1 * heat)
+      + (fbm(vec2(p.x * 2.0 - angle * 0.6, k)) - 0.5) * (0.16 + 0.14 * heat);
+    float d = abs(p.y - y);
+    float w = 0.012 + 0.01 * sin(p.x * 3.0 + k + angle);
+    float x = clamp(heat + (k - 2.5) * 0.045, 0.0, 1.0);
+    float core = smoothstep(0.004, 0.0, d);
+    over(col, mix(temp(x), glint(heat), core * 0.6), (exp(-d / w) * 0.26 + core * 0.5) * edge);
   }
-  if (warm > 0.0){
-    over(col, vec3(1.0, 0.32, 0.03), pow(1.0 - uv.y, 2.2) * (0.2 + 0.28 * lava) * warm * (0.9 + 0.1 * sin(time * 2.3)));
-  }
-  if (lava > 0.0){
-    vec2 q = p * 4.2 + vec2(fbm(p * 3.0), fbm(p * 3.0 + 7.0)) * 0.9;
-    float e = cracks(q), pulse = 0.72 + 0.28 * sin(time * 1.7 + fbm(p * 2.0) * 9.0);
-    float reach = smoothstep(0.62 * lava + 0.12, 0.0, uv.y + (fbm(p * 2.4) - 0.5) * 0.3);
-    over(col, mix(vec3(0.09, 0.025, 0.02), vec3(0.2, 0.06, 0.03), fbm(q * 3.0)), reach * 0.88 * lava);
-    over(col, fireColor(0.3 + 0.6 * pulse * smoothstep(0.12, 0.0, e)), reach * lava * (smoothstep(0.13, 0.0, e) + smoothstep(0.42, 0.0, e) * 0.3 * pulse));
-  }
-  if (flame > 0.0){
-    vec2 q = vec2(p.x * 4.2, uv.y * 1.9 - time * 1.6);
-    float warp = fbm(q * 1.4 + vec2(0.0, -time * 0.7));
-    float n = fbm(q + vec2(warp * 1.3, warp * 0.6));
-    float height = 0.14 + 0.24 * flame + 0.18 * lava;
-    float body = clamp((n - 0.5) * 3.2 + (height - uv.y) * 1.25, 0.0, 1.0) * smoothstep(height + 0.36, 0.0, uv.y);
-    over(col, fireColor(body * 0.92), smoothstep(0.04, 0.7, body) * flame * 0.9);
-  }
-  if (warm > 0.0){
-    for (int i = 0; i < 2; i++){
-      float k = float(i);
-      vec2 g = p * (11.0 + k * 8.0); g.y -= time * (2.4 + k * 1.3); g.x += sin(g.y * 0.8 + k * 3.0) * 0.35;
-      vec2 id = floor(g); vec2 d = fract(g) - 0.5 - (hash2(id) - 0.5) * 0.6;
-      float spark = step(0.9, hash(id + 7.0 + k)) * smoothstep(0.1, 0.0, length(d * vec2(1.6, 0.8)));
-      over(col, vec3(1.0, 0.66, 0.2), spark * warm * (1.0 - uv.y) * (0.6 + 0.4 * sin(time * 9.0 + hash(id) * 6.28)));
-    }
-  }
-  if (steam > 0.0){
-    float n = fbm(vec2(p.x * 2.6 + fbm(p * 2.0 - time * 0.2), uv.y * 2.4 - time * 0.75));
-    over(col, vec3(0.82, 0.88, 0.93), smoothstep(0.4, 0.82, n) * steam * 0.75);
+  // Sparks rise when hot; slow frost motes drift down when cold.
+  float hot = smoothstep(0.45, 0.8, heat), cold = 1.0 - smoothstep(0.1, 0.32, heat);
+  vec2 g = vec2(uv.x * aspect, uv.y) * 22.0; g.y += (cold > 0.0 ? angle * 1.5 : -angle * 2.4);
+  vec2 id = floor(g), o = fract(g) - 0.5 - (vec2(hash(id), hash(id + 7.0)) - 0.5) * 0.6;
+  float dotShape = step(0.93, hash(id + 3.0)) * smoothstep(0.09, 0.0, length(o * vec2(1.3, 1.0)));
+  over(col, glint(heat), dotShape * (hot * (1.0 - uv.y * 0.6) + cold * 0.8));
+  if (pulse > 0.0 && pulse < 1.0){
+    float ring = exp(-abs(length(p) - 0.15 - pulse * 1.1) * (30.0 - pulse * 18.0));
+    over(col, vec3(0.75, 0.93, 1.0), ring * (1.0 - pulse));
   }
   return col;
 }
 
-// A space-map bubble: a molten rock when it is big, a ball of ice when it is small.
+// Glass blades, curved and motion blurred.
+float rotor(vec2 p, float ang){
+  float r = length(p), a = atan(p.y, p.x), v = 0.0;
+  for (int i = 0; i < 10; i++){
+    float f = fract((a + ang - float(i) * (0.004 + 0.022 * spin)) * 11.0 / 6.28318 + r * r * 2.1);
+    v += smoothstep(0.0, 0.55, f) * smoothstep(0.86, 0.8, f) * f;
+  }
+  return v / 10.0 * smoothstep(0.2, 0.3, r) * smoothstep(1.0, 0.9, r);
+}
+
+// The fan. Its rim is 1/1.3 of the half width, so the glow has room around it.
+vec4 fan(vec2 uv){
+  vec2 p = (uv * 2.0 - 1.0) * 1.3; float r = length(p), a = atan(p.y, p.x);
+  vec3 hue = temp(heat), hi = glint(heat);
+  vec4 col = vec4(0.0);
+  over(col, hue, step(1.0, r) * exp(-(r - 1.0) * 9.0) * (0.3 + 0.25 * heat + 0.2 * spin) * smoothstep(1.3, 1.12, r));
+  over(col, vec3(0.025, 0.04, 0.06) + hue * 0.07, smoothstep(1.0, 0.985, r) * 0.92);
+  float b = rotor(p / 0.93, angle);
+  over(col, mix(hue, hi, pow(b, 2.2) * 0.8), b * (1.15 + spin * 0.6) * step(r, 1.0));
+  over(col, mix(hue, hi, 0.45), exp(-abs(r - 1.0) * 46.0) * 0.95);
+  over(col, hue, exp(-abs(r - 1.14) * 120.0) * 0.45 * step(0.5, fract(a / 6.28318 * 88.0 + angle * 0.4)));
+  over(col, mix(hue, hi, 0.5), exp(-r * r * 9.0) * (0.12 + spin * 0.55));
+  return col;
+}
+
+// A space-map bubble: glass, filled further and hotter the more room the folder takes.
 vec4 orb(vec2 uv){
-  vec2 p = (uv * 2.0 - 1.0) * 1.12; float r = length(p);
+  vec2 q = (uv * 2.0 - 1.0) * 1.24; float r = length(q);
+  vec3 hue = temp(heat), hi = glint(heat);
   vec4 col = vec4(0.0);
-  float hot = smoothstep(0.34, 0.72, heat);
-  vec3 halo = mix(vec3(0.45, 0.78, 1.0), vec3(1.0, 0.33, 0.04), hot);
-  over(col, halo, smoothstep(1.12, 0.94, r) * step(0.985, r) * (0.3 + 0.35 * hot * (0.7 + 0.3 * sin(time * 2.0 + seed * 6.0))));
-  if (r < 1.0){
-    float z = sqrt(1.0 - r * r); vec3 n = vec3(p, z);
-    vec3 light = normalize(vec3(-0.5, 0.65, 0.6));
-    vec2 s = p / (z * 0.65 + 0.55) + seed * 9.0;
-    vec2 warp = vec2(fbm(s * 2.2), fbm(s * 2.2 + 5.0));
-    float grain = fbm(s * 5.0);
-    float diff = clamp(dot(n, light), 0.0, 1.0);
-
-    vec3 ice = mix(vec3(0.05, 0.2, 0.36), vec3(0.42, 0.72, 0.92), diff * 0.8 + grain * 0.35);
-    ice += vec3(0.55, 0.72, 0.85) * smoothstep(0.08, 0.0, cracks(s * 2.6 + warp)) * 0.55;
-    ice = mix(ice, vec3(0.86, 0.95, 1.0), smoothstep(0.5, 0.85, fbm(s * 3.0 - 2.0)) * 0.6);
-    ice += vec3(0.6, 0.85, 1.0) * pow(1.0 - z, 2.5) * 0.7 + vec3(1.0) * pow(max(dot(reflect(-light, n), vec3(0, 0, 1)), 0.0), 40.0);
-
-    float e = cracks(s * 2.3 + warp * 1.1 + vec2(0.0, time * 0.035));
-    float flow = fbm(s * 3.0 + vec2(time * 0.22, -time * 0.16));
-    float pulse = 0.7 + 0.3 * sin(time * 1.9 + flow * 8.0 + seed * 5.0);
-    float vein = smoothstep(0.04 + 0.14 * hot, 0.0, e);
-    vec3 rock = vec3(0.19, 0.085, 0.05) * (0.3 + grain * 1.1) * (0.35 + diff);
-    rock += fireColor(clamp(0.25 + flow * pulse, 0.0, 1.0)) * (vein + smoothstep(0.4, 0.0, e) * 0.28 * pulse) * (0.45 + 0.75 * hot);
-    rock += vec3(1.0, 0.24, 0.02) * pow(1.0 - z, 2.0) * (0.35 + 0.6 * hot);
-
-    over(col, mix(ice, rock, smoothstep(0.28, 0.55, heat)), smoothstep(1.0, 1.0 - 4.0 / res.x, r));
-  }
-  return col;
-}
-
-// Jet engine intake seen from the front, with real motion blur and cold air around it.
-vec4 turbine(vec2 uv){
-  vec2 p = (uv * 2.0 - 1.0) * 1.34; float r = length(p), a = atan(p.y, p.x);
-  vec4 col = vec4(0.0);
-  vec3 cool = vec3(0.55, 0.8, 1.0), ember = vec3(1.0, 0.36, 0.08);
-  vec3 rim = mix(cool, ember, smoothstep(0.1, 0.7, heat));
-  over(col, rim, smoothstep(1.34, 1.0, r) * step(1.0, r) * 0.3);
-  if (r < 1.0){
-    vec3 duct = vec3(0.012, 0.016, 0.022) + rim * 0.07 * (1.0 - r);
-    vec3 blades = vec3(0.0);
-    for (int i = 0; i < 12; i++){
-      float t = a + angle - float(i) / 12.0 * blur;
-      float ph = t * 24.0 / 6.28318 + pow(r, 1.5) * 2.3;
-      float f = fract(ph), id = mod(floor(ph), 24.0);
-      float cover = smoothstep(0.0, 0.05, f) * smoothstep(0.86, 0.8, f);
-      float face = 0.1 + 0.55 * pow(f, 1.6) + 0.55 * smoothstep(0.66, 0.84, f);
-      float side = 0.55 + 0.6 * pow(max(cos(a - 2.2), 0.0), 2.0) + 0.3 * pow(max(cos(a + 0.9), 0.0), 3.0);
-      vec3 metal = vec3(0.66, 0.73, 0.83) * face * side * (0.45 + 0.75 * r) * (0.92 + 0.16 * hash(vec2(id, 1.0)));
-      blades += mix(duct, metal + rim * pow(f, 6.0) * 0.18, cover);
-    }
-    blades /= 12.0;
-    over(col, blades, smoothstep(0.87, 0.855, r));
-    over(col, duct, smoothstep(0.855, 0.87, r));
-    // polished intake lip
-    if (r > 0.87){
-      float x = (r - 0.87) / 0.13, round_ = sin(x * 3.14159);
-      float spec = pow(max(cos(a - 2.1), 0.0), 8.0) + 0.6 * pow(max(cos(a + 1.0), 0.0), 14.0);
-      vec3 lip = vec3(0.2, 0.23, 0.28) * (0.35 + round_) + vec3(0.9, 0.95, 1.0) * spec * round_ * 0.8 + rim * (1.0 - x) * 0.22;
-      lip *= 0.94 + 0.12 * noise(vec2(r * 260.0, a * 3.0));
-      col = vec4(lip, 1.0) * smoothstep(1.0, 0.992, r);
-    }
-    // spinner cone with its white swirl
-    if (r < 0.3){
-      float h = sqrt(max(0.0, 1.0 - pow(r / 0.3, 2.0)));
-      vec3 n = normalize(vec3(p / 0.3, h + 0.35));
-      vec3 cone = vec3(0.07, 0.08, 0.1) + vec3(0.5, 0.55, 0.62) * pow(max(dot(n, normalize(vec3(-0.5, 0.6, 0.6))), 0.0), 5.0);
-      float swirl = 0.0;
-      for (int i = 0; i < 8; i++){
-        float s = fract((a + angle - float(i) / 8.0 * blur) / 6.28318 + r * 3.3);
-        swirl += smoothstep(0.0, 0.03, s) * smoothstep(0.13, 0.08, s) * smoothstep(0.02, 0.07, r) * smoothstep(0.25, 0.18, r);
-      }
-      cone = mix(cone, vec3(0.86, 0.9, 0.95), swirl / 8.0);
-      over(col, cone, smoothstep(0.3, 0.29, r));
-    }
-  }
-  float speed = clamp(blur * 4.5, 0.0, 1.0);
-  float wind = noise(vec2(a * 17.0 + r * 2.0, r * 3.0 - time * 7.0)) * noise(vec2(a * 41.0, r * 5.0 - time * 11.0));
-  over(col, mix(cool, vec3(1.0), 0.45), smoothstep(0.34, 0.8, wind) * speed * (1.0 - heat * 0.7) * smoothstep(1.34, 0.7, r) * smoothstep(0.25, 0.75, r));
+  over(col, hue, step(1.0, r) * exp(-(r - 1.0) * 11.0) * (0.32 + 0.22 * heat) * smoothstep(1.24, 1.1, r));
+  if (r > 1.02) return col;
+  float z = sqrt(max(0.0, 1.0 - r * r));
+  vec2 s = q / (z * 0.8 + 0.6) * (1.3 + heat * 0.5) + seed * 9.0;
+  vec2 w = vec2(fbm(s + vec2(0.0, angle * 0.25)), fbm(s + vec2(5.2, -angle * 0.25)));
+  float f = fbm(s + 2.2 * vec2(fbm(s + 2.4 * w + vec2(1.7, angle * 0.18)), fbm(s + 2.4 * w + vec2(8.3, 2.8))));
+  float fill = 0.3 + 0.68 * heat;
+  float surface = q.y - (fill * 2.0 - 1.0) - 0.04 * sin(q.x * 5.0 + time * 1.7 + seed * 6.0) - 0.02 * sin(q.x * 11.0 - time * 2.3);
+  float wet = smoothstep(0.03, -0.03, surface);
+  vec3 liquid = hue * (0.12 + pow(f, 2.2) * 2.1) + hi * pow(max(f - 0.5, 0.0) * 2.6, 3.0);
+  vec3 c = mix(hue * 0.07 + vec3(0.02, 0.03, 0.05), liquid, wet) * (0.6 + 0.4 * z);
+  c += hue * smoothstep(0.05, 0.0, abs(surface)) * 0.5;
+  c += mix(hue, vec3(1.0), 0.4) * pow(1.0 - z, 3.0) * 0.8;
+  vec2 g = mat2(0.8, 0.6, -0.6, 0.8) * (q - vec2(-0.38, 0.47)) / vec2(0.3, 0.13);
+  c += vec3(1.0) * exp(-pow(dot(g, g), 2.0)) * 0.55;
+  c += vec3(1.0) * smoothstep(0.035, 0.0, abs(r - 0.97)) * 0.3;
+  over(col, c, smoothstep(1.0, 1.0 - 4.0 / res.x, r));
   return col;
 }
 
 void main(){
   vec2 uv = gl_FragCoord.xy / res;
-  gl_FragColor = mode < 0.5 ? field(uv) : mode < 1.5 ? orb(uv) : turbine(uv);
+  gl_FragColor = mode < 0.5 ? field(uv) : mode < 1.5 ? orb(uv) : fan(uv);
 }`;
 
-export type HeatMode = "field" | "orb" | "turbine";
-type Frame = { heat: number; angle?: number; blur?: number; steam?: number };
-type Surface = { canvas: HTMLCanvasElement; mode: HeatMode; seed: number; read: (time: number, dt: number) => Frame };
+export type HeatMode = "field" | "orb" | "fan";
+type Frame = { heat: number; angle: number; spin?: number; pulse?: number };
+type Surface = { canvas: HTMLCanvasElement; mode: HeatMode; seed: number; mid: number; read: (time: number, dt: number) => Frame };
 
-const MODES: Record<HeatMode, number> = { field: 0, orb: 1, turbine: 2 };
+const MODES: Record<HeatMode, number> = { field: 0, orb: 1, fan: 2 };
 // Soft things are drawn small and stretched, which keeps the graphics card cool.
-const SCALE: Record<HeatMode, number> = { field: 0.6, orb: 1, turbine: 1 };
+const SCALE: Record<HeatMode, number> = { field: 0.75, orb: 1, fan: 1 };
 const surfaces = new Set<Surface>();
 let renderer: { canvas: HTMLCanvasElement; gl: WebGLRenderingContext; uniform: (name: string) => WebGLUniformLocation | null } | null | undefined;
 let frame = 0;
@@ -251,9 +179,10 @@ function draw(now: number, still: boolean) {
     gl.uniform1f(uniform("mode"), MODES[surface.mode]);
     gl.uniform1f(uniform("seed"), surface.seed);
     gl.uniform1f(uniform("heat"), state.heat);
-    gl.uniform1f(uniform("angle"), state.angle ?? 0);
-    gl.uniform1f(uniform("blur"), state.blur ?? 0);
-    gl.uniform1f(uniform("steam"), state.steam ?? 0);
+    gl.uniform1f(uniform("angle"), state.angle);
+    gl.uniform1f(uniform("spin"), state.spin ?? 0);
+    gl.uniform1f(uniform("pulse"), state.pulse ?? 0);
+    gl.uniform1f(uniform("mid"), surface.mid);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     const context = target.getContext("2d");
     context?.clearRect(0, 0, width, height);
@@ -263,33 +192,35 @@ function draw(now: number, still: boolean) {
 
 function loop(now: number) {
   frame = surfaces.size ? requestAnimationFrame(loop) : 0;
-  const fast = [...surfaces].some((s) => s.mode === "turbine");
+  const fast = [...surfaces].some((s) => s.mode === "fan");
   if (now - last >= (fast ? 14 : 31)) draw(now, false);
 }
 
-/** A live canvas of fire, ice or turbine. `heat` runs from 0 (frozen) to 1 (erupting). */
-export function Heat({ mode, heat = 0, seed = 0, read, className }: { mode: HeatMode; heat?: number; seed?: number; read?: Surface["read"]; className?: string }) {
+/** A live picture of the temperature. `heat` runs from 0 (icy) to 1 (red hot). */
+export function Heat({ mode, heat = 0, seed = 0, mid = 0.5, read, className }: { mode: HeatMode; heat?: number; seed?: number; mid?: number; read?: Surface["read"]; className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const live = useRef({ heat, read });
   useEffect(() => { live.current = { heat, read }; }, [heat, read]);
   useEffect(() => {
-    // The shown temperature glides towards the real one.
+    // The shown temperature glides towards the real one; hotter things move faster.
     let shown: number | null = null;
+    let phase = seed * 10;
     const surface: Surface = {
       canvas: canvas.current!,
       mode,
       seed,
+      mid,
       read: (time, dt) => {
         if (live.current.read) return live.current.read(time, dt);
         shown = shown === null ? live.current.heat : shown + (live.current.heat - shown) * Math.min(1, dt * 2);
-        return { heat: shown };
+        phase += dt * (0.25 + shown * 0.9);
+        return { heat: shown, angle: phase };
       },
     };
     surfaces.add(surface);
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!still && !frame) frame = requestAnimationFrame(loop);
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches && !frame) frame = requestAnimationFrame(loop);
     return () => { surfaces.delete(surface); };
-  }, [mode, seed]);
+  }, [mode, seed, mid]);
   // With motion turned off there is no loop, so redraw when the temperature changes.
   useEffect(() => {
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -300,9 +231,9 @@ export function Heat({ mode, heat = 0, seed = 0, read, className }: { mode: Heat
 }
 
 const GB = 1024 ** 3;
-/** How hot a pile of junk looks: ice under 2 GB, lava beyond 10 GB. */
+/** How hot a pile of junk looks: icy under 2 GB, red beyond 10 GB. */
 export function junkHeat(bytes: number) {
-  const steps = [[0, 0], [2, 0.3], [5, 0.62], [10, 0.86], [20, 1]];
+  const steps = [[0, 0], [2, 0.28], [3.5, 0.5], [7, 0.7], [11, 0.9], [20, 1]];
   const gb = bytes / GB;
   for (let i = 1; i < steps.length; i++) {
     const [a, x] = steps[i - 1];
@@ -312,34 +243,44 @@ export function junkHeat(bytes: number) {
   return 1;
 }
 
+/** The same scale for things drawn with CSS. */
+export const heatColor = (heat: number) => (heat >= 0.76 ? "#ff3b26" : heat >= 0.58 ? "#ff7a12" : heat >= 0.36 ? "#ffb31f" : "#4cb8ff");
+
 const ease = (from: number, to: number, x: number) => {
   const t = Math.max(0, Math.min(1, (x - from) / (to - from)));
   return t * t * (3 - 2 * t);
 };
 
-/** Full-screen cooling down: the turbine spins up, blows the fire out and frosts the screen. */
-export function Cooling({ from, onCancel }: { from: number; onCancel: (() => void) | null }) {
-  const clock = useRef({ start: 0, angle: 0 });
+/** Full-screen cooling down: the fan spins up, the light turns icy and a cold wave goes out. */
+export function Cooling({ from, bytes, format, onCancel }: { from: number; bytes: number; format: (n: number) => string; onCancel: (() => void) | null }) {
+  const clock = useRef({ start: 0, fan: 0, flow: 0 });
+  const count = useRef<HTMLSpanElement>(null);
   const elapsed = (time: number) => {
     if (!clock.current.start) clock.current.start = time;
     return time - clock.current.start;
   };
-  const room = (time: number) => {
+  const temperature = (t: number) => Math.max(from, 0.45) * (1 - ease(0.8, 3.6, t));
+  const room = (time: number, dt: number) => {
     const t = elapsed(time);
-    return { heat: Math.max(from, 0.45) * (1 - ease(0.7, 3.6, t)), steam: ease(0.9, 2, t) * (1 - ease(2.8, 4.4, t)) };
+    clock.current.flow += dt * (0.4 + 2.2 * ease(0, 1.6, t) * (1 - ease(3.4, 4.6, t)));
+    return { heat: temperature(t), angle: clock.current.flow, pulse: (t - 3.5) / 1.1 };
   };
-  const fan = (time: number, dt: number) => {
+  const rotorFrame = (time: number, dt: number) => {
     const t = elapsed(time);
-    const speed = ease(0, 2.2, t);
-    clock.current.angle = (clock.current.angle + speed * 15 * dt) % (Math.PI * 2);
-    return { heat: room(time).heat, angle: clock.current.angle, blur: speed * 0.22 };
+    const speed = ease(0, 1.8, t) * (1 - 0.75 * ease(3.6, 4.6, t));
+    clock.current.fan += dt * (0.5 + speed * 11);
+    if (count.current) count.current.textContent = format(bytes * (1 - ease(0.8, 3.6, t)));
+    return { heat: temperature(t), angle: clock.current.fan, spin: speed };
   };
   return (
     <div role="status" aria-label="Cleaning" className="cl-cooling fixed inset-0 z-50">
       <Heat mode="field" read={room} className="absolute inset-0 h-full w-full" />
-      <div className="relative flex h-full flex-col items-center justify-center gap-6">
-        <Heat mode="turbine" read={fan} className="aspect-square w-[min(68vh,78vw,520px)]" />
-        {onCancel && <button type="button" onClick={onCancel} className="rounded-full border border-white/30 bg-black/50 px-6 py-2 text-sm font-semibold text-white">Cancel</button>}
+      <div className="relative flex h-full flex-col items-center justify-center gap-4">
+        <div className="relative flex aspect-square w-[min(66vh,76vw,500px)] items-center justify-center">
+          <Heat mode="fan" read={rotorFrame} className="absolute inset-0 h-full w-full" />
+          <span ref={count} className="relative flex aspect-square w-[42%] items-center justify-center rounded-full bg-black/60 text-4xl font-extrabold tabular-nums text-white">{format(bytes)}</span>
+        </div>
+        {onCancel && <button type="button" onClick={onCancel} className="rounded-full border border-white/25 bg-black/50 px-6 py-2 text-sm font-semibold text-white">Cancel</button>}
       </div>
     </div>
   );

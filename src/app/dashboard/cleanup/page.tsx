@@ -7,7 +7,7 @@ import {
 import { PresetChips } from "@/components/ui/SettingsKit";
 import Switch from "@/components/ui/Switch";
 import { AssistantView, Bubble, Count, FileList, Freed, HistoryView, SettingsView } from "./extras";
-import { Cooling, Heat, junkHeat } from "./heat";
+import { Cooling, Heat, heatColor, junkHeat } from "./heat";
 import "./cleaner.css";
 
 type View = "scan" | "cleanup" | "protection" | "speed" | "apps" | "space" | "large" | "duplicates" | "assistant" | "history" | "settings";
@@ -23,7 +23,7 @@ const GROUPS: { label: string; Icon: typeof Radar; tools: Tool[] }[] = [
 ];
 const EXTRA: Tool[] = [["history", "History", History], ["settings", "Settings", Settings]];
 const RING = 2 * Math.PI * 108;
-const FULL = 85; // percent used at which a drive starts to burn
+const FULL = 85; // percent used at which a drive turns red
 
 const size = (bytes: number) => {
   if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
@@ -62,7 +62,7 @@ function Cleaner({ api }: { api: CleanerBridge }) {
   const [notice, setNotice] = useState("");
   const [freed, setFreed] = useState<{ bytes: number; skipped: number } | null>(null);
   const [leaving, setLeaving] = useState<Set<string>>(new Set());
-  const [cooling, setCooling] = useState<number | null>(null);
+  const [cooling, setCooling] = useState<{ heat: number; bytes: number } | null>(null);
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
     const change = () => setHidden(document.hidden);
@@ -197,10 +197,10 @@ function Cleaner({ api }: { api: CleanerBridge }) {
   const heat = junk ? junkHeat(junkBytes) : 0.12;
 
   const clean = (ids: string[]) => run("Cleaning", async () => {
-    const from = junkHeat(sum((list ?? junk ?? []).filter((i) => ids.includes(i.id))));
+    const cleaning = sum((list ?? junk ?? []).filter((i) => ids.includes(i.id)));
     // The fan starts once work really begins, after the Windows confirmation.
     let shownAt = 0;
-    const show = () => { if (!shownAt) { shownAt = Date.now(); setCooling(Math.max(from, heat)); } };
+    const show = () => { if (!shownAt) { shownAt = Date.now(); setCooling({ heat: Math.max(junkHeat(cleaning), heat), bytes: cleaning }); } };
     const watcher = window.setInterval(() => void api.progress().then((p) => {
       if (typeof p === "string" ? p : p.percent !== null) show();
     }).catch(() => {}), 250);
@@ -367,7 +367,7 @@ function Cleaner({ api }: { api: CleanerBridge }) {
 
   return (
     <div className={`cl-root mono-icons relative mx-auto flex w-full max-w-[1200px] flex-col gap-4 ${hidden ? "cl-paused" : ""}`}>
-      {cooling !== null && <Cooling from={cooling} onCancel={cancel} />}
+      {cooling && <Cooling from={cooling.heat} bytes={cooling.bytes} format={size} onCancel={cancel} />}
       {freed && <Freed bytes={freed.bytes} skipped={freed.skipped} format={size} onClose={closeFreed} />}
       <div aria-hidden className={`cl-bg-${settings.background} pointer-events-none !absolute inset-0 opacity-50`} />
       <div aria-hidden className="cl-aurora pointer-events-none !absolute -top-24 right-10 h-72 w-72 rounded-full bg-primary/15 blur-3xl" />
@@ -423,18 +423,20 @@ function Cleaner({ api }: { api: CleanerBridge }) {
           <>
             <div className="grid gap-4 xl:grid-cols-12">
               <section className="cl-card cl-hero flex min-h-[380px] flex-col items-center justify-center gap-4 p-6 xl:col-span-8">
-                <Heat mode="field" heat={heat} className="pointer-events-none !absolute inset-0 -z-10 h-full w-full" />
-                <div className="relative h-60 w-60">
-                  <svg viewBox="0 0 240 240" className={`h-full w-full -rotate-90 ${working && progress === null ? "animate-spin" : ""}`} aria-hidden>
-                    <circle cx="120" cy="120" r="108" fill="none" strokeWidth="12" stroke="var(--input-bg)" />
-                    <circle cx="120" cy="120" r="108" fill="none" strokeWidth="12" strokeLinecap="round" stroke={working || !junk ? "var(--primary)" : heat >= 0.66 ? "#ff5a1f" : heat >= 0.3 ? "#ffa126" : "#7cc8ff"} className="transition-[stroke-dashoffset,stroke] duration-700" strokeDasharray={RING} strokeDashoffset={RING * (1 - (working ? (progress ?? 25) : junk ? 100 : 0) / 100)} />
+                <Heat mode="field" heat={heat} mid={0.62} className="pointer-events-none !absolute inset-0 -z-10 h-full w-full" />
+                <div className="relative h-72 w-72">
+                  <Heat mode="fan" heat={heat} className="pointer-events-none !absolute -inset-6 h-[336px] w-[336px] max-w-none" />
+                  {working && (
+                  <svg viewBox="0 0 240 240" className={`!absolute inset-0 h-full w-full -rotate-90 ${progress === null ? "animate-spin" : ""}`} aria-hidden>
+                    <circle cx="120" cy="120" r="108" fill="none" strokeWidth="6" strokeLinecap="round" stroke={heatColor(heat)} className="transition-[stroke-dashoffset] duration-700" strokeDasharray={RING} strokeDashoffset={RING * (1 - (progress ?? 25) / 100)} />
                   </svg>
-                  <button type="button" onClick={() => smartScan()} disabled={working} aria-label="Smart Scan" title="Smart Scan" className="cl-ring-core !absolute inset-5 flex flex-col items-center justify-center rounded-full">
+                  )}
+                  <button type="button" onClick={() => smartScan()} disabled={working} aria-label="Smart Scan" title="Smart Scan" className="cl-ring-core !absolute inset-[69px] flex flex-col items-center justify-center rounded-full">
                     {working ? (
-                      <><span className="text-5xl font-extrabold tabular-nums text-foreground">{progress === null ? <Loader2 size={44} className="animate-spin text-primary" /> : `${progress}%`}</span><span className="mt-1 text-[13px] font-semibold text-[var(--text-secondary)]">{busy || "Scanning"}</span></>
+                      <><span className="text-4xl font-extrabold tabular-nums text-foreground">{progress === null ? <Loader2 size={44} className="animate-spin text-primary" /> : `${progress}%`}</span><span className="mt-1 text-[13px] font-semibold text-[var(--text-secondary)]">{busy || "Scanning"}</span></>
                     ) : junk ? (
                       <Count value={sum(safe)} format={(n) => (
-                        <><span className="text-5xl font-extrabold tracking-[-0.03em] tabular-nums text-foreground">{size(n).split(" ")[0]}</span><span className="text-[15px] font-semibold text-[var(--text-secondary)]">{size(n).split(" ")[1]}</span></>
+                        <><span className="text-4xl font-extrabold tracking-[-0.03em] tabular-nums text-foreground">{size(n).split(" ")[0]}</span><span className="text-[15px] font-semibold text-[var(--text-secondary)]">{size(n).split(" ")[1]}</span></>
                       )} />
                     ) : (
                       <><Radar size={40} className="text-primary" /><span className="mt-2 text-base font-bold text-foreground">Smart Scan</span></>
@@ -476,9 +478,7 @@ function Cleaner({ api }: { api: CleanerBridge }) {
                     <div key={drive.label}>
                       <p className="flex justify-between text-[13px] font-semibold text-foreground"><span>{drive.label}</span><span className="font-mono text-[11.5px] text-[var(--text-muted)]">{size(drive.totalBytes - drive.usedBytes)} free</span></p>
                       <div className="mt-2 h-3 overflow-hidden rounded-full bg-[var(--input-bg)]">
-                        <div className={`relative h-full overflow-hidden rounded-full transition-[width] duration-700 ${used >= FULL ? "cl-burning" : "bg-primary"}`} style={{ width: `${used}%` }}>
-                          {used >= FULL && <Heat mode="field" heat={0.7} seed={drive.label.charCodeAt(0) / 100} className="!absolute inset-0 h-full w-full" />}
-                        </div>
+                        <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${used}%`, background: used >= FULL ? "linear-gradient(90deg, #ffb31f, #ff3b26)" : used >= 65 ? "linear-gradient(90deg, #4cb8ff, #ffb31f)" : "linear-gradient(90deg, #2a85ff, #6bd1ff)" }} />
                       </div>
                     </div>
                   );
