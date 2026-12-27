@@ -49,10 +49,11 @@ const psJson = async (script) => {
  * Visits every regular file below `root`, several folders at a time.
  * Symlinks and junctions are never followed.
  */
-async function walk(root, onFile, { skip, state, concurrency = 16 } = {}) {
+async function walk(root, onFile, { skip, state, job, concurrency = 16 } = {}) {
   const queue = [root];
   let active = 0;
   const visit = async (dir) => {
+    if (job?.cancelled) return;
     let entries;
     try { entries = await fs.readdir(dir, { withFileTypes: true }); } catch { return; }
     if (state) state.current = dir;
@@ -64,7 +65,7 @@ async function walk(root, onFile, { skip, state, concurrency = 16 } = {}) {
         if (!skip?.(full, entry.name)) queue.push(full);
       } else if (entry.isFile()) files.push(full);
     }
-    for (let i = 0; i < files.length; i += 32) {
+    for (let i = 0; i < files.length && !job?.cancelled; i += 32) {
       await Promise.all(files.slice(i, i + 32).map(async (file) => {
         try { await onFile(file, await fs.lstat(file), dir); } catch { /* locked or gone */ }
       }));
@@ -82,7 +83,10 @@ async function walk(root, onFile, { skip, state, concurrency = 16 } = {}) {
   });
 }
 
-async function dirSize(root, minAgeMs = 0) {
+const CANCELLED = "Cancelled.";
+const stopIfCancelled = (job) => { if (job?.cancelled) throw new Error(CANCELLED); };
+
+async function dirSize(root, minAgeMs = 0, job) {
   let bytes = 0;
   let files = 0;
   const cutoff = Date.now() - minAgeMs;
@@ -90,7 +94,7 @@ async function dirSize(root, minAgeMs = 0) {
     if (minAgeMs && stat.mtimeMs > cutoff) return;
     bytes += stat.size;
     files += 1;
-  });
+  }, { job, state: job });
   return { bytes, files };
 }
 
@@ -165,40 +169,48 @@ async function recycleBinInfo() {
   } catch { return { bytes: 0, files: 0 }; }
 }
 
-async function scanCleanup() {
+async function scanCleanup(job) {
   const items = [];
-  for (const group of await cleanupGroups()) {
+  const groups = await cleanupGroups();
+  if (job) { job.done = 0; job.total = groups.length + 2; }
+  for (const group of groups) {
     let bytes = 0;
     let files = 0;
     const present = [];
     for (const dir of group.dirs) {
-      const size = await dirSize(dir, group.minAge);
+      const size = await dirSize(dir, group.minAge, job);
+      stopIfCancelled(job);
       if (size.files) { bytes += size.bytes; files += size.files; present.push(dir); }
     }
+    if (job) job.done += 1;
     if (!files) continue;
     const id = `clean:${group.key}`;
     registry.set(id, { kind: "cleanup", name: group.name, bytes, dirs: present, minAge: group.minAge });
     items.push({ id, name: group.name, path: present.join(" · "), description: group.description, sizeBytes: bytes, fileCount: files, category: group.category, safety: group.safety });
   }
   const bin = await recycleBinInfo();
+  if (job) job.done += 1;
   if (bin.files) {
     registry.set("clean:recycle", { kind: "recycle", name: "Recycle Bin", bytes: bin.bytes });
     items.push({ id: "clean:recycle", name: "Recycle Bin", path: "Recycle Bin", description: "Files you already deleted. Emptying it removes them permanently.", sizeBytes: bin.bytes, fileCount: bin.files, category: "trash", safety: "permanent" });
   }
   items.push(...await oldDownloads());
+  stopIfCancelled(job);
+  if (job) job.done += 1;
   return items;
 }
 
 /** Deletes the files inside a cache folder; the folder itself stays. */
-async function emptyDir(root, minAge) {
+async function emptyDir(root, minAge, job) {
   let bytes = 0;
   let count = 0;
   let skipped = 0;
   const cutoff = Date.now() - minAge;
   await walk(root, async (file, stat) => {
     if (minAge && stat.mtimeMs > cutoff) return;
-    try { await fs.unlink(file); bytes += stat.size; count += 1; } catch { skipped += 1; }
-  });
+    if (job?.cancelled) return;
+    try { await fs.unlink(file); bytes += stat.size; count += 1; if (job) job.done += stat.size; } catch { skipped += 1; }
+  }, { job, state: job });
   return { bytes, count, skipped };
 }
 
@@ -228,7 +240,8 @@ async function scanLargeFiles(minMb, state, roots) {
   const min = Math.max(50, Math.min(4096, Number(minMb) || 500)) * 1024 * 1024;
   const found = [];
   for (const root of roots || await driveRoots()) {
-    await walk(root, (file, stat) => { if (stat.size >= min) found.push({ file, stat }); }, { skip: skipSystem, state });
+    await walk(root, (file, stat) => { if (stat.size >= min) found.push({ file, stat }); }, { skip: skipSystem, state, job: state });
+    stopIfCancelled(state);
   }
   found.sort((a, b) => b.stat.size - a.stat.size);
   return found.slice(0, 300).map(({ file, stat }) => {
@@ -252,7 +265,7 @@ async function regroup(groups, keyOf) {
         const key = await keyOf(item);
         if (!map.has(key)) map.set(key, []);
         map.get(key).push(item);
-      } catch { /* unreadable */ }
+      } catch (error) { if (error.message === CANCELLED) throw error; /* otherwise unreadable */ }
     }
     for (const next of map.values()) if (next.length > 1) out.push(next);
   }
@@ -262,11 +275,15 @@ async function regroup(groups, keyOf) {
 async function scanDuplicates(state, roots) {
   const all = [];
   for (const root of roots || await driveRoots()) {
-    await walk(root, (file, stat) => { if (stat.size >= 1024 * 1024) all.push({ file, size: stat.size, mtime: stat.mtimeMs }); }, { skip: skipSystem, state });
+    await walk(root, (file, stat) => { if (stat.size >= 1024 * 1024) all.push({ file, size: stat.size, mtime: stat.mtimeMs }); }, { skip: skipSystem, state, job: state });
+    stopIfCancelled(state);
   }
   let groups = await regroup([all], (i) => i.size);
-  groups = await regroup(groups, (i) => { if (state) state.current = i.file; return hashFile(i.file, 65536); });
-  groups = await regroup(groups, (i) => { if (state) state.current = i.file; return hashFile(i.file); });
+  groups = await regroup(groups, (i) => { stopIfCancelled(state); if (state) state.current = i.file; return hashFile(i.file, 65536); });
+  stopIfCancelled(state);
+  if (state) { state.done = 0; state.total = groups.reduce((n, g) => n + g.length, 0); }
+  groups = await regroup(groups, (i) => { stopIfCancelled(state); if (state) { state.current = i.file; state.done += 1; } return hashFile(i.file); });
+  stopIfCancelled(state);
   const items = [];
   groups.sort((a, b) => b[0].size * (b.length - 1) - a[0].size * (a.length - 1));
   for (const group of groups.slice(0, 200)) {
@@ -427,7 +444,8 @@ function registerCleaner({ ipcMain, shell, dialog, safeStorage, userDataPath, is
   const store = createStore(userDataPath);
   const assistant = createAssistant({ safeStorage, userDataPath });
   let busy = null;
-  const state = { current: "" };
+  const state = { current: "", done: 0, total: 0, cancelled: false };
+  const percent = () => (state.total ? Math.min(100, Math.round((state.done / state.total) * 100)) : null);
   errorLog = path.join(userDataPath, "cleaner-errors.log");
 
   const confirm = async (message, detail, button) => {
@@ -441,8 +459,9 @@ function registerCleaner({ ipcMain, shell, dialog, safeStorage, userDataPath, is
   // One disk-heavy job at a time.
   const exclusive = async (fn) => {
     if (busy) await busy.catch(() => undefined);
+    Object.assign(state, { done: 0, total: 0, cancelled: false });
     busy = fn();
-    try { return await busy; } finally { busy = null; state.current = ""; }
+    try { return await busy; } finally { busy = null; Object.assign(state, { current: "", done: 0, total: 0, cancelled: false }); }
   };
 
   // Read-only scan that runs when the app opens, so the page has results waiting.
@@ -452,12 +471,17 @@ function registerCleaner({ ipcMain, shell, dialog, safeStorage, userDataPath, is
     snapshot.version += 1;
     snapshot.stamps[key] = snapshot.version;
   };
+  let finished = 0;
+  let stopped = false;
   const step = async (key, job) => {
-    try { publish(key, await job()); } catch (error) { logError(key, error); }
+    try { publish(key, await job()); } catch (error) { if (error.message !== CANCELLED) logError(key, error); }
+    finished += 1;
   };
   const runScan = async () => {
     if (snapshot.scanning) return;
     snapshot.scanning = true;
+    finished = 0;
+    stopped = false;
     snapshot.stage = "Scanning";
     try {
       await Promise.all([
@@ -467,7 +491,8 @@ function registerCleaner({ ipcMain, shell, dialog, safeStorage, userDataPath, is
         step("startup", startupItems),
         step("apps", installedApps),
       ]);
-      await step("junk", () => exclusive(scanCleanup));
+      await step("junk", () => exclusive(() => { stopIfCancelled({ cancelled: stopped }); return scanCleanup(state); }));
+      if (stopped) return;
       snapshot.stage = "Mapping drives";
       for (const root of await driveRoots()) await indexTree(root, null, 6).catch((error) => logError("index", error));
     } finally {
@@ -482,10 +507,16 @@ function registerCleaner({ ipcMain, shell, dialog, safeStorage, userDataPath, is
   const gb = (n) => (n >= 1e9 ? `${(n / 1024 ** 3).toFixed(1)} GB` : `${Math.round(n / 1024 ** 2)} MB`);
 
   handle("disk", () => disk());
-  handle("snapshot", () => ({ ...snapshot, current: state.current }));
+  handle("snapshot", () => ({
+    ...snapshot,
+    current: state.current,
+    // Five quick checks count for 40%, the cache scan for the rest.
+    percent: snapshot.stage === "Scanning" ? Math.min(99, Math.min(finished, 5) * 8 + Math.round((percent() || 0) * 0.6)) : null,
+  }));
+  handle("cancel", () => { stopped = true; if (busy) state.cancelled = true; });
   handle("start-scan", () => { void runScan(); });
-  handle("progress", () => state.current);
-  handle("scan-cleanup", () => exclusive(scanCleanup));
+  handle("progress", () => ({ current: state.current, percent: percent() }));
+  handle("scan-cleanup", () => exclusive(() => scanCleanup(state)));
   handle("scan-large", (minMb) => exclusive(() => scanLargeFiles(minMb, state)));
   handle("scan-duplicates", () => exclusive(() => scanDuplicates(state)));
   handle("scan-space", (nodeId, fresh) => scanSpace(String(nodeId || "computer"), state, Boolean(fresh)));
@@ -531,7 +562,11 @@ function registerCleaner({ ipcMain, shell, dialog, safeStorage, userDataPath, is
       const done = [];
       let bytes = 0;
       let skipped = 0;
+      const removed = [];
+      state.total = total;
       for (const [id, v] of picked) {
+        if (state.cancelled) break;
+        const before = bytes;
         try {
           if (v.kind === "file") {
             const stat = await fs.lstat(v.file);
@@ -543,20 +578,26 @@ function registerCleaner({ ipcMain, shell, dialog, safeStorage, userDataPath, is
             bytes += v.bytes;
           } else {
             for (const dir of v.dirs) {
-              const result = await emptyDir(dir, v.minAge);
+              const result = await emptyDir(dir, v.minAge, state);
               bytes += result.bytes;
               skipped += result.skipped;
             }
+            if (state.cancelled) {
+              v.bytes = Math.max(0, v.bytes - (bytes - before));
+              removed.push(v.name);
+              break;
+            }
           }
+          if (v.kind !== "cleanup") state.done += v.bytes;
           registry.delete(id);
           done.push(id);
+          removed.push(v.name);
         } catch (error) { logError("clean", error); skipped += 1; }
       }
-      if (snapshot.junk) publish("junk", snapshot.junk.filter((item) => !done.includes(item.id)));
+      if (snapshot.junk) publish("junk", snapshot.junk.filter((item) => !done.includes(item.id)).map((item) => ({ ...item, sizeBytes: registry.get(item.id)?.bytes ?? item.sizeBytes })));
       indexes.clear();
-      if (done.length) {
-        const names = picked.filter(([id]) => done.includes(id)).map(([, v]) => v.name);
-        await store.record({ action: "Cleaned", bytes, count: done.length, names: names.slice(0, 20) }).catch(() => undefined);
+      if (removed.length) {
+        await store.record({ action: "Cleaned", bytes, count: removed.length, names: removed.slice(0, 20) }).catch(() => undefined);
       }
       return { cancelled: false, done, bytes, skipped };
     });

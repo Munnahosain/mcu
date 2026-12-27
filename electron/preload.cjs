@@ -35,6 +35,7 @@ contextBridge.exposeInMainWorld("mcustockDesktop", {
   // Used by web builds that predate linked files.
   writeMetadata: async (file, metadata) => ipcRenderer.invoke("mcustock:write-metadata", await linkFile(file), metadata),
   cleaner: {
+    cancel: () => ipcRenderer.invoke("mcustock:cleaner:cancel"),
     snapshot: () => ipcRenderer.invoke("mcustock:cleaner:snapshot"),
     startScan: () => ipcRenderer.invoke("mcustock:cleaner:start-scan"),
     settings: (...args) => ipcRenderer.invoke("mcustock:cleaner:settings", ...args),

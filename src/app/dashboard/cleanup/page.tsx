@@ -11,19 +11,17 @@ import "./cleaner.css";
 
 type View = "scan" | "cleanup" | "protection" | "speed" | "apps" | "space" | "large" | "duplicates" | "assistant" | "history" | "settings";
 
-const NAV: [View, string, typeof Radar][] = [
-  ["scan", "Smart Scan", Radar],
-  ["cleanup", "Cleanup", Brush],
-  ["protection", "Protection", ShieldCheck],
-  ["speed", "Speed", Gauge],
-  ["apps", "Applications", AppWindow],
-  ["space", "Space Map", Bubbles],
-  ["large", "Large Files", FileText],
-  ["duplicates", "Duplicates", Copy],
-  ["assistant", "Assistant", MessageCircle],
-  ["history", "History", History],
-  ["settings", "Settings", Settings],
+// A few buttons on top; a button with several tools shows them as a second row.
+type Tool = [View, string, typeof Radar];
+const GROUPS: { label: string; Icon: typeof Radar; tools: Tool[] }[] = [
+  { label: "Home", Icon: Radar, tools: [["scan", "Smart Scan", Radar]] },
+  { label: "Clean", Icon: Brush, tools: [["cleanup", "Cleanup", Brush]] },
+  { label: "Files", Icon: Folder, tools: [["space", "Space Map", Bubbles], ["large", "Large Files", FileText], ["duplicates", "Duplicates", Copy]] },
+  { label: "System", Icon: Gauge, tools: [["protection", "Protection", ShieldCheck], ["speed", "Speed", Gauge], ["apps", "Applications", AppWindow]] },
+  { label: "Assistant", Icon: MessageCircle, tools: [["assistant", "Assistant", MessageCircle]] },
 ];
+const EXTRA: Tool[] = [["history", "History", History], ["settings", "Settings", Settings]];
+const RING = 2 * Math.PI * 108;
 
 const size = (bytes: number) => {
   if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
@@ -58,6 +56,7 @@ function Cleaner({ api }: { api: CleanerBridge }) {
   const [view, setView] = useState<View>("scan");
   const [busy, setBusy] = useState<string | null>(null);
   const [current, setCurrent] = useState("");
+  const [percent, setPercent] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
   const [disk, setDisk] = useState<(CleanerDrive & { drives: CleanerDrive[] }) | null>(null);
   const [junk, setJunk] = useState<CleanerItem[] | null>(null);
@@ -78,16 +77,21 @@ function Cleaner({ api }: { api: CleanerBridge }) {
     try {
       await job();
     } catch (error) {
-      setNotice(error instanceof Error ? error.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : "Something went wrong.");
+      const text = error instanceof Error ? error.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : "Something went wrong.";
+      if (text !== "Cancelled.") setNotice(text);
     } finally {
       setBusy(null);
       setCurrent("");
+      setPercent(null);
     }
   }, []);
 
   useEffect(() => {
     if (!busy) return;
-    const timer = window.setInterval(() => void api.progress().then(setCurrent).catch(() => {}), 400);
+    const timer = window.setInterval(() => void api.progress().then((p) => {
+      setCurrent(typeof p === "string" ? p : p.current);
+      setPercent(typeof p === "string" ? null : p.percent);
+    }).catch(() => {}), 400);
     return () => window.clearInterval(timer);
   }, [api, busy]);
 
@@ -105,7 +109,7 @@ function Cleaner({ api }: { api: CleanerBridge }) {
   }, [api]);
 
   // Results come from the desktop app, which starts scanning as soon as it opens.
-  const [background, setBackground] = useState<{ stage: string; current: string }>({ stage: "", current: "" });
+  const [background, setBackground] = useState<{ stage: string; current: string; percent: number | null }>({ stage: "", current: "", percent: null });
   const [watch, setWatch] = useState(0);
   const applied = useRef<CleanerSnapshot["stamps"]>({});
   const atTop = useRef(true);
@@ -127,14 +131,17 @@ function Cleaner({ api }: { api: CleanerBridge }) {
         setSelected(new Set((snap.junk ?? []).filter((i) => i.safety === "safe").map((i) => i.id)));
       }
       applied.current = { ...snap.stamps };
-      setBackground({ stage: snap.stage, current: snap.current });
+      setBackground({ stage: snap.stage, current: snap.current, percent: snap.percent ?? null });
       // The first scan starts a few seconds after launch, so keep looking until it has.
       if (snap.scanning || !snap.version) timer = window.setTimeout(() => void poll(), 700);
     };
     void poll();
     return () => { stopped = true; window.clearTimeout(timer); };
   }, [api, watch]);
-  const scanning = Boolean(background.stage);
+  const scanning = background.stage === "Scanning";
+  const working = Boolean(busy) || scanning;
+  const progress = busy ? percent : scanning ? background.percent : null;
+  const cancel = api.cancel ? () => void api.cancel?.() : null;
   const smartScan = () => {
     setNotice("");
     void api.startScan().then(() => setWatch((n) => n + 1)).catch(() => setNotice("The scan could not start."));
@@ -179,6 +186,8 @@ function Cleaner({ api }: { api: CleanerBridge }) {
 
   const safe = useMemo(() => (junk ?? []).filter((i) => i.safety === "safe"), [junk]);
   const score = checks?.length ? Math.round((checks.filter((c) => c.ok).length / checks.length) * 100) : null;
+
+  const tools = GROUPS.find((g) => g.tools.some(([id]) => id === view))?.tools ?? [];
 
   const toggle = (id: string) => setSelected((prev) => {
     const next = new Set(prev);
@@ -290,39 +299,52 @@ function Cleaner({ api }: { api: CleanerBridge }) {
   const shownApps = (apps ?? []).filter((a) => a.name.toLowerCase().includes(query.toLowerCase())).sort((a, b) => b.sizeBytes - a.sizeBytes);
 
   return (
-    <div className="cl-root mono-icons relative mx-auto flex w-full max-w-[1320px] flex-col gap-4 lg:flex-row">
+    <div className="cl-root mono-icons relative mx-auto flex w-full max-w-[1200px] flex-col gap-4">
       <div aria-hidden className={`cl-bg-${settings.background} pointer-events-none !absolute inset-0 opacity-50`} />
       <div aria-hidden className="cl-aurora pointer-events-none !absolute -top-24 right-10 h-72 w-72 rounded-full bg-primary/15 blur-3xl" />
 
-      <aside className="cl-card flex shrink-0 gap-1 overflow-x-auto p-2 lg:w-52 lg:flex-col lg:self-start lg:overflow-visible">
-        {NAV.map(([id, label, Icon]) => (
-          <button key={id} type="button" onClick={() => go(id)} aria-current={view === id ? "page" : undefined} className={`flex shrink-0 items-center gap-3 whitespace-nowrap rounded-xl border px-3.5 py-2.5 text-[13.5px] ${view === id ? "cl-soft border-primary/40 font-semibold text-foreground" : "border-transparent text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]"}`}>
-            <Icon size={17} className={view === id ? "text-primary" : ""} />
-            <span className="flex-1 text-left">{label}</span>
-            {id === "cleanup" && safe.length > 0 && <span className="font-mono text-[10.5px] text-primary">{size(sum(safe))}</span>}
-          </button>
-        ))}
-        {disk && (
-          <div className="mt-3 hidden space-y-3 rounded-2xl border border-[var(--card-border)] p-3 lg:block">
-            {(disk.drives ?? []).map((drive) => {
-              const used = Math.round((drive.usedBytes / drive.totalBytes) * 100);
-              return (
-                <div key={drive.label}>
-                  <p className="flex justify-between text-[12px] font-semibold text-foreground"><span>{drive.label}</span><span>{used}%</span></p>
-                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--input-bg)]"><div className="h-full rounded-full bg-primary transition-[width] duration-700" style={{ width: `${used}%` }} /></div>
-                  <p className="mt-1.5 font-mono text-[10.5px] text-[var(--text-muted)]">{size(drive.totalBytes - drive.usedBytes)} free</p>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </aside>
+      <div className="relative flex flex-wrap items-center gap-2">
+        <nav className="cl-card flex gap-1 overflow-x-auto !rounded-full p-1.5">
+          {GROUPS.map((g) => {
+            const active = g.tools.some(([id]) => id === view);
+            return (
+              <button key={g.label} type="button" onClick={() => go(g.tools[0][0])} aria-current={active ? "page" : undefined} className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-[13.5px] font-semibold ${active ? "cl-orb" : "text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]"}`}>
+                <g.Icon size={16} /> {g.label}
+                {g.label === "Clean" && safe.length > 0 && <span className="font-mono text-[10.5px] opacity-80">{size(sum(safe))}</span>}
+              </button>
+            );
+          })}
+        </nav>
+        <div className="cl-card ml-auto flex gap-1 !rounded-full p-1.5">
+          {EXTRA.map(([id, label, Icon]) => (
+            <button key={id} type="button" onClick={() => go(id)} aria-label={label} title={label} aria-current={view === id ? "page" : undefined} className={`flex h-9 w-9 items-center justify-center rounded-full ${view === id ? "cl-orb" : "text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]"}`}>
+              <Icon size={17} />
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {tools.length > 1 && (
+        <div className="relative flex flex-wrap gap-2">
+          {tools.map(([id, label, Icon]) => (
+            <button key={id} type="button" onClick={() => go(id)} aria-current={view === id ? "page" : undefined} className={`flex items-center gap-2 rounded-full border px-4 py-1.5 text-[13px] font-semibold ${view === id ? "cl-soft border-primary/50 text-primary" : "border-[var(--card-border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]"}`}>
+              <Icon size={15} /> {label}
+            </button>
+          ))}
+        </div>
+      )}
 
       <main key={view} className="cl-enter relative min-w-0 flex-1 space-y-4">
-        {busy && (
+        {busy && view !== "scan" && (
           <div role="status" className="cl-card space-y-2 p-4">
-            <p className="flex items-center gap-2 text-[13px] font-semibold text-foreground"><Loader2 size={15} className="animate-spin" /> {busy}</p>
-            <div className="relative h-1.5 overflow-hidden rounded-full bg-[var(--input-bg)]"><span className="cl-shimmer !absolute inset-y-0 w-2/5 rounded-full bg-primary" /></div>
+            <div className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
+              <Loader2 size={15} className="animate-spin" /> {busy}
+              {percent !== null && <span className="font-mono text-primary">{percent}%</span>}
+              {cancel && <button type="button" onClick={cancel} className="ml-auto text-[13px] font-semibold text-rose-500">Cancel</button>}
+            </div>
+            <div className="relative h-1.5 overflow-hidden rounded-full bg-[var(--input-bg)]">
+              {percent === null ? <span className="cl-shimmer !absolute inset-y-0 w-2/5 rounded-full bg-primary" /> : <span className="block h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${percent}%` }} />}
+            </div>
             <p className="truncate font-mono text-[11px] text-[var(--text-muted)]">{current || "\u00a0"}</p>
           </div>
         )}
@@ -331,29 +353,36 @@ function Cleaner({ api }: { api: CleanerBridge }) {
         {view === "scan" && (
           <>
             <div className="grid gap-4 xl:grid-cols-12">
-              <section className="cl-card cl-hero flex min-h-[340px] flex-col justify-between p-8 xl:col-span-8">
-                <p className="flex items-center gap-2 font-mono text-[11.5px] uppercase tracking-[0.14em] text-primary"><span className="h-2 w-2 rounded-full bg-primary" />{busy || (scanning ? background.stage : junk ? "Scan complete" : "Ready")}</p>
-                <div>
-                  <p className="text-[15px] font-semibold text-[var(--text-secondary)]">Ready to reclaim</p>
-                  <p className="mt-1 flex items-baseline gap-3">{junk ? <span className="text-[84px] font-extrabold leading-none tracking-[-0.04em] tabular-nums text-foreground">{junkValue}</span> : scanning ? <Loader2 size={64} className="animate-spin text-primary" /> : <span className="text-[84px] font-extrabold leading-none text-foreground">0</span>}<span className="text-2xl font-semibold text-[var(--text-secondary)]">{junkUnit}</span></p>
-                  {scanning && <p className="mt-2 max-w-full truncate font-mono text-[11px] text-[var(--text-muted)]">{background.current || "\u00a0"}</p>}
+              <section className="cl-card cl-hero flex min-h-[380px] flex-col items-center justify-center gap-4 p-6 xl:col-span-8">
+                <div className="relative h-60 w-60">
+                  <svg viewBox="0 0 240 240" className={`h-full w-full -rotate-90 ${working && progress === null ? "animate-spin" : ""}`} aria-hidden>
+                    <circle cx="120" cy="120" r="108" fill="none" strokeWidth="12" stroke="var(--input-bg)" />
+                    <circle cx="120" cy="120" r="108" fill="none" strokeWidth="12" strokeLinecap="round" stroke="var(--primary)" className="transition-[stroke-dashoffset] duration-700" strokeDasharray={RING} strokeDashoffset={RING * (1 - (working ? (progress ?? 25) : junk ? 100 : 0) / 100)} />
+                  </svg>
+                  <button type="button" onClick={() => smartScan()} disabled={working} aria-label="Smart Scan" title="Smart Scan" className="cl-ring-core !absolute inset-5 flex flex-col items-center justify-center rounded-full">
+                    {working ? (
+                      <><span className="text-5xl font-extrabold tabular-nums text-foreground">{progress === null ? <Loader2 size={44} className="animate-spin text-primary" /> : `${progress}%`}</span><span className="mt-1 text-[13px] font-semibold text-[var(--text-secondary)]">{busy || "Scanning"}</span></>
+                    ) : junk ? (
+                      <><span className="text-5xl font-extrabold tracking-[-0.03em] tabular-nums text-foreground">{junkValue}</span><span className="text-[15px] font-semibold text-[var(--text-secondary)]">{junkUnit}</span></>
+                    ) : (
+                      <><Radar size={40} className="text-primary" /><span className="mt-2 text-base font-bold text-foreground">Smart Scan</span></>
+                    )}
+                  </button>
                 </div>
-                <div className="flex flex-wrap items-center gap-5">
-                  {junk ? cleanButton("Clean", sum(safe), () => void clean(safe.map((i) => i.id)), Boolean(busy) || !safe.length) : (
-                    <button type="button" onClick={() => smartScan()} disabled={scanning} className="cl-pill group flex items-center gap-3.5 rounded-full py-2 pl-2 pr-6 disabled:opacity-50">
-                      <span className="cl-orb flex h-12 w-12 items-center justify-center rounded-full"><Radar size={20} className={scanning ? "animate-spin" : ""} /></span>
-                      <span className="text-[14.5px] font-bold text-foreground">Smart Scan</span>
-                    </button>
-                  )}
-                  {junk && (
+                <p className="h-4 max-w-full truncate font-mono text-[11px] text-[var(--text-muted)]">{working ? (busy ? current : background.current) : ""}</p>
+                <div className="flex min-h-16 flex-wrap items-center justify-center gap-5">
+                  {working ? (
+                    cancel && <button type="button" onClick={cancel} className="cl-pill rounded-full px-6 py-2.5 text-sm font-semibold text-rose-500">Cancel</button>
+                  ) : junk && (
                     <>
+                      {cleanButton("Clean", sum(safe), () => void clean(safe.map((i) => i.id)), !safe.length)}
                       <button type="button" onClick={() => go("cleanup")} className="flex items-center gap-1 text-sm font-semibold text-primary">Review <ChevronRight size={15} /></button>
-                      <button type="button" onClick={() => smartScan()} disabled={scanning} aria-label="Scan again" title="Scan again" className="text-[var(--text-muted)] hover:text-foreground"><RefreshCw size={17} /></button>
+                      <button type="button" onClick={() => smartScan()} aria-label="Scan again" title="Scan again" className="text-[var(--text-muted)] hover:text-foreground"><RefreshCw size={17} /></button>
                     </>
                   )}
                 </div>
               </section>
-              <section className="cl-card flex min-h-[340px] flex-col p-5 xl:col-span-4">
+              <section className="cl-card flex min-h-[380px] flex-col p-5 xl:col-span-4">
                 <div className="flex items-center justify-between">
                   <h2 className="text-[15px] font-bold text-foreground">Space map</h2>
                   <button type="button" onClick={() => go("space")} className="flex items-center text-[12.5px] font-semibold text-primary">Open <ChevronRight size={13} /></button>
@@ -367,6 +396,19 @@ function Cleaner({ api }: { api: CleanerBridge }) {
               {tile(3, "protection", "Protection", ShieldCheck, score === null ? "—" : String(score), "/ 100")}
               {tile(4, "apps", "Applications", AppWindow, apps ? String(apps.length) : "—", "apps")}
             </div>
+            {disk && (
+              <div className="cl-card grid gap-5 p-5 sm:grid-cols-2 xl:grid-cols-3">
+                {(disk.drives ?? []).map((drive) => {
+                  const used = Math.round((drive.usedBytes / drive.totalBytes) * 100);
+                  return (
+                    <div key={drive.label}>
+                      <p className="flex justify-between text-[13px] font-semibold text-foreground"><span>{drive.label}</span><span className="font-mono text-[11.5px] text-[var(--text-muted)]">{size(drive.totalBytes - drive.usedBytes)} free</span></p>
+                      <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--input-bg)]"><div className="h-full rounded-full bg-primary transition-[width] duration-700" style={{ width: `${used}%` }} /></div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </>
         )}
 
