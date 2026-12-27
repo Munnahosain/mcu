@@ -7,6 +7,7 @@ import {
 import { PresetChips } from "@/components/ui/SettingsKit";
 import Switch from "@/components/ui/Switch";
 import { AssistantView, Bubble, Count, FileList, Freed, HistoryView, SettingsView } from "./extras";
+import { Cooling, Heat, junkHeat } from "./heat";
 import "./cleaner.css";
 
 type View = "scan" | "cleanup" | "protection" | "speed" | "apps" | "space" | "large" | "duplicates" | "assistant" | "history" | "settings";
@@ -22,6 +23,7 @@ const GROUPS: { label: string; Icon: typeof Radar; tools: Tool[] }[] = [
 ];
 const EXTRA: Tool[] = [["history", "History", History], ["settings", "Settings", Settings]];
 const RING = 2 * Math.PI * 108;
+const FULL = 85; // percent used at which a drive starts to burn
 
 const size = (bytes: number) => {
   if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
@@ -60,6 +62,7 @@ function Cleaner({ api }: { api: CleanerBridge }) {
   const [notice, setNotice] = useState("");
   const [freed, setFreed] = useState<{ bytes: number; skipped: number } | null>(null);
   const [leaving, setLeaving] = useState<Set<string>>(new Set());
+  const [cooling, setCooling] = useState<number | null>(null);
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
     const change = () => setHidden(document.hidden);
@@ -190,11 +193,35 @@ function Cleaner({ api }: { api: CleanerBridge }) {
   const list = view === "cleanup" ? junk : view === "large" ? large : view === "duplicates" ? dupes : null;
   const picked = (list ?? []).filter((i) => selected.has(i.id));
 
+  const junkBytes = sum((junk ?? []).filter((i) => i.category !== "downloads"));
+  const heat = junk ? junkHeat(junkBytes) : 0.12;
+
   const clean = (ids: string[]) => run("Cleaning", async () => {
-    const result = await api.clean(ids);
-    if (result.cancelled) return;
+    const from = junkHeat(sum((list ?? junk ?? []).filter((i) => ids.includes(i.id))));
+    // The fan starts once work really begins, after the Windows confirmation.
+    let shownAt = 0;
+    const show = () => { if (!shownAt) { shownAt = Date.now(); setCooling(Math.max(from, heat)); } };
+    const watcher = window.setInterval(() => void api.progress().then((p) => {
+      if (typeof p === "string" ? p : p.percent !== null) show();
+    }).catch(() => {}), 250);
+    let result: Awaited<ReturnType<CleanerBridge["clean"]>>;
+    try {
+      result = await api.clean(ids);
+      window.clearInterval(watcher);
+      if (result.cancelled) { setCooling(null); return; }
+      show();
+      // Let the fan finish cooling even when the files went quickly.
+      await new Promise((resolve) => window.setTimeout(resolve, Math.max(0, 4600 - (Date.now() - shownAt))));
+    } catch (error) {
+      setCooling(null);
+      throw error;
+    } finally {
+      window.clearInterval(watcher);
+    }
     const done = new Set(result.done);
-    if (done.size) {
+    // On the home screen there are no rows to watch, so update behind the fan.
+    if (done.size && view !== "scan") {
+      setCooling(null);
       // Let the cleaned rows slide away before the list closes up.
       setLeaving(done);
       await new Promise((resolve) => window.setTimeout(resolve, 650));
@@ -205,7 +232,8 @@ function Cleaner({ api }: { api: CleanerBridge }) {
     setDupes(keep);
     setLeaving(new Set());
     setSelected(new Set());
-    setDisk(await api.disk());
+    await api.disk().then(setDisk).catch(() => {});
+    setCooling(null);
     if (result.bytes) setFreed({ bytes: result.bytes, skipped: result.skipped ?? 0 });
     else setNotice("Nothing could be removed. The files are in use.");
   });
@@ -304,6 +332,8 @@ function Cleaner({ api }: { api: CleanerBridge }) {
               y={slots[i][1]}
               diameter={d}
               index={i}
+              // Big folders glow; small ones are frozen. Under 1 GB never burns.
+              heat={node.sizeBytes < 1024 ** 3 ? 0.1 : Math.pow(node.sizeBytes / max, 0.6)}
               title={node.path}
               name={node.name}
               size={size(node.sizeBytes)}
@@ -337,6 +367,7 @@ function Cleaner({ api }: { api: CleanerBridge }) {
 
   return (
     <div className={`cl-root mono-icons relative mx-auto flex w-full max-w-[1200px] flex-col gap-4 ${hidden ? "cl-paused" : ""}`}>
+      {cooling !== null && <Cooling from={cooling} onCancel={cancel} />}
       {freed && <Freed bytes={freed.bytes} skipped={freed.skipped} format={size} onClose={closeFreed} />}
       <div aria-hidden className={`cl-bg-${settings.background} pointer-events-none !absolute inset-0 opacity-50`} />
       <div aria-hidden className="cl-aurora pointer-events-none !absolute -top-24 right-10 h-72 w-72 rounded-full bg-primary/15 blur-3xl" />
@@ -392,10 +423,11 @@ function Cleaner({ api }: { api: CleanerBridge }) {
           <>
             <div className="grid gap-4 xl:grid-cols-12">
               <section className="cl-card cl-hero flex min-h-[380px] flex-col items-center justify-center gap-4 p-6 xl:col-span-8">
+                <Heat mode="field" heat={heat} className="pointer-events-none !absolute inset-0 -z-10 h-full w-full" />
                 <div className="relative h-60 w-60">
                   <svg viewBox="0 0 240 240" className={`h-full w-full -rotate-90 ${working && progress === null ? "animate-spin" : ""}`} aria-hidden>
                     <circle cx="120" cy="120" r="108" fill="none" strokeWidth="12" stroke="var(--input-bg)" />
-                    <circle cx="120" cy="120" r="108" fill="none" strokeWidth="12" strokeLinecap="round" stroke="var(--primary)" className="transition-[stroke-dashoffset] duration-700" strokeDasharray={RING} strokeDashoffset={RING * (1 - (working ? (progress ?? 25) : junk ? 100 : 0) / 100)} />
+                    <circle cx="120" cy="120" r="108" fill="none" strokeWidth="12" strokeLinecap="round" stroke={working || !junk ? "var(--primary)" : heat >= 0.66 ? "#ff5a1f" : heat >= 0.3 ? "#ffa126" : "#7cc8ff"} className="transition-[stroke-dashoffset,stroke] duration-700" strokeDasharray={RING} strokeDashoffset={RING * (1 - (working ? (progress ?? 25) : junk ? 100 : 0) / 100)} />
                   </svg>
                   <button type="button" onClick={() => smartScan()} disabled={working} aria-label="Smart Scan" title="Smart Scan" className="cl-ring-core !absolute inset-5 flex flex-col items-center justify-center rounded-full">
                     {working ? (
@@ -416,8 +448,8 @@ function Cleaner({ api }: { api: CleanerBridge }) {
                   ) : junk && (
                     <>
                       {cleanButton("Clean", sum(safe), () => void clean(safe.map((i) => i.id)), !safe.length)}
-                      <button type="button" onClick={() => go("cleanup")} className="flex items-center gap-1 text-sm font-semibold text-primary">Review <ChevronRight size={15} /></button>
-                      <button type="button" onClick={() => smartScan()} aria-label="Scan again" title="Scan again" className="text-[var(--text-muted)] hover:text-foreground"><RefreshCw size={17} /></button>
+                      <button type="button" onClick={() => go("cleanup")} className="cl-pill flex items-center gap-1 rounded-full px-4 py-2 text-sm font-semibold text-foreground">Review <ChevronRight size={15} /></button>
+                      <button type="button" onClick={() => smartScan()} aria-label="Scan again" title="Scan again" className="cl-pill flex h-9 w-9 items-center justify-center rounded-full text-foreground"><RefreshCw size={17} /></button>
                     </>
                   )}
                 </div>
@@ -443,7 +475,11 @@ function Cleaner({ api }: { api: CleanerBridge }) {
                   return (
                     <div key={drive.label}>
                       <p className="flex justify-between text-[13px] font-semibold text-foreground"><span>{drive.label}</span><span className="font-mono text-[11.5px] text-[var(--text-muted)]">{size(drive.totalBytes - drive.usedBytes)} free</span></p>
-                      <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--input-bg)]"><div className="h-full rounded-full bg-primary transition-[width] duration-700" style={{ width: `${used}%` }} /></div>
+                      <div className="mt-2 h-3 overflow-hidden rounded-full bg-[var(--input-bg)]">
+                        <div className={`relative h-full overflow-hidden rounded-full transition-[width] duration-700 ${used >= FULL ? "cl-burning" : "bg-primary"}`} style={{ width: `${used}%` }}>
+                          {used >= FULL && <Heat mode="field" heat={0.7} seed={drive.label.charCodeAt(0) / 100} className="!absolute inset-0 h-full w-full" />}
+                        </div>
+                      </div>
                     </div>
                   );
                 })}

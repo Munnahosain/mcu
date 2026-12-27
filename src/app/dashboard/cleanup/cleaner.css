@@ -5,23 +5,8 @@
 .cl-bg-grid { background-image: linear-gradient(color-mix(in srgb, var(--foreground) 7%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--foreground) 7%, transparent) 1px, transparent 1px); background-size: 32px 32px; }
 .cl-bg-grain { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.22'/%3E%3C/svg%3E"); }
 .cl-bg-dots { background-image: radial-gradient(color-mix(in srgb, var(--foreground) 14%, transparent) 1px, transparent 1px); background-size: 16px 16px; }
-/* Slowly drifting colour behind the main card; the first colour follows the theme. */
+/* Fire or ice is drawn behind the ring. */
 .cl-hero { position: relative; overflow: hidden; isolation: isolate; }
-.cl-hero::before, .cl-hero::after { content: ""; position: absolute; inset: -40%; z-index: -1; pointer-events: none; will-change: transform; }
-.cl-hero::before {
-  background:
-    radial-gradient(30% 34% at 62% 68%, color-mix(in srgb, var(--primary) 34%, transparent), transparent 70%),
-    radial-gradient(26% 30% at 34% 62%, color-mix(in srgb, color-mix(in srgb, var(--primary) 40%, #7c6cff) 28%, transparent), transparent 70%);
-  animation: cl-drift-a 11s ease-in-out infinite alternate;
-}
-.cl-hero::after {
-  background:
-    radial-gradient(26% 32% at 70% 42%, color-mix(in srgb, color-mix(in srgb, var(--primary) 40%, #ff5c9a) 26%, transparent), transparent 70%),
-    radial-gradient(24% 28% at 46% 72%, color-mix(in srgb, color-mix(in srgb, var(--primary) 40%, #1fc7b6) 26%, transparent), transparent 70%);
-  animation: cl-drift-b 14s ease-in-out infinite alternate;
-}
-@keyframes cl-drift-a { from { transform: translate(-9%, 4%) rotate(0deg); } to { transform: translate(10%, -7%) rotate(18deg) scale(1.12); } }
-@keyframes cl-drift-b { from { transform: translate(8%, -6%) scale(1.1); } to { transform: translate(-11%, 7%) rotate(-20deg); } }
 /* One hue (the theme), four depths, so white text stays readable in both themes. */
 .cl-tile { position: relative; overflow: hidden; isolation: isolate; border-radius: 24px; color: #fff; }
 .cl-root button.cl-tile:hover { box-shadow: 0 16px 34px -18px color-mix(in srgb, var(--primary) 75%, transparent); }
@@ -46,7 +31,7 @@
 .cl-float-b { animation: cl-float-b 6.4s ease-in-out infinite; }
 @keyframes cl-aurora { 50% { transform: translate(-4%, 6%) scale(1.08); } }
 .cl-aurora { animation: cl-aurora 18s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .cl-enter, .cl-rise, .cl-bokeh, .cl-shimmer, .cl-float, .cl-float-b, .cl-aurora, .cl-hero::before, .cl-hero::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .cl-enter, .cl-rise, .cl-bokeh, .cl-shimmer, .cl-float, .cl-float-b, .cl-aurora { animation: none; } }
 
 /* globals.css sets an unlayered radius on every button, which beats utility classes. */
 .cl-root button.rounded-full, .cl-root button.cl-pill { border-radius: 999px; }
@@ -77,3 +62,7 @@
 .cl-spark { opacity: 0; animation: cl-spark 900ms ease-out 620ms; }
 .cl-paused *, .cl-paused *::before, .cl-paused *::after { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) { .cl-leave, .cl-zoom, .cl-pop, .cl-veil, .cl-done, .cl-draw, .cl-spark { animation: none; } }
+/* Heat: these colours mean temperature, so they do not follow the theme. */
+.cl-bubble { position: relative; isolation: isolate; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95), 0 0 10px rgba(0, 0, 0, 0.7); }
+.cl-burning { background: #c2330a; }
+.cl-cooling { background: #05080d; animation: cl-fade 320ms ease-out; }

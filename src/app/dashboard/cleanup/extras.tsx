@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Folder } from "@/components/ui/kit-icons";
+import { Heat } from "./heat";
 import { PresetChips } from "@/components/ui/SettingsKit";
 import Switch from "@/components/ui/Switch";
 
@@ -53,6 +54,7 @@ export function Freed({ bytes, skipped, format, onClose }: { bytes: number; skip
   }, [onClose]);
   return (
     <div role="dialog" aria-modal="true" aria-label="Cleaning finished" className="cl-veil fixed inset-0 z-50 flex items-center justify-center p-4" onClick={onClose}>
+      <Heat mode="field" heat={0} className="pointer-events-none !absolute inset-0 h-full w-full" />
       <div className="cl-done relative flex w-full max-w-sm flex-col items-center gap-4 rounded-[28px] border border-[var(--card-border)] bg-[var(--background)] p-8 text-center" onClick={(e) => e.stopPropagation()}>
         <div className="relative flex h-24 w-24 items-center justify-center">
           {Array.from({ length: 12 }, (_, i) => (
@@ -72,8 +74,8 @@ export function Freed({ bytes, skipped, format, onClose }: { bytes: number; skip
 }
 
 /** A floating space-map bubble that can also be dragged out of the way. */
-export function Bubble({ x, y, diameter, index, title, name, size, onOpen }: {
-  x: number; y: number; diameter: number; index: number; title: string; name: string; size: string; onOpen: () => void;
+export function Bubble({ x, y, diameter, index, heat, title, name, size, onOpen }: {
+  x: number; y: number; diameter: number; index: number; heat: number; title: string; name: string; size: string; onOpen: () => void;
 }) {
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const dragged = useRef(false);
@@ -101,9 +103,10 @@ export function Bubble({ x, y, diameter, index, title, name, size, onOpen }: {
       className={`!absolute touch-none ${index % 2 ? "cl-float-b" : "cl-float"}`}
       style={{ left: `${x}%`, top: `${y}%`, width: diameter, height: diameter, translate: `calc(-50% + ${offset.x}px) calc(-50% + ${offset.y}px)`, animationDelay: `${index * -0.7}s` }}
     >
-      <button type="button" title={title} onPointerDown={start} onClick={() => { if (!dragged.current) onOpen(); }} className="cl-soft cl-pop flex h-full w-full cursor-grab flex-col items-center justify-center rounded-full border border-primary/50 px-2 text-center transition-[scale] hover:scale-105 active:cursor-grabbing" style={{ animationDelay: `${index * 45}ms` }}>
-        <span className="w-full truncate text-[11px] font-semibold text-foreground">{name}</span>
-        <span className="font-mono text-[10px] text-[var(--text-muted)]">{size}</span>
+      <button type="button" title={title} onPointerDown={start} onClick={() => { if (!dragged.current) onOpen(); }} className="cl-bubble cl-pop flex h-full w-full cursor-grab flex-col items-center justify-center rounded-full px-2 text-center transition-[scale] hover:scale-105 active:cursor-grabbing" style={{ animationDelay: `${index * 45}ms` }}>
+        <Heat mode="orb" heat={heat} seed={((index * 37) % 11) / 11} className="pointer-events-none !absolute -inset-[6%] h-[112%] w-[112%] max-w-none" />
+        <span className={`relative w-full truncate font-bold text-white ${diameter < 90 ? "text-[11px]" : "text-[14px]"}`}>{name}</span>
+        <span className={`relative whitespace-nowrap font-mono font-semibold text-white ${diameter < 90 ? "text-[9.5px]" : "text-[12px]"}`}>{size}</span>
       </button>
     </div>
   );
