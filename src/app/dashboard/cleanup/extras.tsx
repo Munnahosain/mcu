@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Folder } from "@/components/ui/kit-icons";
+import { Frost } from "./frost";
 import { Heat } from "./heat";
 import { PresetChips } from "@/components/ui/SettingsKit";
 import Switch from "@/components/ui/Switch";
@@ -55,6 +56,7 @@ export function Freed({ bytes, skipped, format, onClose }: { bytes: number; skip
   return (
     <div role="dialog" aria-modal="true" aria-label="Cleaning finished" className="cl-veil fixed inset-0 z-50 flex items-center justify-center p-4" onClick={onClose}>
       <Heat mode="field" heat={0} className="pointer-events-none !absolute inset-0 h-full w-full" />
+      <Frost frozen onLight={document.documentElement.classList.contains("light")} />
       <div className="cl-done relative flex w-full max-w-sm flex-col items-center gap-4 rounded-[28px] border border-[var(--card-border)] bg-[var(--background)] p-8 text-center" onClick={(e) => e.stopPropagation()}>
         <div className="relative flex h-24 w-24 items-center justify-center">
           {Array.from({ length: 12 }, (_, i) => (
@@ -101,13 +103,15 @@ export function Bubble({ x, y, diameter, index, heat, title, name, size, onOpen 
   return (
     <div
       className={`!absolute touch-none ${index % 2 ? "cl-float-b" : "cl-float"}`}
-      style={{ left: `${x}%`, top: `${y}%`, width: diameter, height: diameter, translate: `calc(-50% + ${offset.x}px) calc(-50% + ${offset.y}px)`, animationDelay: `${index * -0.7}s` }}
+      style={{ left: `clamp(${diameter / 2 + 8}px, ${x}%, calc(100% - ${diameter / 2 + 8}px))`, top: `clamp(${diameter / 2 + 8}px, ${y}%, calc(100% - ${diameter / 2 + 8}px))`, width: diameter, height: diameter, translate: `calc(-50% + ${offset.x}px) calc(-50% + ${offset.y}px)`, animationDelay: `${index * -0.7}s` }}
     >
-      <button type="button" title={title} onPointerDown={start} onClick={() => { if (!dragged.current) onOpen(); }} className="cl-bubble cl-pop flex h-full w-full cursor-grab flex-col items-center justify-center rounded-full px-2 text-center active:cursor-grabbing" style={{ animationDelay: `${index * 45}ms` }}>
-        <Heat mode="orb" heat={heat} seed={((index * 37) % 11) / 11} className="pointer-events-none !absolute -inset-[12%] h-[124%] w-[124%] max-w-none" />
+      <div className="cl-pop h-full w-full" style={{ animationDelay: `${index * 45}ms` }}>
+      <button type="button" title={title} onPointerDown={start} onClick={() => { if (!dragged.current) onOpen(); }} className="cl-bubble flex h-full w-full cursor-grab flex-col items-center justify-center rounded-full px-2 text-center active:cursor-grabbing">
+        <Heat mode="orb" heat={heat} seed={((index * 37) % 11) / 11} className="pointer-events-none !absolute -inset-[22%] h-[144%] w-[144%] max-w-none" />
         <span className={`force-white relative w-full truncate font-bold text-white ${diameter < 90 ? "text-[11px]" : "text-[14px]"}`}>{name}</span>
         <span className={`force-white relative whitespace-nowrap font-mono font-semibold text-white ${diameter < 90 ? "text-[9.5px]" : "text-[12px]"}`}>{size}</span>
       </button>
+      </div>
     </div>
   );
 }

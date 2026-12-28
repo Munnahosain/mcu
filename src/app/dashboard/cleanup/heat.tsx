@@ -4,6 +4,7 @@
 // clean and ember red when full. One shared WebGL context draws them all (browsers only
 // allow a handful) and copies each picture into the canvas that asked for it.
 import { useEffect, useRef } from "react";
+import { Frost } from "./frost";
 
 const VERTEX = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
 
@@ -85,12 +86,32 @@ vec4 fan(vec2 uv){
   return col;
 }
 
-// A space-map bubble: glass, filled further and hotter the more room the folder takes.
+// Glowing metal: white hot at the bottom, through orange, to deep red at the top.
+vec3 ember(float x){
+  vec3 c = mix(vec3(0.62, 0.03, 0.0), vec3(1.0, 0.22, 0.0), smoothstep(0.0, 0.38, x));
+  c = mix(c, vec3(1.0, 0.52, 0.0), smoothstep(0.32, 0.66, x));
+  c = mix(c, vec3(1.0, 0.82, 0.14), smoothstep(0.6, 0.86, x));
+  return mix(c, vec3(1.0, 0.97, 0.76), smoothstep(0.84, 1.0, x));
+}
+
+// A space-map bubble: cool glass when there is room, a glowing ball of heat when full.
 vec4 orb(vec2 uv){
-  vec2 q = (uv * 2.0 - 1.0) * 1.24; float r = length(q);
+  vec2 q = (uv * 2.0 - 1.0) * 1.44; float r = length(q), a = atan(q.y, q.x);
   vec3 hue = temp(heat), hi = glint(heat);
+  float burn = smoothstep(0.42, 0.7, heat);
   vec4 col = vec4(0.0);
-  over(col, hue, step(1.0, r) * exp(-(r - 1.0) * 11.0) * (0.32 + 0.22 * heat) * smoothstep(1.24, 1.1, r));
+  float fade = smoothstep(1.44, 1.2, r);
+  over(col, mix(hue, vec3(1.0, 0.42, 0.0), burn), step(1.0, r) * exp(-(r - 1.0) * mix(11.0, 5.0, burn)) * (0.3 + 0.45 * burn) * fade);
+  if (burn > 0.0 && r > 0.97){
+    // Tongues of heat licking upwards, and a few sparks.
+    float up = smoothstep(-0.35, 0.8, q.y / r);
+    float n = fbm(vec2(q.x * 4.5 + seed * 7.0, q.y * 3.0 - time * 2.2));
+    float tongue = smoothstep(0.12, 0.5, n - (r - 1.0) * 1.5 - 0.22);
+    over(col, ember(0.75 - (r - 1.0) * 1.6), tongue * up * burn * fade);
+    vec2 g = vec2(q.x * 9.0 + seed * 3.0, q.y * 9.0 - time * 5.0), id = floor(g);
+    vec2 o = fract(g) - 0.5 - (vec2(hash(id), hash(id + 7.0)) - 0.5) * 0.5;
+    over(col, vec3(1.0, 0.85, 0.35), step(0.9, hash(id + 2.0)) * smoothstep(0.16, 0.0, length(o)) * up * burn * fade);
+  }
   if (r > 1.02) return col;
   float z = sqrt(max(0.0, 1.0 - r * r));
   vec2 s = q / (z * 0.8 + 0.6) * (1.3 + heat * 0.5) + seed * 9.0;
@@ -102,10 +123,14 @@ vec4 orb(vec2 uv){
   vec3 liquid = hue * (0.12 + pow(f, 2.2) * 2.1) + hi * pow(max(f - 0.5, 0.0) * 2.6, 3.0);
   vec3 c = mix(hue * 0.07 + vec3(0.02, 0.03, 0.05), liquid, wet) * (0.6 + 0.4 * z);
   c += hue * smoothstep(0.05, 0.0, abs(surface)) * 0.5;
-  c += mix(hue, vec3(1.0), 0.4) * pow(1.0 - z, 3.0) * 0.8;
+  // Heat rises through the ball in slow rolls.
+  float roll = fbm(vec2(q.x * 2.2 + seed * 5.0, q.y * 2.2 - time * 0.7) + w * 1.6);
+  vec3 glow = ember(clamp(0.52 - q.y * 0.4 + (roll - 0.5) * 1.1 + 0.05 * sin(time * 2.3 + seed * 9.0), 0.0, 1.0));
+  c = mix(c, glow, burn);
+  c += mix(mix(hue, vec3(1.0), 0.4), vec3(1.0, 0.55, 0.05), burn) * pow(1.0 - z, 3.0) * 0.8;
   vec2 g = mat2(0.8, 0.6, -0.6, 0.8) * (q - vec2(-0.38, 0.47)) / vec2(0.3, 0.13);
-  c += vec3(1.0) * exp(-pow(dot(g, g), 2.0)) * 0.55;
-  c += vec3(1.0) * smoothstep(0.035, 0.0, abs(r - 0.97)) * 0.3;
+  c += vec3(1.0) * exp(-pow(dot(g, g), 2.0)) * mix(0.55, 0.3, burn);
+  c += vec3(1.0) * smoothstep(0.035, 0.0, abs(r - 0.97)) * 0.3 * (1.0 - burn);
   over(col, c, smoothstep(1.0, 1.0 - 4.0 / res.x, r));
   return col;
 }
@@ -280,7 +305,10 @@ export function Cooling({ from, bytes, format, onCancel }: { from: number; bytes
           <Heat mode="fan" read={rotorFrame} className="absolute inset-0 h-full w-full" />
           <span ref={count} className="relative flex aspect-square w-[42%] items-center justify-center rounded-full bg-black/60 text-4xl font-extrabold tabular-nums text-white">{format(bytes)}</span>
         </div>
-        {onCancel && <button type="button" onClick={onCancel} className="rounded-full border border-white/25 bg-black/50 px-6 py-2 text-sm font-semibold text-white">Cancel</button>}
+      </div>
+      <Frost delay={3.1} />
+      <div className="pointer-events-none !absolute inset-x-0 bottom-8 flex justify-center">
+        {onCancel && <button type="button" onClick={onCancel} className="pointer-events-auto rounded-full border border-white/25 bg-black/50 px-6 py-2 text-sm font-semibold text-white">Cancel</button>}
       </div>
     </div>
   );

@@ -226,7 +226,7 @@ function Cleaner({ api }: { api: CleanerBridge }) {
       if (result.cancelled) { setCooling(null); return; }
       show();
       // Let the fan finish cooling even when the files went quickly.
-      await new Promise((resolve) => window.setTimeout(resolve, Math.max(0, 4600 - (Date.now() - shownAt))));
+      await new Promise((resolve) => window.setTimeout(resolve, Math.max(0, 5800 - (Date.now() - shownAt))));
     } catch (error) {
       setCooling(null);
       throw error;
@@ -353,6 +353,9 @@ function Cleaner({ api }: { api: CleanerBridge }) {
       <div className="relative h-full w-full overflow-hidden">
         {top.map((node, i) => {
           const d = Math.max(compact ? 44 : 62, Math.sqrt(node.sizeBytes / max) * base);
+          // A drive is as hot as it is full; a folder, as big as it is next to the others.
+          const drive = node.id.startsWith("drive:") ? disk?.drives.find((x) => x.label === node.name) : undefined;
+          const heat = drive ? Math.max(0.08, Math.min(1, (drive.usedBytes / drive.totalBytes - 0.35) / 0.45)) : node.sizeBytes < 1024 ** 3 ? 0.1 : Math.pow(node.sizeBytes / max, 0.6);
           return (
             <Bubble
               key={node.id}
@@ -360,8 +363,7 @@ function Cleaner({ api }: { api: CleanerBridge }) {
               y={slots[i][1]}
               diameter={d}
               index={i}
-              // Big folders glow; small ones are frozen. Under 1 GB never burns.
-              heat={node.sizeBytes < 1024 ** 3 ? 0.1 : Math.pow(node.sizeBytes / max, 0.6)}
+              heat={heat}
               title={node.path}
               name={node.name}
               size={size(node.sizeBytes)}
