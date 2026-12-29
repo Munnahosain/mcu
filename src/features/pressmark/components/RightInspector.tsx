@@ -28,6 +28,8 @@ interface RightInspectorProps {
   onResetAll: () => void;
   onQuickRemoveBg: () => void;
   bgCutoutActive: boolean;
+  /** Shown when more than one image is open. */
+  allImages?: { count: number; done: boolean; onClick: () => void };
   disabled: boolean;
 }
 
@@ -147,6 +149,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
   onResetAll,
   onQuickRemoveBg,
   bgCutoutActive,
+  allImages,
   disabled,
 }) => {
   const [tab, setTab] = useState<InspectorTab>('design');
@@ -231,6 +234,15 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               <Scissors className="w-4 h-4" strokeWidth={1.8} />
               {bgCutoutActive ? 'Background Removed' : 'Remove Background'}
             </button>
+            {allImages && (
+              <button
+                type="button"
+                onClick={allImages.onClick}
+                className="w-full !mt-2 py-2 px-3 rounded-xl border border-pm-line/[0.08] bg-pm-surface/75 text-[11.5px] font-semibold text-pm-text hover:border-pm-accent/60 hover:bg-pm-elevated transition-all cursor-pointer"
+              >
+                {allImages.done ? 'Restore' : 'Remove from'} all {allImages.count} images
+              </button>
+            )}
 
             <div className="space-y-2.5 pt-3 border-t border-pm-line/[0.06]">
               <ToggleSwitch

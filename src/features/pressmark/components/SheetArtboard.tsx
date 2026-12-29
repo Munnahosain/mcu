@@ -317,6 +317,17 @@ export const SheetArtboard: React.FC<SheetArtboardProps> = ({
     !activeShapeId && !activeTextId
       ? placements.find((p) => p.itemId === activeId) || null
       : null;
+  // With "All" on, the slider grows or shrinks every sticker by the same amount, so their mix stays.
+  const [sizeAll, setSizeAll] = useState(false);
+  const resizeSticker = (from: SheetPlacement, scale: number) => {
+    if (!sizeAll) return onUpdatePlacement(from.itemId, { scale });
+    const factor = scale / from.scale;
+    for (const p of placements) {
+      onUpdatePlacement(p.itemId, {
+        scale: p.itemId === from.itemId ? scale : Math.min(2.2, Math.max(0.35, p.scale * factor)),
+      });
+    }
+  };
   const selectedShape = activeShapeId ? shapes.find((s) => s.id === activeShapeId) || null : null;
   const selectedText = activeTextId ? textLayers.find((t) => t.id === activeTextId) || null : null;
 
@@ -457,6 +468,14 @@ export const SheetArtboard: React.FC<SheetArtboardProps> = ({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (pressmarkHidden()) return;
+      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && !typing && placements.length) {
+        e.preventDefault();
+        setTool('select');
+        setSizeAll(true);
+        if (!selectedPlacement) onSelectItem(placements[0].itemId);
+        return;
+      }
       if (
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement ||
@@ -2116,15 +2135,26 @@ export const SheetArtboard: React.FC<SheetArtboardProps> = ({
                   max={2.2}
                   step={0.05}
                   value={selectedPlacement.scale}
-                  onChange={(e) =>
-                    onUpdatePlacement(selectedPlacement.itemId, {
-                      scale: parseFloat(e.target.value),
-                    })
-                  }
+                  onChange={(e) => resizeSticker(selectedPlacement, parseFloat(e.target.value))}
                 />
                 <span className="font-mono tabular-nums text-pm-text w-9">
                   {Math.round(selectedPlacement.scale * 100)}%
                 </span>
+                {placements.length > 1 && (
+                  <button
+                    type="button"
+                    aria-pressed={sizeAll}
+                    title="Resize every sticker together (Ctrl+A)"
+                    onClick={() => setSizeAll((on) => !on)}
+                    className={`px-2 py-0.5 rounded border text-[10px] font-semibold cursor-pointer ${
+                      sizeAll
+                        ? 'bg-pm-accent border-pm-accent text-pm-accent-ink'
+                        : 'bg-pm-surface border-pm-border text-pm-text hover:text-pm-accent'
+                    }`}
+                  >
+                    All
+                  </button>
+                )}
               </div>
               <span className="h-3.5 w-px bg-pm-line/[0.1]" />
               <div className="flex items-center gap-1.5">

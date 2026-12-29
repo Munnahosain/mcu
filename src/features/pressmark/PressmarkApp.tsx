@@ -975,6 +975,66 @@ export default function App() {
     }
   }, [activeItem, handleMaskSettingsChange]);
 
+  // The sheet shows thumbnails, so a change to many images has to redraw all of them.
+  const refreshThumbnails = useCallback((list: StickerItem[]) => {
+    window.setTimeout(() => {
+      const nextThumbs: Record<string, string> = {};
+      for (const it of list) {
+        const ds = downsamplePreview(it.previewPixels, it.previewWidth, it.previewHeight, 180);
+        const dsMask = resampleMaskSimple(it.manualMask, it.previewWidth, it.previewHeight, ds.width, ds.height);
+        const out = runStickerPipeline(
+          {
+            srcPixels: ds.pixels,
+            width: ds.width,
+            height: ds.height,
+            manualMask: dsMask,
+            maskSettings: it.maskSettings,
+            params: it.params,
+            radiusScale: Math.max(ds.width, ds.height) / PREVIEW_MAX_DIM,
+          },
+          `${it.id}_all`,
+          false
+        );
+        const c = document.createElement('canvas');
+        c.width = out.width;
+        c.height = out.height;
+        const ctx = c.getContext('2d');
+        if (!ctx) continue;
+        ctx.putImageData(new ImageData(new Uint8ClampedArray(out.pixels), out.width, out.height), 0, 0);
+        nextThumbs[it.id] = c.toDataURL('image/png');
+      }
+      setThumbnails((prev) => ({ ...prev, ...nextThumbs }));
+    }, 20);
+  }, []);
+
+  // "All images": the cutout of the open image (auto, or a picked colour) goes to every image.
+  const allCutout = useMemo<MaskSettings>(
+    () =>
+      activeMaskSettings && activeMaskSettings.mode !== 'preserve'
+        ? activeMaskSettings
+        : { ...DEFAULT_MASK_SETTINGS, mode: 'flood-fill', autoCorners: true, contiguous: true, tolerance: 30 },
+    [activeMaskSettings]
+  );
+  const allCutoutDone = useMemo(() => {
+    const look = (m: MaskSettings) => JSON.stringify({ ...m, samplePoints: [] });
+    return items.every((it) => look(it.maskSettings) === look(allCutout));
+  }, [items, allCutout]);
+
+  const handleRemoveBgAll = useCallback(() => {
+    const updated = items.map((item) => {
+      const maskSettings: MaskSettings = allCutoutDone
+        ? { ...item.maskSettings, mode: 'preserve' }
+        : // Clicked points belong to the picture they were clicked on.
+          { ...allCutout, samplePoints: item.id === activeId ? item.maskSettings.samplePoints : [] };
+      const next = { ...item, maskSettings };
+      const history = [...item.history.slice(0, item.historyIndex + 1), makeSnapshot(next)].slice(-MAX_HISTORY);
+      return { ...next, history, historyIndex: history.length - 1 };
+    });
+    setItems(updated);
+    refreshThumbnails(updated);
+    notify(allCutoutDone ? `Background restored on ${items.length} images` : `Background removed from ${items.length} images`);
+  }, [items, activeId, allCutout, allCutoutDone, notify, refreshThumbnails]);
+
   const handleSelectPreset = useCallback(
     (preset: Preset) => {
       if (!activeItem) return;
@@ -1012,39 +1072,11 @@ export default function App() {
       });
       setItems(updatedItems);
 
-      // Immediately refresh thumbnails for all items so Sheet view updates accurately without blinking
-      window.setTimeout(() => {
-        const nextThumbs: Record<string, string> = {};
-        for (const it of updatedItems) {
-          const ds = downsamplePreview(it.previewPixels, it.previewWidth, it.previewHeight, 180);
-          const dsMask = resampleMaskSimple(it.manualMask, it.previewWidth, it.previewHeight, ds.width, ds.height);
-          const out = runStickerPipeline(
-            {
-              srcPixels: ds.pixels,
-              width: ds.width,
-              height: ds.height,
-              manualMask: dsMask,
-              maskSettings: it.maskSettings,
-              params: it.params,
-              radiusScale: Math.max(ds.width, ds.height) / PREVIEW_MAX_DIM,
-            },
-            `${it.id}_all`,
-            false
-          );
-          const c = document.createElement('canvas');
-          c.width = out.width;
-          c.height = out.height;
-          const ctx = c.getContext('2d');
-          if (!ctx) continue;
-          ctx.putImageData(new ImageData(new Uint8ClampedArray(out.pixels), out.width, out.height), 0, 0);
-          nextThumbs[it.id] = c.toDataURL('image/png');
-        }
-        setThumbnails((prev) => ({ ...prev, ...nextThumbs }));
-      }, 20);
+      refreshThumbnails(updatedItems);
 
       notify(`Applied to ${items.length} images`);
     },
-    [items, notify]
+    [items, notify, refreshThumbnails]
   );
 
   const handleSaveCustomPreset = useCallback(
@@ -1369,6 +1401,7 @@ export default function App() {
           onChange={handleParamsChange}
           onResetAll={() => handleSelectPreset(defaultResetPreset)}
           onQuickRemoveBg={handleQuickRemoveBg}
+          allImages={items.length > 1 ? { count: items.length, done: allCutoutDone, onClick: handleRemoveBgAll } : undefined}
           bgCutoutActive={Boolean(activeItem && activeItem.maskSettings.mode !== 'preserve')}
           disabled={!activeItem}
         />
