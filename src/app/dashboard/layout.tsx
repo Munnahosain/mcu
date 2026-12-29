@@ -31,6 +31,7 @@ import PersistentBentoTab from "./PersistentBentoTab";
 import PersistentTradingTab from "./PersistentTradingTab";
 import PersistentTypeboxTab from "./PersistentTypeboxTab";
 import PersistentShaderStudioTab from "./PersistentShaderStudioTab";
+import PersistentPressmarkTab from "./PersistentPressmarkTab";
 import { DATA_STUDIO_NAME } from "@/components/dashboard/DataStudioSwitch";
 import { DASHBOARD_COMMAND_LINKS as commandLinks, DASHBOARD_RAIL_LINKS as railLinks, findParentGroup } from "@/lib/dashboard-navigation";
 import { ChevronLeft } from "@/components/ui/kit-icons";
@@ -316,6 +317,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const isShaderStudio = pathname?.startsWith('/dashboard/shader-studio');
   const isMapStudio = pathname === '/dashboard/map-studio';
   const isKnitStudio = pathname === '/dashboard/knit-studio';
+  const isPressmark = pathname === '/dashboard/pressmark';
 
   const filteredCommandLinks = commandLinks.filter((link) =>
     `${link.name} ${link.href}`.toLowerCase().includes(commandQuery.trim().toLowerCase())
@@ -328,7 +330,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
 
   const isFlush = FLUSH_ROUTES.has(pathname || "");
-  const isCanvasRoute = isSvgMotion || isShaderStudio || isMapStudio || isKnitStudio;
+  const isCanvasRoute = isSvgMotion || isShaderStudio || isMapStudio || isKnitStudio || isPressmark;
   const routeTitle = getRouteTitle(pathname);
   const parentGroup = findParentGroup(pathname);
   const showInspector = (hasInspector || INSPECTOR_ROUTES.has(pathname || "")) && !isCanvasRoute && inspectorOpen;
@@ -522,6 +524,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <PersistentTradingTab active={pathname === "/dashboard/trading"} />
               <PersistentTypeboxTab active={pathname === "/dashboard/typebox"} />
               <PersistentShaderStudioTab active={Boolean(isShaderStudio)} />
+              <PersistentPressmarkTab active={pathname === "/dashboard/pressmark"} />
             </div>
           </div>
         </main>

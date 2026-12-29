@@ -2,6 +2,24 @@
 /* MCUSTOCK Theme System */
 @custom-variant dark (&:is(.dark *));
 
+/* Pressmark's colour names; each studio root says what they mean. */
+@theme inline {
+  --color-pm-well: var(--pm-well);
+  --color-pm-panel: var(--pm-panel);
+  --color-pm-surface: var(--pm-surface);
+  --color-pm-elevated: var(--pm-elevated);
+  --color-pm-border: var(--pm-border);
+  --color-pm-border-strong: var(--pm-border-strong);
+  --color-pm-text: var(--pm-text);
+  --color-pm-muted: var(--pm-muted);
+  --color-pm-dim: var(--pm-dim);
+  --color-pm-line: var(--pm-line);
+  --color-pm-accent: var(--pm-accent);
+  --color-pm-accent-hover: var(--pm-accent-hover);
+  --color-pm-accent-muted: var(--pm-accent-muted);
+  --color-pm-accent-ink: var(--pm-accent-ink);
+}
+
 @theme {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -7411,21 +7429,21 @@ html.light body .admin-shell[data-admin-theme="adaptive"] .text-white\/70,
 html.light body .admin-shell[data-admin-theme="adaptive"] .text-white\/75 { color: rgba(23, 32, 30, 0.82) !important; }
 
 @media (hover: hover) and (pointer: fine) {
-  html body [class*="hover:scale-"]:hover,
-  html body .group:hover [class*="group-hover:scale-"],
-  html body [class*="hover:rotate-"]:hover,
-  html body .group:hover [class*="group-hover:rotate-"] {
+  html body [class*="hover:scale-"]:not(.pm-root *):hover,
+  html body .group:hover [class*="group-hover:scale-"]:not(.pm-root *),
+  html body [class*="hover:rotate-"]:not(.pm-root *):hover,
+  html body .group:hover [class*="group-hover:rotate-"]:not(.pm-root *) {
     scale: 1 !important;
     rotate: 0deg !important;
   }
 
-  html body [class*="hover:translate-"]:hover,
-  html body [class*="hover:scale-"]:hover,
-  html body [class*="hover:rotate-"]:hover,
-  html body .group:hover [class*="group-hover:translate-"],
-  html body .group:hover [class*="group-hover:scale-"],
-  html body .group:hover [class*="group-hover:rotate-"],
-  html body button:hover,
+  html body [class*="hover:translate-"]:not(.pm-root *):hover,
+  html body [class*="hover:scale-"]:not(.pm-root *):hover,
+  html body [class*="hover:rotate-"]:not(.pm-root *):hover,
+  html body .group:hover [class*="group-hover:translate-"]:not(.pm-root *),
+  html body .group:hover [class*="group-hover:scale-"]:not(.pm-root *),
+  html body .group:hover [class*="group-hover:rotate-"]:not(.pm-root *),
+  html body button:not(.pm-root *):hover,
   html body a[href]:hover,
   html body a[role="button"]:hover,
   html body [role="button"]:hover,
@@ -7445,21 +7463,21 @@ html.light body .admin-shell[data-admin-theme="adaptive"] .text-white\/75 { colo
     animation: none !important;
   }
 
-  html body [class*="hover:border-"]:hover,
-  html body .group:hover [class*="group-hover:border-"] {
+  html body [class*="hover:border-"]:not(.pm-root *):hover,
+  html body .group:hover [class*="group-hover:border-"]:not(.pm-root *) {
     border-color: var(--card-border, var(--input-border, currentColor)) !important;
   }
 
-  html body [class*="hover:outline-"]:hover:not(:focus-visible),
-  html body .group:hover [class*="group-hover:outline-"]:not(:focus-visible) {
+  html body [class*="hover:outline-"]:not(.pm-root *):hover:not(:focus-visible),
+  html body .group:hover [class*="group-hover:outline-"]:not(.pm-root *):not(:focus-visible) {
     outline: none !important;
   }
 
-  html body [class*="hover:ring-"]:hover:not(:focus-visible),
-  html body .group:hover [class*="group-hover:ring-"]:not(:focus-visible),
-  html body [class*="hover:shadow-"]:hover,
-  html body .group:hover [class*="group-hover:shadow-"],
-  html body button:hover,
+  html body [class*="hover:ring-"]:not(.pm-root *):hover:not(:focus-visible),
+  html body .group:hover [class*="group-hover:ring-"]:not(.pm-root *):not(:focus-visible),
+  html body [class*="hover:shadow-"]:not(.pm-root *):hover,
+  html body .group:hover [class*="group-hover:shadow-"]:not(.pm-root *),
+  html body button:not(.pm-root *):hover,
   html body a[href]:hover,
   html body [role="button"]:hover,
   html body .card:hover,
@@ -7472,26 +7490,26 @@ html.light body .admin-shell[data-admin-theme="adaptive"] .text-white\/75 { colo
   html body .glass-card-premium:hover,
   html body .glass-btn-premium:hover,
   html body .liquid-button-primary:hover,
-  html body input:hover:not(:focus-visible),
-  html body select:hover:not(:focus-visible),
-  html body textarea:hover:not(:focus-visible) {
+  html body input:not(.pm-root *):hover:not(:focus-visible),
+  html body select:not(.pm-root *):hover:not(:focus-visible),
+  html body textarea:not(.pm-root *):hover:not(:focus-visible) {
     box-shadow: none !important;
   }
 
-  html body [class*="hover:brightness-"]:hover,
-  html body .group:hover [class*="group-hover:brightness-"],
+  html body [class*="hover:brightness-"]:not(.pm-root *):hover,
+  html body .group:hover [class*="group-hover:brightness-"]:not(.pm-root *),
   html body .glass-card-premium:hover,
   html body .glass-btn-premium:hover,
   html body .liquid-button-primary:hover,
-  html body input:hover,
-  html body select:hover,
-  html body textarea:hover {
+  html body input:not(.pm-root *):hover,
+  html body select:not(.pm-root *):hover,
+  html body textarea:not(.pm-root *):hover {
     filter: none !important;
   }
 
-  html body input:hover,
-  html body select:hover,
-  html body textarea:hover {
+  html body input:not(.pm-root *):hover,
+  html body select:not(.pm-root *):hover,
+  html body textarea:not(.pm-root *):hover {
     transform: none !important;
     border-color: var(--input-border, var(--card-border, currentColor)) !important;
   }

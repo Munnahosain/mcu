@@ -1,0 +1,227 @@
+/* Pressmark inside MCUSTOCK: the studio keeps its own layout and type; colours follow the app theme. */
+.pm-root {
+  --pm-well: var(--s-surface-lowest);
+  --pm-panel: var(--s-surface-low);
+  --pm-surface: var(--s-surface-container);
+  --pm-elevated: var(--s-surface-high);
+  --pm-field: var(--s-surface-container);
+  --pm-border: var(--s-outline-variant);
+  --pm-border-strong: var(--s-outline);
+  --pm-text: var(--s-on-surface);
+  --pm-muted: var(--s-on-surface-variant);
+  --pm-dim: color-mix(in srgb, var(--s-on-surface-variant) 72%, transparent);
+  --pm-line: var(--s-on-surface);
+  --pm-accent: var(--primary);
+  --pm-accent-hover: color-mix(in srgb, var(--primary) 86%, #fff);
+  --pm-accent-muted: color-mix(in srgb, var(--primary) 70%, var(--s-on-surface));
+  --pm-accent-ink: var(--s-on-accent, #fff);
+
+  /* The studio is designed on a 16px scale; the app's own is smaller. */
+  --spacing: 4px;
+  --container-xs: 320px;
+  --container-sm: 384px;
+  --container-md: 448px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lg: 18px;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  color: var(--pm-text);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The app styles bare buttons and fields everywhere; in here only Pressmark's own classes apply. */
+.pm-root.pm-root.pm-root :is(button, input, select, textarea, a, h1, h2, h3, h4, h5, h6, label, p, option, main, header, nav, aside, section, footer) {
+  all: revert-layer;
+}
+
+@layer components {
+.pm-root button:focus-visible,
+.pm-root input:focus-visible,
+.pm-root select:focus-visible,
+.pm-root textarea:focus-visible {
+  outline: 1.5px solid var(--pm-accent);
+  outline-offset: 1px;
+}
+
+/* Signature floating obsidian studio card (References 1, 3 & 4) */
+.pm-root .floating-panel {
+  background: color-mix(in srgb, var(--pm-panel) 94%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid color-mix(in srgb, var(--pm-line) 7%, transparent);
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 color-mix(in srgb, var(--pm-line) 4%, transparent);
+}
+
+.pm-root .floating-capsule {
+  background: color-mix(in srgb, var(--pm-panel) 92%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid color-mix(in srgb, var(--pm-line) 8%, transparent);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 color-mix(in srgb, var(--pm-line) 5%, transparent);
+}
+
+/* Architectural dot-matrix backdrop (References 3 & 4) */
+.pm-root .canvas-dot-grid {
+  background-color: var(--pm-well);
+  background-image: radial-gradient(color-mix(in srgb, var(--pm-line) 6.8%, transparent) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Transparency checkerboard backdrops */
+.pm-root .canvas-checkerboard {
+  background-color: var(--pm-panel);
+  background-image:
+    linear-gradient(45deg, var(--pm-surface) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--pm-surface) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--pm-surface) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--pm-surface) 75%);
+  background-size: 20px 20px;
+  background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+}
+
+.pm-root .canvas-dark {
+  background-color: #0b0c0e;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.pm-root .canvas-light {
+  background-color: #eceef2;
+  background-image: radial-gradient(rgba(0, 0, 0, 0.06) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Sleek studio range input with coral-orange fill & crisp tactile thumb */
+.pm-root input[type="range"].studio-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 18px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.pm-root input[type="range"].studio-slider:focus {
+  outline: none;
+}
+
+.pm-root input[type="range"].studio-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--slider-track, var(--pm-border));
+}
+
+.pm-root input[type="range"].studio-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  margin-top: -4.5px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2px solid var(--pm-accent);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 140ms ease;
+}
+
+.pm-root input[type="range"].studio-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.12);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--pm-accent) 16%, transparent), 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.pm-root input[type="range"].studio-slider:active::-webkit-slider-thumb {
+  transform: scale(1.18);
+}
+
+.pm-root input[type="range"].studio-slider::-moz-range-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--pm-border);
+}
+
+.pm-root input[type="range"].studio-slider::-moz-range-progress {
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--pm-accent);
+}
+
+.pm-root input[type="range"].studio-slider::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2px solid var(--pm-accent);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+/* Subtle dark scrollbars */
+.pm-root .studio-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.pm-root .studio-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.pm-root .studio-scroll::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--pm-line) 11%, transparent);
+  border-radius: 9999px;
+}
+
+.pm-root .studio-scroll::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--pm-line) 20%, transparent);
+}
+
+/* Custom color swatch input */
+.pm-root input[type="color"].studio-color {
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--pm-line) 14%, transparent);
+  border-radius: 7px;
+  background: var(--pm-field);
+  cursor: pointer;
+}
+
+.pm-root input[type="color"].studio-color::-webkit-color-swatch-wrapper {
+  padding: 2px;
+}
+
+.pm-root input[type="color"].studio-color::-webkit-color-swatch {
+  border: none;
+  border-radius: 4px;
+}
+
+/* Recessed input well pill */
+.pm-root .input-well {
+  background-color: var(--pm-field);
+  border: 1px solid color-mix(in srgb, var(--pm-line) 6%, transparent);
+}
+}
+
+/* On a light page the floating cards need a softer shadow. */
+html.light .pm-root .floating-panel,
+html.light .pm-root .floating-capsule {
+  box-shadow: 0 8px 24px rgba(16, 24, 32, 0.1);
+}
+
+/* The app paints a light track behind every range input; the studio draws its own. */
+html.light .pm-root input[type="range"].studio-slider {
+  border: 0 !important;
+  background: transparent !important;
+}

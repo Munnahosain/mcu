@@ -25,7 +25,7 @@ export const DASHBOARD_NAVIGATION: DashboardNavigationItem[] = [
   { type: "link", name: "Overview", href: "/dashboard", icon: "layout-dashboard", color: "teal" },
   { type: "link", name: "Metadata", href: "/dashboard/generator", icon: "sparkles", color: "purple" },
   {
-    type: "group", id: "design", name: "Design", href: "/dashboard/workspaces/design", icon: "palette", color: "purple",
+    type: "group", id: "design", name: "Design Zone", href: "/dashboard/workspaces/design", icon: "palette", color: "purple",
     children: [
       { name: "3D Icon Studio", href: "/dashboard/3d-icon-studio", icon: "box", color: "orange" },
       { name: "BG Remover", href: "/dashboard/bg-remover", icon: "eraser", color: "red" },
@@ -36,10 +36,11 @@ export const DASHBOARD_NAVIGATION: DashboardNavigationItem[] = [
       { name: "Typebox", href: "/dashboard/typebox", icon: "type", color: "pink" },
       { name: "Raster Lab", href: "/dashboard/ascii", icon: "binary", color: "yellow" },
       { name: "Aura Forge", href: "/dashboard/aura-forge", icon: "palette", color: "purple" },
+      { name: "Pressmark", href: "/dashboard/pressmark", icon: "layers3", color: "orange" },
     ],
   },
   {
-    type: "group", id: "motion", name: "Motion", href: "/dashboard/workspaces/motion", icon: "clapperboard", color: "pink",
+    type: "group", id: "motion", name: "Motion Zone", href: "/dashboard/workspaces/motion", icon: "clapperboard", color: "pink",
     children: [
       { name: "Motion Studio", href: "/dashboard/svg-motion", icon: "film", color: "pink", preview: "motion" },
       { name: "Shader Studio", href: "/dashboard/shader-studio", icon: "layers3", color: "purple", preview: "shader" },
