@@ -1,0 +1,168 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useRouter } from "next/navigation";
+import { ChevronLeft, ChevronRight } from "@/components/ui/kit-icons";
+import { DASHBOARD_NAVIGATION, type DashboardNavigationGroup } from "@/lib/dashboard-navigation";
+import { ToolArt } from "./art";
+import "./zone.css";
+
+/** Card colours and the one line shown for the tool in front. */
+const LOOK: Record<string, { from: string; to: string; about: string }> = {
+  "3d-icon-studio": { from: "#ffb02e", to: "#f0500f", about: "Turn an SVG into a lit 3D icon." },
+  "bg-remover": { from: "#ff5a4d", to: "#c4123f", about: "Cut the background out of a picture." },
+  bento: { from: "#8a7bff", to: "#4a32d6", about: "Lay content out as a bento board." },
+  "grid-generator": { from: "#ff6fb5", to: "#d3207a", about: "Build layout grids and export them." },
+  palette: { from: "#2b3358", to: "#141a33", about: "Make and pick colour palettes." },
+  "knit-studio": { from: "#2fe0c4", to: "#0a8f8a", about: "Design stitch charts for knitting." },
+  typebox: { from: "#b06bff", to: "#6a24d9", about: "Set type and lettering live." },
+  ascii: { from: "#ffd42a", to: "#e38a00", about: "Turn images into raster and ASCII art." },
+  "aura-forge": { from: "#3fa9ff", to: "#5b2fe0", about: "Generate glowing aura artwork." },
+  pressmark: { from: "#ff8a4c", to: "#e0343c", about: "Make die-cut vintage stickers." },
+  "svg-motion": { from: "#ff5fa2", to: "#a3207f", about: "Animate SVG artwork and templates." },
+  "shader-studio": { from: "#7c5cff", to: "#2a1a8f", about: "Play with live shader backgrounds." },
+  "kinetic-fx": { from: "#22c7ff", to: "#1553d8", about: "Moving type and kinetic effects." },
+  "map-studio": { from: "#3fe08a", to: "#0b8f6a", about: "Animated maps and data visuals." },
+};
+const FALLBACK = { from: "#64748b", to: "#1e293b", about: "" };
+const idOf = (href: string) => href.split("/").pop() ?? "";
+
+// The card outline, 220 × 236. Side cards lean away from the middle.
+const SHAPES = {
+  front: "M38 10 C90 0 170 0 196 6 C214 10 222 22 218 44 L200 200 C197 224 184 234 160 234 L60 234 C36 234 22 224 19 200 L2 48 C-1 26 12 14 38 10 Z",
+  left: "M46 6 C92 0 150 10 182 14 C204 17 212 30 214 52 L220 186 C221 214 208 230 182 232 L58 234 C30 235 16 222 13 196 L2 44 C0 20 18 8 46 6 Z",
+  right: "M38 14 C70 10 128 0 174 6 C202 8 220 20 218 44 L207 196 C204 222 190 235 162 234 L38 232 C12 230 -1 214 0 186 L6 52 C8 30 16 17 38 14 Z",
+};
+
+export default function ZoneCarousel({ group }: { group: DashboardNavigationGroup }) {
+  const router = useRouter();
+  const tools = group.children;
+  const zones = DASHBOARD_NAVIGATION.filter((item): item is DashboardNavigationGroup => item.type === "group");
+  const [at, setAt] = useState(() => Math.floor((tools.length - 1) / 2));
+  const [scale, setScale] = useState(1);
+  const stage = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; moved: boolean } | null>(null);
+  const storageKey = `mcu_zone_${group.id}`;
+  const front = tools[at];
+  const look = LOOK[idOf(front.href)] ?? FALLBACK;
+
+  const go = (next: number) => {
+    const index = Math.min(tools.length - 1, Math.max(0, next));
+    setAt(index);
+    try { sessionStorage.setItem(storageKey, String(index)); } catch { /* the row just starts in the middle */ }
+  };
+
+  // Come back to the tool that was in front last time.
+  useEffect(() => {
+    let saved = Number.NaN;
+    try { saved = Number.parseInt(sessionStorage.getItem(storageKey) ?? "", 10); } catch { /* keep the middle */ }
+    if (saved >= 0 && saved < tools.length) setTimeout(() => setAt(saved), 0);
+  }, [storageKey, tools.length]);
+
+  useEffect(() => {
+    const box = stage.current!;
+    const fit = new ResizeObserver(() => setScale(Math.min(1.45, Math.max(0.55, Math.min(box.clientWidth / 900, box.clientHeight / 450)))));
+    fit.observe(box);
+    return () => fit.disconnect();
+  }, []);
+
+  // The wheel moves the row sideways, one card for each notch or short swipe.
+  useEffect(() => {
+    const box = stage.current!;
+    let travel = 0;
+    let last = 0;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      travel += Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+      if (Math.abs(travel) < 40 || event.timeStamp - last < 160) return;
+      const step = Math.sign(travel);
+      travel = 0;
+      last = event.timeStamp;
+      setAt((index) => {
+        const next = Math.min(tools.length - 1, Math.max(0, index + step));
+        try { sessionStorage.setItem(storageKey, String(next)); } catch { /* not remembered */ }
+        return next;
+      });
+    };
+    box.addEventListener("wheel", onWheel, { passive: false });
+    return () => box.removeEventListener("wheel", onWheel);
+  }, [storageKey, tools.length]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || (event.target as HTMLElement).closest("input, textarea, select, [role=dialog]")) return;
+      if (event.key === "ArrowLeft") go(at - 1);
+      else if (event.key === "ArrowRight") go(at + 1);
+      else if (event.key === "Enter" && event.target === document.body) router.push(front.href);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  return (
+    <div className="zone" style={{ "--zone-from": look.from, "--zone-to": look.to } as CSSProperties}>
+      <nav className="zone-tabs" aria-label="Zones">
+        {zones.map((zone) => <Link key={zone.id} href={zone.href} aria-current={zone.id === group.id ? "page" : undefined}>{zone.name}</Link>)}
+      </nav>
+
+      <div
+        ref={stage}
+        className="zone-stage"
+        aria-label={`${group.name} tools`}
+        onPointerDown={(event) => { drag.current = { x: event.clientX, moved: false }; }}
+        onPointerMove={(event) => {
+          const from = drag.current;
+          if (!from || Math.abs(event.clientX - from.x) < 70 * scale) return;
+          go(at + (event.clientX < from.x ? 1 : -1));
+          drag.current = { x: event.clientX, moved: true };
+        }}
+        onPointerUp={() => { setTimeout(() => { drag.current = null; }, 0); }}
+        onPointerLeave={() => { drag.current = null; }}
+      >
+        <div className="zone-view">
+        <div className="zone-row" style={{ transform: `scale(${scale})` }}>
+          {tools.map((tool, index) => {
+            const offset = index - at;
+            const far = Math.abs(offset);
+            const own = LOOK[idOf(tool.href)] ?? FALLBACK;
+            const x = offset === 0 ? 0 : Math.sign(offset) * (296 + (far - 1) * 232);
+            return (
+              <div key={tool.href} className={`zone-slot${offset === 0 ? " is-front" : ""}`} style={{ transform: `translateX(${x}px) scale(${offset === 0 ? 1.34 : 1})`, opacity: far > 3 ? 0 : 1, pointerEvents: far > 3 ? "none" : undefined, zIndex: 20 - far }}>
+                <Link
+                  href={tool.href}
+                  className="zone-card"
+                  draggable={false}
+                  aria-label={tool.name}
+                  tabIndex={far > 2 ? -1 : 0}
+                  onClick={(event) => {
+                    // A side card comes to the front first; the front one opens.
+                    if (offset !== 0 || drag.current?.moved) { event.preventDefault(); if (!drag.current?.moved) go(index); }
+                  }}
+                >
+                  <svg className="zone-shape" viewBox="0 0 220 236" aria-hidden="true">
+                    <defs><linearGradient id={`z-${idOf(tool.href)}`} x1="0" y1="0" x2="0.6" y2="1"><stop stopColor={own.from} /><stop offset="1" stopColor={own.to} /></linearGradient></defs>
+                    <path d={SHAPES[offset === 0 ? "front" : offset < 0 ? "left" : "right"]} style={{ fill: offset === 0 ? "var(--zone-front)" : `url(#z-${idOf(tool.href)})` }} />
+                  </svg>
+                  <span className="zone-art"><ToolArt id={idOf(tool.href)} /></span>
+                  <span className="zone-name force-white">{tool.name}</span>
+                </Link>
+              </div>
+            );
+          })}
+        </div>
+        </div>
+        <button type="button" className="zone-arrow left" aria-label="Previous tool" disabled={at === 0} onClick={() => go(at - 1)}><ChevronLeft /></button>
+        <button type="button" className="zone-arrow right" aria-label="Next tool" disabled={at === tools.length - 1} onClick={() => go(at + 1)}><ChevronRight /></button>
+      </div>
+
+      <div className="zone-about" key={front.href}>
+        <div>
+          <h2>{front.name}</h2>
+          <p>{look.about}</p>
+        </div>
+        <Link href={front.href} className="zone-open force-white">Open</Link>
+      </div>
+    </div>
+  );
+}
