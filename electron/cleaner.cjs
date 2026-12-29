@@ -497,9 +497,16 @@ function registerCleaner({ ipcMain, shell, dialog, safeStorage, userDataPath, is
   const percent = () => (state.total ? Math.min(100, Math.round((state.done / state.total) * 100)) : null);
   errorLog = path.join(userDataPath, "cleaner-errors.log");
 
-  const confirm = async (message, detail, button) => {
-    const { response } = await dialog.showMessageBox(getWindow(), { type: "warning", title: "MCUSTOCK System Care", message, detail, buttons: ["Cancel", button], defaultId: 0, cancelId: 0, noLink: true });
-    return response === 1;
+  const confirm = async ({ title, note, rows = [], confirmLabel }) => {
+    try {
+      return await require("./confirm-window.cjs").askInAppStyle(getWindow(), { title, note, rows, confirmLabel });
+    } catch (error) {
+      // Never skip the question: fall back to the Windows dialog.
+      logError("confirm", error);
+      const detail = [note, ...rows.map((row) => `• ${row.name} ${row.value || ""} ${row.tag || ""}`)].filter(Boolean).join("\n");
+      const { response } = await dialog.showMessageBox(getWindow(), { type: "warning", title: "MCUSTOCK System Care", message: title, detail, buttons: ["Cancel", confirmLabel], defaultId: 0, cancelId: 0, noLink: true });
+      return response === 1;
+    }
   };
   const handle = (name, fn) => ipcMain.handle(`mcustock:cleaner:${name}`, async (event, ...args) => {
     if (!isTrusted(event)) throw new Error("System Care is only available inside the MCUSTOCK desktop app.");
@@ -602,7 +609,7 @@ function registerCleaner({ ipcMain, shell, dialog, safeStorage, userDataPath, is
   handle("settings", () => store.settings());
   handle("settings-save", async (patch) => {
     // Turning the safety prompt off is itself confirmed natively.
-    if (patch?.askBeforeCleaning === false && !(await confirm("Stop asking before cleaning?", "Cleaning will start as soon as you press Clean.", "Stop asking"))) return store.settings();
+    if (patch?.askBeforeCleaning === false && !(await confirm({ title: "Stop asking before cleaning?", note: "Cleaning will start as soon as you press Clean.", confirmLabel: "Stop asking" }))) return store.settings();
     return store.saveSettings(patch);
   });
   handle("history", () => store.history());
@@ -627,10 +634,10 @@ function registerCleaner({ ipcMain, shell, dialog, safeStorage, userDataPath, is
     for (const [, v] of picked) if (v.group && perGroup.get(v.group) >= v.groupSize) throw new Error("Keep at least one copy of each duplicate.");
 
     const total = picked.reduce((sum, [, v]) => sum + v.bytes, 0);
-    const lines = picked.slice(0, 12).map(([, v]) => `• ${v.name} (${gb(v.bytes)})${v.kind === "file" ? " → Recycle Bin" : " — permanent"}`);
-    if (picked.length > 12) lines.push(`…and ${picked.length - 12} more`);
+    const rows = picked.slice(0, 12).map(([, v]) => ({ name: v.name, value: gb(v.bytes), tag: v.kind === "file" ? "to Recycle Bin" : "permanent" }));
+    if (picked.length > 12) rows.push({ name: `…and ${picked.length - 12} more` });
     const { askBeforeCleaning } = await store.settings();
-    if (askBeforeCleaning && !(await confirm(`Clean ${gb(total)}?`, lines.join("\n"), "Clean"))) return { cancelled: true };
+    if (askBeforeCleaning && !(await confirm({ title: `Clean ${gb(total)}?`, rows, confirmLabel: "Clean" }))) return { cancelled: true };
 
     return exclusive(async () => {
       const done = [];
@@ -681,7 +688,7 @@ function registerCleaner({ ipcMain, shell, dialog, safeStorage, userDataPath, is
   handle("uninstall", async (id) => {
     const item = registry.get(String(id));
     if (item?.kind !== "app" || !item.uninstall) throw new Error("This app cannot be removed from here.");
-    if (!(await confirm(`Uninstall ${item.name}?`, "Its own uninstaller will open.", "Uninstall"))) return { cancelled: true };
+    if (!(await confirm({ title: `Uninstall ${item.name}?`, note: "Its own uninstaller will open.", confirmLabel: "Uninstall" }))) return { cancelled: true };
     // The command comes from the Windows registry, never from the page.
     spawn(item.uninstall, { shell: true, detached: true, stdio: "ignore" }).unref();
     await store.record({ action: "Uninstaller opened", bytes: 0, count: 1, names: [item.name] }).catch(() => undefined);
