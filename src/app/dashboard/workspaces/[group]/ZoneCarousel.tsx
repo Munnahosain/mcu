@@ -62,7 +62,7 @@ export default function ZoneCarousel({ group }: { group: DashboardNavigationGrou
 
   useEffect(() => {
     const box = stage.current!;
-    const fit = new ResizeObserver(() => setScale(Math.min(1.45, Math.max(0.55, Math.min(box.clientWidth / 900, box.clientHeight / 450)))));
+    const fit = new ResizeObserver(() => setScale(Math.min(1.15, Math.max(0.5, Math.min(box.clientWidth / 1100, box.clientHeight / 550)))));
     fit.observe(box);
     return () => fit.disconnect();
   }, []);
@@ -128,7 +128,7 @@ export default function ZoneCarousel({ group }: { group: DashboardNavigationGrou
             const own = LOOK[idOf(tool.href)] ?? FALLBACK;
             const x = offset === 0 ? 0 : Math.sign(offset) * (296 + (far - 1) * 232);
             return (
-              <div key={tool.href} className={`zone-slot${offset === 0 ? " is-front" : ""}`} style={{ transform: `translateX(${x}px) scale(${offset === 0 ? 1.34 : 1})`, opacity: far > 3 ? 0 : 1, pointerEvents: far > 3 ? "none" : undefined, zIndex: 20 - far }}>
+              <div key={tool.href} className={`zone-slot${offset === 0 ? " is-front" : ""}`} style={{ transform: `translateX(${x}px) scale(${offset === 0 ? 1.26 : 1})`, opacity: far > 3 ? 0 : 1, pointerEvents: far > 3 ? "none" : undefined, zIndex: 20 - far }}>
                 <Link
                   href={tool.href}
                   className="zone-card"
