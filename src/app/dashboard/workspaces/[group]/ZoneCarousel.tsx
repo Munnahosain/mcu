@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight } from "@/components/ui/kit-icons";
 import { DASHBOARD_NAVIGATION, type DashboardNavigationGroup } from "@/lib/dashboard-navigation";
 import { ToolArt } from "./art";
 import "./zone.css";
@@ -152,8 +151,6 @@ export default function ZoneCarousel({ group }: { group: DashboardNavigationGrou
           })}
         </div>
         </div>
-        <button type="button" className="zone-arrow left" aria-label="Previous tool" disabled={at === 0} onClick={() => go(at - 1)}><ChevronLeft /></button>
-        <button type="button" className="zone-arrow right" aria-label="Next tool" disabled={at === tools.length - 1} onClick={() => go(at + 1)}><ChevronRight /></button>
       </div>
 
       <div className="zone-about" key={front.href}>
