@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import type { DashboardNavigationGroup } from "@/lib/dashboard-navigation";
+import { openFromCard } from "@/lib/page-transition";
 import { ToolArt } from "./art";
 import "./zone.css";
 
@@ -44,6 +45,14 @@ export default function ZoneCarousel({ group }: { group: DashboardNavigationGrou
   const storageKey = `mcu_zone_${group.id}`;
   const front = tools[at];
   const look = LOOK[idOf(front.href)] ?? FALLBACK;
+
+  // The front card grows into the tool it opens.
+  const open = () => {
+    const card = stage.current?.querySelector<HTMLElement>(".is-front .zone-card");
+    if (!card) return router.push(front.href);
+    router.prefetch(front.href);
+    openFromCard(card, `linear-gradient(150deg, ${look.from}, ${look.to})`, () => router.push(front.href));
+  };
 
   const go = (next: number) => {
     const index = Math.min(tools.length - 1, Math.max(0, next));
@@ -92,7 +101,7 @@ export default function ZoneCarousel({ group }: { group: DashboardNavigationGrou
       if (event.ctrlKey || event.metaKey || event.altKey || (event.target as HTMLElement).closest("input, textarea, select, [role=dialog]")) return;
       if (event.key === "ArrowLeft") go(at - 1);
       else if (event.key === "ArrowRight") go(at + 1);
-      else if (event.key === "Enter" && event.target === document.body) router.push(front.href);
+      else if (event.key === "Enter" && event.target === document.body) open();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -138,6 +147,7 @@ export default function ZoneCarousel({ group }: { group: DashboardNavigationGrou
                   onClick={(event) => {
                     // A side card comes to the front first; the front one opens.
                     if (offset !== 0 || drag.current?.moved) { event.preventDefault(); if (!drag.current?.moved) go(index); }
+                    else if (!event.ctrlKey && !event.metaKey && !event.shiftKey) { event.preventDefault(); open(); }
                   }}
                 >
                   <svg className="zone-shape" viewBox="0 0 220 236" aria-hidden="true">
@@ -164,7 +174,7 @@ export default function ZoneCarousel({ group }: { group: DashboardNavigationGrou
           <p>{look.about}</p>
           <ul>{look.points.map((point) => <li key={point}>{point}</li>)}</ul>
         </div>
-        <Link href={front.href} className="zone-open force-white">Open</Link>
+        <Link href={front.href} className="zone-open force-white" onClick={(event) => { if (event.ctrlKey || event.metaKey || event.shiftKey) return; event.preventDefault(); open(); }}>Open</Link>
       </div>
     </div>
   );
