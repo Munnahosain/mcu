@@ -336,7 +336,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   };
 
 
-  const isFlush = FLUSH_ROUTES.has(pathname || "");
+  const isFlush = FLUSH_ROUTES.has(pathname || "") || Boolean(pathname?.startsWith("/dashboard/workspaces/"));
   const isCanvasRoute = isSvgMotion || isShaderStudio || isMapStudio || isKnitStudio || isPressmark;
   const routeTitle = getRouteTitle(pathname);
   const parentGroup = findParentGroup(pathname);

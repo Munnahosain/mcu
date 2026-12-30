@@ -7,24 +7,24 @@ import type { DashboardNavigationGroup } from "@/lib/dashboard-navigation";
 import { ToolArt } from "./art";
 import "./zone.css";
 
-/** Card colours and the one line shown for the tool in front. */
-const LOOK: Record<string, { from: string; to: string; about: string }> = {
-  "3d-icon-studio": { from: "#ffb02e", to: "#f0500f", about: "Turn an SVG into a lit 3D icon." },
-  "bg-remover": { from: "#ff5a4d", to: "#c4123f", about: "Cut the background out of a picture." },
-  bento: { from: "#8a7bff", to: "#4a32d6", about: "Lay content out as a bento board." },
-  "grid-generator": { from: "#ff6fb5", to: "#d3207a", about: "Build layout grids and export them." },
-  palette: { from: "#2b3358", to: "#141a33", about: "Make and pick colour palettes." },
-  "knit-studio": { from: "#2fe0c4", to: "#0a8f8a", about: "Design stitch charts for knitting." },
-  typebox: { from: "#b06bff", to: "#6a24d9", about: "Set type and lettering live." },
-  ascii: { from: "#ffd42a", to: "#e38a00", about: "Turn images into raster and ASCII art." },
-  "aura-forge": { from: "#3fa9ff", to: "#5b2fe0", about: "Generate glowing aura artwork." },
-  pressmark: { from: "#ff8a4c", to: "#e0343c", about: "Make die-cut vintage stickers." },
-  "svg-motion": { from: "#ff5fa2", to: "#a3207f", about: "Animate SVG artwork and templates." },
-  "shader-studio": { from: "#7c5cff", to: "#2a1a8f", about: "Play with live shader backgrounds." },
-  "kinetic-fx": { from: "#22c7ff", to: "#1553d8", about: "Moving type and kinetic effects." },
-  "map-studio": { from: "#3fe08a", to: "#0b8f6a", about: "Animated maps and data visuals." },
+/** Card colours, what each tool does and what comes out of it. */
+const LOOK: Record<string, { from: string; to: string; about: string; feature: string; out: string }> = {
+  "3d-icon-studio": { from: "#ffb02e", to: "#f0500f", about: "Turn an SVG into a lit 3D icon.", feature: "SVG to 3D", out: "PNG MP4 WebM" },
+  "bg-remover": { from: "#ff5a4d", to: "#c4123f", about: "Cut the background out of a picture.", feature: "Offline · batch", out: "PNG" },
+  bento: { from: "#8a7bff", to: "#4a32d6", about: "Lay content out as a bento board.", feature: "Bento · logo grid", out: "Export-kit" },
+  "grid-generator": { from: "#ff6fb5", to: "#d3207a", about: "Build layout grids and export them.", feature: "Layout grids", out: "SVG CSS" },
+  palette: { from: "#2b3358", to: "#141a33", about: "Make and pick colour palettes.", feature: "Colours from a picture", out: "CSS JSON SVG" },
+  "knit-studio": { from: "#2fe0c4", to: "#0a8f8a", about: "Design stitch charts for knitting.", feature: "Stitch charts", out: "PNG SVG" },
+  typebox: { from: "#b06bff", to: "#6a24d9", about: "Set type and lettering live.", feature: "Brush with letters", out: "PNG SVG" },
+  ascii: { from: "#ffd42a", to: "#e38a00", about: "Turn images into raster and ASCII art.", feature: "Dither · halftone · ASCII", out: "PNG SVG TXT" },
+  "aura-forge": { from: "#3fa9ff", to: "#5b2fe0", about: "Generate glowing aura artwork.", feature: "12 art styles", out: "PNG SVG MP4 GIF" },
+  pressmark: { from: "#ff8a4c", to: "#e0343c", about: "Make die-cut vintage stickers.", feature: "Die-cut stickers", out: "PNG SVG" },
+  "svg-motion": { from: "#ff5fa2", to: "#a3207f", about: "Animate SVG artwork and templates.", feature: "Prompt to animation", out: "MP4 WebM" },
+  "shader-studio": { from: "#7c5cff", to: "#2a1a8f", about: "Play with live shader backgrounds.", feature: "Layered shaders", out: "Video PNG ZIP" },
+  "kinetic-fx": { from: "#22c7ff", to: "#1553d8", about: "Moving type and kinetic effects.", feature: "34 effects", out: "PNG MP4 GIF" },
+  "map-studio": { from: "#3fe08a", to: "#0b8f6a", about: "Animated maps and data visuals.", feature: "3D globe · routes", out: "MP4 GIF PNG" },
 };
-const FALLBACK = { from: "#64748b", to: "#1e293b", about: "" };
+const FALLBACK = { from: "#64748b", to: "#1e293b", about: "", feature: "", out: "" };
 const idOf = (href: string) => href.split("/").pop() ?? "";
 
 // The card outline, 220 × 236. Side cards lean away from the middle.
@@ -139,7 +139,11 @@ export default function ZoneCarousel({ group }: { group: DashboardNavigationGrou
                     <path d={SHAPES[offset === 0 ? "front" : offset < 0 ? "left" : "right"]} style={{ fill: offset === 0 ? "var(--zone-front)" : `url(#z-${idOf(tool.href)})` }} />
                   </svg>
                   <span className="zone-art"><ToolArt id={idOf(tool.href)} /></span>
-                  <span className="zone-name force-white">{tool.name}</span>
+                  <span className="zone-info force-white">
+                    <span className="zone-name">{tool.name}</span>
+                    <span className="zone-feature">{own.feature}</span>
+                    <span className="zone-out">{own.out.split(" ").map((format) => <span key={format}>{format.replace("-", " ")}</span>)}</span>
+                  </span>
                 </Link>
               </div>
             );
