@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useLayoutEffect, useState, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -34,8 +34,8 @@ import PersistentShaderStudioTab from "./PersistentShaderStudioTab";
 import PersistentPressmarkTab from "./PersistentPressmarkTab";
 import { DATA_STUDIO_NAME } from "@/components/dashboard/DataStudioSwitch";
 import { DASHBOARD_COMMAND_LINKS as commandLinks, DASHBOARD_RAIL_LINKS as railLinks, findParentGroup } from "@/lib/dashboard-navigation";
-import { BarChart3, Calendar, ChevronLeft, Film, History, LayoutGrid, Palette, Search as SearchGlyph, ShieldCheck as CareIcon, Sparkles } from "@/components/ui/kit-icons";
 import MiniRobot from "@/components/dashboard/MiniRobot";
+import { closePage, showPage } from "@/lib/page-transition";
 import "@fontsource/space-grotesk/500.css";
 import "@fontsource/space-grotesk/600.css";
 import "@fontsource/geist-sans/400.css";
@@ -54,16 +54,13 @@ function isDashboardNavActive(pathname: string | null, href: string) {
 
 const navLinks = railLinks;
 
-/** Short names and single-colour icons for the top menu. */
-const TABS: Record<string, { label: string; Glyph: typeof LayoutGrid }> = {
-  "/dashboard": { label: "Overview", Glyph: LayoutGrid },
-  "/dashboard/generator": { label: "Metadata", Glyph: Sparkles },
-  "/dashboard/workspaces/design": { label: "Design", Glyph: Palette },
-  "/dashboard/workspaces/motion": { label: "Motion", Glyph: Film },
-  "/dashboard/cleanup": { label: "Care", Glyph: CareIcon },
-  "/dashboard/events": { label: "Events", Glyph: Calendar },
-  "/dashboard/analytics": { label: "Analytics", Glyph: BarChart3 },
-  "/dashboard/downloads": { label: "History", Glyph: History },
+/** Short names for the top menu. Its icons are the app's own, so the icon style and theme colours apply. */
+const SHORT_NAMES: Record<string, string> = {
+  "/dashboard/generator": "Metadata",
+  "/dashboard/workspaces/design": "Design",
+  "/dashboard/workspaces/motion": "Motion",
+  "/dashboard/cleanup": "Care",
+  "/dashboard/downloads": "History",
 };
 
 /** Routes with an inspector reserve its width on the first render to avoid shifting previews. */
@@ -109,6 +106,24 @@ function getInitials(nameOrEmail: string): string {
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  // Menu pages (level 0) have the tall header; tools (level 1) the folded one.
+  const menuPage = pathname === "/dashboard" || Boolean(pathname?.startsWith("/dashboard/workspaces/"));
+  const level = menuPage ? 0 : 1;
+  const mainRef = useRef<HTMLElement>(null);
+  const shown = useRef<{ path: string | null; level: number }>({ path: null, level });
+  useLayoutEffect(() => {
+    const before = shown.current;
+    if (before.path !== null && before.path !== pathname) showPage(mainRef.current, level, before.level);
+    shown.current = { path: pathname, level };
+    // The page may not be mounted on the first pass (the layout is still checking the session).
+  }, [pathname, level]);
+  /** Leaving a tool plays its closing first. */
+  const leaveTool = (event: React.MouseEvent<HTMLElement>, href: string) => {
+    if (event.detail) event.currentTarget.blur();
+    if (!level || href === pathname || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    closePage(mainRef.current, () => router.push(href, { scroll: false }));
+  };
   const [chromeHidden, setChromeHidden] = useState(false);
   const [commandShortcutLabel, setCommandShortcutLabel] = useState("Ctrl+K");
   // The clicked link lights up at once, before the next page has loaded.
@@ -359,7 +374,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <GeneratorStateProvider>
       <StudioSlotsProvider inspectorEl={inspectorEl} actionsEl={actionsEl} centerEl={centerEl} badgeEl={badgeEl} inspectorOpen={inspectorOpen} toggleInspector={toggleInspector} onInspectorChange={setHasInspector}>
-      <div data-chrome={chromeHidden ? "collapsed" : "open"} data-menu={pathname === "/dashboard" || pathname?.startsWith("/dashboard/workspaces/") ? "tall" : "slim"} className={`studio-app relative flex w-full flex-col ${isCanvasRoute ? "h-dvh overflow-hidden" : "min-h-dvh"}`}>
+      <div data-chrome={chromeHidden ? "collapsed" : "open"} data-menu={menuPage ? "tall" : "slim"} className={`studio-app relative flex w-full flex-col ${isCanvasRoute ? "h-dvh overflow-hidden" : "min-h-dvh"}`}>
         <button
           type="button"
           onClick={toggleChrome}
@@ -379,30 +394,29 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <nav className="tm-tabs" aria-label="Workspace tools">
             {railLinks.map((link) => {
               const active = pendingHref ? pendingHref === link.href : isDashboardNavActive(pathname, link.href) || (link.type === "group" && link.children.some((child) => isDashboardNavActive(pathname, child.href)));
-              const { label, Glyph } = TABS[link.href] ?? { label: link.name, Glyph: LayoutGrid };
               return (
-                <Link key={link.href} href={link.href} scroll={false} data-no-drag onPointerDown={() => setPendingNav({ href: link.href, from: pathname })} onMouseEnter={() => router.prefetch(link.href)} aria-current={active ? "page" : undefined} aria-label={link.name} title={link.name} className="tm-tab">
-                  <Glyph />
-                  <span>{label}</span>
+                <Link key={link.href} href={link.href} scroll={false} data-no-drag onPointerDown={() => setPendingNav({ href: link.href, from: pathname })} onMouseEnter={() => router.prefetch(link.href)} onClick={(event) => leaveTool(event, link.href)} aria-current={active ? "page" : undefined} aria-label={link.name} title={link.name} className="tm-tab">
+                  <Icon name={link.icon} palette={link.color} />
+                  <span>{SHORT_NAMES[link.href] ?? link.name}</span>
                 </Link>
               );
             })}
           </nav>
 
+          <div className="tm-side">
           <div className="tm-context">
             {parentGroup && (
-              <Link href={parentGroup.href} data-no-drag className="studio-hbtn" style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties} aria-label={`Back to ${parentGroup.name}`} title={`Back to ${parentGroup.name}`}>
-                <ChevronLeft size={16} />
+              <Link href={parentGroup.href} data-no-drag onClick={(event) => leaveTool(event, parentGroup.href)} className="studio-hbtn" style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties} aria-label={`Back to ${parentGroup.name}`} title={`Back to ${parentGroup.name}`}>
+                <Icon name="chevron-left" palette="purple" size={16} />
               </Link>
             )}
             <span className="studio-title whitespace-nowrap">{routeTitle}</span>
             <span ref={setBadgeEl} className="flex min-w-0 items-center gap-2 empty:hidden" />
-            <div ref={setCenterEl} className="studio-topbar-center hidden items-center gap-1.5 empty:hidden md:flex" />
           </div>
 
           <div className="tm-right">
             <button type="button" onClick={openCommand} className="studio-hbtn" aria-label="Search tools and settings" title={`Search tools (${commandShortcutLabel})`}>
-              <SearchGlyph size={16} />
+              <Icon name="search" palette="blue" size={18} />
             </button>
             {pathname === "/dashboard/3d-icon-studio" ? (
             <Link href="/dashboard/splitter" className="studio-btn-primary min-h-9 whitespace-nowrap" aria-label="Open Icon Splitter" title="Icon Splitter">
@@ -431,7 +445,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       <span className="studio-chip studio-plan-badge" data-plan-tier={planTier}>{planLabel}</span>
                     </div>
                     <nav className="space-y-0.5" aria-label="Account">
-                      <Link href="/dashboard/settings" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><SettingsIcon className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Settings</Link>
+                      <Link href="/dashboard/settings" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><Icon name="settings" palette="purple" size={16} /> Settings</Link>
                       <div className="studio-menu-item justify-between"><span>Theme</span><ThemeToggle iconOnly className="studio-icon-btn" /></div>
                       <Link href="/dashboard/billing" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><CreditCard className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Billing, Usage &amp; Plans</Link>
                       <Link href="/dashboard/support" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><LifeBuoy className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Support</Link>
@@ -445,6 +459,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </AnimatePresence>
             </div>
           </div>
+          </div>
+
+          {/* A tool's own header buttons get their own line, so nothing is squeezed beside the logo. */}
+          <div ref={setCenterEl} className="studio-topbar-center tm-tools hidden items-center gap-1.5 empty:hidden md:flex" />
 
           <div className="tm-win"><DesktopWindowControls /></div>
         </header>
@@ -488,6 +506,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
         {/* Workspace content */}
         <main
+          ref={mainRef}
           data-filled-icons="true"
           data-compact-workspace={!isCanvasRoute && !isFlush ? "true" : undefined}
           data-flush={isFlush ? "true" : undefined}
