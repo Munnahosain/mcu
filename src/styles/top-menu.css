@@ -1,0 +1,65 @@
+/* The top menu: every section across the top, in place of the old side rail. */
+.studio-app { --studio-rail-w: 0px; --studio-chrome-top: 58px; }
+.studio-app[data-chrome="collapsed"] { --studio-chrome-top: 0px; }
+
+.studio-app .studio-topbar.tm { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-rows: 58px; align-items: center; column-gap: 14px; height: 58px; padding: 0 12px; background: var(--s-surface-lowest) !important; }
+.tm-tabs { grid-area: 1 / 1; display: none; align-items: center; gap: 2px; }
+.tm-tab { position: relative; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 9px; border-radius: 10px; font-size: 14px; white-space: nowrap; color: var(--s-on-surface-variant); transition: color 0.15s, background 0.15s; }
+.tm-tab:hover { color: var(--s-on-surface); background: var(--s-surface-container); }
+.tm-tab svg { width: 19px; height: 19px; }
+.tm-tab span { display: none; }
+.tm-tab[aria-current="page"] { color: var(--s-on-surface); font-weight: 700; }
+.tm-tab[aria-current="page"]::after { content: ""; position: absolute; bottom: -5px; left: calc(50% - 2.5px); width: 5px; height: 5px; border-radius: 9px; background: var(--primary); }
+.tm-context { grid-area: 1 / 2; display: flex; min-width: 0; align-items: center; gap: 8px; }
+.tm-context .studio-topbar-center { max-width: none; min-width: 0; flex: 1; }
+.tm-right { grid-area: 1 / 3; display: flex; align-items: center; gap: 10px; }
+.tm-win { grid-area: 1 / 4; display: flex; align-items: center; justify-content: flex-end; }
+.tm-win:empty { display: none; }
+.tm-word { display: none; font-size: 14px; font-weight: 800; letter-spacing: 0.05em; color: var(--s-on-surface); }
+
+.tm-card { display: flex; align-items: center; gap: 6px; height: 46px; padding: 0 5px 0 2px; border-radius: 16px; background: var(--s-surface-low); }
+.tm-card > .tm-robot { display: block; width: 58px; height: 58px; margin: -6px -4px -6px -6px; padding: 0; border: 0; background: none; cursor: pointer; }
+.tm-robot canvas { display: block; }
+.tm-card > .tm-account { display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0; cursor: pointer; }
+.tm-who { display: none; text-align: right; line-height: 1.25; }
+.tm-who small { display: block; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--s-on-surface-variant); }
+.tm-who b { font-size: 13px; color: var(--s-on-surface); }
+.tm-who i { display: block; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; font-style: normal; color: var(--s-on-surface-variant); }
+.tm-face { position: relative; display: flex; width: 34px; height: 34px; }
+.tm-face::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border: 2px solid var(--s-surface-low); border-radius: 9px; background: #22c55e; }
+
+@media (min-width: 1024px) {
+  .tm-tabs { display: flex; }
+  .studio-app main.dashboard-workspace { padding-left: var(--studio-gutter); }
+
+  /* Overview and the zone pages get the roomy two-row menu. */
+  .studio-app[data-menu="tall"][data-chrome="open"] { --studio-chrome-top: 112px; }
+  .studio-app[data-menu="tall"] .studio-topbar.tm { grid-template-rows: 44px 68px; height: 112px; padding: 0 24px; border-bottom: 0; }
+  [data-menu="tall"] .tm-tabs { grid-area: 2 / 1; gap: 6px; }
+  [data-menu="tall"] .tm-context { grid-area: 2 / 2; }
+  [data-menu="tall"] .tm-context > :not(.studio-topbar-center) { display: none; }
+  [data-menu="tall"] .tm-right { grid-area: 2 / 3 / 3 / 5; }
+  [data-menu="tall"] .tm-win { grid-area: 1 / 3 / 2 / 5; justify-self: end; }
+  [data-menu="tall"] .tm-tab[aria-current="page"] span { display: inline; }
+  [data-menu="tall"] .tm-card { height: 64px; gap: 12px; padding: 0 12px 0 8px; border-radius: 22px; box-shadow: 0 10px 28px rgb(10 8 24 / 0.14); }
+  [data-menu="tall"] .tm-card > .tm-robot { width: 76px; height: 76px; margin: -12px 0 -6px -8px; }
+  [data-menu="tall"] .tm-account { gap: 14px; }
+  [data-menu="tall"] .tm-who { text-align: left; }
+  [data-menu="tall"] .tm-who b { display: block; font-size: 17px; line-height: 1.15; }
+  .studio-app[data-menu="tall"][data-chrome="open"] .studio-logo-trigger { left: calc(50% - 66px) !important; top: 4px !important; width: 132px; gap: 8px; }
+  [data-menu="tall"][data-chrome="open"] .tm-word { display: inline; }
+}
+/* Every name shows when there is room beside whatever the page puts in the bar. */
+@media (min-width: 1240px) {
+  [data-menu="tall"] .tm-who { display: block; }
+  [data-menu="tall"] .studio-topbar.tm:has(.studio-topbar-center:empty) .tm-tab span { display: inline; }
+}
+@media (min-width: 1720px) {
+  [data-menu="tall"] .tm-tab span { display: inline; }
+}
+
+/* One background from the top edge to the bottom: menu, page bar, canvas and side panel share it.
+   Fixed parts stay opaque so content can scroll under them. */
+.studio-app.studio-app { background: var(--s-surface-lowest); }
+.studio-app.studio-app :is(.studio-topbar.tm, .studio-hud, .studio-inspector, .studio-canvas, .dashboard-liquid-page) { background-color: var(--s-surface-lowest) !important; }
+.studio-app.studio-app .dashboard-liquid-page { background-image: none !important; }

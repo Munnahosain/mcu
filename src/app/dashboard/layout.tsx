@@ -34,7 +34,8 @@ import PersistentShaderStudioTab from "./PersistentShaderStudioTab";
 import PersistentPressmarkTab from "./PersistentPressmarkTab";
 import { DATA_STUDIO_NAME } from "@/components/dashboard/DataStudioSwitch";
 import { DASHBOARD_COMMAND_LINKS as commandLinks, DASHBOARD_RAIL_LINKS as railLinks, findParentGroup } from "@/lib/dashboard-navigation";
-import { ChevronLeft } from "@/components/ui/kit-icons";
+import { BarChart3, Calendar, ChevronLeft, Film, History, LayoutGrid, Palette, Search as SearchGlyph, ShieldCheck as CareIcon, Sparkles } from "@/components/ui/kit-icons";
+import MiniRobot from "@/components/dashboard/MiniRobot";
 import "@fontsource/space-grotesk/500.css";
 import "@fontsource/space-grotesk/600.css";
 import "@fontsource/geist-sans/400.css";
@@ -42,6 +43,7 @@ import "@fontsource/geist-sans/500.css";
 import "@fontsource/geist-sans/600.css";
 import "@fontsource/space-mono/400.css";
 import "@/styles/studio-tokens.css";
+import "@/styles/top-menu.css";
 
 function isDashboardNavActive(pathname: string | null, href: string) {
   if (!pathname) return false;
@@ -51,6 +53,18 @@ function isDashboardNavActive(pathname: string | null, href: string) {
 }
 
 const navLinks = railLinks;
+
+/** Short names and single-colour icons for the top menu. */
+const TABS: Record<string, { label: string; Glyph: typeof LayoutGrid }> = {
+  "/dashboard": { label: "Overview", Glyph: LayoutGrid },
+  "/dashboard/generator": { label: "Metadata", Glyph: Sparkles },
+  "/dashboard/workspaces/design": { label: "Design", Glyph: Palette },
+  "/dashboard/workspaces/motion": { label: "Motion", Glyph: Film },
+  "/dashboard/cleanup": { label: "Care", Glyph: CareIcon },
+  "/dashboard/events": { label: "Events", Glyph: Calendar },
+  "/dashboard/analytics": { label: "Analytics", Glyph: BarChart3 },
+  "/dashboard/downloads": { label: "History", Glyph: History },
+};
 
 /** Routes with an inspector reserve its width on the first render to avoid shifting previews. */
 const INSPECTOR_ROUTES = new Set([
@@ -97,12 +111,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const router = useRouter();
   const [chromeHidden, setChromeHidden] = useState(false);
   const [commandShortcutLabel, setCommandShortcutLabel] = useState("Ctrl+K");
-  const [railTip, setRailTip] = useState<{ name: string; top: number; accent: string } | null>(null);
-  const showRailTip = (name: string, accent: string, el: HTMLElement) => {
-    const rect = el.getBoundingClientRect();
-    setRailTip({ name, accent, top: rect.top + rect.height / 2 });
-  };
-  const hideRailTip = () => setRailTip(null);
   // The clicked link lights up at once, before the next page has loaded.
   const [pendingNav, setPendingNav] = useState<{ href: string; from: string | null } | null>(null);
   const pendingHref = pendingNav && pendingNav.from === pathname ? pendingNav.href : null;
@@ -311,7 +319,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const planSlug = (effectivePlan?.slug || 'free').toLowerCase();
   const planTier = planSlug === 'free' ? 'free' : planSlug === 'creator' ? 'creator' : planSlug === 'pro' ? 'pro' : planSlug === 'studio' || planSlug === 'max' ? 'studio' : 'creator';
   const planLabel = planTier === 'free' ? 'FREE' : (effectivePlan?.name || 'CREATOR').toUpperCase();
-  const planSparkleCount = planTier === 'free' ? 1 : planTier === 'creator' ? 2 : planTier === 'pro' ? 3 : 4;
 
   const isSvgMotion = pathname?.startsWith('/dashboard/svg-motion');
   const isShaderStudio = pathname?.startsWith('/dashboard/shader-studio');
@@ -329,7 +336,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   };
 
 
-  const isFlush = FLUSH_ROUTES.has(pathname || "");
+  const isFlush = FLUSH_ROUTES.has(pathname || "") || Boolean(pathname?.startsWith("/dashboard/workspaces/"));
   const isCanvasRoute = isSvgMotion || isShaderStudio || isMapStudio || isKnitStudio || isPressmark;
   const routeTitle = getRouteTitle(pathname);
   const parentGroup = findParentGroup(pathname);
@@ -352,7 +359,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <GeneratorStateProvider>
       <StudioSlotsProvider inspectorEl={inspectorEl} actionsEl={actionsEl} centerEl={centerEl} badgeEl={badgeEl} inspectorOpen={inspectorOpen} toggleInspector={toggleInspector} onInspectorChange={setHasInspector}>
-      <div data-chrome={chromeHidden ? "collapsed" : "open"} className={`studio-app relative flex w-full flex-col ${isCanvasRoute ? "h-dvh overflow-hidden" : "min-h-dvh"}`}>
+      <div data-chrome={chromeHidden ? "collapsed" : "open"} data-menu={pathname === "/dashboard" || pathname?.startsWith("/dashboard/workspaces/") ? "tall" : "slim"} className={`studio-app relative flex w-full flex-col ${isCanvasRoute ? "h-dvh overflow-hidden" : "min-h-dvh"}`}>
         <button
           type="button"
           onClick={toggleChrome}
@@ -365,55 +372,53 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
         >
           <Image src="/MCU-LOGO-0.2V-1.png" alt="MCUSTOCK" width={28} height={28} className="h-7 w-7 shrink-0 rounded-full object-contain" priority />
+          <span className="tm-word">MCUSTOCK</span>
         </button>
-        {/* Topbar (52px) */}
-        <header className="studio-topbar studio-chrome-header fixed left-0 right-0 top-0 z-[80] flex w-full shrink-0 items-center justify-between gap-4 px-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="block h-7 w-9 shrink-0" aria-hidden="true" />
-            <span className="studio-divider-v" aria-hidden="true" />
-            <div className="flex min-w-0 items-center gap-2">
-              {parentGroup && (
-                <Link href={parentGroup.href} data-no-drag className="studio-hbtn" style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties} aria-label={`Back to ${parentGroup.name}`} title={`Back to ${parentGroup.name}`}>
-                  <ChevronLeft size={16} />
+        {/* Top menu */}
+        <header className="studio-topbar studio-chrome-header tm fixed left-0 right-0 top-0 z-[80] w-full shrink-0">
+          <nav className="tm-tabs" aria-label="Workspace tools">
+            {railLinks.map((link) => {
+              const active = pendingHref ? pendingHref === link.href : isDashboardNavActive(pathname, link.href) || (link.type === "group" && link.children.some((child) => isDashboardNavActive(pathname, child.href)));
+              const { label, Glyph } = TABS[link.href] ?? { label: link.name, Glyph: LayoutGrid };
+              return (
+                <Link key={link.href} href={link.href} scroll={false} data-no-drag onPointerDown={() => setPendingNav({ href: link.href, from: pathname })} onMouseEnter={() => router.prefetch(link.href)} aria-current={active ? "page" : undefined} aria-label={link.name} title={link.name} className="tm-tab">
+                  <Glyph />
+                  <span>{label}</span>
                 </Link>
-              )}
-              <span className="studio-title whitespace-nowrap">{routeTitle}</span>
-              <span ref={setBadgeEl} className="flex min-w-0 items-center gap-2 empty:hidden" />
-            </div>
+              );
+            })}
+          </nav>
+
+          <div className="tm-context">
+            {parentGroup && (
+              <Link href={parentGroup.href} data-no-drag className="studio-hbtn" style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties} aria-label={`Back to ${parentGroup.name}`} title={`Back to ${parentGroup.name}`}>
+                <ChevronLeft size={16} />
+              </Link>
+            )}
+            <span className="studio-title whitespace-nowrap">{routeTitle}</span>
+            <span ref={setBadgeEl} className="flex min-w-0 items-center gap-2 empty:hidden" />
+            <div ref={setCenterEl} className="studio-topbar-center hidden items-center gap-1.5 empty:hidden md:flex" />
           </div>
 
-          <div ref={setCenterEl} className="studio-topbar-center hidden min-w-0 items-center gap-1.5 empty:hidden md:flex" />
-
-          <div className="flex shrink-0 items-center gap-2">
-            <button type="button" onClick={openCommand} className="studio-hbtn" aria-label="Search tools and settings" title="Search tools (Ctrl+K)">
-              <Search className="h-4 w-4" />
-              <span className="hidden sm:inline">Search</span>
-              <kbd className="studio-shortcut-hint hidden sm:inline">{commandShortcutLabel}</kbd>
+          <div className="tm-right">
+            <button type="button" onClick={openCommand} className="studio-hbtn" aria-label="Search tools and settings" title={`Search tools (${commandShortcutLabel})`}>
+              <SearchGlyph size={16} />
             </button>
             {pathname === "/dashboard/3d-icon-studio" ? (
-            <Link
-              href="/dashboard/splitter"
-              className="studio-btn-primary min-h-9 whitespace-nowrap"
-              aria-label="Open Icon Splitter"
-              title="Icon Splitter"
-            >
+            <Link href="/dashboard/splitter" className="studio-btn-primary min-h-9 whitespace-nowrap" aria-label="Open Icon Splitter" title="Icon Splitter">
               <Scissors className="h-4 w-4" />
-              <span className="hidden sm:inline">Icon Splitter</span>
+              <span className="hidden xl:inline">Icon Splitter</span>
             </Link>
             ) : null}
-            <ThemeToggle iconOnly className="studio-icon-btn" />
             <div ref={setActionsEl} className="hidden items-center gap-2 empty:hidden sm:flex" />
             <div className="relative" ref={profileRef}>
-              <button type="button" onClick={() => setIsProfileOpen((open) => !open)} className="studio-plan-card flex items-center gap-2 rounded-full border py-1 pl-1 pr-2.5" data-plan-tier={planTier} aria-label={`Account menu, ${planLabel} plan`} aria-expanded={isProfileOpen}>
-                <span className="studio-plan-sparkles" aria-hidden="true">
-                  {Array.from({ length: planSparkleCount }, (_, index) => <span key={index} className="studio-plan-sparkle">✦</span>)}
-                </span>
-                <span className="relative flex h-6 w-6 items-center justify-center overflow-hidden rounded-full bg-[var(--primary)] text-[12px] font-bold text-[var(--s-on-accent)]">
-                  {userInitials}
-                  {user.avatarUrl ? <Image src={user.avatarUrl} alt="" width={48} height={48} unoptimized className="absolute inset-0 h-full w-full object-cover" /> : null}
-                </span>
-                <span className="studio-plan-badge" data-plan-tier={planTier}>{planLabel}</span>
-              </button>
+              <div className="tm-card">
+                <MiniRobot />
+                <button type="button" onClick={() => setIsProfileOpen((open) => !open)} className="tm-account" aria-label={`Account menu, ${planLabel} plan`} aria-expanded={isProfileOpen}>
+                  <span className="tm-who"><small>Current plan</small><b>{planTier === "free" ? "Free" : effectivePlan?.name || "Creator"}</b><i>{user.name || user.email}</i></span>
+                  <span className="tm-face">{avatar("h-[34px] w-[34px]")}</span>
+                </button>
+              </div>
               <AnimatePresence>
                 {isProfileOpen ? (
                   <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.15, ease: [0.2, 0, 0, 1] }} className="studio-popover absolute right-0 top-[calc(100%+6px)] z-[80] w-64 p-2">
@@ -426,6 +431,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       <span className="studio-chip studio-plan-badge" data-plan-tier={planTier}>{planLabel}</span>
                     </div>
                     <nav className="space-y-0.5" aria-label="Account">
+                      <Link href="/dashboard/settings" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><SettingsIcon className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Settings</Link>
+                      <div className="studio-menu-item justify-between"><span>Theme</span><ThemeToggle iconOnly className="studio-icon-btn" /></div>
                       <Link href="/dashboard/billing" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><CreditCard className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Billing, Usage &amp; Plans</Link>
                       <Link href="/dashboard/support" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><LifeBuoy className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Support</Link>
                       {canAccessAdmin ? <Link href="/meraj4781" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><ShieldCheck className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Admin Panel</Link> : null}
@@ -437,34 +444,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 ) : null}
               </AnimatePresence>
             </div>
-            <DesktopWindowControls />
           </div>
+
+          <div className="tm-win"><DesktopWindowControls /></div>
         </header>
 
         <div className="studio-chrome-spacer shrink-0" aria-hidden="true" />
-
-        {/* Left rail (desktop, 68px) */}
-        <aside className="studio-rail studio-chrome-rail fixed bottom-0 left-0 top-[var(--studio-chrome-top)] z-[55] hidden flex-col items-center justify-between py-2.5 lg:flex" aria-label="Workspace tools">
-          <nav className="no-scrollbar flex w-full flex-col items-center gap-1 overflow-y-auto px-2">
-            {railLinks.map((link) => {
-              const active = pendingHref ? pendingHref === link.href : isDashboardNavActive(pathname, link.href) || (link.type === "group" && link.children.some((child) => isDashboardNavActive(pathname, child.href)));
-              return (
-                <Link key={link.href} href={link.href} scroll={false} onPointerDown={() => setPendingNav({ href: link.href, from: pathname })} onMouseEnter={(event) => { router.prefetch(link.href); showRailTip(link.name, `var(--c-${link.color})`, event.currentTarget); }} onMouseLeave={hideRailTip} onFocus={(event) => showRailTip(link.name, `var(--c-${link.color})`, event.currentTarget)} onBlur={hideRailTip} onClick={hideRailTip} aria-current={active ? "page" : undefined} aria-label={link.name} className="studio-rail-link" style={{ "--rail-accent": `var(--c-${link.color})` } as React.CSSProperties}>
-                  <Icon name={link.icon} palette={link.color} className="h-5 w-5" />
-                </Link>
-              );
-            })}
-          </nav>
-          <div className="flex w-full flex-col items-center border-t border-[var(--s-outline-variant)] px-2 pt-2.5">
-            <Link href="/dashboard/settings" onMouseEnter={(event) => showRailTip("Settings", "var(--c-purple)", event.currentTarget)} onMouseLeave={hideRailTip} onFocus={(event) => showRailTip("Settings", "var(--c-purple)", event.currentTarget)} onBlur={hideRailTip} onClick={hideRailTip} aria-current={isDashboardNavActive(pathname, "/dashboard/settings") ? "page" : undefined} aria-label="Settings" className="studio-rail-link" style={{ "--rail-accent": "var(--c-purple)" } as React.CSSProperties}>
-              <Icon name="settings" palette="purple" className="h-5 w-5" />
-            </Link>
-          </div>
-        </aside>
-
-        {railTip ? (
-          <span className="studio-rail-tip" role="tooltip" style={{ top: railTip.top, "--rail-accent": railTip.accent } as React.CSSProperties}>{railTip.name}</span>
-        ) : null}
 
         {/* Right inspector (desktop, 296px). Pages fill it through <StudioInspector>. */}
         <aside ref={setInspectorEl} className={`studio-inspector fixed bottom-0 right-0 top-[var(--studio-chrome-top)] z-[50] ${showInspector ? "hidden lg:flex" : "hidden"}`} aria-label="Properties" />
