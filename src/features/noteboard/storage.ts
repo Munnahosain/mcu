@@ -8,11 +8,14 @@ export type Item = {
   attach?: "pin" | "tape"; flip?: boolean; locked?: boolean;
 };
 export type Stroke = { id: string; marker: boolean; color: string; size: number; points: number[] };
-export type Page = { id: string; name: string; bg: string; bgImage?: string; items: Item[]; strokes: Stroke[] };
+export type Fit = "cover" | "contain" | "tile";
+/** How far the surface melts into the top bar. */
+export type Fade = "none" | "soft" | "wide";
+export type Page = { id: string; name: string; bg: string; bgImage?: string; bgFit?: Fit; bgColor?: string; fade?: Fade; items: Item[]; strokes: Stroke[] };
 export type Picture = { id: string; src: string; ratio: number };
 /** Where the toolbar sits, as a share of the free space (0 to 1), and whether it is folded away. */
 export type Dock = { x: number; y: number; mini: boolean };
-export type Book = { v: 2; active: string; pages: Page[]; mine: Picture[]; dock: Dock };
+export type Book = { v: 2; active: string; pages: Page[]; mine: Picture[]; backgrounds?: Picture[]; dock: Dock };
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 

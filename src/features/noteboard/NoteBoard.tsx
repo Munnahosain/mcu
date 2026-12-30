@@ -7,7 +7,7 @@ import { ChevronsDown, ChevronsUp, Copy, Download, Eraser, FileText, FlipHorizon
 import { getAuthUser } from "@/lib/auth";
 import { ItemView } from "./ItemView";
 import { STICKERS, StickerArt } from "./stickers";
-import { loadBook, saveBook, shrinkPicture, uid, type Book, type Frame, type Item, type ItemKind, type Page, type Picture, type Stroke } from "./storage";
+import { loadBook, saveBook, shrinkPicture, uid, type Book, type Fade, type Fit, type Frame, type Item, type ItemKind, type Page, type Picture, type Stroke } from "./storage";
 import { BACKGROUNDS, TEMPLATES, make, pageFrom } from "./templates";
 import "@fontsource/anton/400.css";
 import "@fontsource/caveat/500.css";
@@ -18,6 +18,7 @@ import "@fontsource/space-mono/700.css";
 import "./noteboard.css";
 
 type Tool = "move" | "pen" | "marker" | "eraser";
+type Surface = "surfaces" | "pictures" | "colour";
 type Panel = "draw" | "add" | "stickers" | "background" | "templates" | "pages" | null;
 
 const PAPERS = ["#ffe680", "#ffc4d6", "#bfe3ff", "#c9f2c0", "#fffdf6", "#ffd2a1"];
@@ -31,6 +32,10 @@ const FONTS = [
   { name: "Typewriter", value: '"Space Mono", "Galada", monospace' },
 ];
 const FRAMES: { id: Frame; name: string }[] = [{ id: "none", name: "Picture only" }, { id: "cutout", name: "White cut-out" }, { id: "polaroid", name: "Polaroid" }, { id: "taped", name: "Taped" }];
+const COLOURS = ["#f4f1e9", "#c9c8c4", "#f6d9d5", "#d9e8d2", "#cfe0f5", "#2f6b3a", "#1d4f91", "#3b2f8f", "#17181c"];
+const FITS: { id: Fit; name: string }[] = [{ id: "cover", name: "Fill" }, { id: "contain", name: "Whole picture" }, { id: "tile", name: "Repeat" }];
+const FADES: { id: Fade; name: string }[] = [{ id: "none", name: "Off" }, { id: "soft", name: "Soft" }, { id: "wide", name: "Wide" }];
+const isDark = (hex: string) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 < 128; };
 const WRITABLE: ItemKind[] = ["note", "paper", "tag", "text"];
 const DRAG = "application/x-nb";
 
@@ -66,6 +71,9 @@ export default function NoteBoard() {
   const [panel, setPanel] = useState<Panel>(null);
   const [notice, setNotice] = useState("");
   const [doomed, setDoomed] = useState<string | null>(null);
+  const [surfaceTab, setSurfaceTab] = useState<Surface>("surfaces");
+  /** A drag inside the colour picker is one step for Undo, not hundreds. */
+  const colouring = useRef(false);
   const [depth, setDepth] = useState({ back: 0, forward: 0 });
   const root = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLDivElement>(null);
@@ -146,7 +154,7 @@ export default function NoteBoard() {
 
   const add = (kind: ItemKind, extra: Partial<Item> = {}, at = middle(), write = WRITABLE.includes(kind)) => {
     if (!current.current) return;
-    const dark = BACKGROUNDS.find((b) => b.id === page().bg)?.dark;
+    const dark = page().bgImage ? false : page().bg === "colour" ? isDark(page().bgColor || COLOURS[0]) : BACKGROUNDS.find((b) => b.id === page().bg)?.dark;
     const item = make(kind, at.x, at.y, { r: tilt(), ...(kind === "text" && dark && extra.style !== "label" ? { color: "#ffffff" } : null), ...extra });
     commit({ ...page(), items: [...page().items, item] });
     setTool("move");
@@ -180,6 +188,36 @@ export default function NoteBoard() {
     if (now && pictures.length) show({ ...now, mine: [...pictures.map(({ id, src, ratio }) => ({ id, src, ratio })), ...now.mine] });
   };
   const addOwn = (picture: Picture, at?: { x: number; y: number }) => add("photo", { src: picture.src, ratio: picture.ratio, r: 0, s: 0.6 }, at);
+
+  const addBackgrounds = async (files: Iterable<File>) => {
+    const added: Picture[] = [];
+    for (const file of files) {
+      try {
+        const { src, ratio } = await shrinkPicture(file, 2560);
+        added.push({ id: uid(), src, ratio });
+      } catch {
+        setNotice(`Could not read ${file.name}.`);
+      }
+    }
+    const now = current.current;
+    if (!now || !added.length) return;
+    show({ ...now, backgrounds: [...added, ...(now.backgrounds ?? [])] });
+    commit({ ...page(), bgImage: added[0].src });
+  };
+  /** Takes a picture off the board and lays it underneath everything. */
+  const makeBackground = (item: Item) => {
+    const now = current.current;
+    if (!now || !item.src) return;
+    if (!now.backgrounds?.some((b) => b.src === item.src)) show({ ...now, backgrounds: [{ id: uid(), src: item.src, ratio: item.ratio || 1 }, ...(now.backgrounds ?? [])] });
+    commit({ ...page(), bgImage: item.src, items: page().items.filter((i) => i.id !== item.id) });
+    setPicked(null);
+  };
+  const paint = (bgColor: string) => {
+    const next = { ...page(), bg: "colour", bgColor, bgImage: undefined };
+    if (colouring.current) return showPage(next);
+    colouring.current = true;
+    commit(next);
+  };
 
   const change = (id: string, patch: Partial<Item>) => {
     if (current.current) showPage({ ...page(), items: page().items.map((item) => (item.id === id ? { ...item, ...patch } : item)) });
@@ -316,9 +354,11 @@ export default function NoteBoard() {
     setEditing(null);
     setPanel(null);
     setNotice("");
+    const node = surface.current!;
+    // The picture keeps its whole surface: the fade into the top bar is only for the screen.
+    node.dataset.export = "1";
     await new Promise((done) => window.setTimeout(done, 120));
     try {
-      const node = surface.current!;
       const url = await toPng(node, { pixelRatio: 2, width: node.scrollWidth, height: node.scrollHeight });
       const link = document.createElement("a");
       link.href = url;
@@ -326,6 +366,8 @@ export default function NoteBoard() {
       link.click();
     } catch {
       setNotice("Could not make the picture of this board.");
+    } finally {
+      delete node.dataset.export;
     }
   };
 
@@ -365,19 +407,26 @@ export default function NoteBoard() {
   const extent = (open?.items ?? []).reduce((m, i) => ({ w: Math.max(m.w, i.x + 120), h: Math.max(m.h, i.y + 120) }), { w: 0, h: 0 });
   const at = book?.dock ?? { x: 0.5, y: 1, mini: false };
   const upright = !at.mini && (at.x <= 0.03 || at.x >= 0.97) && at.y > 0.03 && at.y < 0.97;
-  const toggle = (name: Panel) => { setPanel((now) => (now === name ? null : name)); setDoomed(null); };
+  const toggle = (name: Panel) => { colouring.current = false; setPanel((now) => (now === name ? null : name)); setDoomed(null); };
   const panelButton = (name: Exclude<Panel, null>, label: string, icon: ReactNode, active = false) => <IconButton label={label} active={panel === name || active} onClick={() => toggle(name)}>{icon}</IconButton>;
   return (
     <div ref={root} className="nb mono-icons" data-tool={tool}>
       <div ref={scroller} className="nb-scroll">
         <div
           ref={surface}
-          className={`nb-surface nb-bg-${open?.bg ?? "paper"}`}
-          style={{ minWidth: extent.w, minHeight: extent.h, ...(open?.bgImage ? { backgroundImage: `url(${open.bgImage})`, backgroundSize: "cover", backgroundPosition: "center" } : null) }}
+          className="nb-surface"
+          data-fade={open?.fade ?? "soft"}
+          style={{ minWidth: extent.w, minHeight: extent.h }}
           onPointerDown={onSurface}
           onDragOver={(event) => event.preventDefault()}
           onDrop={onDrop}
         >
+          <div
+            className={`nb-backdrop ${open?.bgImage ? "" : `nb-bg-${open?.bg ?? "paper"}`}`}
+            style={open?.bgImage
+              ? { backgroundImage: `url(${open.bgImage})`, backgroundSize: open.bgFit === "tile" ? "480px auto" : open.bgFit ?? "cover", backgroundRepeat: open.bgFit === "tile" ? "repeat" : "no-repeat", backgroundPosition: "center" }
+              : open?.bg === "colour" ? { backgroundColor: open.bgColor } : undefined}
+          />
           {open?.items.map((item) => (
             <ItemView
               key={item.id}
@@ -419,6 +468,7 @@ export default function NoteBoard() {
               <button type="button" className="nb-chip" aria-pressed={selected.attach === "tape"} onClick={() => edit(selected.id, { attach: selected.attach === "tape" ? undefined : "tape" })}>Tape</button>
               <span className="nb-split" />
               {selected.kind === "photo" || selected.kind === "sticker" ? <IconButton label="Flip" onClick={() => edit(selected.id, { flip: !selected.flip })}><FlipHorizontal /></IconButton> : null}
+              {selected.kind === "photo" ? <button type="button" className="nb-chip" onClick={() => makeBackground(selected)}>Set as background</button> : null}
               {selected.kind === "photo" ? <IconButton label="Keep in My stickers" onClick={() => { const now = current.current!; if (!now.mine.some((m) => m.src === selected.src)) show({ ...now, mine: [{ id: uid(), src: selected.src!, ratio: selected.ratio || 1 }, ...now.mine] }); setPanel("stickers"); }}><Sticker /></IconButton> : null}
               <IconButton label="Bring to front" onClick={() => restack(selected, true)}><ChevronsUp /></IconButton>
               <IconButton label="Send to back" onClick={() => restack(selected, false)}><ChevronsDown /></IconButton>
@@ -510,9 +560,41 @@ export default function NoteBoard() {
 
               {panel === "background" && open ? (
                 <>
-                  <div className="nb-grid">
-                    {BACKGROUNDS.map((b) => <button key={b.id} type="button" className="nb-tile" aria-pressed={!open.bgImage && open.bg === b.id} onClick={() => commit({ ...page(), bg: b.id, bgImage: undefined })}><i className={`nb-swatch nb-bg-${b.id}`} /><span>{b.name}</span></button>)}
-                    <Tile label="My picture" icon={<Upload />} onClick={() => bgInput.current?.click()} />
+                  <div className="nb-row" role="group" aria-label="Background">
+                    {([["surfaces", "Surfaces"], ["pictures", "My pictures"], ["colour", "Colour"]] as const).map(([id, name]) => <button key={id} type="button" className="nb-chip" aria-pressed={surfaceTab === id} onClick={() => setSurfaceTab(id)}>{name}</button>)}
+                  </div>
+                  {surfaceTab === "surfaces" ? (
+                    <div className="nb-grid">
+                      {BACKGROUNDS.map((b) => <button key={b.id} type="button" className="nb-tile" aria-pressed={!open.bgImage && open.bg === b.id} onClick={() => commit({ ...page(), bg: b.id, bgImage: undefined })}><i className={`nb-swatch nb-bg-${b.id}`} /><span>{b.name}</span></button>)}
+                    </div>
+                  ) : null}
+                  {surfaceTab === "pictures" ? (
+                    <>
+                      <div className="nb-grid nb-grid-wide">
+                        <Tile label="Upload a background" icon={<Upload />} onClick={() => bgInput.current?.click()} />
+                        {book.backgrounds?.map((picture) => (
+                          <span key={picture.id} className="nb-own">
+                            <button type="button" className="nb-thumb" aria-label="Use this background" aria-pressed={open.bgImage === picture.src} style={{ backgroundImage: `url(${picture.src})` }} onClick={() => commit({ ...page(), bgImage: picture.src })} />
+                            <button type="button" className="nb-x" aria-label="Remove from my backgrounds" onClick={() => show({ ...book, backgrounds: book.backgrounds?.filter((x) => x.id !== picture.id) })}><X /></button>
+                          </span>
+                        ))}
+                      </div>
+                      {open.bgImage ? (
+                        <div className="nb-row">
+                          {FITS.map((f) => <button key={f.id} type="button" className="nb-chip" aria-pressed={(open.bgFit ?? "cover") === f.id} onClick={() => commit({ ...page(), bgFit: f.id })}>{f.name}</button>)}
+                        </div>
+                      ) : null}
+                    </>
+                  ) : null}
+                  {surfaceTab === "colour" ? (
+                    <div className="nb-row">
+                      {COLOURS.map((color) => <button key={color} type="button" className="nb-dot" style={{ background: color }} aria-label={`Background colour ${color}`} aria-pressed={!open.bgImage && open.bg === "colour" && open.bgColor === color} onClick={() => commit({ ...page(), bg: "colour", bgColor: color, bgImage: undefined })} />)}
+                      <input type="color" className="nb-colour" aria-label="Any background colour" value={open.bgColor ?? COLOURS[0]} onChange={(event) => paint(event.target.value)} onBlur={() => { colouring.current = false; }} />
+                    </div>
+                  ) : null}
+                  <div className="nb-head">
+                    <b>Blend with top bar</b>
+                    <span className="nb-row">{FADES.map((f) => <button key={f.id} type="button" className="nb-chip" aria-pressed={(open.fade ?? "soft") === f.id} onClick={() => commit({ ...page(), fade: f.id })}>{f.name}</button>)}</span>
                   </div>
                 </>
               ) : null}
@@ -532,7 +614,7 @@ export default function NoteBoard() {
                   <ul className="nb-pages">
                     {book.pages.map((p) => (
                       <li key={p.id}>
-                        <button type="button" className="nb-page" aria-pressed={p.id === open.id} onClick={() => openPage(p.id)}><i className={`nb-swatch nb-bg-${p.bg}`} />{p.name || "Untitled"}</button>
+                        <button type="button" className="nb-page" aria-pressed={p.id === open.id} onClick={() => openPage(p.id)}><i className={`nb-swatch ${p.bgImage ? "" : `nb-bg-${p.bg}`}`} style={p.bgImage ? { backgroundImage: `url(${p.bgImage})`, backgroundSize: "cover" } : p.bg === "colour" ? { backgroundColor: p.bgColor } : undefined} />{p.name || "Untitled"}</button>
                         {book.pages.length > 1 ? <button type="button" className="nb-chip" data-danger={doomed === p.id || undefined} aria-label={`Delete board ${p.name}`} onClick={() => deletePage(p.id)}>{doomed === p.id ? "Delete?" : <Trash2 />}</button> : null}
                       </li>
                     ))}
@@ -552,7 +634,7 @@ export default function NoteBoard() {
       {notice ? <p className="nb-notice" role="alert">{notice}</p> : null}
       <input ref={photoInput} type="file" accept="image/*" multiple hidden onChange={(event) => { void addPictures([...(event.target.files ?? [])]); setPanel(null); event.target.value = ""; }} />
       <input ref={mineInput} type="file" accept="image/*" multiple hidden onChange={(event) => { void addMine([...(event.target.files ?? [])]); event.target.value = ""; }} />
-      <input ref={bgInput} type="file" accept="image/*" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) void shrinkPicture(file, 1920).then((p) => commit({ ...page(), bgImage: p.src })).catch(() => setNotice(`Could not read ${file.name}.`)); event.target.value = ""; }} />
+      <input ref={bgInput} type="file" accept="image/*" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) void addBackgrounds([file]); event.target.value = ""; }} />
     </div>
   );
 }
