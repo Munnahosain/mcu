@@ -23,6 +23,9 @@ export default function MiniRobot() {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       renderer.setSize(box.clientWidth, box.clientHeight);
       box.appendChild(renderer.domElement);
+      // The card is bigger on some pages than on others.
+      const fit = new ResizeObserver(() => { if (box.clientWidth) renderer.setSize(box.clientWidth, box.clientHeight); });
+      fit.observe(box);
 
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(28, box.clientWidth / box.clientHeight, 0.1, 30);
@@ -181,6 +184,7 @@ export default function MiniRobot() {
       cleanup = () => {
         cancelAnimationFrame(frame);
         paint.disconnect();
+        fit.disconnect();
         window.removeEventListener("pointermove", onPointer);
         window.removeEventListener("mcustock-theme-changed", onTheme);
         document.removeEventListener("visibilitychange", run);

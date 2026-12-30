@@ -415,7 +415,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <div className="tm-card">
                 <MiniRobot />
                 <button type="button" onClick={() => setIsProfileOpen((open) => !open)} className="tm-account" aria-label={`Account menu, ${planLabel} plan`} aria-expanded={isProfileOpen}>
-                  <span className="tm-who"><small>{user.name || user.email}</small><b>{planTier === "free" ? "Free plan" : `${effectivePlan?.name || "Creator"} plan`}</b></span>
+                  <span className="tm-who"><small>Current plan</small><b>{planTier === "free" ? "Free" : effectivePlan?.name || "Creator"}</b><i>{user.name || user.email}</i></span>
                   <span className="tm-face">{avatar("h-[34px] w-[34px]")}</span>
                 </button>
               </div>
