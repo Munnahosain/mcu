@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
-import { DASHBOARD_NAVIGATION, type DashboardNavigationGroup } from "@/lib/dashboard-navigation";
+import type { DashboardNavigationGroup } from "@/lib/dashboard-navigation";
 import { ToolArt } from "./art";
 import "./zone.css";
 
@@ -37,7 +37,6 @@ const SHAPES = {
 export default function ZoneCarousel({ group }: { group: DashboardNavigationGroup }) {
   const router = useRouter();
   const tools = group.children;
-  const zones = DASHBOARD_NAVIGATION.filter((item): item is DashboardNavigationGroup => item.type === "group");
   const [at, setAt] = useState(() => Math.floor((tools.length - 1) / 2));
   const [scale, setScale] = useState(1);
   const stage = useRef<HTMLDivElement>(null);
@@ -101,10 +100,6 @@ export default function ZoneCarousel({ group }: { group: DashboardNavigationGrou
 
   return (
     <div className="zone" style={{ "--zone-from": look.from, "--zone-to": look.to } as CSSProperties}>
-      <nav className="zone-tabs" aria-label="Zones">
-        {zones.map((zone) => <Link key={zone.id} href={zone.href} aria-current={zone.id === group.id ? "page" : undefined}>{zone.name}</Link>)}
-      </nav>
-
       <div
         ref={stage}
         className="zone-stage"
