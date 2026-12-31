@@ -1,5 +1,7 @@
 "use client";
 
+import { StudioTopbarCenter } from "@/components/studio/StudioSlots";
+import { robotJob, robotSay } from "@/lib/robot";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   AppWindow, Broom, Bubbles, Check, ChevronLeft, ChevronRight, Copy, FileText, Folder, Gauge, Loader2, Radar, RefreshCw, Search, ShieldCheck, Trash2, History, MessageCircle, Settings,
@@ -7,7 +9,7 @@ import {
 import { PresetChips } from "@/components/ui/SettingsKit";
 import Switch from "@/components/ui/Switch";
 import { AssistantView, Bubble, Count, FileList, Freed, HistoryView, SettingsView } from "./extras";
-import { Cooling, Heat, heatColor, junkHeat } from "./heat";
+import { Cooling, Heat, driveHeat, heatColor, junkHeat } from "./heat";
 import { TileArt, type ArtKind } from "./tiles";
 import "./cleaner.css";
 
@@ -212,6 +214,7 @@ function Cleaner({ api }: { api: CleanerBridge }) {
   const heat = junk ? junkHeat(junkBytes) : 0.12;
 
   const clean = (ids: string[]) => run("Cleaning", async () => {
+    const finish = robotJob();
     const cleaning = sum((list ?? junk ?? []).filter((i) => ids.includes(i.id)));
     // The fan starts once work really begins, after the Windows confirmation.
     let shownAt = 0;
@@ -223,12 +226,13 @@ function Cleaner({ api }: { api: CleanerBridge }) {
     try {
       result = await api.clean(ids);
       window.clearInterval(watcher);
-      if (result.cancelled) { setCooling(null); return; }
+      if (result.cancelled) { setCooling(null); finish(); return; }
       show();
       // Let the fan finish cooling even when the files went quickly.
       await new Promise((resolve) => window.setTimeout(resolve, Math.max(0, 5800 - (Date.now() - shownAt))));
     } catch (error) {
       setCooling(null);
+      finish(false);
       throw error;
     } finally {
       window.clearInterval(watcher);
@@ -249,8 +253,11 @@ function Cleaner({ api }: { api: CleanerBridge }) {
     setSelected(new Set());
     await api.disk().then(setDisk).catch(() => {});
     setCooling(null);
-    if (result.bytes) setFreed({ bytes: result.bytes, skipped: result.skipped ?? 0 });
-    else setNotice("Nothing could be removed. The files are in use.");
+    finish(Boolean(result.bytes));
+    if (result.bytes) {
+      setFreed({ bytes: result.bytes, skipped: result.skipped ?? 0 });
+      robotSay(`${size(result.bytes)} freed!`);
+    } else setNotice("Nothing could be removed. The files are in use.");
   });
 
   // What one press of Clean removes: the same ticks as the cleanup list.
@@ -345,17 +352,23 @@ function Cleaner({ api }: { api: CleanerBridge }) {
   );
 
   const bubbles = (nodes: CleanerNode[], compact: boolean) => {
-    const slots = [[44, 52], [80, 72], [80, 24], [17, 68], [14, 36], [34, 17], [53, 85], [62, 17], [92, 48], [33, 87], [72, 90]];
-    const top = nodes.slice(0, compact ? 7 : slots.length);
-    const max = top[0]?.sizeBytes || 1;
-    const base = compact ? 118 : 190;
+    // The strip is wide and low: spread whatever there is evenly along it.
+    const count = Math.min(nodes.length, 7);
+    const slots = compact
+      ? Array.from({ length: count }, (_, i) => [((i + 0.5) / count) * 100, i % 2 ? 48 : 56])
+      : [[44, 52], [80, 72], [80, 24], [17, 68], [14, 36], [34, 17], [53, 85], [62, 17], [92, 48], [33, 87], [72, 90]];
+    const top = nodes.slice(0, slots.length);
+    const max = Math.max(1, ...top.map((n) => n.sizeBytes));
+    const base = compact ? 128 : 190;
+    // Folders are only as hot as the drive they sit on is full.
+    const inside = disk?.drives.find((x) => x.label === trail[1]?.name) ?? disk;
+    const warmth = inside ? driveHeat(inside.usedBytes / inside.totalBytes) : 0;
     return (
       <div className="relative h-full w-full overflow-hidden">
         {top.map((node, i) => {
-          const d = Math.max(compact ? 44 : 62, Math.sqrt(node.sizeBytes / max) * base);
-          // A drive is as hot as it is full; a folder, as big as it is next to the others.
-          const drive = node.id.startsWith("drive:") ? disk?.drives.find((x) => x.label === node.name) : undefined;
-          const heat = drive ? Math.max(0.08, Math.min(1, (drive.usedBytes / drive.totalBytes - 0.35) / 0.45)) : node.sizeBytes < 1024 ** 3 ? 0.1 : Math.pow(node.sizeBytes / max, 0.6);
+          const d = Math.max(compact ? 52 : 62, Math.sqrt(node.sizeBytes / max) * base);
+          const drive = disk?.drives.find((x) => x.label === node.name);
+          const heat = drive ? driveHeat(drive.usedBytes / drive.totalBytes) : warmth * Math.pow(node.sizeBytes / max, 0.6);
           return (
             <Bubble
               key={node.id}
@@ -363,7 +376,7 @@ function Cleaner({ api }: { api: CleanerBridge }) {
               y={slots[i][1]}
               diameter={d}
               index={i}
-              heat={heat}
+              heat={Math.max(0.06, heat)}
               title={node.path}
               name={node.name}
               size={size(node.sizeBytes)}
@@ -375,16 +388,61 @@ function Cleaner({ api }: { api: CleanerBridge }) {
     );
   };
 
-  const tile = (n: number, art: ArtKind, target: View, title: string, action: string, Icon: typeof Radar, value: number | null, unit: string, format: (v: number) => string = (v) => String(Math.round(v))) => (
-    <button type="button" onClick={() => go(target)} className={`cl-tile cl-tile-${n} group flex min-h-[210px] flex-col justify-between gap-4 p-5 text-left`}>
-      <span className="flex items-center gap-2.5 text-[15px] font-semibold"><span className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/25 bg-white/15"><Icon size={16} /></span>{title}</span>
+  const tile = (art: ArtKind, target: View, title: string, action: string, Icon: typeof Radar, value: number | null, unit: string, format: (v: number) => string = (v) => String(Math.round(v))) => (
+    <button type="button" onClick={() => go(target)} className="cl-card cl-side group flex min-h-[150px] flex-1 flex-col justify-between gap-2 p-4 text-left">
+      <span className="flex items-center gap-2.5 text-[15px] font-bold text-foreground"><span className="cl-soft flex h-8 w-8 items-center justify-center rounded-xl text-primary"><Icon size={17} /></span>{title}</span>
       <TileArt kind={art} />
-      <span className="relative flex items-baseline gap-2"><span className="text-[40px] font-semibold leading-none tabular-nums">{value !== null ? <Count value={value} format={format} /> : scanning ? <Loader2 size={30} className="animate-spin" /> : "0"}</span><span className="text-sm text-white/85">{unit}</span></span>
-      <span className="relative flex items-center justify-between gap-2 border-t border-white/20 pt-3 text-[13px] font-semibold">
-        {action}
-        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/15 transition-all group-hover:translate-x-1 group-hover:bg-white group-hover:text-black"><ChevronRight size={15} /></span>
-      </span>
+      <span className="relative flex items-baseline gap-2"><span className="text-[36px] font-extrabold leading-none tabular-nums text-foreground">{value !== null ? <Count value={value} format={format} /> : scanning ? <Loader2 size={28} className="animate-spin" /> : "0"}</span><span className="text-[13px] font-semibold text-[var(--text-muted)]">{unit}</span></span>
+      <span className="relative flex items-center justify-between gap-2 text-[12.5px] font-semibold text-[var(--text-secondary)]">{action}<ChevronRight size={15} className="shrink-0 text-primary transition-transform group-hover:translate-x-1" /></span>
     </button>
+  );
+
+  /** A page's list on the left, its totals on the right. */
+  const split = (main: React.ReactNode, aside: React.ReactNode) => (
+    <div className={aside ? "grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]" : ""}>
+      <div className="min-w-0 space-y-4">{main}</div>
+      {aside && <aside className="cl-card space-y-4 p-5 lg:!sticky lg:top-3">{aside}</aside>}
+    </div>
+  );
+
+  const stat = (value: React.ReactNode, label: string) => (
+    <p className="flex flex-col"><span className="text-[40px] font-extrabold leading-tight tabular-nums text-foreground">{value}</span><span className="text-[13px] font-semibold text-[var(--text-muted)]">{label}</span></p>
+  );
+
+  const summary = (items: CleanerItem[] | null) => items?.length ? (
+    <>
+      {stat(size(sum(picked)), `${picked.length} of ${items.length} selected`)}
+      <ul className="space-y-2.5">
+        {[...items].sort((a, b) => b.sizeBytes - a.sizeBytes).slice(0, 5).map((item) => (
+          <li key={item.id}>
+            <p className="flex justify-between gap-2 text-[12px] font-semibold text-foreground"><span className="truncate">{item.name}</span><span className="shrink-0 font-mono text-[11px] text-[var(--text-muted)]">{size(item.sizeBytes)}</span></p>
+            <div className="cl-track mt-1 h-1.5"><div className={`h-full rounded-full ${ticked(item) ? "bg-primary" : "bg-[var(--text-muted)] opacity-40"}`} style={{ width: `${Math.max(3, (item.sizeBytes / Math.max(...items.map((i) => i.sizeBytes), 1)) * 100)}%` }} /></div>
+          </li>
+        ))}
+      </ul>
+      {cleanButton("Clean", sum(picked), () => void clean(picked.map((i) => i.id)), Boolean(busy) || !picked.length)}
+    </>
+  ) : null;
+
+  const tabs = (
+    <div className="cl-tabs mono-icons">
+      <nav aria-label="System Care">
+        {GROUPS.map((g) => {
+          const active = g.tools.some(([id]) => id === view);
+          return (
+            <button key={g.label} type="button" onClick={() => go(g.tools[0][0])} aria-current={active ? "page" : undefined}>
+              <g.Icon size={15} /> {g.label}
+              {g.label === "Clean" && safe.length > 0 && <small>{size(sum(safe))}</small>}
+            </button>
+          );
+        })}
+      </nav>
+      {EXTRA.map(([id, label, Icon]) => (
+        <button key={id} type="button" onClick={() => go(id)} aria-label={label} title={label} aria-current={view === id ? "page" : undefined}>
+          <Icon size={16} />
+        </button>
+      ))}
+    </div>
   );
 
   const junkUnit = junk ? size(sum(safe)).split(" ")[1] : "";
@@ -392,32 +450,11 @@ function Cleaner({ api }: { api: CleanerBridge }) {
   const shownApps = (apps ?? []).filter((a) => a.name.toLowerCase().includes(query.toLowerCase())).sort((a, b) => b.sizeBytes - a.sizeBytes);
 
   return (
-    <div className={`cl-root mono-icons relative mx-auto flex w-full max-w-[1200px] flex-col gap-4 ${hidden ? "cl-paused" : ""}`}>
+    <div className={`cl-root mono-icons relative mx-auto flex w-full max-w-[1500px] flex-col gap-3 ${hidden ? "cl-paused" : ""}`}>
       {cooling && <Cooling from={cooling.heat} bytes={cooling.bytes} format={size} onCancel={cancel} />}
       {freed && <Freed bytes={freed.bytes} skipped={freed.skipped} format={size} onClose={closeFreed} />}
-      <div aria-hidden className={`cl-bg-${settings.background} pointer-events-none !absolute inset-0 opacity-50`} />
-      <div aria-hidden className="cl-aurora pointer-events-none !absolute -top-24 right-10 h-72 w-72 rounded-full bg-primary/15 blur-3xl" />
-
-      <div className="relative flex flex-wrap items-center gap-2">
-        <nav className="cl-card flex gap-1 overflow-x-auto !rounded-full p-1.5">
-          {GROUPS.map((g) => {
-            const active = g.tools.some(([id]) => id === view);
-            return (
-              <button key={g.label} type="button" onClick={() => go(g.tools[0][0])} aria-current={active ? "page" : undefined} className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-[13.5px] font-semibold ${active ? "cl-orb" : "text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]"}`}>
-                <g.Icon size={16} /> {g.label}
-                {g.label === "Clean" && safe.length > 0 && <span className="font-mono text-[10.5px] opacity-80">{size(sum(safe))}</span>}
-              </button>
-            );
-          })}
-        </nav>
-        <div className="cl-card ml-auto flex gap-1 !rounded-full p-1.5">
-          {EXTRA.map(([id, label, Icon]) => (
-            <button key={id} type="button" onClick={() => go(id)} aria-label={label} title={label} aria-current={view === id ? "page" : undefined} className={`flex h-9 w-9 items-center justify-center rounded-full ${view === id ? "cl-orb" : "text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]"}`}>
-              <Icon size={17} />
-            </button>
-          ))}
-        </div>
-      </div>
+      <StudioTopbarCenter>{tabs}</StudioTopbarCenter>
+      <div className="flex justify-center md:hidden">{tabs}</div>
 
       {tools.length > 1 && (
         <div className="relative flex flex-wrap gap-2">
@@ -446,11 +483,14 @@ function Cleaner({ api }: { api: CleanerBridge }) {
         {notice && <p role="alert" className="cl-card px-4 py-3 text-[13px] font-semibold text-foreground">{notice}</p>}
 
         {view === "scan" && (
-          <>
-            <div className="grid gap-4 xl:grid-cols-12">
-              <section className="cl-card cl-hero flex min-h-[380px] flex-col items-center justify-center gap-4 p-6 xl:col-span-8">
+          <div className="cl-home">
+            <div className="cl-wing">
+              {tile("clean", "cleanup", "Cleanup", "Clean junk files", Broom, junk ? sum(safe) : null, junkUnit, (v) => size(v).split(" ")[0])}
+              {tile("speed", "speed", "Speed", "Manage startup apps", Gauge, heavy ?? null, "at login")}
+            </div>
+              <section className="cl-card cl-hero flex min-h-0 flex-col items-center justify-center gap-2 p-4">
                 <Heat mode="field" heat={heat} mid={0.62} className="pointer-events-none !absolute inset-0 -z-10 h-full w-full" />
-                <div className="relative h-72 w-72">
+                <div className="cl-vortex relative aspect-square shrink-0">
                   <Heat mode="fan" heat={heat} className="pointer-events-none !absolute -inset-6 h-[calc(100%+3rem)] w-[calc(100%+3rem)] max-w-none" />
                   {working && (
                   <svg viewBox="0 0 240 240" className={`!absolute inset-0 h-full w-full -rotate-90 ${progress === null ? "animate-spin" : ""}`} aria-hidden>
@@ -471,12 +511,12 @@ function Cleaner({ api }: { api: CleanerBridge }) {
                 </div>
                 <p className="h-4 max-w-full truncate font-mono text-[11px] text-[var(--text-muted)]">{working ? (busy ? current : background.current) : ""}</p>
                 {bin && !working && (
-                  <button type="button" role="checkbox" aria-checked={isOn(bin)} onClick={() => choose(bin)} title={bin.description} className="cl-pill flex items-center gap-2 rounded-full px-4 py-1.5 text-[12.5px] font-semibold text-foreground">
+                  <button type="button" role="checkbox" aria-checked={isOn(bin)} onClick={() => choose(bin)} title={bin.description} className="cl-pill !absolute left-3 top-3 flex items-center gap-2 rounded-full px-3 py-1.5 text-[12px] font-semibold text-foreground">
                     <span className={`flex h-4 w-4 items-center justify-center rounded border ${isOn(bin) ? "border-primary bg-primary text-[var(--brand-ink,#071b17)]" : "border-[var(--input-border)]"}`}>{isOn(bin) && <Check size={11} />}</span>
                     <Trash2 size={14} /> Recycle Bin <span className="font-mono text-[11.5px] text-[var(--text-muted)]">{size(bin.sizeBytes)}</span>
                   </button>
                 )}
-                <div className="flex min-h-16 flex-wrap items-center justify-center gap-5">
+                <div className="flex min-h-16 flex-wrap items-center justify-center gap-3">
                   {working ? (
                     cancel && <button type="button" onClick={cancel} className="cl-pill rounded-full px-6 py-2.5 text-sm font-semibold text-rose-500">Cancel</button>
                   ) : junk && (
@@ -488,42 +528,38 @@ function Cleaner({ api }: { api: CleanerBridge }) {
                   )}
                 </div>
               </section>
-              <section className="cl-card flex min-h-[380px] flex-col p-5 xl:col-span-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-[15px] font-bold text-foreground">Space map</h2>
-                  <button type="button" onClick={() => go("space")} className="flex items-center text-[12.5px] font-semibold text-primary">Open <ChevronRight size={13} /></button>
-                </div>
-                <div className="relative min-h-[260px] flex-1">{space ? bubbles(space, true) : <Bubbles size={46} className="!absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-[var(--text-muted)] opacity-40" />}</div>
-              </section>
+            <div className="cl-wing">
+              {tile("protect", "protection", "Protection", "Check PC safety", ShieldCheck, score, "/ 100")}
+              {tile("apps", "apps", "Applications", "Uninstall apps", AppWindow, apps ? apps.length : null, "apps")}
             </div>
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              {tile(1, "clean", "cleanup", "Cleanup", "Clean junk files", Broom, junk ? sum(safe) : null, junkUnit, (v) => size(v).split(" ")[0])}
-              {tile(2, "speed", "speed", "Speed", "Manage startup apps", Gauge, heavy ?? null, "at login")}
-              {tile(3, "protect", "protection", "Protection", "Check PC safety", ShieldCheck, score, "/ 100")}
-              {tile(4, "apps", "apps", "Applications", "Uninstall apps", AppWindow, apps ? apps.length : null, "apps")}
-            </div>
-            {disk && (
-              <div className="cl-card grid gap-5 p-5 sm:grid-cols-2 xl:grid-cols-3">
-                {(disk.drives ?? []).map((drive) => {
-                  const used = Math.round((drive.usedBytes / drive.totalBytes) * 100);
-                  return (
-                    <div key={drive.label}>
-                      <p className="flex justify-between text-[13px] font-semibold text-foreground"><span>{drive.label}</span><span className="font-mono text-[11.5px] text-[var(--text-muted)]">{size(drive.totalBytes - drive.usedBytes)} free</span></p>
-                      <div className="mt-2 h-3 overflow-hidden rounded-full bg-[var(--input-bg)]">
-                        <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${used}%`, background: used >= FULL ? "linear-gradient(90deg, #ffb31f, #ff3b26)" : used >= 65 ? "linear-gradient(90deg, #4cb8ff, #ffb31f)" : "linear-gradient(90deg, #2a85ff, #6bd1ff)" }} />
-                      </div>
-                    </div>
-                  );
-                })}
+            <section className="cl-card cl-strip">
+              <div className="relative min-h-[170px] min-w-0 flex-1">
+                <button type="button" onClick={() => go("space")} className="!absolute left-1 top-0 z-10 flex items-center gap-1 text-[14px] font-bold text-foreground">Space map <ChevronRight size={14} className="text-primary" /></button>
+                {space ? bubbles(space, true) : <Bubbles size={46} className="!absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-[var(--text-muted)] opacity-40" />}
               </div>
-            )}
-          </>
+              {disk && (
+                <div className="cl-drives">
+                  {(disk.drives ?? []).map((drive) => {
+                    const used = Math.round((drive.usedBytes / drive.totalBytes) * 100);
+                    return (
+                      <div key={drive.label}>
+                        <p className="flex justify-between gap-2 text-[13px] font-bold text-foreground"><span>{drive.label} <span className="font-mono text-[11px] font-semibold text-[var(--text-muted)]">{used}% used</span></span><span className="font-mono text-[11.5px] font-semibold text-[var(--text-secondary)]">{size(drive.totalBytes - drive.usedBytes)} free</span></p>
+                        <div role="meter" aria-label={`${drive.label} used`} aria-valuenow={used} aria-valuemin={0} aria-valuemax={100} className="cl-track mt-1.5 h-3">
+                          <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${used}%`, background: used >= FULL ? "linear-gradient(90deg, #ff8a1f, #ff3b26)" : used >= 70 ? "linear-gradient(90deg, #ffc533, #ff9412)" : "linear-gradient(90deg, #1673f0, #47bdf5)" }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          </div>
         )}
 
         {view === "cleanup" && (
           <>
             {heading("Cleanup", () => void run("Scanning", async () => void (await scanJunk())))}
-            {fileList(junk, "Nothing to clean")}
+            {split(fileList(junk, "Nothing to clean"), summary(junk))}
           </>
         )}
 
@@ -534,7 +570,7 @@ function Cleaner({ api }: { api: CleanerBridge }) {
               <div className="w-72"><PresetChips label="Minimum size" values={[100, 250, 500, 1000]} current={settings.largeMb} unit=" MB" onPick={(largeMb) => saveSettings({ largeMb })} /></div>
               <button type="button" disabled={Boolean(busy)} onClick={() => void run("Scanning", async () => { setSelected(new Set()); setLarge(await api.scanLarge(settings.largeMb)); })} className="ml-auto flex items-center gap-2 rounded-full bg-primary px-5 py-2 text-[13px] font-semibold text-[var(--brand-ink,#071b17)] disabled:opacity-50"><Search size={14} /> Scan</button>
             </div>
-            {fileList(large, "No large files")}
+            {split(fileList(large, "No large files"), summary(large))}
           </>
         )}
 
@@ -543,15 +579,8 @@ function Cleaner({ api }: { api: CleanerBridge }) {
             {heading("Duplicates", () => void run("Comparing", async () => { setSelected(new Set()); setDupes(await api.scanDuplicates()); }))}
             {!dupes && <div className="cl-card flex justify-center py-14"><button type="button" disabled={Boolean(busy)} onClick={() => void run("Comparing", async () => setDupes(await api.scanDuplicates()))} className="flex items-center gap-2 rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-[var(--brand-ink,#071b17)] disabled:opacity-50"><Search size={15} /> Find duplicates</button></div>}
             {dupes && dupes.length > 0 && <button type="button" onClick={() => setSelected(new Set(dupes.filter((i) => !i.keep).map((i) => i.id)))} className="text-[13px] font-semibold text-primary">Select extra copies</button>}
-            {fileList(dupes, "No duplicates")}
+            {split(fileList(dupes, "No duplicates"), summary(dupes))}
           </>
-        )}
-
-        {(view === "cleanup" || view === "large" || view === "duplicates") && picked.length > 0 && (
-          <div className="cl-card !sticky bottom-3 flex items-center justify-between gap-4 bg-[var(--background)] px-6 py-3">
-            <p className="text-2xl font-extrabold tabular-nums text-foreground">{size(sum(picked))} <span className="text-[13px] font-semibold text-[var(--text-muted)]">{picked.length} selected</span></p>
-            {cleanButton("Clean", sum(picked), () => void clean(picked.map((i) => i.id)), Boolean(busy))}
-          </div>
         )}
 
         {view === "assistant" && (
@@ -576,14 +605,8 @@ function Cleaner({ api }: { api: CleanerBridge }) {
         {view === "protection" && (
           <>
             {heading("Protection", () => void run("Checking", async () => setChecks(await api.protection())))}
-            {score !== null && (
-              <section className="cl-card flex justify-center p-8">
-                <div className="flex h-44 w-44 items-center justify-center rounded-full transition-all duration-700" style={{ background: `conic-gradient(var(--primary) ${score}%, var(--input-bg) 0)` }}>
-                  <div className="flex h-36 w-36 flex-col items-center justify-center rounded-full bg-[var(--background)]"><span className="text-5xl font-bold text-foreground">{score}</span><span className="text-xs text-[var(--text-muted)]">/ 100</span></div>
-                </div>
-              </section>
-            )}
-            {checks && (
+            {split(
+              checks && (
               <section className="cl-card space-y-1 p-3">
                 {checks.map((c) => (
                   <div key={c.id} className="flex items-center gap-3 px-3 py-3">
@@ -594,6 +617,15 @@ function Cleaner({ api }: { api: CleanerBridge }) {
                 ))}
                 {!checks.length && <p className="py-8 text-center text-sm font-semibold text-foreground">No status available</p>}
               </section>
+            ),
+              score !== null && (
+                <>
+                  <div className="mx-auto flex h-44 w-44 items-center justify-center rounded-full transition-all duration-700" style={{ background: `conic-gradient(var(--primary) ${score}%, color-mix(in srgb, var(--foreground) 12%, transparent) 0)` }}>
+                    <div className="flex h-36 w-36 flex-col items-center justify-center rounded-full bg-[var(--background)]"><span className="text-5xl font-bold text-foreground">{score}</span><span className="text-xs text-[var(--text-muted)]">/ 100</span></div>
+                  </div>
+                  <p className="text-center text-[13px] font-semibold text-[var(--text-muted)]">{checks?.filter((c) => c.ok).length} of {checks?.length} checks passed</p>
+                </>
+              ),
             )}
           </>
         )}
@@ -602,8 +634,7 @@ function Cleaner({ api }: { api: CleanerBridge }) {
           <>
             {heading("Speed", () => void run("Reading", async () => setStartup(await api.startupList())))}
             {startup && (
-              <>
-                <section className="cl-tile cl-tile-1 flex items-baseline gap-3 p-6"><span className="text-5xl font-semibold tabular-nums">{heavy}</span><span className="text-sm">of {startup.length} start at login</span></section>
+              split(
                 <section className="cl-card space-y-1 p-3">
                   {startup.map((item) => (
                     <div key={item.id} className="flex items-center gap-3 px-3 py-3">
@@ -616,8 +647,9 @@ function Cleaner({ api }: { api: CleanerBridge }) {
                     </div>
                   ))}
                   {!startup.length && <p className="py-8 text-center text-sm font-semibold text-foreground">No startup apps</p>}
-                </section>
-              </>
+                </section>,
+                stat(heavy, `of ${startup.length} start at login`),
+              )
             )}
           </>
         )}
@@ -625,8 +657,10 @@ function Cleaner({ api }: { api: CleanerBridge }) {
         {view === "apps" && (
           <>
             {heading("Applications", () => void run("Reading", async () => setApps(await api.apps())))}
+            {split(
+              <>
             <label className="cl-card flex items-center gap-2 px-4 py-2.5"><Search size={15} className="text-[var(--text-muted)]" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label="Search applications" className="w-full !border-0 !bg-transparent text-sm text-foreground outline-none" /></label>
-            {apps && (
+              {apps && (
               <section className="cl-card space-y-1 p-3">
                 {shownApps.map((a) => (
                   <div key={a.id} className="flex items-center gap-3 rounded-2xl px-3 py-2.5 hover:bg-[var(--hover-bg)]">
@@ -637,6 +671,14 @@ function Cleaner({ api }: { api: CleanerBridge }) {
                   </div>
                 ))}
               </section>
+            )}
+              </>,
+              apps && (
+                <>
+                  {stat(apps.length, "apps installed")}
+                  {stat(size(sum(apps)), "used by apps")}
+                </>
+              ),
             )}
           </>
         )}

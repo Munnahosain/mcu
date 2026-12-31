@@ -1,5 +1,6 @@
 "use client";
 
+import { setSoundOn, soundIsOn } from "@/lib/sounds";
 import { useEffect, useRef, useState } from "react";
 import { Folder } from "@/components/ui/kit-icons";
 import { Frost } from "./frost";
@@ -166,6 +167,7 @@ export function HistoryView({ api, format }: { api: CleanerBridge; format: (byte
 }
 
 export function SettingsView({ api, settings, onSave, onKept }: { api: CleanerBridge; settings: CleanerSettings; onSave: (patch: Partial<CleanerSettings>) => void; onKept: (settings: CleanerSettings) => void }) {
+  const [sound, setSound] = useState(soundIsOn);
   const [keys, setKeys] = useState<CleanerKeys | null>(null);
   const [draft, setDraft] = useState<Record<CleanerProvider, string>>({ claude: "", openai: "" });
   const [error, setError] = useState("");
@@ -186,7 +188,10 @@ export function SettingsView({ api, settings, onSave, onKept }: { api: CleanerBr
           <span className="text-sm font-semibold text-foreground">Scan when the app opens</span>
           <Switch label="Scan when the app opens" checked={settings.scanOnStart} onChange={() => onSave({ scanOnStart: !settings.scanOnStart })} />
         </div>
-        <Choices label="Background" options={["mist", "grid", "dots", "grain"].map((id) => ({ id: id as CleanerSettings["background"], label: id[0].toUpperCase() + id.slice(1) }))} value={settings.background} onChange={(background) => onSave({ background })} />
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-sm font-semibold text-foreground">Sounds</span>
+          <Switch label="Sounds" checked={sound} onChange={() => { setSoundOn(!sound); setSound(!sound); }} />
+        </div>
         <PresetChips label="Large file size" values={[100, 250, 500, 1000]} current={settings.largeMb} unit=" MB" onPick={(largeMb) => onSave({ largeMb })} />
       </section>
       {api.excludeFolder && (

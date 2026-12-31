@@ -32,7 +32,7 @@ export const CUSTOM_STUDIO_SHORTCUT_TARGETS = [
   { href: "/dashboard/typebox", label: "Typebox" },
   { href: "/dashboard/ascii", label: "Raster Lab" },
   { href: "/dashboard/events", label: "Events" },
-  { href: "/dashboard/analytics", label: "Analytics" },
+  { href: "/dashboard/assets", label: "Free Assets" },
   { href: "/dashboard/downloads", label: "History & Downloads" },
   { href: "/dashboard/settings", label: "Settings" },
   { href: "/dashboard/billing", label: "Billing & Usage" },

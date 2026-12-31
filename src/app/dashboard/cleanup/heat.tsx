@@ -5,6 +5,7 @@
 // allow a handful) and copies each picture into the canvas that asked for it.
 import { useEffect, useRef } from "react";
 import { Frost } from "./frost";
+import { playSound } from "@/lib/sounds";
 
 const VERTEX = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
 
@@ -256,14 +257,19 @@ export function Heat({ mode, heat = 0, seed = 0, mid = 0.5, read, className }: {
 }
 
 const GB = 1024 ** 3;
-/** How hot a pile of junk looks: icy under 2 GB, red beyond 10 GB. */
+/** How hot a pile of junk looks: icy under 5 GB, yellow near 8 GB, red beyond 20 GB. */
 export function junkHeat(bytes: number) {
-  const steps = [[0, 0], [2, 0.28], [3.5, 0.5], [7, 0.7], [11, 0.9], [20, 1]];
-  const gb = bytes / GB;
+  return along([[0, 0], [3, 0.18], [5, 0.3], [8, 0.5], [12, 0.7], [20, 0.92], [30, 1]], bytes / GB);
+}
+
+/** How hot a drive looks by the share of it in use: cold while there is room, fire when nearly full. */
+export const driveHeat = (used: number) => along([[0, 0], [0.6, 0.18], [0.7, 0.34], [0.8, 0.52], [0.85, 0.68], [0.92, 0.86], [1, 1]], used);
+
+function along(steps: number[][], value: number) {
   for (let i = 1; i < steps.length; i++) {
     const [a, x] = steps[i - 1];
     const [b, y] = steps[i];
-    if (gb <= b) return x + ((gb - a) / (b - a)) * (y - x);
+    if (value <= b) return x + ((value - a) / (b - a)) * (y - x);
   }
   return 1;
 }
@@ -284,7 +290,12 @@ export function Cooling({ from, bytes, format, onCancel }: { from: number; bytes
     if (!clock.current.start) clock.current.start = time;
     return time - clock.current.start;
   };
-  const temperature = (t: number) => Math.max(from, 0.45) * (1 - ease(0.8, 3.6, t));
+  const temperature = (t: number) => from * (1 - ease(0.8, 3.6, t));
+  // Ice is heard as it starts to grow.
+  useEffect(() => {
+    const timer = window.setTimeout(() => playSound("freeze"), 3100);
+    return () => window.clearTimeout(timer);
+  }, []);
   const room = (time: number, dt: number) => {
     const t = elapsed(time);
     clock.current.flow += dt * (0.4 + 2.2 * ease(0, 1.6, t) * (1 - ease(3.4, 4.6, t)));
