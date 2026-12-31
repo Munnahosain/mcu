@@ -1,22 +1,23 @@
 /* One header everywhere: logo in the middle, menu under it. On a tool the menu slides up beside the
    logo and the names fold away. */
-@property --studio-chrome-top { syntax: "<length>"; inherits: true; initial-value: 60px; }
 
-.studio-app { --studio-rail-w: 0px; --studio-chrome-top: 60px; --tm-ease: cubic-bezier(0.65, 0, 0.25, 1); transition: --studio-chrome-top 0.5s var(--tm-ease); }
+.studio-app { --studio-rail-w: 0px; --studio-chrome-top: 60px; --tm-ease: cubic-bezier(0.22, 1, 0.36, 1); }
+/* --studio-chrome-top is deliberately not animated: it sizes every page, so easing it re-laid-out the
+   whole app (and resized every canvas) on each frame. Only the bar itself moves. */
 .studio-app[data-chrome="collapsed"] { --studio-chrome-top: 0px; }
 
-.studio-app .studio-topbar.tm { display: block; height: 60px; padding: 0; background: var(--s-surface-lowest) !important; transition: height 0.5s var(--tm-ease), transform 0.35s ease, border-color 0.4s; }
-.tm-tabs { position: absolute; left: 16px; top: 12px; display: none; align-items: center; gap: 2px; transition: top 0.5s var(--tm-ease), left 0.5s var(--tm-ease), gap 0.5s var(--tm-ease); }
+.studio-app .studio-topbar.tm { display: block; height: 60px; padding: 0; background: var(--s-surface-lowest) !important; transition: height 0.3s var(--tm-ease), transform 0.35s ease, border-color 0.4s; }
+.tm-tabs { position: absolute; left: 16px; top: 12px; display: none; align-items: center; gap: 2px; transition: top 0.3s var(--tm-ease), left 0.3s var(--tm-ease), gap 0.3s var(--tm-ease); }
 .studio-app .studio-topbar.tm .tm-tab { position: relative; display: flex; align-items: center; height: 36px; padding: 0 8px; border: 0 !important; border-radius: 12px; box-shadow: none !important; font-size: 14px; white-space: nowrap; color: var(--s-on-surface-variant); transition: color 0.2s, background 0.2s; }
 .studio-app .studio-topbar.tm .tm-tab:hover { color: var(--s-on-surface); background: var(--s-surface-container); }
 .studio-app .studio-topbar.tm .tm-tab:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .tm-tab svg { width: 21px; height: 21px; flex-shrink: 0; transition: scale 0.3s cubic-bezier(0.34, 1.8, 0.64, 1), rotate 0.3s cubic-bezier(0.34, 1.8, 0.64, 1); }
 .tm-tab:hover svg { scale: 1.18; rotate: -8deg; }
-.tm-tab span { display: inline-block; max-width: 0; overflow: hidden; opacity: 0; transition: max-width 0.45s var(--tm-ease), opacity 0.3s, margin 0.45s var(--tm-ease); }
+.tm-tab span { display: inline-block; max-width: 0; overflow: hidden; opacity: 0; transition: max-width 0.26s var(--tm-ease), opacity 0.3s, margin 0.26s var(--tm-ease); }
 .studio-app .studio-topbar.tm .tm-tab[aria-current="page"] { color: var(--s-on-surface); font-weight: 700; }
 .tm-tab[aria-current="page"]::after { content: ""; position: absolute; bottom: -5px; left: calc(50% - 2.5px); width: 5px; height: 5px; border-radius: 9px; background: var(--primary); }
 
-.tm-side { position: absolute; left: 56px; right: 10px; top: 0; display: flex; height: 60px; align-items: center; gap: 10px; transition: top 0.5s var(--tm-ease), height 0.5s var(--tm-ease), right 0.5s var(--tm-ease); }
+.tm-side { position: absolute; left: 56px; right: 10px; top: 0; display: flex; height: 60px; align-items: center; gap: 10px; transition: top 0.3s var(--tm-ease), height 0.3s var(--tm-ease), right 0.3s var(--tm-ease); }
 /* The side strip spans the menu, so only the things in it take the pointer, never its empty space. */
 .tm-side { pointer-events: none; }
 .tm-context > *, .tm-right > * { pointer-events: auto; }
@@ -29,19 +30,19 @@
   .studio-app[data-menu="slim"] .studio-topbar.tm:has(.tm-tools:not(:empty)) { height: 104px; }
 }
 .tm-right { display: flex; flex-shrink: 0; align-items: center; gap: 10px; }
-.tm-win { position: absolute; right: 0; top: 0; display: flex; height: 60px; align-items: stretch; transition: height 0.5s var(--tm-ease); }
+.tm-win { position: absolute; right: 0; top: 0; display: flex; height: 60px; align-items: stretch; transition: height 0.3s var(--tm-ease); }
 .tm-win:empty { display: none; }
 .tm:has(.tm-win button) .tm-side { right: 140px; }
 
-.studio-app .studio-logo-trigger { display: flex; overflow: hidden; white-space: nowrap; transition: left 0.5s var(--tm-ease), top 0.5s var(--tm-ease), width 0.5s var(--tm-ease) !important; }
+.studio-app .studio-logo-trigger { display: flex; overflow: hidden; white-space: nowrap; transition: left 0.3s var(--tm-ease), top 0.3s var(--tm-ease), width 0.3s var(--tm-ease) !important; }
 .studio-app[data-chrome="open"] .studio-logo-trigger { border-color: transparent; background: transparent; }
-.tm-word { max-width: 0; overflow: hidden; opacity: 0; font-size: 14px; font-weight: 800; letter-spacing: 0.05em; color: var(--s-on-surface); transition: max-width 0.45s var(--tm-ease), opacity 0.3s; }
+.tm-word { max-width: 0; overflow: hidden; opacity: 0; font-size: 14px; font-weight: 800; letter-spacing: 0.05em; color: var(--s-on-surface); transition: max-width 0.26s var(--tm-ease), opacity 0.3s; }
 
-.tm-card { display: flex; align-items: center; gap: 6px; height: 46px; padding: 0 5px 0 2px; border-radius: 16px; background: var(--s-surface-low); transition: height 0.5s var(--tm-ease), gap 0.5s var(--tm-ease), padding 0.5s var(--tm-ease), border-radius 0.5s var(--tm-ease), box-shadow 0.5s; }
-.tm-card > .tm-robot { display: block; width: 58px; height: 58px; margin: -6px -4px -6px -6px; padding: 0; border: 0; background: none; cursor: pointer; transition: width 0.5s var(--tm-ease), height 0.5s var(--tm-ease), margin 0.5s var(--tm-ease); }
+.tm-card { display: flex; align-items: center; gap: 6px; height: 46px; padding: 0 5px 0 2px; border-radius: 16px; background: var(--s-surface-low); transition: height 0.3s var(--tm-ease), gap 0.3s var(--tm-ease), padding 0.3s var(--tm-ease), border-radius 0.3s var(--tm-ease), box-shadow 0.5s; }
+.tm-card > .tm-robot { display: block; width: 58px; height: 58px; margin: -6px -4px -6px -6px; padding: 0; border: 0; background: none; cursor: pointer; transition: width 0.3s var(--tm-ease), height 0.3s var(--tm-ease), margin 0.3s var(--tm-ease); }
 .tm-robot canvas { display: block; }
 .tm-card > .tm-account { display: flex; align-items: center; border: 0; background: none; padding: 0; cursor: pointer; }
-.tm-who { max-width: 0; overflow: hidden; opacity: 0; line-height: 1.25; text-align: left; white-space: nowrap; transition: max-width 0.45s var(--tm-ease), margin 0.45s var(--tm-ease), opacity 0.3s; }
+.tm-who { max-width: 0; overflow: hidden; opacity: 0; line-height: 1.25; text-align: left; white-space: nowrap; transition: max-width 0.26s var(--tm-ease), margin 0.26s var(--tm-ease), opacity 0.3s; }
 .tm-who small { display: block; font-size: 11px; color: var(--s-on-surface-variant); }
 .tm-who b { display: block; font-size: 17px; line-height: 1.15; color: var(--s-on-surface); }
 .tm-who i { display: block; max-width: 120px; overflow: hidden; text-overflow: ellipsis; font-size: 10px; font-style: normal; color: var(--s-on-surface-variant); }
@@ -80,7 +81,7 @@
   [data-menu="tall"] .tm-who { max-width: 130px; margin-right: 14px; opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .studio-app, .studio-app .tm, .studio-app .tm *, .studio-app .studio-logo-trigger { transition: none !important; }
+  .studio-app .tm, .studio-app .tm *, .studio-app .studio-logo-trigger { transition: none !important; }
 }
 
 /* One background from the top edge to the bottom: menu, page bar, canvas and side panel share it.
@@ -90,15 +91,12 @@
 .studio-app.studio-app .dashboard-liquid-page { background-image: none !important; }
 
 /* Over the creative board the bar has no edge of its own: the board runs up behind it, and a veil of
-   the theme colour, eased out and softly frosted, carries one into the other. */
+   the theme colour, eased out, carries one into the other. No backdrop blur: it repaints every frame. */
 .studio-app.studio-app:has(.nb-surface:not([data-fade="none"])) .studio-topbar.tm { --veil-tail: 72px; isolation: isolate; border-color: transparent; background: transparent !important; box-shadow: none; }
 .studio-app.studio-app:has(.nb-surface[data-fade="wide"]) .studio-topbar.tm { --veil-tail: 150px; }
-.studio-app:has(.nb-surface:not([data-fade="none"])) .studio-topbar.tm::before,
-.studio-app:has(.nb-surface:not([data-fade="none"])) .studio-topbar.tm::after { content: ""; position: absolute; left: 0; right: 0; top: 0; z-index: -1; pointer-events: none; }
+.studio-app:has(.nb-surface:not([data-fade="none"])) .studio-topbar.tm::before { content: ""; position: absolute; left: 0; right: 0; top: 0; z-index: -1; pointer-events: none; }
 .studio-app:has(.nb-surface:not([data-fade="none"])) .studio-topbar.tm::before { height: calc(100% + var(--veil-tail)); --v: var(--s-surface-lowest);
   background: linear-gradient(180deg, var(--v) 0, color-mix(in srgb, var(--v) 97%, transparent) 30%, color-mix(in srgb, var(--v) 90%, transparent) 46%, color-mix(in srgb, var(--v) 76%, transparent) 57%, color-mix(in srgb, var(--v) 56%, transparent) 67%, color-mix(in srgb, var(--v) 35%, transparent) 76%, color-mix(in srgb, var(--v) 18%, transparent) 85%, color-mix(in srgb, var(--v) 6%, transparent) 93%, transparent); }
-.studio-app:has(.nb-surface:not([data-fade="none"])) .studio-topbar.tm::after { height: calc(100% + var(--veil-tail) / 2); -webkit-backdrop-filter: blur(9px) saturate(1.15); backdrop-filter: blur(9px) saturate(1.15);
-  -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent); mask-image: linear-gradient(180deg, #000 55%, transparent); }
 
 /* The robot's bubble, hearts, confetti and the question it asks about dropped files. */
 .tm-card { position: relative; }

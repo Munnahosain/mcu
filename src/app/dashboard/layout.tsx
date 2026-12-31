@@ -110,11 +110,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const menuPage = pathname === "/dashboard" || Boolean(pathname?.startsWith("/dashboard/workspaces/"));
   const level = menuPage ? 0 : 1;
   const mainRef = useRef<HTMLElement>(null);
-  const shown = useRef<{ path: string | null; level: number }>({ path: null, level });
+  const shown = useRef<string | null>(null);
   useLayoutEffect(() => {
-    const before = shown.current;
-    if (before.path !== null && before.path !== pathname) showPage(mainRef.current, level, before.level);
-    shown.current = { path: pathname, level };
+    if (shown.current !== null && shown.current !== pathname) showPage(mainRef.current, level);
+    shown.current = pathname;
     // The page may not be mounted on the first pass (the layout is still checking the session).
   }, [pathname, level]);
   /** Leaving a tool plays its closing first. */

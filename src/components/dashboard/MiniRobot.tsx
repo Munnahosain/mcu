@@ -57,14 +57,14 @@ export default function MiniRobot() {
       let renderer: InstanceType<typeof THREE.WebGLRenderer>;
       try { renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "low-power" }); } catch { return; }
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-      renderer.setSize(box.clientWidth, box.clientHeight);
+      // Drawn once at the largest size and scaled by CSS: resizing the drawing buffer while the card
+      // eases between sizes rebuilt it every frame.
+      renderer.setSize(76, 76, false);
+      renderer.domElement.style.cssText = "width:100%;height:100%";
       box.appendChild(renderer.domElement);
-      // The card is bigger on some pages than on others.
-      const fit = new ResizeObserver(() => { if (box.clientWidth) renderer.setSize(box.clientWidth, box.clientHeight); });
-      fit.observe(box);
 
       const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(28, box.clientWidth / box.clientHeight, 0.1, 30);
+      const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 30);
       camera.position.set(0, 0.15, 6.7);
       scene.add(new THREE.HemisphereLight(0xffffff, 0x6b5b95, 2.1));
       const key = new THREE.DirectionalLight(0xffffff, 1.8);
@@ -385,7 +385,7 @@ export default function MiniRobot() {
       cleanup = () => {
         cancelAnimationFrame(frame);
         paint.disconnect();
-        fit.disconnect();
+        
         alarms.disconnect();
         offMood();
         HTMLAnchorElement.prototype.click = plainClick;
