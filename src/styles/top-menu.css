@@ -17,6 +17,9 @@
 .tm-tab[aria-current="page"]::after { content: ""; position: absolute; bottom: -5px; left: calc(50% - 2.5px); width: 5px; height: 5px; border-radius: 9px; background: var(--primary); }
 
 .tm-side { position: absolute; left: 56px; right: 10px; top: 0; display: flex; height: 60px; align-items: center; gap: 10px; transition: top 0.5s var(--tm-ease), height 0.5s var(--tm-ease), right 0.5s var(--tm-ease); }
+/* The side strip spans the menu, so only the things in it take the pointer, never its empty space. */
+.tm-side { pointer-events: none; }
+.tm-context > *, .tm-right > * { pointer-events: auto; }
 .tm-context { display: flex; min-width: 0; flex: 1; align-items: center; gap: 8px; }
 .tm-context .studio-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .studio-app .studio-topbar.tm .tm-tools { position: absolute; left: 12px; right: 12px; top: 56px; height: 42px; max-width: none; justify-content: safe center; }
@@ -85,6 +88,17 @@
 .studio-app.studio-app { background: var(--s-surface-lowest); }
 .studio-app.studio-app :is(.studio-topbar.tm, .studio-hud, .studio-inspector, .studio-canvas, .dashboard-liquid-page) { background-color: var(--s-surface-lowest) !important; }
 .studio-app.studio-app .dashboard-liquid-page { background-image: none !important; }
+
+/* Over the creative board the bar has no edge of its own: the board runs up behind it, and a veil of
+   the theme colour, eased out and softly frosted, carries one into the other. */
+.studio-app.studio-app:has(.nb-surface:not([data-fade="none"])) .studio-topbar.tm { --veil-tail: 72px; isolation: isolate; border-color: transparent; background: transparent !important; box-shadow: none; }
+.studio-app.studio-app:has(.nb-surface[data-fade="wide"]) .studio-topbar.tm { --veil-tail: 150px; }
+.studio-app:has(.nb-surface:not([data-fade="none"])) .studio-topbar.tm::before,
+.studio-app:has(.nb-surface:not([data-fade="none"])) .studio-topbar.tm::after { content: ""; position: absolute; left: 0; right: 0; top: 0; z-index: -1; pointer-events: none; }
+.studio-app:has(.nb-surface:not([data-fade="none"])) .studio-topbar.tm::before { height: calc(100% + var(--veil-tail)); --v: var(--s-surface-lowest);
+  background: linear-gradient(180deg, var(--v) 0, color-mix(in srgb, var(--v) 97%, transparent) 30%, color-mix(in srgb, var(--v) 90%, transparent) 46%, color-mix(in srgb, var(--v) 76%, transparent) 57%, color-mix(in srgb, var(--v) 56%, transparent) 67%, color-mix(in srgb, var(--v) 35%, transparent) 76%, color-mix(in srgb, var(--v) 18%, transparent) 85%, color-mix(in srgb, var(--v) 6%, transparent) 93%, transparent); }
+.studio-app:has(.nb-surface:not([data-fade="none"])) .studio-topbar.tm::after { height: calc(100% + var(--veil-tail) / 2); -webkit-backdrop-filter: blur(9px) saturate(1.15); backdrop-filter: blur(9px) saturate(1.15);
+  -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent); mask-image: linear-gradient(180deg, #000 55%, transparent); }
 
 /* The robot's bubble, hearts, confetti and the question it asks about dropped files. */
 .tm-card { position: relative; }

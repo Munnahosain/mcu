@@ -66,6 +66,9 @@ const follow = (move: (event: PointerEvent) => void, done: () => void) => {
 const Tile = ({ label, icon, onClick }: { label: string; icon: ReactNode; onClick: () => void }) => <button type="button" className="nb-tile" onClick={onClick}>{icon}<span>{label}</span></button>;
 const activeOf = (book: Book) => book.pages.find((p) => p.id === book.active) ?? book.pages[0];
 
+// The scroller is padded to reach up behind the top bar; the board itself starts below that.
+const tall = (box: HTMLElement) => box.clientHeight - parseFloat(getComputedStyle(box).paddingTop);
+
 export default function NoteBoard() {
   const [book, setBook] = useState<Book | null>(null);
   const [tool, setTool] = useState<Tool>("move");
@@ -124,7 +127,7 @@ export default function NoteBoard() {
   }, [showPage]);
   const forget = () => { past.current = []; future.current = []; setDepth({ back: 0, forward: 0 }); setPicked(null); setEditing(null); };
 
-  const screen = () => ({ w: scroller.current?.clientWidth || 1200, h: scroller.current?.clientHeight || 640 });
+  const screen = () => ({ w: scroller.current?.clientWidth || 1200, h: (scroller.current && tall(scroller.current)) || 640 });
 
   useEffect(() => {
     let cancelled = false;
@@ -157,7 +160,7 @@ export default function NoteBoard() {
   const middle = () => {
     const box = scroller.current!;
     const spread = () => (Math.random() - 0.5) * 120;
-    return { x: box.scrollLeft + box.clientWidth / 2 + spread(), y: box.scrollTop + box.clientHeight / 2 - 30 + spread() };
+    return { x: box.scrollLeft + box.clientWidth / 2 + spread(), y: box.scrollTop + tall(box) / 2 - 30 + spread() };
   };
 
   const add = (kind: ItemKind, extra: Partial<Item> = {}, at = middle(), write = WRITABLE.includes(kind)) => {
