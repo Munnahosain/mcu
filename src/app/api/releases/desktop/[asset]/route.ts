@@ -25,7 +25,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ ass
     };
     if (process.env.GITHUB_TOKEN) apiHeaders.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
 
-    const releaseResponse = await fetch(RELEASE_API, { headers: apiHeaders, cache: 'no-store' });
+    const releaseResponse = await fetch(RELEASE_API, { headers: apiHeaders, cache: 'no-store', signal: AbortSignal.timeout(8000) });
     if (!releaseResponse.ok) {
       const fallbackName = FALLBACK_ASSET_TAGS[asset];
       if (!fallbackName) return NextResponse.json({ error: 'The latest desktop release is unavailable.' }, { status: 502 });
@@ -40,7 +40,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ ass
 
     const assetHeaders: Record<string, string> = { Accept: 'application/octet-stream' };
     if (process.env.GITHUB_TOKEN) assetHeaders.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-    const assetResponse = await fetch(releaseAsset.url, { headers: assetHeaders, cache: 'no-store', redirect: 'manual' });
+    const assetResponse = await fetch(releaseAsset.url, { headers: assetHeaders, cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(8000) });
     const signedUrl = assetResponse.headers.get('location');
     if (assetResponse.status >= 300 && assetResponse.status < 400 && signedUrl) {
       const redirectUrl = new URL(signedUrl);

@@ -9,7 +9,7 @@ export async function GET(req: Request) {
     if (!userId) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized' },
-        { status: 400 }
+        { status: 401 }
       );
     }
 
@@ -41,9 +41,8 @@ export async function GET(req: Request) {
     });
   } catch (error: unknown) {
     console.error('History list fetch error:', error);
-    const message = error instanceof Error ? error.message : 'Something went wrong while fetching history';
     return NextResponse.json(
-      { success: false, error: message },
+      { success: false, error: 'Something went wrong while fetching history' },
       { status: 500 }
     );
   }

@@ -4,7 +4,8 @@ import { getAuthenticatedUserId } from '@/server/auth/request-auth';
 
 export async function DELETE(req: Request) {
   try {
-    const { id } = await req.json().catch(() => ({ id: undefined }));
+    const body = await req.json().catch(() => ({})) as { id?: unknown };
+    const id = typeof body.id === 'string' ? body.id.trim() : undefined;
     const userId = await getAuthenticatedUserId(req);
 
     if (!userId) {
@@ -32,9 +33,8 @@ export async function DELETE(req: Request) {
     });
   } catch (error: unknown) {
     console.error('History deletion error:', error);
-    const message = error instanceof Error ? error.message : 'Something went wrong while deleting history';
     return NextResponse.json(
-      { success: false, error: message },
+      { success: false, error: 'Something went wrong while deleting history' },
       { status: 500 }
     );
   }

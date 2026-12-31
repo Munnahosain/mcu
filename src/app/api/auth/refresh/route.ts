@@ -2,9 +2,17 @@ import { NextResponse } from 'next/server';
 import { findUserById, resolveUserActivePlan } from '@/server/db/database';
 import { isVerifiedDesignatedAdmin } from '@/server/auth/authorization';
 import { createAccessToken, createRefreshToken, REFRESH_COOKIE, refreshCookieOptions, verifyRefreshToken } from '@/server/auth/jwt';
+import { enforceRateLimit } from '@/server/auth/rate-limit';
 
 export async function POST(req: Request) {
   try {
+    const rateLimitError = await enforceRateLimit(req, null, {
+      limit: 60,
+      windowMs: 60 * 1000,
+      keyPrefix: 'auth-refresh',
+    });
+    if (rateLimitError) return rateLimitError;
+
     const refreshToken = req.headers.get('cookie')
       ?.split(';')
       .map((part) => part.trim())
