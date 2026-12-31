@@ -1,0 +1,84 @@
+/* The calendar fills the window: month on the left, what is coming on the right, each in its own place. */
+.ev { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 14px; width: 100%; height: calc(100dvh - var(--studio-chrome-top)); min-height: 560px; padding: 4px 16px 16px; color: var(--s-on-surface); }
+.ev button { cursor: pointer; border: 0; box-shadow: none; }
+.ev button:focus-visible, .ev input:focus-visible, .ev select:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.ev-main, .ev-side { display: flex; min-width: 0; min-height: 0; flex-direction: column; }
+.ev-main { gap: 10px; }
+
+.ev-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.ev-bar h1 { margin: 0; font-size: 28px; font-weight: 800; line-height: 1.1; letter-spacing: -0.03em; white-space: nowrap; }
+.ev-bar h1 span { font-weight: 500; color: var(--s-on-surface-variant); }
+.ev-nav { display: flex; align-items: center; gap: 2px; border-radius: 12px; background: var(--s-surface-low); padding: 2px; }
+.ev .ev-icon { display: inline-flex; width: 34px; height: 34px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 10px; background: transparent; color: var(--s-on-surface-variant); }
+.ev .ev-icon:hover { background: var(--s-surface-high); color: var(--s-on-surface); }
+.ev .ev-today { height: 30px; border-radius: 9px; background: transparent; padding: 0 10px; font-size: 12px; font-weight: 700; color: var(--s-on-surface); }
+.ev .ev-today:hover { background: var(--s-surface-high); }
+.ev-count { font-size: 12px; color: var(--s-on-surface-variant); }
+.ev-actions { display: flex; margin-left: auto; align-items: center; gap: 8px; }
+.ev-search { display: flex; height: 34px; align-items: center; gap: 7px; border-radius: 11px; background: var(--s-surface-low); padding: 0 10px; color: var(--s-on-surface-variant); }
+.ev .ev-search input { width: 120px; height: 100%; border: 0; background: transparent; padding: 0; font-size: 13px; color: var(--s-on-surface); box-shadow: none; outline: none; }
+.ev .ev-search:focus-within { outline: 2px solid var(--primary); }
+.ev .ev-region { height: 34px; max-width: 150px; border: 0; border-radius: 11px; background: var(--s-surface-low); padding: 0 8px; font-size: 13px; color: var(--s-on-surface); }
+.ev .ev-add { display: inline-flex; height: 34px; align-items: center; gap: 6px; border-radius: 11px; background: var(--primary); padding: 0 14px; font-size: 13px; font-weight: 700; color: var(--brand-ink, #071b17); white-space: nowrap; }
+.ev .ev-add:hover { filter: brightness(1.07); }
+
+.ev-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+.ev .ev-kind { display: inline-flex; height: 28px; align-items: center; gap: 6px; border-radius: 999px; background: var(--s-surface-low); padding: 0 12px; font-size: 12px; font-weight: 600; color: var(--s-on-surface-variant); }
+.ev .ev-kind:hover { color: var(--s-on-surface); }
+.ev .ev-kind[aria-pressed="true"] { background: var(--s-on-surface); color: var(--s-surface-lowest); }
+.ev-kind i { width: 7px; height: 7px; border-radius: 9px; background: var(--dot); }
+
+.ev-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-bottom: -4px; }
+.ev-week span { padding-left: 9px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--s-on-surface-variant); }
+.ev-grid { display: grid; min-height: 0; flex: 1; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 6px; }
+.ev .ev-day { display: flex; min-width: 0; min-height: 0; flex-direction: column; align-items: stretch; gap: 3px; overflow: hidden; border: 1px solid transparent; border-radius: 14px; background: var(--s-surface-low); padding: 6px; text-align: left; color: var(--s-on-surface); }
+.ev .ev-day:hover { background: var(--s-surface-container); border-color: var(--s-outline-variant); }
+.ev .ev-day[data-out] { background: transparent; border-color: var(--s-outline-variant); opacity: 0.45; }
+.ev .ev-day[aria-pressed="true"] { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, var(--s-surface-low)); }
+.ev-num { display: inline-flex; width: 24px; height: 24px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 999px; font-size: 13px; font-weight: 700; }
+.ev-day[data-today] .ev-num { background: var(--primary); color: var(--brand-ink, #071b17); }
+.ev-chip { display: block; flex-shrink: 0; overflow: hidden; border-left: 3px solid var(--dot); border-radius: 6px; background: color-mix(in srgb, var(--dot) 16%, transparent); padding: 1px 6px; font-size: 11px; font-weight: 600; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.ev-more { flex-shrink: 0; padding-left: 6px; font-size: 10px; font-weight: 700; color: var(--s-on-surface-variant); }
+
+.ev-side { gap: 10px; border-radius: 20px; background: var(--s-surface-low); padding: 12px; }
+.ev-next { display: flex; flex-direction: column; gap: 10px; border-radius: 14px; background: color-mix(in srgb, var(--dot) 15%, var(--s-surface-container)); padding: 14px; }
+.ev .ev-next-main { display: flex; flex-direction: column; gap: 4px; background: transparent; padding: 0; text-align: left; color: var(--s-on-surface); }
+.ev-next small { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--s-on-surface-variant); }
+.ev-next b { font-size: 19px; font-weight: 800; line-height: 1.2; letter-spacing: -0.015em; }
+.ev-next-main span { font-size: 12px; color: var(--s-on-surface-variant); }
+.ev .ev-ideas { display: inline-flex; height: 32px; align-items: center; justify-content: center; gap: 6px; border-radius: 10px; background: var(--s-on-surface); font-size: 12px; font-weight: 700; color: var(--s-surface-lowest); }
+.ev-tabs { display: flex; align-items: center; gap: 4px; }
+.ev .ev-tabs button { display: inline-flex; height: 30px; align-items: center; gap: 5px; border-radius: 9px; background: transparent; padding: 0 12px; font-size: 13px; font-weight: 700; color: var(--s-on-surface-variant); }
+.ev .ev-tabs button[aria-pressed="true"] { background: var(--s-surface-high); color: var(--s-on-surface); }
+.ev .ev-tabs button.ev-clear { margin-left: auto; padding: 0 6px; font-size: 12px; font-weight: 600; color: var(--primary); }
+.ev-list { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+.ev-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 36px 0; font-size: 13px; color: var(--s-on-surface-variant); }
+.ev-group { display: flex; gap: 10px; border-top: 1px solid var(--s-outline-variant); padding: 8px 0; }
+.ev-group:first-child { border-top: 0; padding-top: 2px; }
+.ev-group[data-past] { opacity: 0.55; }
+.ev .ev-date { display: flex; width: 40px; flex-shrink: 0; flex-direction: column; align-items: center; justify-content: flex-start; background: transparent; padding: 4px 0; color: var(--s-on-surface); }
+.ev-date b { font-size: 20px; font-weight: 800; line-height: 1; }
+.ev-date span { margin-top: 3px; font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--s-on-surface-variant); }
+.ev-group ul { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.ev-group li { display: flex; align-items: center; gap: 2px; border-left: 3px solid var(--dot); border-radius: 10px; background: var(--s-surface-container); padding: 6px 4px 6px 10px; }
+.ev-group li > div { min-width: 0; flex: 1; }
+.ev-group li b { display: block; font-size: 13px; font-weight: 700; line-height: 1.3; }
+.ev-group li span { display: block; overflow: hidden; font-size: 11px; color: var(--s-on-surface-variant); text-overflow: ellipsis; white-space: nowrap; }
+.ev .ev-group li .ev-icon { width: 28px; height: 28px; }
+.ev .ev-fav[aria-pressed="true"] { color: #f0527a; }
+.ev .ev-fav[aria-pressed="true"] svg { fill: currentColor; }
+
+@media (max-width: 1180px) {
+  .ev { grid-template-columns: minmax(0, 1fr) 280px; }
+  .ev-count, .ev-add span { display: none; }
+}
+@media (max-width: 899px) {
+  .ev { display: flex; height: auto; min-height: 0; flex-direction: column; padding: 8px 10px 80px; }
+  .ev-actions { margin-left: 0; flex-wrap: wrap; }
+  .ev-grid { flex: none; grid-auto-rows: 62px; gap: 3px; }
+  .ev-week { gap: 3px; }
+  .ev .ev-day { padding: 3px; border-radius: 9px; }
+  .ev-chip { height: 4px; border: 0; background: var(--dot); padding: 0; font-size: 0; }
+  .ev-more { display: none; }
+  .ev-list { overflow: visible; }
+}

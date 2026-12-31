@@ -268,6 +268,13 @@ const getIslamicEvents = (year: number): CalendarEvent[] => {
     return events;
 };
 
+const MOVES = /\(2026\)|Monday|Martin Luther|Mid-Autumn|Earth Hour|Appreciation|National Space Day|Sweetest|Smile Day|Kidney|Sleep Day|Midsummer|Grandparents/;
+
 export const getAllEvents = (year: number = 2026): CalendarEvent[] => {
-    return [...baseEvents, ...getIslamicEvents(year)];
+    // The list was written for 2026. Other years repeat what falls on the same date every year;
+    // holidays that move (by weekday or lunar calendar) are left out rather than shown on a wrong day.
+    const listed = year === 2026
+        ? baseEvents
+        : baseEvents.filter((e) => !MOVES.test(e.title)).map((e) => ({ ...e, id: `${e.id}-${year}`, date: `${year}${e.date.slice(4)}` }));
+    return [...listed, ...getIslamicEvents(year)];
 };

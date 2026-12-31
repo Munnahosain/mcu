@@ -117,3 +117,6 @@
 @keyframes tm-pop { from { opacity: 0; scale: 0.9; translate: 0 -4px; } }
 @keyframes tm-fly { 0% { opacity: 0; transform: translate(0, 0) rotate(0); } 25% { opacity: 1; transform: translate(calc(var(--x) * 0.6), var(--y)) rotate(90deg); } 100% { opacity: 0; transform: translate(var(--x), var(--to)) rotate(280deg); } }
 @media (prefers-reduced-motion: reduce) { .tm-burst { display: none; } .tm-say, .tm-ask { animation: none; } }
+/* On a tool the card is narrow and at the window's edge, so the bubble opens leftwards. */
+[data-menu="slim"] .tm-say { left: auto; right: 0; }
+[data-menu="slim"] .tm-say::before { left: auto; right: 34px; }
