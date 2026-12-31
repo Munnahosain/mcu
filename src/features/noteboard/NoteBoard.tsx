@@ -5,6 +5,7 @@ import { toPng } from "html-to-image";
 import { IconButton } from "@/components/ui/SettingsKit";
 import { ChevronsDown, ChevronsUp, Copy, Download, Eraser, FileText, FlipHorizontal, GripVertical, Highlighter, ImagePlus, LayoutGrid, Lock, Minus, MousePointer2, Palette, Pencil, Plus, Redo2, RotateCcw, Sticker, StickyNote, Tag, Trash2, Type, Undo2, Unlock, Upload, X, Layers } from "@/components/ui/kit-icons";
 import { getAuthUser } from "@/lib/auth";
+import { robotReact, watchRobotFiles } from "@/lib/robot";
 import { ItemView } from "./ItemView";
 import { STICKERS, StickerArt } from "./stickers";
 import { loadBook, saveBook, shrinkPicture, uid, type Book, type Fade, type Fit, type Frame, type Item, type ItemKind, type Page, type Picture, type Stroke } from "./storage";
@@ -157,6 +158,7 @@ export default function NoteBoard() {
     const dark = page().bgImage ? false : page().bg === "colour" ? isDark(page().bgColor || COLOURS[0]) : BACKGROUNDS.find((b) => b.id === page().bg)?.dark;
     const item = make(kind, at.x, at.y, { r: tilt(), ...(kind === "text" && dark && extra.style !== "label" ? { color: "#ffffff" } : null), ...extra });
     commit({ ...page(), items: [...page().items, item] });
+    if (kind === "sticker" || kind === "photo") robotReact("like");
     setTool("move");
     setPanel(null);
     setPicked(item.id);
@@ -218,6 +220,11 @@ export default function NoteBoard() {
     colouring.current = true;
     commit(next);
   };
+
+  const takeFiles = useRef(addPictures);
+  useEffect(() => { takeFiles.current = addPictures; });
+  const loaded = Boolean(book);
+  useEffect(() => (loaded ? watchRobotFiles("board", (files) => void takeFiles.current(files)) : undefined), [loaded]);
 
   const change = (id: string, patch: Partial<Item>) => {
     if (current.current) showPage({ ...page(), items: page().items.map((item) => (item.id === id ? { ...item, ...patch } : item)) });

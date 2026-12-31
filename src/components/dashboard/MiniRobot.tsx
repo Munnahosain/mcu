@@ -1,16 +1,52 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useRouter } from "next/navigation";
+import { handToTool, onRobotMood, robotIsBusy, type RobotFiles } from "@/lib/robot";
 
-/** A small 3D robot that lives in the profile card. It looks at the pointer and does a trick now and then. */
+/**
+ * A small 3D robot that lives in the profile card. It looks at the pointer, does tricks, works while the app
+ * works, can be petted and pulled about, and takes pictures dropped on it to the right tool.
+ */
 const TRICKS = { wave: 2.2, spin: 1.3, jump: 1.2, dance: 2.8, no: 1.4, wink: 1.1, dizzy: 2.4, juggle: 3, peek: 2 } as const;
-type Trick = keyof typeof TRICKS;
-const NAMES = Object.keys(TRICKS) as Trick[];
+/** Reactions: these answer something that happened, so they are never picked at random. */
+const MOODS = { cheer: 2.2, sad: 2.6, like: 1.6, love: 2.6 } as const;
+type Trick = keyof typeof TRICKS | keyof typeof MOODS;
+const NAMES = Object.keys(TRICKS) as (keyof typeof TRICKS)[];
+const LENGTH: Record<Trick, number> = { ...TRICKS, ...MOODS };
+const QUIET_KEY = "mcustock_robot_quiet";
+const stored = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
+const keep = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* private window: forgotten next time */ } };
+
+/** Whether the robot may speak in bubbles. */
+export const robotIsQuiet = () => stored(QUIET_KEY) === "1";
+export const setRobotQuiet = (quiet: boolean) => keep(QUIET_KEY, quiet ? "1" : "0");
 const SLEEP_AFTER = 45;
 
 export default function MiniRobot() {
   const host = useRef<HTMLButtonElement>(null);
   const play = useRef<() => void>(() => undefined);
+  const router = useRouter();
+  const [bubble, setBubble] = useState("");
+  const [burst, setBurst] = useState<{ kind: "heart" | "confetti"; key: number } | null>(null);
+  const [dropped, setDropped] = useState<File[]>([]);
+
+  const send = (tool: RobotFiles) => {
+    handToTool(tool, dropped);
+    setDropped([]);
+    router.push(tool === "background" ? "/dashboard/bg-remover" : tool === "metadata" ? "/dashboard/generator" : "/dashboard");
+  };
+
+  useEffect(() => {
+    if (!bubble) return;
+    const timer = window.setTimeout(() => setBubble(""), 3200);
+    return () => window.clearTimeout(timer);
+  }, [bubble]);
+  useEffect(() => {
+    if (!burst) return;
+    const timer = window.setTimeout(() => setBurst(null), 1800);
+    return () => window.clearTimeout(timer);
+  }, [burst]);
 
   useEffect(() => {
     let stopped = false;
@@ -74,6 +110,24 @@ export default function MiniRobot() {
         add(arm, mesh(new THREE.SphereGeometry(0.17, 16, 14), trim), side * 0.07, -0.62);
         return arm;
       });
+      // A hammer for working, and a party hat around New Year.
+      const hammer = add(arms[1], new THREE.Group(), 0.1, -0.66, 0.16);
+      add(hammer, mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.6, 10), new THREE.MeshStandardMaterial({ color: 0xc98a4b, roughness: 0.6 })), 0, 0.18);
+      add(hammer, mesh(new RoundedBoxGeometry(0.46, 0.26, 0.26, 3, 0.06), new THREE.MeshStandardMaterial({ color: 0xaeb8cc, roughness: 0.3, metalness: 0.5 })), 0, 0.52);
+      hammer.rotation.z = -1.9;
+      hammer.scale.setScalar(1.3);
+      hammer.visible = false;
+      const today = new Date();
+      const newYear = (today.getMonth() === 11 && today.getDate() === 31) || (today.getMonth() === 0 && today.getDate() === 1);
+      if (newYear) {
+        const hat = add(head, new THREE.Group(), 0.12, 0.98, 0);
+        hat.rotation.z = -0.18;
+        add(hat, mesh(new THREE.ConeGeometry(0.42, 0.82, 28), new THREE.MeshStandardMaterial({ color: 0xff4f8b, roughness: 0.4 })));
+        add(hat, mesh(new THREE.TorusGeometry(0.4, 0.06, 10, 32), new THREE.MeshStandardMaterial({ color: 0xffc533, roughness: 0.4 })), 0, -0.4).rotation.x = Math.PI / 2;
+        add(hat, mesh(new THREE.SphereGeometry(0.12, 16, 12), new THREE.MeshStandardMaterial({ color: 0x35c8ff })), 0, 0.46);
+        bulb.visible = false;
+        camera.position.set(0, 0.34, 7.3);
+      }
       const balls = [0, 1, 2].map((i) => add(robot, mesh(new THREE.SphereGeometry(0.14, 16, 12), new THREE.MeshStandardMaterial({ color: [0xff5fa2, 0xffc533, 0x35c8ff][i], roughness: 0.3 }))));
 
       let time = 0;
@@ -86,7 +140,23 @@ export default function MiniRobot() {
       const want = { x: 0, y: 0 };
 
       const start = (name: Trick) => { trick = name; began = time; stirred = time; };
-      play.current = () => start(NAMES[(NAMES.indexOf(trick ?? "peek") + 1) % NAMES.length]);
+      play.current = () => start(NAMES[(NAMES.indexOf(trick as keyof typeof TRICKS) + 1) % NAMES.length]);
+      let held = false;
+      let eager = false;
+      const say = (text: string) => { if (!robotIsQuiet()) setBubble(text); };
+      let spoke = 0;
+      /** A reaction to something that happened; the same one is not repeated within a few seconds. */
+      const react = (mood: keyof typeof MOODS) => {
+        if (trick === mood) return;
+        start(mood);
+        if (mood === "cheer") setBurst({ kind: "confetti", key: performance.now() });
+        if (mood === "love") setBurst({ kind: "heart", key: performance.now() });
+        if (performance.now() - spoke > 6000 && mood !== "like") {
+          spoke = performance.now();
+          say(mood === "cheer" ? "Done!" : mood === "sad" ? "Oh no, that did not work." : "Hehe, that tickles!");
+        }
+        if (still.matches) draw();
+      };
 
       const onPointer = (event: PointerEvent) => {
         const at = box.getBoundingClientRect();
@@ -96,10 +166,11 @@ export default function MiniRobot() {
       };
 
       const draw = () => {
-        if (trick && time - began > TRICKS[trick]) { trick = null; nextAt = time + 3 + Math.random() * 4; }
-        const asleep = !trick && time - stirred > SLEEP_AFTER;
-        if (!trick && !asleep && time > nextAt) { const at = stirred; start(NAMES[Math.floor(Math.random() * NAMES.length)]); stirred = at; }
-        const p = trick ? (time - began) / TRICKS[trick] : 0;
+        if (trick && time - began > LENGTH[trick]) { trick = null; nextAt = time + 3 + Math.random() * 4; }
+        const working = !trick && !held && robotIsBusy();
+        const asleep = !trick && !working && !held && !eager && time - stirred > SLEEP_AFTER;
+        if (!trick && !asleep && !working && !held && !eager && time > nextAt) { const at = stirred; start(NAMES[Math.floor(Math.random() * NAMES.length)]); stirred = at; }
+        const p = trick ? (time - began) / LENGTH[trick] : 0;
         const ease = Math.sin(Math.PI * p);
 
         look.x += (want.x - look.x) * 0.12;
@@ -111,6 +182,7 @@ export default function MiniRobot() {
         arms[0].rotation.set(0, 0, -0.1);
         arms[1].rotation.set(0, 0, 0.1);
         balls.forEach((ball) => (ball.visible = false));
+        hammer.visible = working;
 
         if (trick === "wave") arms[1].rotation.z = ease * (2.5 + Math.sin(time * 14) * 0.35);
         else if (trick === "spin") robot.rotation.y = Math.PI * 2 * (p * p * (3 - 2 * p));
@@ -139,11 +211,41 @@ export default function MiniRobot() {
         } else if (trick === "peek") {
           head.position.y = 0.42 + ease * 0.22;
           head.rotation.z = Math.sin(p * Math.PI * 2) * 0.35;
+        } else if (trick === "cheer") {
+          robot.position.y = Math.abs(Math.sin(p * Math.PI * 4)) * 0.3 * (1 - p);
+          arms[0].rotation.z = -2.5 - Math.sin(time * 16) * 0.2;
+          arms[1].rotation.z = 2.5 + Math.sin(time * 16) * 0.2;
+        } else if (trick === "sad") {
+          head.rotation.set(0.34, Math.sin(p * Math.PI * 4) * 0.22, 0);
+          head.position.y = 0.42 - ease * 0.1;
+        } else if (trick === "like") {
+          arms[1].rotation.z = ease * 2.2;
+          head.rotation.x += Math.sin(p * Math.PI * 4) * 0.22;
+        } else if (trick === "love") {
+          head.rotation.z = Math.sin(time * 6) * 0.2;
+          arms[0].rotation.x = -ease * 1.2;
+          arms[1].rotation.x = -ease * 1.2;
+        }
+        if (working) {
+          const swing = Math.abs(Math.sin(time * 7));
+          arms[1].rotation.set(-0.4 - swing * 0.9, 0, 0.75);
+          arms[0].rotation.x = -0.7;
+          head.rotation.set(0.2 + swing * 0.06, 0.2, 0);
+        }
+        if (held) {
+          arms[0].rotation.z = -2 - Math.sin(time * 13) * 0.4;
+          arms[1].rotation.z = 2 + Math.sin(time * 13) * 0.4;
+          robot.rotation.z = Math.sin(time * 9) * 0.15;
+        }
+        if (eager && !trick) {
+          arms[0].rotation.z = -2.2;
+          arms[1].rotation.z = 2.2;
+          head.rotation.x = -0.2;
         }
 
         const blink = time % 3.4 < 0.12;
         eyes.forEach((eye, i) => {
-          const happy = trick === "wave" || trick === "dance" || trick === "jump" || (trick === "wink" && i === 1);
+          const happy = trick === "wave" || trick === "dance" || trick === "jump" || trick === "cheer" || trick === "love" || trick === "like" || (trick === "wink" && i === 1);
           eye.smile.visible = happy;
           eye.swirl.visible = trick === "dizzy";
           eye.open.visible = !happy && trick !== "dizzy";
@@ -151,7 +253,7 @@ export default function MiniRobot() {
           eye.swirl.rotation.z = -time * 9;
         });
         light.color.set(asleep ? 0x3b5a7a : 0x6ff7ff);
-        bulb.scale.setScalar(asleep ? 0.85 : 1 + Math.sin(time * 5) * 0.12);
+        bulb.scale.setScalar(asleep ? 0.85 : 1 + Math.sin(time * (working ? 14 : 5)) * (working ? 0.3 : 0.12));
         renderer.render(scene, camera);
       };
 
@@ -172,6 +274,105 @@ export default function MiniRobot() {
       };
       const onTheme = () => { tint(); if (still.matches) draw(); };
 
+      // Rubbing back and forth over the head is petting; pulling it away is a tease.
+      let rub = { x: 0, way: 0, turns: [] as number[] };
+      const onPet = (event: PointerEvent) => {
+        if (event.buttons) return;
+        const way = Math.sign(event.clientX - rub.x);
+        if (way && way !== rub.way) rub.turns = [...rub.turns.filter((t) => event.timeStamp - t < 1200), event.timeStamp];
+        rub = { x: event.clientX, way: way || rub.way, turns: rub.turns };
+        if (rub.turns.length >= 5) { rub.turns = []; react("love"); }
+      };
+      let pulled = false;
+      const onGrab = (event: PointerEvent) => {
+        if (event.button !== 0) return;
+        const from = { x: event.clientX, y: event.clientY };
+        pulled = false;
+        box.setPointerCapture(event.pointerId);
+        box.style.transition = "";
+        const move = (e: PointerEvent) => {
+          const dx = e.clientX - from.x;
+          const dy = e.clientY - from.y;
+          if (!held && Math.hypot(dx, dy) < 6) return;
+          held = pulled = true;
+          // The further it is pulled, the harder it resists.
+          const far = Math.hypot(dx, dy);
+          const give = 90 / (90 + far);
+          box.style.translate = `${dx * give}px ${dy * give}px`;
+        };
+        const drop = () => {
+          box.removeEventListener("pointermove", move);
+          box.removeEventListener("pointerup", drop);
+          box.removeEventListener("pointercancel", drop);
+          if (!held) return;
+          held = false;
+          box.style.transition = "translate 0.7s cubic-bezier(0.2, 2.2, 0.4, 1)";
+          box.style.translate = "0px 0px";
+          start("dizzy");
+          say("Whoa, dizzy…");
+        };
+        box.addEventListener("pointermove", move);
+        box.addEventListener("pointerup", drop);
+        box.addEventListener("pointercancel", drop);
+      };
+      // A pull is not a click.
+      const onClick = () => { if (!pulled) play.current(); pulled = false; };
+      box.addEventListener("pointermove", onPet);
+      box.addEventListener("pointerdown", onGrab);
+      box.addEventListener("click", onClick);
+
+      // Pictures and videos dropped anywhere on the profile card.
+      const card = box.parentElement!;
+      const carries = (event: DragEvent) => event.dataTransfer?.types.includes("Files");
+      const onOver = (event: DragEvent) => {
+        if (!carries(event)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        eager = true;
+        stirred = time;
+      };
+      const onLeave = (event: DragEvent) => { if (!card.contains(event.relatedTarget as Node | null)) eager = false; };
+      const onDrop = (event: DragEvent) => {
+        if (!carries(event)) return;
+        // Tools listen for drops on the whole window; this one belongs to the robot.
+        event.preventDefault();
+        event.stopPropagation();
+        eager = false;
+        const files = [...(event.dataTransfer?.files ?? [])].filter((f) => /^(image|video)\//.test(f.type));
+        if (!files.length) return react("sad");
+        setBubble("");
+        setDropped(files);
+        start("like");
+      };
+      card.addEventListener("dragover", onOver);
+      card.addEventListener("dragleave", onLeave);
+      card.addEventListener("drop", onDrop);
+
+      const offMood = onRobotMood((mood) => {
+        if (mood) react(mood);
+        else { stirred = time; say("On it…"); }
+      });
+      // Any tool saving a file ends with a click on a download link, whether or not the link is on the page.
+      const plainClick = HTMLAnchorElement.prototype.click;
+      let saved = 0;
+      const celebrate = () => { if (performance.now() - saved > 5000) { saved = performance.now(); react("cheer"); } };
+      HTMLAnchorElement.prototype.click = function click(this: HTMLAnchorElement) {
+        const download = this.hasAttribute("download");
+        plainClick.call(this);
+        if (download) celebrate();
+      };
+      // An error message appearing on the page.
+      const alarms = new MutationObserver((changes) => {
+        for (const change of changes) for (const node of change.addedNodes) {
+          if (node instanceof HTMLElement && (node.matches("[role=alert]") || node.querySelector("[role=alert]")) && node.textContent?.trim()) return react("sad");
+        }
+      });
+      alarms.observe(document.body, { childList: true, subtree: true });
+      if (newYear && stored("mcustock_robot_newyear") !== today.toDateString()) {
+        keep("mcustock_robot_newyear", today.toDateString());
+        window.setTimeout(() => { if (!stopped) { react("cheer"); say("Happy New Year!"); } }, 1500);
+      }
+
       window.addEventListener("pointermove", onPointer, { passive: true });
       window.addEventListener("mcustock-theme-changed", onTheme);
       document.addEventListener("visibilitychange", run);
@@ -185,6 +386,15 @@ export default function MiniRobot() {
         cancelAnimationFrame(frame);
         paint.disconnect();
         fit.disconnect();
+        alarms.disconnect();
+        offMood();
+        HTMLAnchorElement.prototype.click = plainClick;
+        box.removeEventListener("pointermove", onPet);
+        box.removeEventListener("pointerdown", onGrab);
+        box.removeEventListener("click", onClick);
+        card.removeEventListener("dragover", onOver);
+        card.removeEventListener("dragleave", onLeave);
+        card.removeEventListener("drop", onDrop);
         window.removeEventListener("pointermove", onPointer);
         window.removeEventListener("mcustock-theme-changed", onTheme);
         document.removeEventListener("visibilitychange", run);
@@ -199,5 +409,25 @@ export default function MiniRobot() {
     return () => { stopped = true; cleanup(); };
   }, []);
 
-  return <button ref={host} type="button" data-no-drag className="tm-robot" onClick={() => play.current()} aria-label="Play with the robot" />;
+  const video = dropped.some((f) => f.type.startsWith("video/"));
+  return (
+    <>
+      <button ref={host} type="button" data-no-drag className="tm-robot" aria-label="Play with the robot" title="Pet me, pull me, or drop a picture on me" />
+      {burst ? (
+        <span key={burst.key} className={`tm-burst tm-burst-${burst.kind}`} aria-hidden="true">
+          {Array.from({ length: burst.kind === "heart" ? 5 : 14 }, (_, i) => <i key={i} style={{ "--i": i } as CSSProperties}>{burst.kind === "heart" ? "♥" : ""}</i>)}
+        </span>
+      ) : null}
+      {bubble && !dropped.length ? <span className="tm-say" role="status">{bubble}</span> : null}
+      {dropped.length ? (
+        <div className="tm-ask" role="dialog" aria-label="What should happen with the files?" data-no-drag>
+          <p>{dropped.length === 1 ? dropped[0].name : `${dropped.length} files`}</p>
+          {video ? null : <button type="button" onClick={() => send("background")}>Remove background</button>}
+          <button type="button" onClick={() => send("metadata")}>Get metadata</button>
+          {video ? null : <button type="button" onClick={() => send("board")}>Put on my board</button>}
+          <button type="button" className="tm-ask-no" onClick={() => setDropped([])}>Never mind</button>
+        </div>
+      ) : null}
+    </>
+  );
 }
