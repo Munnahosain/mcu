@@ -36,29 +36,27 @@ let leaving: Animation | null = null;
 export function closePage(page: HTMLElement | null, go: () => void) {
   if (!page || calm()) return go();
   leaving?.cancel();
-  const out = page.animate(
-    [{ opacity: 1, clipPath: "inset(0% 0% 0% 0% round 0px)" }, { opacity: 0, clipPath: "inset(9% 12% 9% 12% round 40px)" }],
-    { duration: 220, easing: "ease-in", fill: "forwards" },
-  );
+  // Opacity only, and brief: the next page should not be kept waiting.
+  const out = page.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 90, easing: "ease-out", fill: "forwards" });
   leaving = out;
   out.onfinish = go;
   window.setTimeout(() => out.cancel(), 4000);
 }
 
 /** Brings the new page in. `level` 0 is a menu page, 1 is a tool. */
-export function showPage(page: HTMLElement | null, level: number, before: number) {
+export function showPage(page: HTMLElement | null, level: number) {
   leaving?.cancel();
   leaving = null;
   const sheet = cover;
   cover = null;
-  if (sheet) sheet.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 360, delay: 140, easing: "ease-out", fill: "forwards" }).onfinish = () => sheet.remove();
+  if (sheet) sheet.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, delay: 90, easing: "ease-out", fill: "forwards" }).onfinish = () => sheet.remove();
   if (!page || calm()) return;
-  // Only opacity and clipping for tools: a transform would move their fixed side panels.
-  const from: Keyframe =
-    level > before ? { opacity: 0, clipPath: "inset(9% 12% 9% 12% round 40px)" }
-    : level < before ? { opacity: 0, transform: "scale(1.05)" }
-    : level ? { opacity: 0, clipPath: "inset(3% 0% 0% 0% round 18px)" }
-    : { opacity: 0, transform: "translateY(18px)" };
-  const to: Keyframe = { opacity: 1, ...(from.clipPath ? { clipPath: "inset(0% 0% 0% 0% round 0px)" } : {}), ...(from.transform ? { transform: "none" } : {}) };
-  page.animate([from, to], { duration: 460, delay: sheet ? 100 : 0, easing: EASE, fill: "backwards" });
+  // Opacity and transform only, so the compositor does the work. Tools get no transform: it would
+  // move their fixed side panels.
+  // Never a scale: cards would be seen big and then settle.
+  const transform = level ? "" : "translateY(10px)";
+  page.animate(
+    [{ opacity: 0, ...(transform ? { transform } : {}) }, { opacity: 1, ...(transform ? { transform: "none" } : {}) }],
+    { duration: 240, delay: sheet ? 60 : 0, easing: EASE, fill: "backwards" },
+  );
 }

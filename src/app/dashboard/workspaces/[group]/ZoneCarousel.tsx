@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import type { DashboardNavigationGroup } from "@/lib/dashboard-navigation";
 import { openFromCard } from "@/lib/page-transition";
@@ -39,7 +39,10 @@ export default function ZoneCarousel({ group }: { group: DashboardNavigationGrou
   const router = useRouter();
   const tools = group.children;
   const [at, setAt] = useState(() => Math.floor((tools.length - 1) / 2));
-  const [scale, setScale] = useState(1);
+  // The row's size goes straight to the DOM, before the first paint, so it is never seen at the wrong size.
+  const scale = useRef(1);
+  const row = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; moved: boolean } | null>(null);
   const storageKey = `mcu_zone_${group.id}`;
@@ -61,17 +64,25 @@ export default function ZoneCarousel({ group }: { group: DashboardNavigationGrou
   };
 
   // Come back to the tool that was in front last time.
-  useEffect(() => {
+  useLayoutEffect(() => {
     let saved = Number.NaN;
     try { saved = Number.parseInt(sessionStorage.getItem(storageKey) ?? "", 10); } catch { /* keep the middle */ }
-    if (saved >= 0 && saved < tools.length) setTimeout(() => setAt(saved), 0);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- must land before the first paint
+    if (saved >= 0 && saved < tools.length) setAt(saved);
   }, [storageKey, tools.length]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const box = stage.current!;
-    const fit = new ResizeObserver(() => setScale(Math.min(1.15, Math.max(0.5, Math.min(box.clientWidth / 1100, box.clientHeight / 550)))));
+    const size = () => {
+      scale.current = Math.min(1.15, Math.max(0.5, Math.min(box.clientWidth / 1100, box.clientHeight / 550)));
+      row.current!.style.transform = `scale(${scale.current})`;
+    };
+    size();
+    const fit = new ResizeObserver(size);
     fit.observe(box);
-    return () => fit.disconnect();
+    // Cards only glide once they have been placed.
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => setReady(true)); });
+    return () => { fit.disconnect(); cancelAnimationFrame(frame); };
   }, []);
 
   // The wheel moves the row sideways, one card for each notch or short swipe.
@@ -118,11 +129,12 @@ export default function ZoneCarousel({ group }: { group: DashboardNavigationGrou
       <div
         ref={stage}
         className="zone-stage"
+        data-ready={ready || undefined}
         aria-label={`${group.name} tools`}
         onPointerDown={(event) => { drag.current = { x: event.clientX, moved: false }; }}
         onPointerMove={(event) => {
           const from = drag.current;
-          if (!from || Math.abs(event.clientX - from.x) < 70 * scale) return;
+          if (!from || Math.abs(event.clientX - from.x) < 70 * scale.current) return;
           go(at + (event.clientX < from.x ? 1 : -1));
           drag.current = { x: event.clientX, moved: true };
         }}
@@ -130,7 +142,7 @@ export default function ZoneCarousel({ group }: { group: DashboardNavigationGrou
         onPointerLeave={() => { drag.current = null; }}
       >
         <div className="zone-view">
-        <div className="zone-row" style={{ transform: `scale(${scale})` }}>
+        <div ref={row} className="zone-row">
           {tools.map((tool, index) => {
             const offset = index - at;
             const far = Math.abs(offset);
