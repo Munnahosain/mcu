@@ -2,26 +2,44 @@
 
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import { StickerArt } from "./stickers";
+import { THINGS } from "./things";
 import type { Item } from "./storage";
 
 const PHOTO_W = 260;
+
 const SIZES: Partial<Record<Item["kind"], { w: number; h: number }>> = { note: { w: 200, h: 200 }, paper: { w: 300, h: 200 }, tag: { w: 320, h: 76 }, sticker: { w: 110, h: 110 } };
 const CHIPS = [["#17181c", "#fff"], ["#f4f1e8", "#17181c"], ["#f0b323", "#17181c"], ["#17181c", "#f4f1e8"], ["#d8d3c6", "#17181c"], ["#c73a32", "#fff"]];
 const DARK = ["#1f2430", "#17181c", "#3b2f8f", "#6b4226", "#c73a32", "#d6362b", "#2563eb", "#1f6fb2", "#1f7a4d", "#1d9a55", "#23262f"];
+
+const sizeOf = (item: Item) => {
+  if (item.kind !== "photo") return SIZES[item.kind];
+  const pad = item.frame === "polaroid" ? { x: 24, y: 64 } : { x: 0, y: 0 };
+  return { w: PHOTO_W, h: Math.round((PHOTO_W - pad.x) / (item.ratio || 1)) + pad.y };
+};
+/** Where a thread meets a thing: at its pin, or its middle when it has no fixed shape. */
+export const anchorOf = (item: Item) => {
+  const h = sizeOf(item)?.h;
+  if (!h || item.kind === "sticker") return { x: item.x, y: item.y };
+  const up = (h / 2 + 4) * item.s;
+  const turn = (item.r * Math.PI) / 180;
+  return { x: item.x + Math.sin(turn) * up, y: item.y - Math.cos(turn) * up };
+};
 
 /** Black or white, whichever reads better on a label of this colour. */
 const onColour = (colour: string) => (DARK.includes(colour) ? "#fff" : colour === "#fdfcf6" ? "#6b4226" : "#3d2a14");
 
 type Props = {
   item: Item; picked: boolean; writing: boolean; handle: boolean;
+  /** Set while the thing is being carried: how far it swings. */
+  swing?: number;
   onDown: (event: ReactPointerEvent) => void; onWrite: () => void; onTurn: (event: ReactPointerEvent) => void;
   onText: (value: string) => void; onTextStart: () => void; onTextEnd: (value: string) => void;
 };
 
-export function ItemView({ item, picked, writing, handle, onDown, onWrite, onTurn, onText, onTextStart, onTextEnd }: Props) {
+export function ItemView({ item, picked, writing, handle, swing, onDown, onWrite, onTurn, onText, onTextStart, onTextEnd }: Props) {
   const frame = item.kind === "photo" ? item.frame ?? "none" : null;
-  const pad = frame === "polaroid" ? { x: 24, y: 64 } : { x: 0, y: 0 };
-  const size = item.kind === "photo" ? { w: PHOTO_W, h: Math.round((PHOTO_W - pad.x) / (item.ratio || 1)) + pad.y } : SIZES[item.kind];
+  const size = sizeOf(item);
+  const lifted = swing !== undefined;
   const font = item.font ? ({ fontFamily: item.font } as CSSProperties) : undefined;
   const text = (placeholder: string) => (
     <textarea
@@ -40,8 +58,8 @@ export function ItemView({ item, picked, writing, handle, onDown, onWrite, onTur
 
   return (
     <div
-      className={`nb-item nb-${item.kind}${frame ? ` nb-frame-${frame}` : ""}${picked ? " is-picked" : ""}${writing ? " is-writing" : ""}${item.locked ? " is-locked" : ""}`}
-      style={{ left: item.x, top: item.y, width: size?.w, height: size?.h, transform: `translate(-50%, -50%) rotate(${item.r}deg) scale(${item.s})`, "--paper": item.color } as CSSProperties}
+      className={`nb-item nb-${item.kind}${frame ? ` nb-frame-${frame}` : ""}${picked ? " is-picked" : ""}${writing ? " is-writing" : ""}${item.locked ? " is-locked" : ""}${lifted ? " is-lifted" : ""}${item.kind === "sticker" && THINGS[item.sticker!] ? " nb-thing" : ""}`}
+      style={{ left: item.x, top: item.y, width: size?.w, height: size?.h, transform: `translate(-50%, -50%) rotate(${item.r + (swing ?? 0)}deg) scale(${item.s * (lifted ? 1.05 : 1)})`, "--paper": item.color } as CSSProperties}
       onPointerDown={onDown}
       onDoubleClick={onWrite}
     >

@@ -11,7 +11,10 @@ export type Stroke = { id: string; marker: boolean; color: string; size: number;
 export type Fit = "cover" | "contain" | "tile";
 /** How far the surface melts into the top bar. */
 export type Fade = "none" | "soft" | "wide";
-export type Page = { id: string; name: string; bg: string; bgImage?: string; bgFit?: Fit; bgColor?: string; fade?: Fade; items: Item[]; strokes: Stroke[] };
+export type Light = "none" | "window" | "lamp" | "night";
+/** A thread tied between two things. */
+export type Link = { id: string; a: string; b: string; color: string };
+export type Page = { id: string; name: string; bg: string; bgImage?: string; bgFit?: Fit; bgColor?: string; fade?: Fade; light?: Light; links?: Link[]; items: Item[]; strokes: Stroke[] };
 export type Picture = { id: string; src: string; ratio: number };
 /** Where the toolbar sits, as a share of the free space (0 to 1), and whether it is folded away. */
 export type Dock = { x: number; y: number; mini: boolean };

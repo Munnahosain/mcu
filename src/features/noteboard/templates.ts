@@ -1,5 +1,5 @@
 // Ready-made starting points. Positions are on a 1200 × 660 sheet and are fitted to the screen.
-import { uid, type Item, type ItemKind, type Page } from "./storage";
+import { uid, type Item, type ItemKind, type Light, type Page } from "./storage";
 
 export const BACKGROUNDS: { id: string; name: string; dark?: boolean }[] = [
   { id: "paper", name: "Grey paper" },
@@ -19,7 +19,7 @@ export const make = (kind: ItemKind, x: number, y: number, extra: Partial<Item> 
 const sticker = (name: string, x: number, y: number, s = 0.8, r = 0) => make("sticker", x, y, { sticker: name, s, r });
 const words = (text: string, x: number, y: number, extra: Partial<Item> = {}) => make("text", x, y, { text, style: "hand", ...extra });
 
-export const TEMPLATES: { id: string; name: string; bg: string; items: (name: string) => Item[] }[] = [
+export const TEMPLATES: { id: string; name: string; bg: string; items: (name: string) => Item[]; links?: [number, number][]; light?: Light }[] = [
   { id: "portfolio", name: "Portfolio collage", bg: "paper", items: (name) => [
     words("PORT", 600, 250, { style: "cutout", s: 2.3, r: -3 }),
     words("FOLIO", 615, 365, { style: "cutout", s: 2.3, r: 2 }),
@@ -56,7 +56,15 @@ export const TEMPLATES: { id: string; name: string; bg: string; items: (name: st
     words("5", 950, 575, { style: "brush", color: "#2563eb", s: 1.8 }),
     sticker("plane", 930, 90, 1), sticker("sparkle", 270, 100, 0.7), sticker("smile", 1040, 250, 0.5, 8), sticker("underline", 600, 215, 1.2),
   ] },
-  { id: "ideas", name: "Idea wall", bg: "cork", items: () => [
+  { id: "desk", name: "My desk", bg: "desk", light: "window", items: (name) => [
+    make("paper", 600, 300, { text: "Today I will make…\n\n• \n• \n• ", s: 1.25, r: -2, attach: "tape" }),
+    words(`${name}'s desk`, 600, 80, { style: "label", color: "#fdfcf6", r: -2 }),
+    sticker("mug", 260, 190, 1.7, 15), sticker("keyboard", 590, 525, 3.6, -2), sticker("mouse", 880, 530, 1.5, 8),
+    sticker("headphones", 960, 200, 2, 18), sticker("succulent", 140, 500, 1.6), sticker("pencil", 345, 360, 1.8, -20),
+    sticker("glasses", 300, 525, 1.4, -10), sticker("phone", 1080, 420, 1.8, 12),
+    make("note", 880, 340, { text: "Stay curious", s: 0.75, r: 7, attach: "tape" }),
+  ] },
+  { id: "ideas", name: "Idea wall", bg: "cork", links: [[1, 2], [2, 3], [3, 4]], items: () => [
     make("tag", 600, 85, { text: "THIS WEEK", r: -2, attach: "pin" }),
     make("note", 260, 270, { text: "To do", r: -4, attach: "pin" }), make("note", 485, 290, { text: "Doing", color: "#bfe3ff", r: 3, attach: "pin" }),
     make("note", 710, 270, { text: "Done ✓", color: "#c9f2c0", r: -2, attach: "pin" }), make("note", 935, 290, { text: "Someday", color: "#ffc4d6", r: 4, attach: "pin" }),
@@ -71,5 +79,6 @@ export function pageFrom(id: string, userName: string, w: number, h: number): Pa
   const template = TEMPLATES.find((t) => t.id === id) ?? TEMPLATES[0];
   const k = Math.min(1.25, Math.max(0.35, Math.min(w / 1200, h / 660)));
   const items = template.items(userName || "My name").map((i) => ({ ...i, x: Math.round(w / 2 + (i.x - 600) * k), y: Math.round(h / 2 + (i.y - 330) * k), s: Math.round(i.s * k * 100) / 100 }));
-  return { id: uid(), name: template.name, bg: template.bg, items, strokes: [] };
+  const links = template.links?.map(([a, b]) => ({ id: uid(), a: items[a].id, b: items[b].id, color: "#c73a32" }));
+  return { id: uid(), name: template.name, bg: template.bg, light: template.light, links, items, strokes: [] };
 }
