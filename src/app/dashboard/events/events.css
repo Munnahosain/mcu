@@ -82,3 +82,5 @@
   .ev-more { display: none; }
   .ev-list { overflow: visible; }
 }
+/* In the light theme the accent is a deep shade, so what sits on it is white. */
+html:not(.dark) .ev .ev-add, html:not(.dark) .ev .ev-add svg, html:not(.dark) .ev-day[data-today] .ev-num { color: #fff; }
