@@ -78,7 +78,7 @@ const INSPECTOR_ROUTES = new Set([
   "/dashboard/typebox",
   "/dashboard/3d-icon-studio",
 ]);
-const FLUSH_ROUTES = new Set(["/dashboard/grid-generator", "/dashboard/trading", "/dashboard/typebox", "/dashboard/bento", "/dashboard", "/dashboard/generator", "/dashboard/settings", "/dashboard/bg-remover", "/dashboard/3d-icon-studio", "/dashboard/palette", "/dashboard/knit-studio", "/dashboard/ascii"]);
+const FLUSH_ROUTES = new Set(["/dashboard/grid-generator", "/dashboard/trading", "/dashboard/typebox", "/dashboard/bento", "/dashboard", "/dashboard/generator", "/dashboard/settings", "/dashboard/bg-remover", "/dashboard/3d-icon-studio", "/dashboard/palette", "/dashboard/knit-studio", "/dashboard/ascii", "/dashboard/events"]);
 
 function getRouteTitle(pathname: string | null): string {
   if (!pathname) return "Workspace";
