@@ -61,6 +61,7 @@ const SHORT_NAMES: Record<string, string> = {
   "/dashboard/workspaces/motion": "Motion",
   "/dashboard/cleanup": "Care",
   "/dashboard/downloads": "History",
+  "/dashboard/assets": "Assets",
 };
 
 /** Routes with an inspector reserve its width on the first render to avoid shifting previews. */
@@ -78,7 +79,7 @@ const INSPECTOR_ROUTES = new Set([
   "/dashboard/typebox",
   "/dashboard/3d-icon-studio",
 ]);
-const FLUSH_ROUTES = new Set(["/dashboard/grid-generator", "/dashboard/trading", "/dashboard/typebox", "/dashboard/bento", "/dashboard", "/dashboard/generator", "/dashboard/settings", "/dashboard/bg-remover", "/dashboard/3d-icon-studio", "/dashboard/palette", "/dashboard/knit-studio", "/dashboard/ascii", "/dashboard/events"]);
+const FLUSH_ROUTES = new Set(["/dashboard/grid-generator", "/dashboard/trading", "/dashboard/typebox", "/dashboard/bento", "/dashboard", "/dashboard/generator", "/dashboard/settings", "/dashboard/bg-remover", "/dashboard/3d-icon-studio", "/dashboard/palette", "/dashboard/knit-studio", "/dashboard/ascii", "/dashboard/events", "/dashboard/assets"]);
 
 function getRouteTitle(pathname: string | null): string {
   if (!pathname) return "Workspace";

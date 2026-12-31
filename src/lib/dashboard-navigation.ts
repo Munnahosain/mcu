@@ -50,7 +50,7 @@ export const DASHBOARD_NAVIGATION: DashboardNavigationItem[] = [
   },
   { type: "link", name: "System Care", href: "/dashboard/cleanup", icon: "shield-check", color: "green" },
   { type: "link", name: "Events", href: "/dashboard/events", icon: "calendar", color: "blue" },
-  { type: "link", name: "Analytics", href: "/dashboard/analytics", icon: "bar-chart3", color: "teal" },
+  { type: "link", name: "Free Assets", href: "/dashboard/assets", icon: "image", color: "teal" },
   { type: "link", name: "History & Downloads", href: "/dashboard/downloads", icon: "history", color: "green" },
 ];
 
