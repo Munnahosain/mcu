@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
-import { handToTool, onRobotMood, robotIsBusy, type RobotFiles } from "@/lib/robot";
+import { handToTool, onRobotMood, onRobotSay, robotIsBusy, type RobotFiles } from "@/lib/robot";
+import { playSound } from "@/lib/sounds";
 
 /**
  * A small 3D robot that lives in the profile card. It looks at the pointer, does tricks, works while the app
@@ -140,7 +141,7 @@ export default function MiniRobot() {
       const want = { x: 0, y: 0 };
 
       const start = (name: Trick) => { trick = name; began = time; stirred = time; };
-      play.current = () => start(NAMES[(NAMES.indexOf(trick as keyof typeof TRICKS) + 1) % NAMES.length]);
+      play.current = () => { playSound("chirp"); start(NAMES[(NAMES.indexOf(trick as keyof typeof TRICKS) + 1) % NAMES.length]); };
       let held = false;
       let eager = false;
       const say = (text: string) => { if (!robotIsQuiet()) setBubble(text); };
@@ -149,6 +150,7 @@ export default function MiniRobot() {
       const react = (mood: keyof typeof MOODS) => {
         if (trick === mood) return;
         start(mood);
+        playSound(mood);
         if (mood === "cheer") setBurst({ kind: "confetti", key: performance.now() });
         if (mood === "love") setBurst({ kind: "heart", key: performance.now() });
         if (performance.now() - spoke > 6000 && mood !== "like") {
@@ -308,6 +310,7 @@ export default function MiniRobot() {
           held = false;
           box.style.transition = "translate 0.7s cubic-bezier(0.2, 2.2, 0.4, 1)";
           box.style.translate = "0px 0px";
+          playSound("whirl");
           start("dizzy");
           say("Whoa, dizzy…");
         };
@@ -352,6 +355,7 @@ export default function MiniRobot() {
         if (mood) react(mood);
         else { stirred = time; say("On it…"); }
       });
+      const offSay = onRobotSay(say);
       // Any tool saving a file ends with a click on a download link, whether or not the link is on the page.
       const plainClick = HTMLAnchorElement.prototype.click;
       let saved = 0;
@@ -388,6 +392,7 @@ export default function MiniRobot() {
         
         alarms.disconnect();
         offMood();
+        offSay();
         HTMLAnchorElement.prototype.click = plainClick;
         box.removeEventListener("pointermove", onPet);
         box.removeEventListener("pointerdown", onGrab);

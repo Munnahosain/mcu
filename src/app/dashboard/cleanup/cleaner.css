@@ -1,19 +1,8 @@
 /* Cleaner: same motion as the reference design, coloured by the app theme. */
 .cl-card { border: 1px solid var(--card-border); background: var(--card-bg); border-radius: 24px; }
 .cl-soft { background: color-mix(in srgb, var(--primary) 12%, transparent); }
-.cl-bg-mist { background: radial-gradient(60% 50% at 20% 10%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 70%), radial-gradient(50% 45% at 85% 70%, color-mix(in srgb, var(--primary) 11%, transparent), transparent 70%); }
-.cl-bg-grid { background-image: linear-gradient(color-mix(in srgb, var(--foreground) 7%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--foreground) 7%, transparent) 1px, transparent 1px); background-size: 32px 32px; }
-.cl-bg-grain { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.22'/%3E%3C/svg%3E"); }
-.cl-bg-dots { background-image: radial-gradient(color-mix(in srgb, var(--foreground) 14%, transparent) 1px, transparent 1px); background-size: 16px 16px; }
 /* Flowing light is drawn behind the fan. */
 .cl-hero { position: relative; overflow: hidden; isolation: isolate; }
-/* One hue (the theme), four depths, so white text stays readable in both themes. */
-.cl-tile { position: relative; overflow: hidden; isolation: isolate; border-radius: 24px; color: #fff; }
-.cl-root button.cl-tile:hover { box-shadow: 0 16px 34px -18px color-mix(in srgb, var(--primary) 75%, transparent); }
-.cl-tile-1 { background: linear-gradient(148deg, color-mix(in srgb, var(--primary) 78%, #000), color-mix(in srgb, var(--primary) 34%, #000)); }
-.cl-tile-2 { background: linear-gradient(148deg, color-mix(in srgb, var(--primary) 66%, #001018), color-mix(in srgb, var(--primary) 28%, #001018)); }
-.cl-tile-3 { background: linear-gradient(148deg, color-mix(in srgb, var(--primary) 52%, #0b0d1a), color-mix(in srgb, var(--primary) 24%, #0b0d1a)); }
-.cl-tile-4 { background: linear-gradient(148deg, color-mix(in srgb, var(--primary) 40%, #101420), color-mix(in srgb, var(--primary) 18%, #101420)); }
 .cl-orb { background: var(--primary); color: var(--brand-ink, #071b17); box-shadow: 0 8px 20px -6px color-mix(in srgb, var(--primary) 70%, transparent); }
 .cl-pill { border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent); background: var(--background); box-shadow: 0 12px 30px -14px color-mix(in srgb, var(--primary) 60%, transparent); }
 
@@ -25,18 +14,16 @@
 .cl-float { animation: cl-float 5.2s ease-in-out infinite; }
 @keyframes cl-float-b { 50% { transform: translate(3px, 5px); } }
 .cl-float-b { animation: cl-float-b 6.4s ease-in-out infinite; }
-@keyframes cl-aurora { 50% { transform: translate(-4%, 6%) scale(1.08); } }
-.cl-aurora { animation: cl-aurora 18s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .cl-enter, .cl-shimmer, .cl-float, .cl-float-b, .cl-aurora { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .cl-enter, .cl-shimmer, .cl-float, .cl-float-b { animation: none; } }
 
 /* globals.css sets an unlayered radius on every button, which beats utility classes. */
 .cl-root button.rounded-full, .cl-root button.cl-pill { border-radius: 999px; }
 .cl-root button.rounded-2xl { border-radius: 16px; }
 .cl-root button.rounded-md { border-radius: 6px; }
-.cl-root button.cl-tile { border-radius: 24px; }
+.cl-root button.cl-side { border: 1px solid var(--card-border) !important; border-radius: 24px; background: var(--card-bg); }
+.cl-root button.cl-side:hover { border-color: color-mix(in srgb, var(--primary) 55%, transparent) !important; }
 .cl-root button.cl-ring-core { border-radius: 999px; background: color-mix(in srgb, var(--background) 90%, transparent); }
 .cl-root button.cl-ring-core:not(:disabled):hover { background: color-mix(in srgb, var(--primary) 10%, var(--background)); }
-.cl-root nav button.rounded-full { border-radius: 999px; }
 .cl-root button.cl-ring-core:disabled { opacity: 1; cursor: default; }
 
 /* Cleaned rows slide away. */
@@ -62,8 +49,9 @@
 .cl-bubble { position: relative; isolation: isolate; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95), 0 0 10px rgba(0, 0, 0, 0.7); }
 .cl-cooling { background: #05080d; animation: cl-fade 320ms ease-out; }
 /* Home cards: one moving picture each. */
-.cl-art { position: absolute; right: 14px; top: 46px; width: 104px; height: 104px; z-index: 0; pointer-events: none; color: #fff; opacity: 0.85; overflow: visible; transition: scale 260ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 200ms; }
-.cl-tile:hover .cl-art, .cl-tile:focus-visible .cl-art { scale: 1.12; opacity: 1; }
+.cl-side { position: relative; overflow: hidden; isolation: isolate; }
+.cl-art { position: absolute; right: 14px; top: 26%; width: 72px; height: 72px; z-index: 0; pointer-events: none; color: var(--primary); opacity: 0.6; overflow: visible; transition: scale 260ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 200ms; }
+.cl-side:hover .cl-art, .cl-side:focus-visible .cl-art { scale: 1.12; opacity: 1; }
 .cl-drop { animation: cl-drop 2.1s cubic-bezier(0.5, 0, 0.9, 0.6) infinite both; }
 @keyframes cl-drop { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: 1; } 70% { transform: translateY(36px); opacity: 1; } 80%, 100% { transform: translateY(46px); opacity: 0; } }
 .cl-lid { transform-box: fill-box; transform-origin: 100% 100%; animation: cl-lid 2.1s ease-in-out infinite; }
@@ -87,3 +75,33 @@ html.light .cl-root .cl-orb, html.light .cl-root .cl-orb * { color: #fff !import
 .cl-bubble canvas { transition: filter 200ms; }
 .cl-bubble:hover canvas { filter: brightness(1.25) saturate(1.1); }
 .cl-mist { box-shadow: inset 0 0 90px 18px rgba(176, 220, 255, 0.34), inset 0 0 220px 40px rgba(120, 185, 240, 0.16); animation: cl-fade 1.8s ease-out backwards; }
+
+/* Home: two cards, the vortex, two cards, and the space map underneath, all on one screen. */
+.cl-home { display: grid; gap: 14px; }
+.cl-wing { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.cl-vortex { width: 18rem; max-width: 100%; }
+.cl-home > .cl-hero { order: -1; min-height: 340px; }
+.cl-strip { display: flex; flex-direction: column; gap: 14px; min-height: 0; padding: 14px; }
+.cl-drives { display: flex; flex-direction: column; justify-content: center; gap: 14px; min-height: 0; overflow-y: auto; }
+@media (min-width: 640px) and (max-width: 1099px) { .cl-wing { flex-direction: row; } }
+@media (min-width: 900px) {
+  .cl-strip { flex-direction: row; }
+  .cl-drives { width: 300px; flex-shrink: 0; border-left: 1px solid var(--card-border); padding-left: 16px; }
+}
+@media (min-width: 1100px) {
+  .cl-home { grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) minmax(0, 1fr); grid-template-rows: minmax(340px, 1fr) minmax(196px, 0.46fr); height: calc(100dvh - var(--studio-chrome-top, 60px) - 48px); min-height: 540px; }
+  .cl-strip { grid-column: 1 / -1; }
+  .cl-home > .cl-hero { order: 0; min-height: 0; }
+  .cl-vortex { width: clamp(190px, calc(100dvh - 490px), 19rem); }
+}
+/* The empty part of a bar has to show on white as well as on black. */
+.cl-track { overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--foreground) 13%, transparent); box-shadow: inset 0 1px 2px color-mix(in srgb, var(--foreground) 14%, transparent); }
+/* The tabs sit in the app's header. */
+.cl-tabs { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px; border: 1px solid var(--card-border); border-radius: 999px; background: var(--card-bg); padding: 3px; }
+.cl-tabs nav { display: flex; flex-wrap: wrap; gap: 4px; }
+.cl-tabs button { display: flex; height: 30px; min-width: 30px; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; border: 0; border-radius: 999px !important; padding: 0 10px; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.cl-tabs button:hover { background: var(--hover-bg); }
+.cl-tabs button[aria-current] { background: var(--primary); color: var(--brand-ink, #071b17); }
+.cl-tabs small { font-size: 10.5px; opacity: 0.8; }
+html:not(.dark) .cl-tabs button[aria-current], html:not(.dark) .cl-tabs button[aria-current] * { color: #fff !important; }
+@media (max-width: 767px) { .cl-tabs { border-radius: 18px; } .cl-tabs button { padding: 0 8px; font-size: 12px; } }

@@ -9,12 +9,25 @@ const waiting: Partial<Record<RobotFiles, File[]>> = {};
 
 export const robotIsBusy = () => jobs > 0;
 
+const SAY = "mcustock-robot-say";
+
+/** Put a short line in the robot's bubble. */
+export function robotSay(text: string) {
+  window.dispatchEvent(new CustomEvent(SAY, { detail: text }));
+}
+
+export function onRobotSay(listener: (text: string) => void) {
+  const handle = (event: Event) => listener((event as CustomEvent<string>).detail);
+  window.addEventListener(SAY, handle);
+  return () => window.removeEventListener(SAY, handle);
+}
+
 export function robotReact(mood: RobotMood) {
   window.dispatchEvent(new CustomEvent(MOOD, { detail: { mood } }));
 }
 
 /** Call when a long job starts; the returned function ends it and says how it went. */
-export function robotJob(): (ok: boolean) => void {
+export function robotJob(): (ok?: boolean) => void {
   jobs += 1;
   window.dispatchEvent(new CustomEvent(MOOD, { detail: {} }));
   let ended = false;
@@ -22,7 +35,8 @@ export function robotJob(): (ok: boolean) => void {
     if (ended) return;
     ended = true;
     jobs -= 1;
-    robotReact(ok ? "cheer" : "sad");
+    // Left out when the job was called off: nothing to cheer or be sad about.
+    if (ok !== undefined) robotReact(ok ? "cheer" : "sad");
   };
 }
 

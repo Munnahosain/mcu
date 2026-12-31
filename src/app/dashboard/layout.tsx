@@ -35,6 +35,7 @@ import PersistentPressmarkTab from "./PersistentPressmarkTab";
 import { DATA_STUDIO_NAME } from "@/components/dashboard/DataStudioSwitch";
 import { DASHBOARD_COMMAND_LINKS as commandLinks, DASHBOARD_RAIL_LINKS as railLinks, findParentGroup } from "@/lib/dashboard-navigation";
 import MiniRobot, { robotIsQuiet, setRobotQuiet } from "@/components/dashboard/MiniRobot";
+import { setSoundOn, soundIsOn } from "@/lib/sounds";
 import { closePage, showPage } from "@/lib/page-transition";
 import "@fontsource/space-grotesk/500.css";
 import "@fontsource/space-grotesk/600.css";
@@ -448,6 +449,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       <Link href="/dashboard/settings" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><Icon name="settings" palette="purple" size={16} /> Settings</Link>
                       <div className="studio-menu-item justify-between"><span>Theme</span><ThemeToggle iconOnly className="studio-icon-btn" /></div>
                       <label className="studio-menu-item cursor-pointer justify-between"><span>Robot messages</span><input type="checkbox" defaultChecked={!robotIsQuiet()} onChange={(event) => setRobotQuiet(!event.target.checked)} /></label>
+                      <label className="studio-menu-item cursor-pointer justify-between"><span>Sounds</span><input type="checkbox" defaultChecked={soundIsOn()} onChange={(event) => setSoundOn(event.target.checked)} /></label>
                       <Link href="/dashboard/billing" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><CreditCard className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Billing, Usage &amp; Plans</Link>
                       <Link href="/dashboard/support" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><LifeBuoy className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Support</Link>
                       {canAccessAdmin ? <Link href="/meraj4781" onClick={() => setIsProfileOpen(false)} className="studio-menu-item"><ShieldCheck className="h-4 w-4 text-[var(--s-on-surface-variant)]" /> Admin Panel</Link> : null}
