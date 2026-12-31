@@ -1,5 +1,6 @@
 // Scrapbook stickers, drawn here. Each is a paper cut-out or a marker doodle.
 import type { ReactNode } from "react";
+import { THINGS } from "./things";
 
 const marker = { fill: "none", strokeLinecap: "round", strokeLinejoin: "round" } as const;
 const cut = { stroke: "#fff", strokeWidth: 7, strokeLinejoin: "round", paintOrder: "stroke" } as const;
@@ -43,5 +44,5 @@ export const STICKERS: Record<string, ReactNode> = {
 };
 
 export function StickerArt({ name }: { name: string }) {
-  return <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true">{STICKERS[name]}</svg>;
+  return <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true">{THINGS[name] ?? STICKERS[name]}</svg>;
 }

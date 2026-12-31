@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { robotJob } from "@/lib/robot";
 import { idbClearCollection, idbGetCollection, idbSyncCollection } from "@/lib/safeStorage";
 
 const GENERATOR_IMAGES_KEY = "mcustock_generator_images";
@@ -51,6 +52,16 @@ export function GeneratorStateProvider({ children }: { children: React.ReactNode
   const [isGenerating, setIsGenerating] = useState(false);
   const restoredImages = useRef(false);
   const previousImages = useRef<GeneratorImageFile[]>([]);
+  const job = useRef<((ok: boolean) => void) | null>(null);
+
+  // The robot works while metadata is being written, whichever page is open.
+  useEffect(() => {
+    if (isGenerating) job.current ??= robotJob();
+    else if (job.current) {
+      job.current(!previousImages.current.some((image) => image.status === "error"));
+      job.current = null;
+    }
+  }, [isGenerating]);
 
   useEffect(() => {
     void idbGetCollection<GeneratorImageFile>(GENERATOR_IMAGES_KEY).then((savedImages) => {

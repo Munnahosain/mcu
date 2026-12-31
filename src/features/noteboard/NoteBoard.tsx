@@ -5,9 +5,11 @@ import { toPng } from "html-to-image";
 import { IconButton } from "@/components/ui/SettingsKit";
 import { ChevronsDown, ChevronsUp, Copy, Download, Eraser, FileText, FlipHorizontal, GripVertical, Highlighter, ImagePlus, LayoutGrid, Lock, Minus, MousePointer2, Palette, Pencil, Plus, Redo2, RotateCcw, Sticker, StickyNote, Tag, Trash2, Type, Undo2, Unlock, Upload, X, Layers } from "@/components/ui/kit-icons";
 import { getAuthUser } from "@/lib/auth";
-import { ItemView } from "./ItemView";
+import { robotReact, watchRobotFiles } from "@/lib/robot";
+import { ItemView, anchorOf } from "./ItemView";
 import { STICKERS, StickerArt } from "./stickers";
-import { loadBook, saveBook, shrinkPicture, uid, type Book, type Fade, type Fit, type Frame, type Item, type ItemKind, type Page, type Picture, type Stroke } from "./storage";
+import { THINGS } from "./things";
+import { loadBook, saveBook, shrinkPicture, uid, type Book, type Fade, type Fit, type Light, type Frame, type Item, type ItemKind, type Page, type Picture, type Stroke } from "./storage";
 import { BACKGROUNDS, TEMPLATES, make, pageFrom } from "./templates";
 import "@fontsource/anton/400.css";
 import "@fontsource/caveat/500.css";
@@ -35,6 +37,9 @@ const FRAMES: { id: Frame; name: string }[] = [{ id: "none", name: "Picture only
 const COLOURS = ["#f4f1e9", "#c9c8c4", "#f6d9d5", "#d9e8d2", "#cfe0f5", "#2f6b3a", "#1d4f91", "#3b2f8f", "#17181c"];
 const FITS: { id: Fit; name: string }[] = [{ id: "cover", name: "Fill" }, { id: "contain", name: "Whole picture" }, { id: "tile", name: "Repeat" }];
 const FADES: { id: Fade; name: string }[] = [{ id: "none", name: "Off" }, { id: "soft", name: "Soft" }, { id: "wide", name: "Wide" }];
+const LIGHTS: { id: Light; name: string }[] = [{ id: "none", name: "Plain" }, { id: "window", name: "Window" }, { id: "lamp", name: "Desk lamp" }, { id: "night", name: "Night" }];
+/** A thread sags under its own weight. */
+const thread = (a: { x: number; y: number }, b: { x: number; y: number }) => `M${a.x} ${a.y}Q${(a.x + b.x) / 2} ${(a.y + b.y) / 2 + Math.min(110, Math.hypot(b.x - a.x, b.y - a.y) * 0.16)} ${b.x} ${b.y}`;
 const isDark = (hex: string) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 < 128; };
 const WRITABLE: ItemKind[] = ["note", "paper", "tag", "text"];
 const DRAG = "application/x-nb";
@@ -61,6 +66,9 @@ const follow = (move: (event: PointerEvent) => void, done: () => void) => {
 const Tile = ({ label, icon, onClick }: { label: string; icon: ReactNode; onClick: () => void }) => <button type="button" className="nb-tile" onClick={onClick}>{icon}<span>{label}</span></button>;
 const activeOf = (book: Book) => book.pages.find((p) => p.id === book.active) ?? book.pages[0];
 
+// The scroller is padded to reach up behind the top bar; the board itself starts below that.
+const tall = (box: HTMLElement) => box.clientHeight - parseFloat(getComputedStyle(box).paddingTop);
+
 export default function NoteBoard() {
   const [book, setBook] = useState<Book | null>(null);
   const [tool, setTool] = useState<Tool>("move");
@@ -74,6 +82,9 @@ export default function NoteBoard() {
   const [surfaceTab, setSurfaceTab] = useState<Surface>("surfaces");
   /** A drag inside the colour picker is one step for Undo, not hundreds. */
   const colouring = useRef(false);
+  const [lift, setLift] = useState<{ id: string; swing: number } | null>(null);
+  /** The thing a thread is waiting to be tied from. */
+  const [tying, setTying] = useState<string | null>(null);
   const [depth, setDepth] = useState({ back: 0, forward: 0 });
   const root = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLDivElement>(null);
@@ -116,7 +127,7 @@ export default function NoteBoard() {
   }, [showPage]);
   const forget = () => { past.current = []; future.current = []; setDepth({ back: 0, forward: 0 }); setPicked(null); setEditing(null); };
 
-  const screen = () => ({ w: scroller.current?.clientWidth || 1200, h: scroller.current?.clientHeight || 640 });
+  const screen = () => ({ w: scroller.current?.clientWidth || 1200, h: (scroller.current && tall(scroller.current)) || 640 });
 
   useEffect(() => {
     let cancelled = false;
@@ -149,7 +160,7 @@ export default function NoteBoard() {
   const middle = () => {
     const box = scroller.current!;
     const spread = () => (Math.random() - 0.5) * 120;
-    return { x: box.scrollLeft + box.clientWidth / 2 + spread(), y: box.scrollTop + box.clientHeight / 2 - 30 + spread() };
+    return { x: box.scrollLeft + box.clientWidth / 2 + spread(), y: box.scrollTop + tall(box) / 2 - 30 + spread() };
   };
 
   const add = (kind: ItemKind, extra: Partial<Item> = {}, at = middle(), write = WRITABLE.includes(kind)) => {
@@ -157,6 +168,7 @@ export default function NoteBoard() {
     const dark = page().bgImage ? false : page().bg === "colour" ? isDark(page().bgColor || COLOURS[0]) : BACKGROUNDS.find((b) => b.id === page().bg)?.dark;
     const item = make(kind, at.x, at.y, { r: tilt(), ...(kind === "text" && dark && extra.style !== "label" ? { color: "#ffffff" } : null), ...extra });
     commit({ ...page(), items: [...page().items, item] });
+    if (kind === "sticker" || kind === "photo") robotReact("like");
     setTool("move");
     setPanel(null);
     setPicked(item.id);
@@ -219,6 +231,11 @@ export default function NoteBoard() {
     commit(next);
   };
 
+  const takeFiles = useRef(addPictures);
+  useEffect(() => { takeFiles.current = addPictures; });
+  const loaded = Boolean(book);
+  useEffect(() => (loaded ? watchRobotFiles("board", (files) => void takeFiles.current(files)) : undefined), [loaded]);
+
   const change = (id: string, patch: Partial<Item>) => {
     if (current.current) showPage({ ...page(), items: page().items.map((item) => (item.id === id ? { ...item, ...patch } : item)) });
   };
@@ -226,7 +243,7 @@ export default function NoteBoard() {
   const remove = useCallback((id: string) => {
     if (!current.current) return;
     const now = activeOf(current.current);
-    commit({ ...now, items: now.items.filter((item) => item.id !== id) });
+    commit({ ...now, items: now.items.filter((item) => item.id !== id), links: now.links?.filter((l) => l.a !== id && l.b !== id) });
     setPicked(null);
     setEditing(null);
   }, [commit]);
@@ -240,10 +257,24 @@ export default function NoteBoard() {
     commit({ ...page(), items: front ? [...rest, item] : [item, ...rest] });
   };
 
+  const tie = (from: string, to: string) => {
+    const now = page();
+    if (from === to || now.links?.some((l) => (l.a === from && l.b === to) || (l.a === to && l.b === from))) return;
+    // Tying pins both ends down, where there is something flat to pin.
+    const items = now.items.map((i) => ((i.id === from || i.id === to) && !i.attach && i.kind !== "sticker" && i.kind !== "text" ? { ...i, attach: "pin" as const } : i));
+    commit({ ...now, items, links: [...(now.links ?? []), { id: uid(), a: from, b: to, color: "#c73a32" }] });
+  };
+
   const dragItem = (event: ReactPointerEvent, item: Item) => {
     if (tool !== "move" || event.button !== 0) return;
     event.stopPropagation();
     setPanel(null);
+    if (tying) {
+      event.preventDefault();
+      tie(tying, item.id);
+      setTying(null);
+      return;
+    }
     if (editing === item.id) return;
     event.preventDefault();
     setEditing(null);
@@ -252,12 +283,21 @@ export default function NoteBoard() {
     const before = page();
     const from = point(event);
     let moved = false;
+    let last = from.x;
+    let swing = 0;
+    let rest = 0;
     follow((e) => {
       const to = point(e);
       if (!moved && Math.hypot(to.x - from.x, to.y - from.y) < 3) return;
       moved = true;
+      // It trails behind the hand, then hangs straight again when the hand stops.
+      swing = Math.max(-11, Math.min(11, swing * 0.7 + (to.x - last) * 0.28));
+      last = to.x;
+      setLift({ id: item.id, swing });
+      window.clearTimeout(rest);
+      rest = window.setTimeout(() => { swing = 0; setLift({ id: item.id, swing }); }, 90);
       change(item.id, { x: Math.max(0, item.x + to.x - from.x), y: Math.max(0, item.y + to.y - from.y) });
-    }, () => { if (moved) commit(page(), before); });
+    }, () => { window.clearTimeout(rest); setLift(null); if (moved) commit(page(), before); });
   };
 
   const turnItem = (event: ReactPointerEvent, item: Item) => {
@@ -279,6 +319,7 @@ export default function NoteBoard() {
     setPanel(null);
     setEditing(null);
     setPicked(null);
+    setTying(null);
     (document.activeElement as HTMLElement | null)?.blur();
     if (tool === "move" || !current.current) return;
     event.preventDefault();
@@ -311,7 +352,7 @@ export default function NoteBoard() {
     event.preventDefault();
     const at = point(event);
     const dragged = event.dataTransfer.getData(DRAG);
-    if (dragged.startsWith("s:")) add("sticker", { sticker: dragged.slice(2) }, at);
+    if (dragged.startsWith("s:")) add("sticker", { sticker: dragged.slice(2), ...(THINGS[dragged.slice(2)] ? { s: dragged === "s:keyboard" ? 3 : 1.6 } : null) }, at);
     else if (dragged.startsWith("m:")) { const picture = current.current?.mine.find((m) => m.id === dragged.slice(2)); if (picture) addOwn(picture, at); }
     else void addPictures([...event.dataTransfer.files], at);
   };
@@ -359,7 +400,8 @@ export default function NoteBoard() {
     node.dataset.export = "1";
     await new Promise((done) => window.setTimeout(done, 120));
     try {
-      const url = await toPng(node, { pixelRatio: 2, width: node.scrollWidth, height: node.scrollHeight });
+      // The board itself, not whatever a turned thing hangs over its edge.
+      const url = await toPng(node, { pixelRatio: 2, width: node.offsetWidth, height: node.offsetHeight });
       const link = document.createElement("a");
       link.href = url;
       link.download = `${page().name.replace(/[^\p{L}\p{M}\p{N} _-]+/gu, "") || "board"}.png`;
@@ -387,7 +429,7 @@ export default function NoteBoard() {
       else if (key === "h") setTool("marker");
       else if (key === "e") setTool("eraser");
       else if (key === "t") add("text", { style: "hand" });
-      else if (event.key === "Escape") { setPicked(null); setPanel(null); setTool("move"); }
+      else if (event.key === "Escape") { setPicked(null); setPanel(null); setTool("move"); setTying(null); }
     };
     const onPaste = (event: ClipboardEvent) => {
       if ((event.target as HTMLElement).closest?.("input, textarea")) return;
@@ -416,7 +458,10 @@ export default function NoteBoard() {
           ref={surface}
           className="nb-surface"
           data-fade={open?.fade ?? "soft"}
+          data-tying={tying || undefined}
           style={{ minWidth: extent.w, minHeight: extent.h }}
+          // The desk lamp follows the hand.
+          onPointerMove={open?.light === "lamp" ? (event) => { const p = point(event); surface.current!.style.setProperty("--lx", `${p.x}px`); surface.current!.style.setProperty("--ly", `${p.y}px`); } : undefined}
           onPointerDown={onSurface}
           onDragOver={(event) => event.preventDefault()}
           onDrop={onDrop}
@@ -434,6 +479,7 @@ export default function NoteBoard() {
               picked={picked === item.id}
               writing={editing === item.id}
               handle={picked === item.id && tool === "move" && !item.locked}
+              swing={lift?.id === item.id ? lift.swing : undefined}
               onDown={(event) => dragItem(event, item)}
               onWrite={() => { if (tool === "move" && !item.locked && (WRITABLE.includes(item.kind) || (item.kind === "photo" && item.frame === "polaroid"))) { setPicked(item.id); setEditing(item.id); } }}
               onTurn={(event) => turnItem(event, item)}
@@ -446,9 +492,19 @@ export default function NoteBoard() {
               }}
             />
           ))}
+          <svg className="nb-threads" aria-hidden="true">
+            {open?.links?.map((link) => {
+              const a = open.items.find((i) => i.id === link.a);
+              const b = open.items.find((i) => i.id === link.b);
+              if (!a || !b) return null;
+              const d = thread(anchorOf(a), anchorOf(b));
+              return <g key={link.id}><path d={d} className="nb-thread-shadow" /><path d={d} stroke={link.color} strokeWidth="2.6" /><path d={d} stroke="#fff" strokeOpacity="0.35" strokeWidth="0.8" strokeDasharray="2 3" /></g>;
+            })}
+          </svg>
           <svg className="nb-ink" aria-hidden="true">
             {open?.strokes.map((stroke) => <path key={stroke.id} d={pathOf(stroke.points)} stroke={stroke.color} strokeWidth={stroke.size} opacity={stroke.marker ? 0.42 : 1} />)}
           </svg>
+          {open?.light && open.light !== "none" ? <div className={`nb-light nb-light-${open.light}`} aria-hidden="true" /> : null}
         </div>
       </div>
 
@@ -466,6 +522,8 @@ export default function NoteBoard() {
               {selected.kind === "photo" ? FRAMES.map((f) => <button key={f.id} type="button" className="nb-chip" aria-pressed={(selected.frame ?? "none") === f.id} onClick={() => edit(selected.id, { frame: f.id })}>{f.name}</button>) : null}
               <button type="button" className="nb-chip" aria-pressed={selected.attach === "pin"} onClick={() => edit(selected.id, { attach: selected.attach === "pin" ? undefined : "pin" })}>Pin</button>
               <button type="button" className="nb-chip" aria-pressed={selected.attach === "tape"} onClick={() => edit(selected.id, { attach: selected.attach === "tape" ? undefined : "tape" })}>Tape</button>
+              <button type="button" className="nb-chip" aria-pressed={tying === selected.id} onClick={() => setTying(tying === selected.id ? null : selected.id)}>String</button>
+              {open?.links?.some((l) => l.a === selected.id || l.b === selected.id) ? <button type="button" className="nb-chip" onClick={() => commit({ ...page(), links: page().links?.filter((l) => l.a !== selected.id && l.b !== selected.id) })}>Cut string</button> : null}
               <span className="nb-split" />
               {selected.kind === "photo" || selected.kind === "sticker" ? <IconButton label="Flip" onClick={() => edit(selected.id, { flip: !selected.flip })}><FlipHorizontal /></IconButton> : null}
               {selected.kind === "photo" ? <button type="button" className="nb-chip" onClick={() => makeBackground(selected)}>Set as background</button> : null}
@@ -551,7 +609,11 @@ export default function NoteBoard() {
                       ))}
                     </div>
                   ) : <p className="nb-hint">Upload your own PNG or SVG stickers.</p>}
-                  <div className="nb-head"><b>Stickers</b><small>Click or drag onto the board</small></div>
+                  <div className="nb-head"><b>Desk things</b><small>Click or drag onto the board</small></div>
+                  <div className="nb-tray">
+                    {Object.keys(THINGS).map((name) => <button key={name} type="button" draggable aria-label={`Add ${name}`} onDragStart={(event) => event.dataTransfer.setData(DRAG, `s:${name}`)} onClick={() => add("sticker", { sticker: name, s: name === "keyboard" ? 3 : 1.6 })}><StickerArt name={name} /></button>)}
+                  </div>
+                  <div className="nb-head"><b>Stickers</b></div>
                   <div className="nb-tray">
                     {Object.keys(STICKERS).map((name) => <button key={name} type="button" draggable aria-label={`Add ${name} sticker`} onDragStart={(event) => event.dataTransfer.setData(DRAG, `s:${name}`)} onClick={() => add("sticker", { sticker: name })}><StickerArt name={name} /></button>)}
                   </div>
@@ -593,6 +655,10 @@ export default function NoteBoard() {
                     </div>
                   ) : null}
                   <div className="nb-head">
+                    <b>Light</b>
+                    <span className="nb-row">{LIGHTS.map((l) => <button key={l.id} type="button" className="nb-chip" aria-pressed={(open.light ?? "none") === l.id} onClick={() => commit({ ...page(), light: l.id })}>{l.name}</button>)}</span>
+                  </div>
+                  <div className="nb-head">
                     <b>Blend with top bar</b>
                     <span className="nb-row">{FADES.map((f) => <button key={f.id} type="button" className="nb-chip" aria-pressed={(open.fade ?? "soft") === f.id} onClick={() => commit({ ...page(), fade: f.id })}>{f.name}</button>)}</span>
                   </div>
@@ -622,7 +688,7 @@ export default function NoteBoard() {
                   <div className="nb-row">
                     <IconButton label="New empty board" onClick={() => addPage({ id: uid(), name: `Board ${book.pages.length + 1}`, bg: open.bg, items: [], strokes: [] })}><Plus /></IconButton>
                     <IconButton label="Copy this board" onClick={() => addPage({ ...page(), id: uid(), name: `${page().name} copy` })}><Copy /></IconButton>
-                    <IconButton label="Clear this board (Undo brings it back)" disabled={!open.items.length && !open.strokes.length} onClick={() => { commit({ ...page(), items: [], strokes: [] }); setPicked(null); }}><RotateCcw /></IconButton>
+                    <IconButton label="Clear this board (Undo brings it back)" disabled={!open.items.length && !open.strokes.length} onClick={() => { commit({ ...page(), items: [], strokes: [], links: [] }); setPicked(null); }}><RotateCcw /></IconButton>
                   </div>
                 </>
               ) : null}
@@ -631,6 +697,7 @@ export default function NoteBoard() {
         </div>
       ) : null}
 
+      {tying ? <p className="nb-hint-tie" role="status">Click another thing to tie the string to it (Esc to cancel)</p> : null}
       {notice ? <p className="nb-notice" role="alert">{notice}</p> : null}
       <input ref={photoInput} type="file" accept="image/*" multiple hidden onChange={(event) => { void addPictures([...(event.target.files ?? [])]); setPanel(null); event.target.value = ""; }} />
       <input ref={mineInput} type="file" accept="image/*" multiple hidden onChange={(event) => { void addMine([...(event.target.files ?? [])]); event.target.value = ""; }} />

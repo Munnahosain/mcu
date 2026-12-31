@@ -26,6 +26,7 @@ import PremiumSlider from "@/components/PremiumSlider";
 import Switch from "@/components/ui/Switch";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import { StoredProviderKey, getActiveProvider, getProviderKeys, getProviderModels, syncProviderKeys } from "@/lib/ai-settings";
+import { watchRobotFiles } from "@/lib/robot";
 import { useGeneratorState, GeneratorImageFile } from "../GeneratorStateContext";
 import { createVectorPreview, createVideoContactSheet, isVectorFile, isVideoFile, prepareImageForUpload } from "@/lib/client-image";
 import { downloadText, downloadJson } from "@/lib/downloadHelper";
@@ -352,7 +353,7 @@ export default function GeneratorPage() {
     } : item));
   }, [setImages]);
 
-  const handleFiles = useCallback((files: FileList | null) => {
+  const handleFiles = useCallback((files: FileList | File[] | null) => {
     if (!files) return;
     const remainingSlots = Math.max(500 - images.length, 0);
     const selectedFiles = Array.from(files);
@@ -418,6 +419,8 @@ export default function GeneratorPage() {
   }, [images.length, linkLocalFile, requestServerVectorPreview, setImages]);
 
   // Files dropped anywhere on the page are queued instead of the browser opening them.
+  useEffect(() => watchRobotFiles("metadata", handleFiles), [handleFiles]);
+
   useEffect(() => {
     const hasFiles = (event: DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes('Files');
     const onDragOver = (event: DragEvent) => { if (hasFiles(event)) event.preventDefault(); };

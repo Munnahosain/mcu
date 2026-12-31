@@ -8,6 +8,7 @@ import StudioWorkspace from "@/components/studio/StudioWorkspace";
 
 import { itemId, payForDownload } from "@/lib/feature-credits";
 import { usePersistentState } from "@/lib/usePersistentState";
+import { robotJob, watchRobotFiles } from "@/lib/robot";
 import { deleteOfflineBgModel, formatModelBytes, inspectOfflineBgModel, prepareOfflineBgModel, removeBgOffline, supportsOfflineBgModel } from "@/lib/offline-background-remover";
 
 const BG_REMOVER_IMAGES_KEY = "mcustock_bg_remover_images";
@@ -48,7 +49,7 @@ async function convertCutout(blob: Blob, format: CutoutFormat): Promise<Blob> {
 }
 
 export default function BackgroundRemoverPage() {
-  const [images, setImages] = usePersistentState<BgImage[]>(BG_REMOVER_IMAGES_KEY, [], {
+  const [images, setImages, restored] = usePersistentState<BgImage[]>(BG_REMOVER_IMAGES_KEY, [], {
     serialize: (current) => current.map((image) => ({ ...image, preview: "", resultPreview: undefined })),
     deserialize: (saved) => Array.isArray(saved)
       ? (saved as Omit<BgImage, "preview" | "resultPreview">[]).map((image) => ({
@@ -109,7 +110,7 @@ export default function BackgroundRemoverPage() {
     setOfflineModelReady(false); setOfflineModelBytes(0);
   };
 
-  const handleFiles = (files: FileList | null) => {
+  const handleFiles = (files: FileList | File[] | null) => {
     if (!files) return;
     const newImages = Array.from(files)
       .filter((f) => f.type.startsWith("image/"))
@@ -122,11 +123,18 @@ export default function BackgroundRemoverPage() {
     setImages((prev) => [...prev, ...newImages]);
   };
 
+  // Pictures dropped on the robot, once the saved list is back so it does not replace them.
+  const takeFiles = useRef(handleFiles);
+  useEffect(() => { takeFiles.current = handleFiles; });
+  useEffect(() => (restored ? watchRobotFiles("background", (files) => takeFiles.current(files)) : undefined), [restored]);
+
   const processImages = async (onlyId?: string) => {
     const pendingImages = images.filter((img) => (img.status === "pending" || img.status === "error") && (!onlyId || img.id === onlyId));
     if (!pendingImages.length) return;
 
     setIsProcessing(true);
+    const done = robotJob();
+    let failed = false;
 
     for (const img of pendingImages) {
       setImages((prev) =>
@@ -144,6 +152,7 @@ export default function BackgroundRemoverPage() {
         setImages((prev) => prev.map((i) => i.id === img.id ? { ...i, status: "done", resultBlob: blob, resultPreview: objectUrl, ms: performance.now() - startedAt, resultWidth: dims?.w, resultHeight: dims?.h } : i));
       } catch (err: unknown) {
         const errMsg = err instanceof Error ? err.message : "Failed to remove background";
+        failed = true;
         console.error("Remove BG error for", img.file.name, err);
         setImages((prev) =>
           prev.map((i) =>
@@ -154,6 +163,7 @@ export default function BackgroundRemoverPage() {
     }
 
     setIsProcessing(false);
+    done(!failed);
   };
 
   const downloadId = (img: BgImage) => itemId(img.file.name, img.file.size, img.file.lastModified);
