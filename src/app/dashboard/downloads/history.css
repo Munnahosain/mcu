@@ -1,0 +1,41 @@
+/* One surface divided by hairlines, like the metadata workspace. */
+.hl { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--card-border); border-radius: 16px; background: var(--card-bg); overflow: hidden; }
+.hl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 49px; padding: 8px 12px; border-bottom: 1px solid var(--card-border); }
+.hl button { cursor: pointer; }
+.hl button:disabled { cursor: default; opacity: 0.4; }
+.hl button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.hl .hl-tab { height: 30px; border: 0; border-radius: 8px; padding: 0 10px; font-size: 12.5px; font-weight: 600; color: var(--text-secondary); background: transparent; }
+.hl .hl-tab[aria-pressed="true"] { background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary); }
+.hl-tab small { font-size: 11px; opacity: 0.75; }
+.hl-search { display: flex; align-items: center; gap: 6px; color: var(--text-muted); }
+.hl .hl-search input { width: 180px; border: 0; background: transparent; font-size: 12.5px; color: var(--foreground); outline: none; }
+.hl-search:focus-within { color: var(--primary); }
+.hl .hl-date { height: 32px; border: 1px solid var(--card-border); border-radius: 8px; background: var(--card-bg); padding: 0 8px; font-size: 12.5px; color: var(--foreground); }
+.hl .hl-btn { display: inline-flex; height: 32px; align-items: center; gap: 6px; border: 1px solid var(--card-border); border-radius: 8px; padding: 0 12px; font-size: 12.5px; font-weight: 600; color: var(--foreground); background: transparent; }
+.hl .hl-btn:not(:disabled):hover { border-color: color-mix(in srgb, var(--primary) 55%, transparent); }
+.hl .hl-btn[data-danger="true"] { color: #ef4444; }
+.hl .hl-icon { display: inline-flex; width: 30px; height: 30px; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: var(--text-secondary); }
+.hl .hl-icon:not(:disabled):hover { background: var(--hover-bg); color: var(--foreground); }
+.hl-empty { display: flex; min-height: 220px; align-items: center; justify-content: center; padding: 24px; text-align: center; font-size: 13px; color: var(--text-muted); }
+
+.hl-body { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; }
+.hl-list { min-width: 0; max-height: 44dvh; overflow-y: auto; border-bottom: 1px solid var(--card-border); }
+.hl-row { display: flex; align-items: center; gap: 10px; padding-left: 12px; border-bottom: 1px solid var(--card-border); }
+.hl-row[data-open="true"] { background: color-mix(in srgb, var(--primary) 10%, transparent); box-shadow: inset 2px 0 0 var(--primary); }
+.hl .hl-row button { min-width: 0; flex: 1; border: 0; border-radius: 0; background: transparent; padding: 10px 12px 10px 0; text-align: left; }
+.hl-detail { display: flex; min-width: 0; flex-direction: column; gap: 14px; padding: 16px; overflow-wrap: anywhere; }
+.hl-detail section { border-top: 1px solid var(--card-border); padding-top: 10px; }
+.hl-detail header { display: flex; align-items: center; gap: 8px; min-height: 30px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
+.hl-detail header span { margin-right: auto; }
+.hl-detail em { font-size: 11px; font-style: normal; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.hl-chip { border: 1px solid var(--card-border); border-radius: 999px; padding: 4px 10px; font-size: 12.5px; color: var(--foreground); }
+
+.hl-files li { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--card-border); }
+
+@media (min-width: 900px) {
+  .hl { height: calc(100dvh - var(--studio-chrome-top, 60px) - 88px); min-height: 460px; }
+  .hl-body { flex: 1; grid-template-columns: minmax(280px, 0.75fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .hl-list { max-height: none; border-bottom: 0; border-right: 1px solid var(--card-border); }
+  .hl-detail { overflow-y: auto; }
+  .hl-files { overflow-y: auto; }
+}

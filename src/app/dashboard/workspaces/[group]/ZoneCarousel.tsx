@@ -58,7 +58,6 @@ function CardSurface({ shape, from, to }: { shape: string; from: string; to: str
     <g clipPath={`url(#${id}-clip)`}>
       <path d={shape} fill={`url(#${id}-light)`} />
       <path d={shape} fill={`url(#${id}-reflection)`} />
-      {shape === SHAPES.front && Array.from({ length: 16 }, (_, i) => <circle key={i} cx={20 + ((i * 47) % 180)} cy={18 + ((i * 31) % 100)} r={i % 3 === 0 ? 1.3 : 0.7} fill="#fff" opacity=".22" />)}
       <path d={shape} fill="none" stroke={`url(#${id}-rim)`} strokeWidth="3" />
     </g>
   </svg>;
@@ -192,7 +191,7 @@ export default function ZoneCarousel({ group }: { group: DashboardNavigationGrou
                   }}
                 >
                   <CardSurface shape={SHAPES[offset === 0 ? "front" : offset < 0 ? "left" : "right"]} from={offset === 0 ? "var(--s-surface-high)" : `color-mix(in srgb, ${own.from} 16%, var(--s-surface-low))`} to={offset === 0 ? "var(--s-surface-container)" : `color-mix(in srgb, ${own.to} 10%, var(--s-surface-lowest))`} />
-                  <span className="zone-art"><ToolArt id={idOf(tool.href)} detailed={offset === 0} /></span>
+                  <span className="zone-art"><ToolArt id={idOf(tool.href)} /></span>
                   <span className="zone-info">
                     <span className="zone-name">{tool.name}</span>
                     <span className="zone-feature">{own.feature}</span>

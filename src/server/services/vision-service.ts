@@ -691,14 +691,14 @@ export async function runWithKeyPool(options: KeyPoolOptions, invoke: InvokeWith
     try {
       const text = await invoke({ provider: key.provider, apiKey: key.apiKey, model }, Math.min(options.callTimeoutMs ?? AI_PROVIDER_TIMEOUT_MS, remaining - 1500));
       if (key.provider !== preferredProvider || key !== pool.usable[0]) {
-        console.log(`[key-pool] switched to ${key.provider} key …${key.apiKey.slice(-4)}`);
+        console.log(`[key-pool] switched to ${key.provider} key`);
       }
       return { text, provider: key.provider, model, keyId: key.id, usedFallbackProvider: key.provider !== preferredProvider };
     } catch (err) {
       lastError = err;
       const kind = classifyProviderError(err);
       const message = err instanceof Error ? err.message : String(err);
-      console.warn(`[key-pool] ${key.provider} key …${key.apiKey.slice(-4)} failed (${kind}): ${message.slice(0, 160)}`);
+      console.warn(`[key-pool] ${key.provider} key failed (${kind}): ${message.slice(0, 160)}`);
 
       if (kind === 'quota') {
         const retryAfter = getRetryAfterMs(err);
