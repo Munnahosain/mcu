@@ -4,14 +4,15 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { handToTool, onRobotMood, onRobotSay, robotIsBusy, type RobotFiles } from "@/lib/robot";
 import { playRobotSound, playSound } from "@/lib/sounds";
-import { drawRobotEyes, robotExpression, type RobotExpression, type RobotEyeMood } from "@/lib/robot-eye-display";
-import { bevelled, occlude, studioSky, surfaceMaps } from "./robot-look";
+import { drawRobotEyes, drawRobotScreen, FACE_SIZE, robotExpression, type RobotScreen, type RobotExpression, type RobotEyeMood } from "@/lib/robot-eye-display";
+import { occlude, studioSky, surfaceMaps } from "./robot-look";
+import RobotGames, { OPEN_GAMES, type RobotStage } from "./RobotGames";
 
 /**
  * A small 3D robot that lives in the profile card. It looks at the pointer, does tricks, works while the app
  * works, can be petted and pulled about, and takes pictures dropped on it to the right tool.
  */
-const TRICKS = { wave: 2.2, spin: 1.3, jump: 1.2, dance: 2.8, no: 1.4, wink: 1.1, dizzy: 2.4, juggle: 3, peek: 2 } as const;
+const TRICKS = { wave: 2.2, spin: 1.3, jump: 1.2, dance: 2.8, no: 1.4, wink: 1.1, dizzy: 2.4, juggle: 3, peek: 2, sneeze: 1.5, yawn: 2.4, pounce: 1.1 } as const;
 /** Reactions: these answer something that happened, so they are never picked at random. */
 const MOODS = { cheer: 2.2, sad: 2.6, like: 1.6, love: 2.6 } as const;
 type Trick = keyof typeof TRICKS | keyof typeof MOODS;
@@ -35,6 +36,13 @@ export default function MiniRobot() {
   const [bubble, setBubble] = useState("");
   const [burst, setBurst] = useState<{ kind: "heart" | "confetti"; key: number } | null>(null);
   const [dropped, setDropped] = useState<File[]>([]);
+  const [games, setGames] = useState(false);
+  const stage = useRef<RobotStage>(() => undefined);
+  useEffect(() => {
+    const open = () => setGames(true);
+    window.addEventListener(OPEN_GAMES, open);
+    return () => window.removeEventListener(OPEN_GAMES, open);
+  }, []);
 
   useEffect(() => { onNavigate.current(); }, [pathname]);
 
@@ -77,7 +85,7 @@ export default function MiniRobot() {
 
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 30);
-      camera.position.set(0, 0.2, 8.5);
+      camera.position.set(0, 0.2, 8.8);
       camera.lookAt(0, -0.1, 0);
       const sky = studioSky(THREE, renderer);
       const maps = surfaceMaps(THREE);
@@ -94,7 +102,7 @@ export default function MiniRobot() {
       scene.add(key);
 
       const shell = new THREE.MeshPhysicalMaterial({
-        color: 0x343844, roughness: 0.48, metalness: 0.18, clearcoat: 0.35, clearcoatRoughness: 0.25,
+        color: 0xf2ece2, roughness: 0.4, metalness: 0.06, clearcoat: 0.6, clearcoatRoughness: 0.25,
         ...maps, normalScale: new THREE.Vector2(0.45, 0.45),
       });
       // A restrained edge-scattering approximation for the moulded plastic.
@@ -110,12 +118,12 @@ export default function MiniRobot() {
       const rubber = new THREE.MeshStandardMaterial({ color: 0x171b25, roughness: 0.72, normalMap: maps.normalMap, normalScale: new THREE.Vector2(.25, .25) });
       const glass = new THREE.MeshStandardMaterial({ color: 0x141a33, roughness: 0.12, metalness: 0.45 });
       const faceCanvas = document.createElement("canvas");
-      faceCanvas.width = 256;
-      faceCanvas.height = 144;
+      faceCanvas.width = FACE_SIZE.width;
+      faceCanvas.height = FACE_SIZE.height;
       const faceContext = faceCanvas.getContext("2d");
       const faceTexture = new THREE.CanvasTexture(faceCanvas);
       faceTexture.colorSpace = THREE.SRGBColorSpace;
-      const display = new THREE.MeshBasicMaterial({ map: faceTexture, toneMapped: false });
+      const display = new THREE.MeshBasicMaterial({ map: faceTexture, toneMapped: false, transparent: true });
       const tint = () => trim.color.set(getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#7c3aed");
       tint();
 
@@ -138,20 +146,26 @@ export default function MiniRobot() {
       shaded.vertexColors = true;
       shaded.onBeforeCompile = shell.onBeforeCompile;
       const between = (from: number, to: number, x: number) => Math.max(0, Math.min(1, (x - from) / (to - from)));
-      add(head, mesh(occlude(THREE, new RoundedBoxGeometry(1.75, 1.34, 1.3, 8, 0.46), (_x, y) => 0.4 + 0.6 * between(-0.67, -0.15, y)), shaded));
-      add(head, mesh(new RoundedBoxGeometry(1.34, 0.82, 0.24, 4, 0.11), glass), 0, -0.02, 0.6);
-      for (const side of [-1, 1]) {
-        add(head, mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.17, 24), rubber), side * 0.92).rotation.z = Math.PI / 2;
-        add(head, mesh(bevelled(THREE, 0.23, 0.13, 0.05), trim), side * 1.02).rotation.z = Math.PI / 2;
-      }
-      const band = add(head, mesh(new THREE.TorusGeometry(1.02, 0.065, 10, 48, Math.PI), trim), 0, 0.12, -0.08);
-      band.scale.y = 1.02;
-      const bulb = add(head, mesh(new THREE.SphereGeometry(0.065, 16, 12), trim), 0, 0.56, 0.6);
+      add(head, mesh(occlude(THREE, new RoundedBoxGeometry(2.14, 1.6, 1.26, 10, 0.56), (_x, y) => 0.6 + 0.4 * between(-0.8, -0.2, y)), shaded));
+      // A thin slab with round corners; a box cannot round its corners further than its depth.
+      const slab = new THREE.Shape();
+      const [sw, sh, sr] = [0.93, 0.65, 0.34];
+      slab.moveTo(-sw + sr, -sh);
+      slab.lineTo(sw - sr, -sh).quadraticCurveTo(sw, -sh, sw, -sh + sr).lineTo(sw, sh - sr).quadraticCurveTo(sw, sh, sw - sr, sh);
+      slab.lineTo(-sw + sr, sh).quadraticCurveTo(-sw, sh, -sw, sh - sr).lineTo(-sw, -sh + sr).quadraticCurveTo(-sw, -sh, -sw + sr, -sh);
+      add(head, mesh(new THREE.ExtrudeGeometry(slab, { depth: 0.1, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 3, curveSegments: 16 }), glass), 0, -0.02, 0.54);
+      add(head, mesh(new THREE.PlaneGeometry(1.7, 1.142), display), 0, -0.02, 0.675);
+      // Two springy antennae, and a little round ear on each side.
+      const antennae = [-1, 1].map((side) => {
+        const stalk = add(head, new THREE.Group(), side * 0.5, 0.74);
+        add(stalk, mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.4, 10), rubber), 0, 0.18);
+        add(stalk, mesh(new THREE.SphereGeometry(0.13, 20, 16), trim), 0, 0.42);
+        add(head, mesh(new THREE.SphereGeometry(0.2, 20, 16), trim), side * 1.06, -0.05).scale.x = 0.55;
+        return stalk;
+      });
 
-      add(head, mesh(new THREE.PlaneGeometry(1.16, 0.65), display), 0, -0.02, 0.728);
-
-      add(robot, mesh(occlude(THREE, new RoundedBoxGeometry(1.02, 0.78, 0.8, 8, 0.28), (x, y) => (1 - 0.6 * between(0.02, 0.39, y)) * (1 - 0.25 * between(0.3, 0.51, Math.abs(x)))), shaded), 0, -0.68);
-      add(robot, mesh(new THREE.SphereGeometry(0.13, 18, 14), trim), 0, -0.64, 0.38);
+      add(robot, mesh(occlude(THREE, new RoundedBoxGeometry(1.1, 0.74, 0.84, 8, 0.34), (_x, y) => 1 - 0.45 * between(0.02, 0.37, y)), shaded), 0, -0.72);
+      add(robot, mesh(new THREE.SphereGeometry(0.13, 18, 14), trim), 0, -0.72, 0.4);
       const arms = [-1, 1].map((side) => {
         const arm = add(robot, new THREE.Group(), side * 0.62, -0.46);
         add(arm, mesh(new THREE.CapsuleGeometry(0.13, 0.36, 6, 12), shell), side * 0.05, -0.28);
@@ -159,11 +173,10 @@ export default function MiniRobot() {
         return arm;
       });
       const legs = [-1, 1].map((side) => {
-        const leg = add(robot, new THREE.Group(), side * 0.29, -0.96);
-        add(leg, mesh(new RoundedBoxGeometry(0.31, 0.6, 0.36, 3, 0.12), shell), 0, -0.25);
+        const leg = add(robot, new THREE.Group(), side * 0.3, -0.98);
+        add(leg, mesh(new THREE.CapsuleGeometry(0.13, 0.26, 6, 12), rubber), 0, -0.22);
         const foot = add(leg, new THREE.Group(), 0, -0.54, 0.12);
-        add(foot, mesh(new RoundedBoxGeometry(0.47, 0.22, 0.78, 4, 0.1), rubber), 0, -0.04, 0.09);
-        add(foot, mesh(new RoundedBoxGeometry(0.48, 0.055, 0.8, 3, 0.025), trim), 0, -0.15, 0.09);
+        add(foot, mesh(new THREE.SphereGeometry(0.28, 24, 16), trim), 0, -0.02, 0.06).scale.set(1, 0.55, 1.2);
         return { leg, foot };
       });
       const floor = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), new THREE.ShadowMaterial({ opacity: 0.24 }));
@@ -215,13 +228,12 @@ export default function MiniRobot() {
       const today = new Date();
       const newYear = (today.getMonth() === 11 && today.getDate() === 31) || (today.getMonth() === 0 && today.getDate() === 1);
       if (newYear) {
-        const hat = add(head, new THREE.Group(), 0.12, 0.98, 0);
+        const hat = add(head, new THREE.Group(), 0.04, 1.16, 0);
         hat.rotation.z = -0.18;
         add(hat, mesh(new THREE.ConeGeometry(0.42, 0.82, 28), new THREE.MeshStandardMaterial({ color: 0xff4f8b, roughness: 0.4 })));
         add(hat, mesh(new THREE.TorusGeometry(0.4, 0.06, 10, 32), new THREE.MeshStandardMaterial({ color: 0xffc533, roughness: 0.4 })), 0, -0.4).rotation.x = Math.PI / 2;
         add(hat, mesh(new THREE.SphereGeometry(0.12, 16, 12), new THREE.MeshStandardMaterial({ color: 0x35c8ff })), 0, 0.46);
-        bulb.visible = false;
-        camera.position.set(0, 0.34, 9.2);
+        camera.position.set(0, 0.36, 9.6);
         camera.lookAt(0, -0.1, 0);
       }
       const balls = [0, 1, 2].map((i) => add(robot, mesh(new THREE.SphereGeometry(0.14, 16, 12), new THREE.MeshStandardMaterial({ color: [0xff5fa2, 0xffc533, 0x35c8ff][i], roughness: 0.3 }))));
@@ -238,6 +250,11 @@ export default function MiniRobot() {
       let tapTimes: number[] = [];
       let nextFaceAt = 14;
       let walkPosition = 0;
+      let screen: RobotScreen | null = null;
+      let screenUntil = 0;
+      // How the pointer has been moving around the robot: fast passes get a pounce, circles make it dizzy.
+      let chase = { angle: 0, turned: 0, at: 0, x: 0, y: 0 };
+      let lastPlay = -10;
       const showFace = (mood: RobotEyeMood, seconds = 2) => {
         faceMood = mood;
         variant = robotExpression(mood, expressionIndex++);
@@ -270,6 +287,15 @@ export default function MiniRobot() {
       };
       let held = false;
       let eager = false;
+      // Games put their own picture on the screen and ask for a reaction.
+      stage.current = ({ show, mood }) => {
+        stirred = time;
+        nextAt = time + 6;
+        screen = show ?? null;
+        screenUntil = time + 2.4;
+        if (mood) react(mood);
+        if (still.matches) draw();
+      };
       const say = (text: string) => { if (!robotIsQuiet()) setBubble(text); };
       let spoke = 0;
       /** A reaction to something that happened; the same one is not repeated within a few seconds. */
@@ -292,6 +318,30 @@ export default function MiniRobot() {
         want.x = Math.max(-1, Math.min(1, (event.clientX - (at.left + at.width / 2)) / 420));
         want.y = Math.max(-1, Math.min(1, (event.clientY - (at.top + at.height / 2)) / 420));
         stirred = time;
+
+        if (event.pointerType !== "mouse" || held || trick) { chase.turned = 0; return; }
+        const dx = event.clientX - (at.left + at.width / 2);
+        const dy = event.clientY - (at.top + at.height / 2);
+        const far = Math.hypot(dx, dy);
+        const angle = Math.atan2(dy, dx);
+        const quick = Math.hypot(event.clientX - chase.x, event.clientY - chase.y) / Math.max(8, event.timeStamp - chase.at);
+        let step = angle - chase.angle;
+        step -= Math.round(step / (Math.PI * 2)) * Math.PI * 2;
+        const near = far < 260 && event.timeStamp - chase.at < 250;
+        chase = { angle, turned: near ? chase.turned + step : 0, at: event.timeStamp, x: event.clientX, y: event.clientY };
+        if (time - lastPlay < 6) return;
+        if (Math.abs(chase.turned) > Math.PI * 5) {
+          lastPlay = time;
+          chase.turned = 0;
+          start("dizzy");
+          showFace("dizzy", 2.4);
+          playSound("whirl");
+        } else if (near && far < 150 && far > 40 && quick > 2.2) {
+          lastPlay = time;
+          start("pounce");
+          showFace("cheeky", 1.2);
+          playRobotSound("cheeky");
+        }
       };
 
       const draw = () => {
@@ -324,6 +374,11 @@ export default function MiniRobot() {
           leg.rotation.set(stride * .48, 0, walking ? stride * .12 : 0);
           foot.rotation.x = -stride * .18;
         });
+        antennae.forEach((stalk, i) => {
+          const side = i ? 1 : -1;
+          stalk.rotation.z = asleep ? -side * 0.9 : -side * 0.22 + Math.sin(time * (working || walking ? 11 : 2.4) + i * 2) * (working || walking ? 0.16 : 0.07);
+        });
+        robot.scale.set(1, 1, 1);
         head.rotation.set(asleep ? 0.28 : look.y * 0.3, asleep ? 0 : look.x * 0.55, asleep ? 0.14 : 0);
         head.position.y = 0.42;
         if (walking) {
@@ -369,6 +424,20 @@ export default function MiniRobot() {
             ball.position.set(Math.cos(a) * 0.8, 0.1 + Math.max(-0.45, Math.sin(a)) * 1.15, 0.9);
           });
           head.rotation.x = -0.18;
+        } else if (trick === "sneeze") {
+          // A long breath in, then the head snaps forward.
+          head.rotation.x = p < 0.6 ? -0.35 * (p / 0.6) : 0.5 * (1 - (p - 0.6) / 0.4);
+          robot.position.y = p > 0.6 && p < 0.75 ? 0.14 : 0;
+        } else if (trick === "yawn") {
+          head.rotation.x = -0.25 * ease;
+          arms[0].rotation.z = -2.4 * ease;
+          arms[1].rotation.z = 2.4 * ease;
+          robot.scale.set(1 - 0.04 * ease, 1 + 0.06 * ease, 1);
+        } else if (trick === "pounce") {
+          robot.position.x += look.x * 0.7 * ease;
+          robot.position.y = ease * 0.5;
+          arms[0].rotation.z = -2.6 * ease;
+          arms[1].rotation.z = 2.6 * ease;
         } else if (trick === "peek") {
           head.position.y = 0.42 + ease * 0.22;
           head.rotation.z = Math.sin(p * Math.PI * 2) * 0.35;
@@ -407,12 +476,13 @@ export default function MiniRobot() {
         const blink = time % 3.4 < 0.12;
         const expression: RobotEyeMood = faceMood && time < faceUntil ? faceMood
           : asleep ? "sleepy" : trick === "dizzy" ? "dizzy" : trick === "wink" ? "wink"
-          : trick === "sad" ? "sad" : trick === "love" ? "love"
+          : trick === "sad" ? "sad" : trick === "love" ? "love" : trick === "sneeze" ? (p < 0.6 ? "suspicious" : "ko") : trick === "yawn" ? "sleepy" : trick === "pounce" ? "cheeky"
           : trick === "no" ? "sideeye" : trick === "peek" ? "suspicious"
           : trick === "wave" || trick === "dance" || trick === "jump" || trick === "cheer" || trick === "like" ? "happy" : "neutral";
         const activeVariant = faceMood && time < faceUntil ? variant : null;
         if (faceContext) {
-          drawRobotEyes(faceContext, expression, {
+          if (screen && time < screenUntil) drawRobotScreen(faceContext, screen);
+          else drawRobotEyes(faceContext, expression, {
             x: Math.max(-1, Math.min(1, look.x + (activeVariant?.gazeX ?? 0))),
             y: Math.max(-1, Math.min(1, look.y + (activeVariant?.gazeY ?? 0))),
           }, blink, time, activeVariant?.intensity ?? 1);
@@ -433,7 +503,6 @@ export default function MiniRobot() {
           trail.position.set(walkPosition - direction * (.35 + i * .19), -.4 + i * .3, -.8);
           trail.scale.set(1 + i * .2, 1, 1);
         });
-        bulb.scale.setScalar(asleep ? 0.85 : 1 + Math.sin(time * (working ? 14 : 5)) * (working ? 0.3 : 0.12));
         renderer.render(scene, camera);
       };
 
@@ -542,6 +611,8 @@ export default function MiniRobot() {
       box.addEventListener("pointerenter", onHover);
       box.addEventListener("pointerdown", onGrab);
       box.addEventListener("click", onClick);
+      const onTwice = () => setGames(true);
+      box.addEventListener("dblclick", onTwice);
 
       // Pictures and videos dropped anywhere on the profile card.
       const card = box.parentElement!;
@@ -618,6 +689,7 @@ export default function MiniRobot() {
         box.removeEventListener("pointerenter", onHover);
         box.removeEventListener("pointerdown", onGrab);
         box.removeEventListener("click", onClick);
+        box.removeEventListener("dblclick", onTwice);
         card.removeEventListener("dragover", onOver);
         card.removeEventListener("dragleave", onLeave);
         card.removeEventListener("drop", onDrop);
@@ -644,13 +716,14 @@ export default function MiniRobot() {
   const video = dropped.some((f) => f.type.startsWith("video/"));
   return (
     <>
-      <button ref={host} type="button" data-no-drag className="tm-robot" aria-label="Play with the robot" title="Pet me, pull me, or drop a picture on me" />
+      <button ref={host} type="button" data-no-drag className="tm-robot" aria-label="Play with the robot" title="Pet me, chase me, double-click to play a game" />
       {burst ? (
         <span key={burst.key} className={`tm-burst tm-burst-${burst.kind}`} aria-hidden="true">
           {Array.from({ length: burst.kind === "heart" ? 5 : 14 }, (_, i) => <i key={i} style={{ "--i": i } as CSSProperties}>{burst.kind === "heart" ? "♥" : ""}</i>)}
         </span>
       ) : null}
       {bubble && !dropped.length ? <span className="tm-say" role="status">{bubble}</span> : null}
+      {games && !dropped.length ? <RobotGames stage={stage} onClose={() => setGames(false)} /> : null}
       {dropped.length ? (
         <div className="tm-ask" role="dialog" aria-label="What should happen with the files?" data-no-drag>
           <p>{dropped.length === 1 ? dropped[0].name : `${dropped.length} files`}</p>

@@ -175,3 +175,10 @@ html:root .studio-app :is(.workspace-search-panel, .tm-account-popover) {
 .studio-app .tm-tab [data-tone="detail"] { fill: color-mix(in srgb, var(--primary) 45%, var(--s-surface-lowest)); }
 .studio-app .tm-tab[aria-current="page"] [data-tone="body"],
 .studio-app .tm-tab:hover [data-tone="body"] { fill: var(--primary); }
+
+/* Games with the robot */
+.tm-games { width: 230px; }
+.tm-games > div { display: flex; gap: 4px; }
+.tm-games > div > button { flex: 1; white-space: nowrap; text-align: center; justify-content: center; }
+.tm-games button[aria-pressed="true"] { background: color-mix(in srgb, var(--primary) 18%, transparent); }
+.tm-games .tm-score { font-variant-numeric: tabular-nums; color: var(--s-on-surface-variant); }
