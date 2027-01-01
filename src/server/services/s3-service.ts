@@ -9,6 +9,8 @@ export type PresignedUploadInput = {
   contentType: string;
   folder?: S3Folder;
   userId: string;
+  /** Left out only for the server's own connection test. */
+  size?: number;
   expiresInSeconds?: number;
   maxSizeBytes?: number;
 };
@@ -76,6 +78,7 @@ export async function generateUploadPresignedUrl({
   contentType,
   folder = 'assets',
   userId,
+  size,
   expiresInSeconds = 300, // 5 minutes
 }: PresignedUploadInput): Promise<PresignedUploadResult> {
   const client = getS3Client();
@@ -102,6 +105,7 @@ export async function generateUploadPresignedUrl({
     Bucket: bucket,
     Key: fileKey,
     ContentType: contentType,
+    ContentLength: size,
   });
 
   const uploadUrl = await getSignedUrl(client, command, {
