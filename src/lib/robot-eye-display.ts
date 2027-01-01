@@ -1,11 +1,11 @@
 export type RobotEyeMood = "neutral" | "happy" | "wink" | "angry" | "furious" | "fire" | "love" | "rich" | "sideeye" | "surprised" | "cool" | "suspicious" | "cheeky" | "dizzy" | "ko" | "cry" | "glitch" | "sad" | "sleepy";
 
 const COLORS: Record<RobotEyeMood, string> = {
-  neutral: "#ffd27a",
-  happy: "#4dff9b", wink: "#ffd27a", angry: "#ff4f3b", furious: "#ff2a2a",
+  neutral: "#55f5e4",
+  happy: "#4dff9b", wink: "#55f5e4", angry: "#ff4f3b", furious: "#ff2a2a",
   fire: "#ff5e1a", love: "#ff5ca8", rich: "#3eff8b", ko: "#ff6699",
   cry: "#4ac3ff", sideeye: "#c99bff", glitch: "#00ffa6", surprised: "#ffe45e",
-  cool: "#7ee7ff", suspicious: "#a678ff", cheeky: "#ff9b42", dizzy: "#b67aff",
+  cool: "#8cecff", suspicious: "#a678ff", cheeky: "#ff9b42", dizzy: "#b67aff",
   sad: "#58b4ff", sleepy: "#5fa8ff",
 };
 
