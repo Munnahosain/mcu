@@ -26,6 +26,17 @@
 .fa-status b { color: var(--s-on-surface); }
 .fa-status em { font-style: normal; opacity: 0.8; }
 .fa-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; margin-top: 12px; }
+.fa-view-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 20px 0 12px; padding-bottom: 12px; border-bottom: 1px solid var(--s-outline-variant); color: var(--s-on-surface-variant); font-size: 13px; }
+.fa-view-options > span { margin-right: auto; font-variant-numeric: tabular-nums; }
+.fa-view-options label, .fa-view-options > div { display: flex; align-items: center; gap: 6px; }
+.fa-view-options select, .fa .fa-view-options button { border: 1px solid var(--s-outline-variant); border-radius: 8px; background: var(--s-surface-low); color: var(--s-on-surface); padding: 6px 9px; }
+.fa .fa-view-options button[aria-pressed="true"] { background: var(--s-surface-high); border-color: var(--primary); }
+.fa-grid[data-view="list"] { display: flex; flex-direction: column; gap: 0; }
+.fa-grid[data-view="list"] .fa-card { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--s-outline-variant); border-radius: 0; background: transparent; padding: 8px 0; }
+.fa .fa-grid[data-view="list"] .fa-view { width: 88px; height: 64px; flex: 0 0 88px; border-radius: 6px; }
+.fa-grid[data-view="list"] .fa-view img { object-fit: contain; }
+.fa-grid[data-view="list"] .fa-meta { flex: 1; min-width: 0; padding: 0; }
+.fa-grid[data-view="list"] .fa-wait { height: 64px; aspect-ratio: auto; border-radius: 0; }
 .fa-status + .fa-note + .fa-grid, .fa-status + .fa-grid { margin-top: 0; }
 .fa-card { min-width: 0; overflow: hidden; border-radius: 16px; background: var(--s-surface-low); }
 .fa .fa-view { position: relative; display: flex; width: 100%; aspect-ratio: 4 / 3; align-items: center; justify-content: center; overflow: hidden; border-radius: 0; background: var(--s-surface-container); padding: 0; color: var(--s-on-surface-variant); }

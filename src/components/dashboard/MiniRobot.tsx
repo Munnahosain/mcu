@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { handToTool, onRobotMood, onRobotSay, robotIsBusy, type RobotFiles } from "@/lib/robot";
-import { playSound } from "@/lib/sounds";
+import { playRobotSound, playSound } from "@/lib/sounds";
+import { drawRobotEyes, robotExpression, type RobotExpression, type RobotEyeMood } from "@/lib/robot-eye-display";
+import { createRobotStudio } from "@/lib/robot-studio-materials";
 
 /**
  * A small 3D robot that lives in the profile card. It looks at the pointer, does tricks, works while the app
@@ -27,10 +29,14 @@ const SLEEP_AFTER = 45;
 export default function MiniRobot() {
   const host = useRef<HTMLButtonElement>(null);
   const play = useRef<() => void>(() => undefined);
+  const onNavigate = useRef<() => void>(() => undefined);
   const router = useRouter();
+  const pathname = usePathname();
   const [bubble, setBubble] = useState("");
   const [burst, setBurst] = useState<{ kind: "heart" | "confetti"; key: number } | null>(null);
   const [dropped, setDropped] = useState<File[]>([]);
+
+  useEffect(() => { onNavigate.current(); }, [pathname]);
 
   const send = (tool: RobotFiles) => {
     handToTool(tool, dropped);
@@ -58,6 +64,11 @@ export default function MiniRobot() {
       let renderer: InstanceType<typeof THREE.WebGLRenderer>;
       try { renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "low-power" }); } catch { return; }
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       // Drawn once at the largest size and scaled by CSS: resizing the drawing buffer while the card
       // eases between sizes rebuilt it every frame.
       renderer.setSize(76, 76, false);
@@ -66,16 +77,45 @@ export default function MiniRobot() {
 
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 30);
-      camera.position.set(0, 0.15, 6.7);
+      camera.position.set(0, 0.2, 8.5);
+      camera.lookAt(0, -0.1, 0);
+      const studio = createRobotStudio(THREE, renderer);
+      scene.environment = studio.environment;
+      scene.environmentIntensity = 0.85;
       scene.add(new THREE.HemisphereLight(0xffffff, 0x6b5b95, 2.1));
       const key = new THREE.DirectionalLight(0xffffff, 1.8);
       key.position.set(-2, 3, 4);
+      key.castShadow = true;
+      key.shadow.mapSize.set(256, 256);
+      key.shadow.camera.left = key.shadow.camera.bottom = -3;
+      key.shadow.camera.right = key.shadow.camera.top = 3;
+      key.shadow.bias = -0.001;
       scene.add(key);
 
-      const shell = new THREE.MeshStandardMaterial({ color: 0xf4f5fb, roughness: 0.28, metalness: 0.12 });
-      const trim = new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.2 });
+      const shell = new THREE.MeshPhysicalMaterial({
+        color: 0x343844, roughness: 0.48, metalness: 0.18, clearcoat: 0.35, clearcoatRoughness: 0.25,
+        normalMap: studio.normalMap, normalScale: new THREE.Vector2(0.18, 0.18),
+        roughnessMap: studio.roughnessMap, aoMap: studio.aoMap, aoMapIntensity: 0.6,
+      });
+      // A restrained edge-scattering approximation for the moulded plastic.
+      shell.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          "#include <opaque_fragment>",
+          `float edgeScatter = pow(1.0 - max(dot(normal, normalize(vViewPosition)), 0.0), 3.0);
+           outgoingLight += vec3(0.035, 0.045, 0.08) * edgeScatter;
+           #include <opaque_fragment>`
+        );
+      };
+      const trim = new THREE.MeshPhysicalMaterial({ roughness: 0.3, metalness: 0.35, clearcoat: 0.5 });
+      const rubber = new THREE.MeshStandardMaterial({ color: 0x171b25, roughness: 0.72, normalMap: studio.normalMap, normalScale: new THREE.Vector2(.12, .12) });
       const glass = new THREE.MeshStandardMaterial({ color: 0x141a33, roughness: 0.12, metalness: 0.45 });
-      const light = new THREE.MeshBasicMaterial({ color: 0x6ff7ff });
+      const faceCanvas = document.createElement("canvas");
+      faceCanvas.width = 256;
+      faceCanvas.height = 144;
+      const faceContext = faceCanvas.getContext("2d");
+      const faceTexture = new THREE.CanvasTexture(faceCanvas);
+      faceTexture.colorSpace = THREE.SRGBColorSpace;
+      const display = new THREE.MeshBasicMaterial({ map: faceTexture, toneMapped: false });
       const tint = () => trim.color.set(getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#7c3aed");
       tint();
 
@@ -84,24 +124,26 @@ export default function MiniRobot() {
         parent.add(item);
         return item;
       };
-      const mesh = (geometry: import("three").BufferGeometry, material: InstanceType<typeof THREE.Material>) => new THREE.Mesh(geometry, material);
+      const mesh = (geometry: import("three").BufferGeometry, material: InstanceType<typeof THREE.Material>) => {
+        const part = new THREE.Mesh(geometry, material);
+        part.castShadow = true;
+        part.receiveShadow = true;
+        return part;
+      };
 
       const robot = add(scene, new THREE.Group());
       const head = add(robot, new THREE.Group(), 0, 0.42);
       add(head, mesh(new RoundedBoxGeometry(1.75, 1.34, 1.3, 5, 0.46), shell));
       add(head, mesh(new RoundedBoxGeometry(1.34, 0.82, 0.24, 4, 0.11), glass), 0, -0.02, 0.6);
-      for (const side of [-1, 1]) add(head, mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.2, 24), trim), side * 0.93).rotation.z = Math.PI / 2;
-      add(head, mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.3, 8), trim), 0, 0.8);
-      const bulb = add(head, mesh(new THREE.SphereGeometry(0.13, 20, 16), trim), 0, 1);
+      for (const side of [-1, 1]) {
+        add(head, mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.17, 24), rubber), side * 0.92).rotation.z = Math.PI / 2;
+        add(head, mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.13, 24), trim), side * 1.02).rotation.z = Math.PI / 2;
+      }
+      const band = add(head, mesh(new THREE.TorusGeometry(1.02, 0.065, 10, 48, Math.PI), trim), 0, 0.12, -0.08);
+      band.scale.y = 1.02;
+      const bulb = add(head, mesh(new THREE.SphereGeometry(0.065, 16, 12), trim), 0, 0.56, 0.6);
 
-      // Two eyes, each with an open, a smiling and a dizzy shape.
-      const eyes = [-1, 1].map((side) => {
-        const eye = add(head, new THREE.Group(), side * 0.3, -0.01, 0.74);
-        const open = add(eye, mesh(new THREE.CapsuleGeometry(0.1, 0.14, 6, 14), light));
-        const smile = add(eye, mesh(new THREE.TorusGeometry(0.13, 0.045, 10, 24, Math.PI), light), 0, -0.04);
-        const swirl = add(eye, mesh(new THREE.TorusGeometry(0.13, 0.04, 10, 24, Math.PI * 1.6), light));
-        return { open, smile, swirl };
-      });
+      add(head, mesh(new THREE.PlaneGeometry(1.16, 0.65), display), 0, -0.02, 0.728);
 
       add(robot, mesh(new RoundedBoxGeometry(1.02, 0.78, 0.8, 4, 0.28), shell), 0, -0.68);
       add(robot, mesh(new THREE.SphereGeometry(0.13, 18, 14), trim), 0, -0.64, 0.38);
@@ -110,6 +152,53 @@ export default function MiniRobot() {
         add(arm, mesh(new THREE.CapsuleGeometry(0.13, 0.36, 6, 12), shell), side * 0.05, -0.28);
         add(arm, mesh(new THREE.SphereGeometry(0.17, 16, 14), trim), side * 0.07, -0.62);
         return arm;
+      });
+      const legs = [-1, 1].map((side) => {
+        const leg = add(robot, new THREE.Group(), side * 0.29, -0.96);
+        add(leg, mesh(new RoundedBoxGeometry(0.31, 0.6, 0.36, 3, 0.12), shell), 0, -0.25);
+        const foot = add(leg, new THREE.Group(), 0, -0.54, 0.12);
+        add(foot, mesh(new RoundedBoxGeometry(0.47, 0.22, 0.78, 4, 0.1), rubber), 0, -0.04, 0.09);
+        add(foot, mesh(new RoundedBoxGeometry(0.48, 0.055, 0.8, 3, 0.025), trim), 0, -0.15, 0.09);
+        return { leg, foot };
+      });
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), new THREE.ShadowMaterial({ opacity: 0.24 }));
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.y = -1.71;
+      floor.receiveShadow = true;
+      scene.add(floor);
+      // Soft studio bounce and a restrained floor highlight for the small badge.
+      const glowCanvas = document.createElement("canvas");
+      glowCanvas.width = glowCanvas.height = 64;
+      const glowCtx = glowCanvas.getContext("2d");
+      if (glowCtx) {
+        const gradient = glowCtx.createRadialGradient(32, 32, 0, 32, 32, 32);
+        gradient.addColorStop(0, "rgba(139,160,255,.55)");
+        gradient.addColorStop(.4, "rgba(100,115,255,.18)");
+        gradient.addColorStop(1, "rgba(100,115,255,0)");
+        glowCtx.fillStyle = gradient;
+        glowCtx.fillRect(0, 0, 64, 64);
+      }
+      const glowMap = new THREE.CanvasTexture(glowCanvas);
+      const glowMat = new THREE.MeshBasicMaterial({ map: glowMap, transparent: true, opacity: .28, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+      const floorGlow = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 1.8), glowMat);
+      floorGlow.rotation.x = -Math.PI / 2;
+      floorGlow.position.y = -1.70;
+      scene.add(floorGlow);
+      const backGlow = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.6), glowMat);
+      backGlow.position.set(0, 0, -1.1);
+      scene.add(backGlow);
+      const trailMat = new THREE.MeshBasicMaterial({ map: glowMap, transparent: true, opacity: .14, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+      const trails = Array.from({ length: 3 }, () => {
+        const trail = new THREE.Mesh(new THREE.PlaneGeometry(1.1, .45), trailMat);
+        scene.add(trail);
+        return trail;
+      });
+      const sparkMat = new THREE.MeshBasicMaterial({ color: 0x9cefff, transparent: true, opacity: .8 });
+      const sparkGeometry = new THREE.OctahedronGeometry(.045);
+      const sparks = Array.from({ length: 12 }, () => {
+        const spark = new THREE.Mesh(sparkGeometry, sparkMat);
+        scene.add(spark);
+        return spark;
       });
       // A hammer for working, and a party hat around New Year.
       const hammer = add(arms[1], new THREE.Group(), 0.1, -0.66, 0.16);
@@ -127,7 +216,8 @@ export default function MiniRobot() {
         add(hat, mesh(new THREE.TorusGeometry(0.4, 0.06, 10, 32), new THREE.MeshStandardMaterial({ color: 0xffc533, roughness: 0.4 })), 0, -0.4).rotation.x = Math.PI / 2;
         add(hat, mesh(new THREE.SphereGeometry(0.12, 16, 12), new THREE.MeshStandardMaterial({ color: 0x35c8ff })), 0, 0.46);
         bulb.visible = false;
-        camera.position.set(0, 0.34, 7.3);
+        camera.position.set(0, 0.34, 9.2);
+        camera.lookAt(0, -0.1, 0);
       }
       const balls = [0, 1, 2].map((i) => add(robot, mesh(new THREE.SphereGeometry(0.14, 16, 12), new THREE.MeshStandardMaterial({ color: [0xff5fa2, 0xffc533, 0x35c8ff][i], roughness: 0.3 }))));
 
@@ -136,12 +226,43 @@ export default function MiniRobot() {
       let began = 0;
       let nextAt = 3;
       let stirred = 0;
+      let faceMood: RobotEyeMood | null = null;
+      let expressionIndex = 0;
+      let variant: RobotExpression | null = null;
+      let faceUntil = 0;
+      let tapTimes: number[] = [];
+      let nextFaceAt = 14;
+      let walkPosition = 0;
+      const showFace = (mood: RobotEyeMood, seconds = 2) => {
+        faceMood = mood;
+        variant = robotExpression(mood, expressionIndex++);
+        faceUntil = time + seconds * variant.duration;
+      };
       let last = performance.now();
       const look = { x: 0, y: 0 };
       const want = { x: 0, y: 0 };
 
       const start = (name: Trick) => { trick = name; began = time; stirred = time; };
-      play.current = () => { playSound("chirp"); start(NAMES[(NAMES.indexOf(trick as keyof typeof TRICKS) + 1) % NAMES.length]); };
+      let lastGreeting = -10;
+      onNavigate.current = () => {
+        if (time - lastGreeting < 5) return;
+        lastGreeting = time;
+        showFace("wink", 1.5);
+        start("peek");
+        playRobotSound("wink");
+        if (still.matches) draw();
+      };
+      play.current = () => {
+        tapTimes = [...tapTimes.filter((at) => time - at < 2), time];
+        const choices: RobotEyeMood[] = tapTimes.length >= 4 ? ["angry", "furious", "fire"]
+          : tapTimes.length >= 2 ? ["surprised", "suspicious", "sideeye"]
+          : ["happy", "love", "wink", "cheeky", "cool"];
+        const mood = choices[Math.floor(Math.random() * choices.length)];
+        showFace(mood);
+        playRobotSound(mood);
+        start(NAMES[(NAMES.indexOf(trick as keyof typeof TRICKS) + 1) % NAMES.length]);
+        if (still.matches) draw();
+      };
       let held = false;
       let eager = false;
       const say = (text: string) => { if (!robotIsQuiet()) setBubble(text); };
@@ -150,6 +271,7 @@ export default function MiniRobot() {
       const react = (mood: keyof typeof MOODS) => {
         if (trick === mood) return;
         start(mood);
+        showFace(mood === "cheer" ? "happy" : mood === "sad" ? "sad" : mood === "love" ? "love" : "wink");
         playSound(mood);
         if (mood === "cheer") setBurst({ kind: "confetti", key: performance.now() });
         if (mood === "love") setBurst({ kind: "heart", key: performance.now() });
@@ -171,18 +293,50 @@ export default function MiniRobot() {
         if (trick && time - began > LENGTH[trick]) { trick = null; nextAt = time + 3 + Math.random() * 4; }
         const working = !trick && !held && robotIsBusy();
         const asleep = !trick && !working && !held && !eager && time - stirred > SLEEP_AFTER;
+        if (!asleep && !working && !held && !eager && !trick && time > faceUntil && time > nextFaceAt) {
+          const idleFaces: RobotEyeMood[] = ["wink", "sideeye", "suspicious", "cheeky", "cool", "rich", "glitch", "happy", "love", "surprised", "dizzy", "ko", "cry", "sad", "sleepy", "angry", "furious", "fire", "happy", "wink"];
+          showFace(idleFaces[Math.floor(Math.random() * idleFaces.length)], 1.8);
+          nextFaceAt = time + 14 + Math.random() * 12;
+        }
         if (!trick && !asleep && !working && !held && !eager && time > nextAt) { const at = stirred; start(NAMES[Math.floor(Math.random() * NAMES.length)]); stirred = at; }
         const p = trick ? (time - began) / LENGTH[trick] : 0;
         const ease = Math.sin(Math.PI * p);
 
         look.x += (want.x - look.x) * 0.12;
         look.y += (want.y - look.y) * 0.12;
-        robot.position.set(0, Math.sin(time * 2.2) * 0.04, 0);
+        // Short walks across the badge, with a pause between each outing.
+        const walkPhase = (time + 1) % 14;
+        const walking = !asleep && !held && !working && !trick && walkPhase < 4;
+        const walkT = Math.min(1, walkPhase / 4);
+        const travel = walking ? Math.sin(walkT * Math.PI * 2) * .58 : 0;
+        const direction = Math.cos(walkT * Math.PI * 2) >= 0 ? 1 : -1;
+        const step = time * 10;
+        walkPosition += (travel - walkPosition) * .18;
+        robot.position.set(walkPosition, walking ? Math.abs(Math.sin(step)) * .045 : 0, 0);
         robot.rotation.set(0, 0, 0);
+        legs.forEach(({ leg, foot }, i) => {
+          const stride = walking ? Math.sin(step + i * Math.PI) : 0;
+          leg.rotation.set(stride * .48, 0, walking ? stride * .12 : 0);
+          foot.rotation.x = -stride * .18;
+        });
         head.rotation.set(asleep ? 0.28 : look.y * 0.3, asleep ? 0 : look.x * 0.55, asleep ? 0.14 : 0);
         head.position.y = 0.42;
+        if (walking) {
+          robot.rotation.y = direction * .24;
+          head.rotation.y += direction * .18;
+        }
+        if (faceMood && time < faceUntil && !working && !held) {
+          if (variant) head.rotation.z += variant.tilt;
+          if (faceMood === "sideeye" || faceMood === "suspicious") head.rotation.y += 0.22;
+          if (faceMood === "happy" || faceMood === "love" || faceMood === "cheeky") head.rotation.z += Math.sin(time * 5) * 0.12;
+          if (faceMood === "angry" || faceMood === "furious") head.rotation.z -= 0.12;
+        }
         arms[0].rotation.set(0, 0, -0.1);
         arms[1].rotation.set(0, 0, 0.1);
+        if (walking) {
+          arms[0].rotation.x = Math.sin(step) * .3;
+          arms[1].rotation.x = -Math.sin(step) * .3;
+        }
         balls.forEach((ball) => (ball.visible = false));
         hammer.visible = working;
 
@@ -246,15 +400,34 @@ export default function MiniRobot() {
         }
 
         const blink = time % 3.4 < 0.12;
-        eyes.forEach((eye, i) => {
-          const happy = trick === "wave" || trick === "dance" || trick === "jump" || trick === "cheer" || trick === "love" || trick === "like" || (trick === "wink" && i === 1);
-          eye.smile.visible = happy;
-          eye.swirl.visible = trick === "dizzy";
-          eye.open.visible = !happy && trick !== "dizzy";
-          eye.open.scale.y = asleep || blink ? 0.16 : 1;
-          eye.swirl.rotation.z = -time * 9;
+        const expression: RobotEyeMood = faceMood && time < faceUntil ? faceMood
+          : asleep ? "sleepy" : trick === "dizzy" ? "dizzy" : trick === "wink" ? "wink"
+          : trick === "sad" ? "sad" : trick === "love" ? "love"
+          : trick === "no" ? "sideeye" : trick === "peek" ? "suspicious"
+          : trick === "wave" || trick === "dance" || trick === "jump" || trick === "cheer" || trick === "like" ? "happy" : "neutral";
+        const activeVariant = faceMood && time < faceUntil ? variant : null;
+        if (faceContext) {
+          drawRobotEyes(faceContext, expression, {
+            x: Math.max(-1, Math.min(1, look.x + (activeVariant?.gazeX ?? 0))),
+            y: Math.max(-1, Math.min(1, look.y + (activeVariant?.gazeY ?? 0))),
+          }, blink, time, activeVariant?.intensity ?? 1);
+          faceTexture.needsUpdate = true;
+        }
+        sparks.forEach((spark, i) => {
+          const celebrating = trick === "cheer" || trick === "juggle" || trick === "spin";
+          spark.visible = celebrating;
+          if (celebrating) {
+            const a = i * Math.PI * 2 / sparks.length + time * 2;
+            spark.position.set(Math.cos(a) * (1.1 + ease * .3), -.3 + Math.sin(a) * 1.25, .4);
+            spark.rotation.z = a;
+            spark.scale.setScalar(.5 + Math.abs(Math.sin(a)) * .5);
+          }
         });
-        light.color.set(asleep ? 0x3b5a7a : 0x6ff7ff);
+        trails.forEach((trail, i) => {
+          trail.visible = walking || trick === "spin";
+          trail.position.set(walkPosition - direction * (.35 + i * .19), -.4 + i * .3, -.8);
+          trail.scale.set(1 + i * .2, 1, 1);
+        });
         bulb.scale.setScalar(asleep ? 0.85 : 1 + Math.sin(time * (working ? 14 : 5)) * (working ? 0.3 : 0.12));
         renderer.render(scene, camera);
       };
@@ -278,14 +451,49 @@ export default function MiniRobot() {
 
       // Rubbing back and forth over the head is petting; pulling it away is a tease.
       let rub = { x: 0, way: 0, turns: [] as number[] };
+      let lastHover = -10;
+      const onHover = (event: PointerEvent) => {
+        if (event.pointerType !== "mouse" || time - lastHover < 4) return;
+        lastHover = time;
+        showFace("wink", 1.4);
+        if (still.matches) draw();
+      };
       const onPet = (event: PointerEvent) => {
-        if (event.buttons) return;
+        if (event.buttons || event.pointerType !== "mouse") return;
         const way = Math.sign(event.clientX - rub.x);
         if (way && way !== rub.way) rub.turns = [...rub.turns.filter((t) => event.timeStamp - t < 1200), event.timeStamp];
         rub = { x: event.clientX, way: way || rub.way, turns: rub.turns };
-        if (rub.turns.length >= 5) { rub.turns = []; react("love"); }
+        if (rub.turns.length >= 5) { rub.turns = []; showFace("love", 3); react("love"); }
       };
       let pulled = false;
+      let motionEnabled = false;
+      let previousMotion: { x: number; y: number; z: number } | null = null;
+      let lastShake = 0;
+      const onMotion = (event: DeviceMotionEvent) => {
+        const a = event.accelerationIncludingGravity;
+        if (!a || a.x == null || a.y == null || a.z == null || document.hidden) return;
+        const current = { x: a.x, y: a.y, z: a.z };
+        if (previousMotion && Math.hypot(current.x - previousMotion.x, current.y - previousMotion.y, current.z - previousMotion.z) > 17 && performance.now() - lastShake > 3000) {
+          lastShake = performance.now();
+          showFace("dizzy", 2.5);
+          start("dizzy");
+          playSound("whirl");
+          if (still.matches) draw();
+        }
+        previousMotion = current;
+      };
+      const enableMotion = () => {
+        if (motionEnabled || !("DeviceMotionEvent" in window)) return;
+        const Motion = window.DeviceMotionEvent as typeof DeviceMotionEvent & { requestPermission?: () => Promise<string> };
+        const listen = () => {
+          if (stopped || motionEnabled) return;
+          motionEnabled = true;
+          window.addEventListener("devicemotion", onMotion);
+        };
+        if (Motion.requestPermission) {
+          void Motion.requestPermission().then((permission) => { if (permission === "granted") listen(); }).catch(() => {});
+        } else listen();
+      };
       const onGrab = (event: PointerEvent) => {
         if (event.button !== 0) return;
         const from = { x: event.clientX, y: event.clientY };
@@ -312,6 +520,7 @@ export default function MiniRobot() {
           box.style.translate = "0px 0px";
           playSound("whirl");
           start("dizzy");
+          showFace("dizzy", 2.5);
           say("Whoa, dizzy…");
         };
         box.addEventListener("pointermove", move);
@@ -319,8 +528,13 @@ export default function MiniRobot() {
         box.addEventListener("pointercancel", drop);
       };
       // A pull is not a click.
-      const onClick = () => { if (!pulled) play.current(); pulled = false; };
+      const onClick = () => {
+        enableMotion();
+        if (!pulled) play.current();
+        pulled = false;
+      };
       box.addEventListener("pointermove", onPet);
+      box.addEventListener("pointerenter", onHover);
       box.addEventListener("pointerdown", onGrab);
       box.addEventListener("click", onClick);
 
@@ -382,11 +596,12 @@ export default function MiniRobot() {
       document.addEventListener("visibilitychange", run);
       still.addEventListener("change", run);
       const paint = new MutationObserver(onTheme);
-      paint.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-palette"] });
+      paint.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme-palette", "data-theme-palette-dark", "data-theme-palette-light"] });
       draw();
       run();
 
       cleanup = () => {
+        onNavigate.current = () => undefined;
         cancelAnimationFrame(frame);
         paint.disconnect();
         
@@ -395,12 +610,14 @@ export default function MiniRobot() {
         offSay();
         HTMLAnchorElement.prototype.click = plainClick;
         box.removeEventListener("pointermove", onPet);
+        box.removeEventListener("pointerenter", onHover);
         box.removeEventListener("pointerdown", onGrab);
         box.removeEventListener("click", onClick);
         card.removeEventListener("dragover", onOver);
         card.removeEventListener("dragleave", onLeave);
         card.removeEventListener("drop", onDrop);
         window.removeEventListener("pointermove", onPointer);
+        window.removeEventListener("devicemotion", onMotion);
         window.removeEventListener("mcustock-theme-changed", onTheme);
         document.removeEventListener("visibilitychange", run);
         still.removeEventListener("change", run);
@@ -408,6 +625,9 @@ export default function MiniRobot() {
           if (item instanceof THREE.Mesh) { item.geometry.dispose(); (item.material as InstanceType<typeof THREE.Material>).dispose(); }
         });
         renderer.dispose();
+        faceTexture.dispose();
+        glowMap.dispose();
+        studio.dispose();
         renderer.domElement.remove();
       };
     });

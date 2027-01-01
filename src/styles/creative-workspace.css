@@ -1,0 +1,63 @@
+/* Shared creative workspace surfaces */
+.studio-app .studio-eyebrow {
+  color: var(--s-on-surface-variant);
+  font: 600 11px/1.4 var(--font-mono-studio);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.studio-app .studio-editorial-title {
+  color: var(--s-on-surface);
+  font: 400 clamp(30px, 3vw, 44px)/1.08 Georgia, 'Times New Roman', serif;
+  letter-spacing: -.035em;
+}
+.overview-workspace {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--studio-chrome-top));
+  min-height: 520px;
+  width: 100%;
+}
+.overview-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 32px;
+  padding: 16px clamp(16px, 3vw, 40px);
+  background: var(--s-surface-lowest);
+  border-bottom: 1px solid var(--s-outline-variant);
+}
+.overview-intro { margin-right: auto; }
+.overview-intro h1 { margin: 3px 0; }
+.overview-description { font-size: 13px; color: var(--s-on-surface-variant); }
+.overview-counts { display: flex; gap: 0; margin: 0; }
+.overview-counts > div { padding: 0 16px; border-left: 1px solid var(--s-outline-variant); }
+.overview-counts dt { font-size: 12px; color: var(--s-on-surface-variant); white-space: nowrap; }
+.overview-counts dd { margin: 2px 0 0; font: 600 22px/1.2 var(--font-sans); font-variant-numeric: tabular-nums; }
+.overview-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.overview-actions a {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px;
+  border: 1px solid var(--s-outline-variant); border-radius: 8px; color: var(--s-on-surface);
+  font-size: 13px; font-weight: 600; text-decoration: none;
+}
+.overview-actions a:hover { background: var(--s-surface-container); }
+.overview-board { display: flex; flex: 1; min-height: 0; }
+.studio-app .metadata-results { padding: 16px 0; border-top: 1px solid var(--s-outline-variant); }
+.studio-app .metadata-result { padding: 20px 0; border-bottom: 1px solid var(--s-outline-variant); }
+.studio-app .metadata-field { padding: 12px 0; border-bottom: 1px solid var(--s-outline-variant); }
+.studio-app :is(.overview-actions a, .metadata-results button, [role="button"][aria-label="Upload assets"]):focus-visible {
+  outline: 2px solid var(--primary); outline-offset: 3px;
+}
+.studio-app .metadata-results button:not(:disabled):active,
+.overview-actions a:active { transform: translateY(1px); }
+@media (max-width: 1023px) {
+  .overview-workspace { height: calc(100dvh - var(--studio-chrome-top) - 52px); }
+}
+@media (max-width: 600px) {
+  .overview-summary { gap: 12px; }
+  .overview-counts > div { padding: 0 10px; }
+  .overview-actions { width: 100%; }
+  .overview-actions a { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio-app .metadata-results button:active, .overview-actions a:active { transform: none; }
+}

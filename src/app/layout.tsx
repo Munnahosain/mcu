@@ -42,13 +42,13 @@ export default function RootLayout({
                   }
                   var iconSet = localStorage.getItem('mcustock_icon_set');
                   document.documentElement.dataset.iconSet = ['mono', 'solid', 'sharp'].indexOf(iconSet) >= 0 ? iconSet : 'two-tone';
-                  var palette = localStorage.getItem('mcustock_theme_palette') || 'emerald';
+                  var palette = localStorage.getItem('mcustock_theme_palette') || 'obsidian';
                   var darkPalette = localStorage.getItem('mcustock_theme_palette_dark') || palette;
                   var lightPalette = localStorage.getItem('mcustock_theme_palette_light') || palette;
-                  var allowedPalettes = ['emerald', 'ocean', 'violet', 'sunset', 'rose', 'cobalt', 'amber', 'nordic', 'teal', 'mono'];
-                  document.documentElement.dataset.themePalette = allowedPalettes.indexOf(palette) >= 0 ? palette : 'emerald';
-                  document.documentElement.dataset.themePaletteDark = allowedPalettes.indexOf(darkPalette) >= 0 ? darkPalette : 'emerald';
-                  document.documentElement.dataset.themePaletteLight = allowedPalettes.indexOf(lightPalette) >= 0 ? lightPalette : 'emerald';
+                  var allowedPalettes = ['obsidian', 'emerald', 'ocean', 'violet', 'sunset', 'rose', 'cobalt', 'amber', 'nordic', 'teal', 'mono'];
+                  document.documentElement.dataset.themePalette = allowedPalettes.indexOf(palette) >= 0 ? palette : 'obsidian';
+                  document.documentElement.dataset.themePaletteDark = allowedPalettes.indexOf(darkPalette) >= 0 ? darkPalette : 'obsidian';
+                  document.documentElement.dataset.themePaletteLight = allowedPalettes.indexOf(lightPalette) >= 0 ? lightPalette : 'obsidian';
                   document.documentElement.classList.remove('dark', 'light');
                   document.documentElement.classList.add(theme);
                 } catch(e) {

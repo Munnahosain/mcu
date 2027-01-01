@@ -8,6 +8,7 @@ import { InspectorSection, StudioHud, StudioInspector, StudioTopbarBadge, Studio
 import { applyThemePaletteToDocument, isThemePaletteId, THEME_PALETTES, ThemePaletteId } from "@/lib/theme-palettes";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import Switch from "@/components/ui/Switch";
+import { playSound, setSoundOn, soundIsOn } from "@/lib/sounds";
 import {
   ICON_SETS, STARTUP_OPTIONS, type IconSet, type ThemeMode,
   getIconSet, getStartupWorkspace, getThemeMode, isAutosaveEnabled, markSystemTheme,
@@ -29,6 +30,13 @@ const PROVIDER_KEY_URLS: Record<string, string> = {
 };
 
 export default function SettingsPage() {
+  const [soundsEnabled, setSoundsEnabled] = useState(true);
+  useEffect(() => {
+    setSoundsEnabled(soundIsOn());
+    const refresh = () => setSoundsEnabled(soundIsOn());
+    window.addEventListener("storage", refresh);
+    return () => window.removeEventListener("storage", refresh);
+  }, []);
   const [activeTab, setActiveTab] = useState<"general" | "keys" | "shortcuts">("general");
   const [credits, setCredits] = useState<{ remaining: number | null; total: number | null }>({ remaining: null, total: null });
   const [editing, setEditing] = useState<string | null>(null);
@@ -191,9 +199,9 @@ export default function SettingsPage() {
     return savedTheme || (document.documentElement.classList.contains("light") ? "light" : "dark");
   });
   const [themePalette, setThemePalette] = useState<ThemePaletteId>(() => {
-    if (typeof window === "undefined") return "emerald";
+    if (typeof window === "undefined") return "obsidian";
     const savedPalette = localStorage.getItem(`mcustock_theme_palette_${theme}`) || localStorage.getItem("mcustock_theme_palette");
-    return isThemePaletteId(savedPalette) ? savedPalette : "emerald";
+    return isThemePaletteId(savedPalette) ? savedPalette : "obsidian";
   });
 
   // Theme Switcher
@@ -222,7 +230,7 @@ export default function SettingsPage() {
     document.documentElement.classList.remove("dark", "light");
     document.documentElement.classList.add(newTheme);
     const savedPalette = localStorage.getItem(`mcustock_theme_palette_${newTheme}`) || localStorage.getItem("mcustock_theme_palette");
-    const nextPalette = isThemePaletteId(savedPalette) ? savedPalette : "emerald";
+    const nextPalette = isThemePaletteId(savedPalette) ? savedPalette : "obsidian";
     setThemePalette(nextPalette);
     applyThemePaletteToDocument(nextPalette, newTheme);
     window.dispatchEvent(new Event("mcustock-theme-changed"));
@@ -287,7 +295,7 @@ export default function SettingsPage() {
   };
 
   const resetDefaults = () => {
-    updateThemePalette("emerald");
+    updateThemePalette("obsidian");
   };
 
   const planName = account?.plan?.name || "Free plan";
@@ -392,6 +400,13 @@ export default function SettingsPage() {
                       </button>
                     ))}
                   </div>
+                </div>
+                <div className="flex items-center justify-between gap-4 px-4 py-3.5">
+                  <div>
+                    <span className="studio-label block !text-[var(--s-on-surface)]">Interface sounds</span>
+                    <span className="text-[13px] text-[var(--s-on-surface-variant)]">Play a quiet sound when navigating the workspace.</span>
+                  </div>
+                  <Switch label="Interface sounds" checked={soundsEnabled} onChange={(on) => { setSoundOn(on); setSoundsEnabled(on); if (on) playSound("ui"); }} />
                 </div>
               </div>
             </section>

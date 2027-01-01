@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { LayoutGrid, List } from "lucide-react";
 import { Box, Check, Copy, Download, FileImage, Heart, Play, Search, Video, X, Activity, Brush, type IconGlyph } from "@/components/ui/kit-icons";
 import { ensureAccessToken } from "@/lib/auth";
 import { creditLine, type AssetKind, type FreeAsset, type SourceState } from "@/lib/free-assets";
@@ -57,6 +58,8 @@ export default function FreeAssetsPage() {
   const [error, setError] = useState("");
   const [saved, setSaved] = useState<FreeAsset[]>([]);
   const [showSaved, setShowSaved] = useState(false);
+  const [view, setView] = useState<"grid" | "list">("grid");
+  const [sort, setSort] = useState<"relevance" | "title" | "source">("relevance");
   const [open, setOpen] = useState<FreeAsset | null>(null);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState("");
@@ -127,7 +130,9 @@ export default function FreeAssetsPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  const shown = showSaved ? saved : results;
+  const items = showSaved ? saved : results;
+  const shown = sort === "relevance" ? items : [...items].sort((a, b) =>
+    (sort === "title" ? a.title.localeCompare(b.title) : a.sourceName.localeCompare(b.sourceName)) || a.title.localeCompare(b.title));
   const missing = sources.filter((s) => s.status === "nokey").map((s) => s.name);
   const failed = sources.filter((s) => s.status === "error").map((s) => s.name);
   const slug = encodeURIComponent(query);
@@ -172,7 +177,17 @@ export default function FreeAssetsPage() {
             </div>
           )}
           {error && !showSaved ? <p className="fa-note" role="alert">{error}</p> : null}
-          <div className="fa-grid">
+          <div className="fa-view-options">
+            <span>{shown.length} {shown.length === 1 ? "asset" : "assets"} loaded</span>
+            <label>Sort <select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)}>
+              <option value="relevance">Relevance</option><option value="title">Title</option><option value="source">Source</option>
+            </select></label>
+            <div role="group" aria-label="Asset view">
+              <button type="button" aria-label="Grid view" aria-pressed={view === "grid"} onClick={() => setView("grid")}><LayoutGrid size={16} /></button>
+              <button type="button" aria-label="List view" aria-pressed={view === "list"} onClick={() => setView("list")}><List size={16} /></button>
+            </div>
+          </div>
+          <div className="fa-grid" data-view={view}>
             {shown.map((asset) => (
               <article key={asset.id} className="fa-card" data-kind={asset.kind}>
                 <button type="button" className="fa-view" onClick={() => { setCopied(false); setOpen(asset); }} aria-label={`Preview ${asset.title}`}>

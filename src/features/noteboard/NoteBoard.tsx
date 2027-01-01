@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type DragEvent as ReactDragEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { toPng } from "html-to-image";
 import { IconButton } from "@/components/ui/SettingsKit";
 import { ChevronsDown, ChevronsUp, Copy, Download, Eraser, FileText, FlipHorizontal, GripVertical, Highlighter, ImagePlus, LayoutGrid, Lock, Minus, MousePointer2, Palette, Pencil, Plus, Redo2, RotateCcw, Sticker, StickyNote, Tag, Trash2, Type, Undo2, Unlock, Upload, X, Layers } from "@/components/ui/kit-icons";
@@ -360,7 +361,7 @@ export default function NoteBoard() {
   const moveDock = (event: ReactPointerEvent) => {
     if (event.button !== 0 || !current.current) return;
     event.preventDefault();
-    const frame = root.current!.getBoundingClientRect();
+    const frame = dock.current!.parentElement!.getBoundingClientRect();
     const box = dock.current!.getBoundingClientRect();
     const grab = { x: event.clientX - box.left, y: event.clientY - box.top };
     const start = { x: event.clientX, y: event.clientY };
@@ -448,6 +449,7 @@ export default function NoteBoard() {
   // The board grows to hold whatever has been put far down or far right.
   const extent = (open?.items ?? []).reduce((m, i) => ({ w: Math.max(m.w, i.x + 120), h: Math.max(m.h, i.y + 120) }), { w: 0, h: 0 });
   const at = book?.dock ?? { x: 0.5, y: 1, mini: false };
+  const overlayHost = typeof document !== "undefined" ? root.current?.closest(".studio-app") ?? document.body : null;
   const upright = !at.mini && (at.x <= 0.03 || at.x >= 0.97) && at.y > 0.03 && at.y < 0.97;
   const toggle = (name: Panel) => { colouring.current = false; setPanel((now) => (now === name ? null : name)); setDoomed(null); };
   const panelButton = (name: Exclude<Panel, null>, label: string, icon: ReactNode, active = false) => <IconButton label={label} active={panel === name || active} onClick={() => toggle(name)}>{icon}</IconButton>;
@@ -508,7 +510,8 @@ export default function NoteBoard() {
         </div>
       </div>
 
-      {selected && tool === "move" ? (
+      {selected && tool === "move" && overlayHost ? createPortal(
+        <div className="nb nb-overlay mono-icons">
         <div className="nb-bar nb-picked" role="toolbar" aria-label="Selected item">
           {selected.locked ? null : (
             <>
@@ -536,9 +539,12 @@ export default function NoteBoard() {
           <IconButton label={selected.locked ? "Unlock" : "Lock in place"} active={selected.locked} onClick={() => edit(selected.id, { locked: !selected.locked })}>{selected.locked ? <Lock /> : <Unlock />}</IconButton>
           {selected.locked ? null : <IconButton label="Delete (Del)" onClick={() => remove(selected.id)}><Trash2 /></IconButton>}
         </div>
+        </div>,
+        overlayHost
       ) : null}
 
-      {book ? (
+      {book && overlayHost ? createPortal(
+        <div className="nb nb-overlay mono-icons">
         <div ref={dock} className="nb-dock" data-upright={upright || undefined} data-mini={at.mini || undefined} data-up={at.y > 0.5 || undefined} data-side={at.x < 0.34 ? "left" : at.x > 0.66 ? "right" : "middle"} style={{ left: `${at.x * 100}%`, top: `${at.y * 100}%`, translate: `${-at.x * 100}% ${-at.y * 100}%` }}>
           {at.mini ? (
             <button type="button" className="nb-fab" aria-label="Open the board tools (drag to move)" title="Board tools (drag to move)" onPointerDown={moveDock} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") show({ ...book, dock: { ...at, mini: false } }); }}><Pencil /></button>
@@ -695,6 +701,8 @@ export default function NoteBoard() {
             </div>
           ) : null}
         </div>
+        </div>,
+        overlayHost
       ) : null}
 
       {tying ? <p className="nb-hint-tie" role="status">Click another thing to tie the string to it (Esc to cancel)</p> : null}

@@ -121,6 +121,8 @@ export default function GeneratorPage() {
 
   const [editingTitleId, setEditingTitleId] = useState<string | null>(null);
   const [titleDraft, setTitleDraft] = useState("");
+  const [editingDescriptionId, setEditingDescriptionId] = useState<string | null>(null);
+  const [descriptionDraft, setDescriptionDraft] = useState("");
   const [keywordDrafts, setKeywordDrafts] = useState<Record<string, string>>({});
   const [expandedKeywordCards, setExpandedKeywordCards] = useState<Record<string, boolean>>({});
 
@@ -1011,6 +1013,10 @@ export default function GeneratorPage() {
            <div
              className={`px-4 flex flex-col items-center justify-center text-center cursor-pointer transition-colors ${images.length === 0 ? 'studio-empty-preview min-h-0 flex-1' : 'min-h-48 rounded-xl border border-dashed'} ${isDragging ? 'border-primary bg-primary/10' : images.length === 0 ? '' : 'border-[var(--input-border)] bg-[var(--input-bg)] hover:border-primary/50 hover:bg-primary/5'}`}
              data-dragging={isDragging}
+             role="button"
+             tabIndex={0}
+             aria-label="Upload assets"
+             onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); fileInputRef.current?.click(); } }}
              onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
              onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDragging(false); }}
              onDrop={(e) => { e.preventDefault(); setIsDragging(false); handleFiles(e.dataTransfer.files); }}
@@ -1025,7 +1031,7 @@ export default function GeneratorPage() {
 
         {/* Queue Outputs Display */}
         {images.length > 0 && (
-          <section className="rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-3 shadow-[0_18px_45px_rgba(0,0,0,.08)] sm:p-5">
+          <section className="metadata-results">
             <div className="mb-4 flex items-center justify-between border-b border-primary/10 pb-4">
               <div>
                 <h3 className="text-sm font-bold text-foreground">Generated Results</h3>
@@ -1037,7 +1043,7 @@ export default function GeneratorPage() {
             </div>
             <div className="max-h-[calc(100vh-190px)] space-y-4 overflow-y-auto pr-1 sm:max-h-[calc(100vh-210px)]">
               {images.map(img => (
-                <article key={img.id} className="[content-visibility:auto] [contain-intrinsic-size:auto_300px] group grid min-w-0 gap-4 overflow-hidden rounded-2xl border border-[var(--card-border)] bg-[var(--input-bg)] p-3 transition-colors hover:border-primary/25 sm:gap-5 sm:p-4 md:grid-cols-[200px_minmax(0,1fr)] lg:grid-cols-[220px_minmax(0,1fr)]">
+                <article key={img.id} className="metadata-result [content-visibility:auto] [contain-intrinsic-size:auto_300px] group grid min-w-0 gap-4 sm:gap-5 md:grid-cols-[200px_minmax(0,1fr)] lg:grid-cols-[220px_minmax(0,1fr)]">
               <div className="flex min-w-0 flex-col gap-2.5">
                 <div className="relative aspect-video overflow-hidden rounded-xl border border-[var(--card-border)] bg-black">
                   {img.isVideo && !img.fileOnDisk ? (
@@ -1088,7 +1094,7 @@ export default function GeneratorPage() {
                         Generated in {(img.generationDurationMs / 1000).toFixed(1)}s{img.generationServerTiming?.provider ? ` · AI ${((img.generationServerTiming.provider || 0) / 1000).toFixed(1)}s` : ''}
                       </p>
                     )}
-                    <div className="rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] p-3 sm:p-4">
+                    <div className="metadata-field">
                       <div className="mb-2 flex items-center justify-between gap-3 text-[12px] font-bold uppercase text-[var(--text-secondary)]">
                         <span>Title</span>
                         <div className="flex shrink-0 items-center gap-3 text-primary">
@@ -1114,12 +1120,18 @@ export default function GeneratorPage() {
                       </button>
                     </div>
 
-                    <div className="rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] p-3 sm:p-4">
+                    <div className="metadata-field">
                       <div className="mb-2 flex items-center justify-between text-[12px] font-bold uppercase text-[var(--text-secondary)]">
                         <span>Description</span>
-                        <button onClick={() => navigator.clipboard.writeText(img.metadata!.description)} className="inline-flex items-center gap-1 text-primary hover:underline"><Copy className="w-3 h-3" /> Copy</button>
+                        <div className="flex items-center gap-3 text-primary">
+                          <button type="button" onClick={() => { setEditingDescriptionId(img.id); setDescriptionDraft(img.metadata!.description); }} className="inline-flex items-center gap-1 hover:underline"><Pencil className="w-3 h-3" /> Edit</button>
+                          <button onClick={() => navigator.clipboard.writeText(img.metadata!.description)} className="inline-flex items-center gap-1 hover:underline"><Copy className="w-3 h-3" /> Copy</button>
+                        </div>
                       </div>
-                      <p className="leading-relaxed text-foreground/85">{img.metadata.description}</p>
+                      {editingDescriptionId === img.id ? <div className="space-y-2">
+                        <textarea aria-label="Edit description" value={descriptionDraft} onChange={(event) => setDescriptionDraft(event.target.value)} rows={4} className="w-full rounded-lg border border-[var(--card-border)] bg-background p-3 text-sm text-foreground focus:border-primary" />
+                        <div className="flex gap-2"><button type="button" className="studio-btn-primary" onClick={() => { updateMetadata(img.id, { description: descriptionDraft }); setEditingDescriptionId(null); }}>Save</button><button type="button" className="studio-hbtn" onClick={() => setEditingDescriptionId(null)}>Cancel</button></div>
+                      </div> : <p className="leading-relaxed text-foreground/85">{img.metadata.description}</p>}
                     </div>
 
                     <div>

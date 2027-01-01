@@ -138,6 +138,11 @@ export default function EmbeddedStudio({ title, url, icon, installHint, header, 
     const palette = hostRoot.dataset.themePalette;
     if (palette) frameRoot.dataset.themePalette = palette;
     else delete frameRoot.dataset.themePalette;
+    for (const key of ["themePaletteDark", "themePaletteLight"] as const) {
+      const value = hostRoot.dataset[key];
+      if (value) frameRoot.dataset[key] = value;
+      else delete frameRoot.dataset[key];
+    }
 
     for (const [target, source] of THEME_TOKENS) {
       const value = hostStyles.getPropertyValue(source).trim();
