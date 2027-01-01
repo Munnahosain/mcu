@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { handToTool, onRobotMood, onRobotSay, robotIsBusy, type RobotFiles } from "@/lib/robot";
 import { playRobotSound, playSound } from "@/lib/sounds";
 import { drawRobotEyes, robotExpression, type RobotExpression, type RobotEyeMood } from "@/lib/robot-eye-display";
-import { createRobotStudio } from "@/lib/robot-studio-materials";
+import { bevelled, occlude, studioSky, surfaceMaps } from "./robot-look";
 
 /**
  * A small 3D robot that lives in the profile card. It looks at the pointer, does tricks, works while the app
@@ -79,8 +79,9 @@ export default function MiniRobot() {
       const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 30);
       camera.position.set(0, 0.2, 8.5);
       camera.lookAt(0, -0.1, 0);
-      const studio = createRobotStudio(THREE, renderer);
-      scene.environment = studio.environment;
+      const sky = studioSky(THREE, renderer);
+      const maps = surfaceMaps(THREE);
+      scene.environment = sky.texture;
       scene.environmentIntensity = 0.85;
       scene.add(new THREE.HemisphereLight(0xffffff, 0x6b5b95, 2.1));
       const key = new THREE.DirectionalLight(0xffffff, 1.8);
@@ -94,8 +95,7 @@ export default function MiniRobot() {
 
       const shell = new THREE.MeshPhysicalMaterial({
         color: 0x343844, roughness: 0.48, metalness: 0.18, clearcoat: 0.35, clearcoatRoughness: 0.25,
-        normalMap: studio.normalMap, normalScale: new THREE.Vector2(0.18, 0.18),
-        roughnessMap: studio.roughnessMap, aoMap: studio.aoMap, aoMapIntensity: 0.6,
+        ...maps, normalScale: new THREE.Vector2(0.45, 0.45),
       });
       // A restrained edge-scattering approximation for the moulded plastic.
       shell.onBeforeCompile = (shader) => {
@@ -106,8 +106,8 @@ export default function MiniRobot() {
            #include <opaque_fragment>`
         );
       };
-      const trim = new THREE.MeshPhysicalMaterial({ roughness: 0.3, metalness: 0.35, clearcoat: 0.5 });
-      const rubber = new THREE.MeshStandardMaterial({ color: 0x171b25, roughness: 0.72, normalMap: studio.normalMap, normalScale: new THREE.Vector2(.12, .12) });
+      const trim = new THREE.MeshPhysicalMaterial({ ...maps, normalScale: new THREE.Vector2(.2, .2), roughness: 0.34, metalness: 0.35, clearcoat: 0.5 });
+      const rubber = new THREE.MeshStandardMaterial({ color: 0x171b25, roughness: 0.72, normalMap: maps.normalMap, normalScale: new THREE.Vector2(.25, .25) });
       const glass = new THREE.MeshStandardMaterial({ color: 0x141a33, roughness: 0.12, metalness: 0.45 });
       const faceCanvas = document.createElement("canvas");
       faceCanvas.width = 256;
@@ -133,11 +133,16 @@ export default function MiniRobot() {
 
       const robot = add(scene, new THREE.Group());
       const head = add(robot, new THREE.Group(), 0, 0.42);
-      add(head, mesh(new RoundedBoxGeometry(1.75, 1.34, 1.3, 5, 0.46), shell));
+      // The same shell, darkened towards the neck and under the chin (ambient occlusion).
+      const shaded = shell.clone();
+      shaded.vertexColors = true;
+      shaded.onBeforeCompile = shell.onBeforeCompile;
+      const between = (from: number, to: number, x: number) => Math.max(0, Math.min(1, (x - from) / (to - from)));
+      add(head, mesh(occlude(THREE, new RoundedBoxGeometry(1.75, 1.34, 1.3, 8, 0.46), (_x, y) => 0.4 + 0.6 * between(-0.67, -0.15, y)), shaded));
       add(head, mesh(new RoundedBoxGeometry(1.34, 0.82, 0.24, 4, 0.11), glass), 0, -0.02, 0.6);
       for (const side of [-1, 1]) {
         add(head, mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.17, 24), rubber), side * 0.92).rotation.z = Math.PI / 2;
-        add(head, mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.13, 24), trim), side * 1.02).rotation.z = Math.PI / 2;
+        add(head, mesh(bevelled(THREE, 0.23, 0.13, 0.05), trim), side * 1.02).rotation.z = Math.PI / 2;
       }
       const band = add(head, mesh(new THREE.TorusGeometry(1.02, 0.065, 10, 48, Math.PI), trim), 0, 0.12, -0.08);
       band.scale.y = 1.02;
@@ -145,7 +150,7 @@ export default function MiniRobot() {
 
       add(head, mesh(new THREE.PlaneGeometry(1.16, 0.65), display), 0, -0.02, 0.728);
 
-      add(robot, mesh(new RoundedBoxGeometry(1.02, 0.78, 0.8, 4, 0.28), shell), 0, -0.68);
+      add(robot, mesh(occlude(THREE, new RoundedBoxGeometry(1.02, 0.78, 0.8, 8, 0.28), (x, y) => (1 - 0.6 * between(0.02, 0.39, y)) * (1 - 0.25 * between(0.3, 0.51, Math.abs(x)))), shaded), 0, -0.68);
       add(robot, mesh(new THREE.SphereGeometry(0.13, 18, 14), trim), 0, -0.64, 0.38);
       const arms = [-1, 1].map((side) => {
         const arm = add(robot, new THREE.Group(), side * 0.62, -0.46);
@@ -627,7 +632,9 @@ export default function MiniRobot() {
         renderer.dispose();
         faceTexture.dispose();
         glowMap.dispose();
-        studio.dispose();
+        sky.dispose();
+        maps.normalMap.dispose();
+        maps.roughnessMap.dispose();
         renderer.domElement.remove();
       };
     });
