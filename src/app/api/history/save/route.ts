@@ -4,12 +4,30 @@ import { getAuthenticatedUserId } from '@/server/auth/request-auth';
 
 export async function POST(req: Request) {
   try {
-    const { filename, title, description, keywords, category } = await req.json();
     const userId = await getAuthenticatedUserId(req);
-
-    if (!userId || !filename || !title) {
+    if (!userId) {
       return NextResponse.json(
-        { success: false, error: 'Authentication, filename, and title are required' },
+        { success: false, error: 'Unauthorized' },
+        { status: 401 }
+      );
+    }
+
+    const body = await req.json().catch(() => null) as Record<string, unknown> | null;
+    const filename = typeof body?.filename === 'string' ? body.filename.trim().slice(0, 260) : '';
+    const title = typeof body?.title === 'string' ? body.title.trim().slice(0, 300) : '';
+    const description = typeof body?.description === 'string' ? body.description.trim().slice(0, 2000) : '';
+    const category = typeof body?.category === 'string' ? body.category.trim().slice(0, 120) : '';
+    const keywords = Array.isArray(body?.keywords)
+      ? body.keywords
+          .filter((item): item is string => typeof item === 'string')
+          .map((item) => item.trim().slice(0, 80))
+          .filter(Boolean)
+          .slice(0, 100)
+      : [];
+
+    if (!filename || !title) {
+      return NextResponse.json(
+        { success: false, error: 'Filename and title are required' },
         { status: 400 }
       );
     }
@@ -35,9 +53,8 @@ export async function POST(req: Request) {
     });
   } catch (error: unknown) {
     console.error('History save error:', error);
-    const message = error instanceof Error ? error.message : 'Something went wrong while saving history';
     return NextResponse.json(
-      { success: false, error: message },
+      { success: false, error: 'Something went wrong while saving history' },
       { status: 500 }
     );
   }

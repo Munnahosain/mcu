@@ -9,12 +9,22 @@ import { createAccessToken, createRefreshToken, REFRESH_COOKIE, refreshCookieOpt
 import { hasMongoDbConfig } from "@/server/db/database-config";
 import { findDevUser, createDevUser } from "@/server/auth/dev-auth";
 import { isDevAuthAllowed } from "@/server/auth/secrets";
+import { enforceRateLimit } from "@/server/auth/rate-limit";
 
 type GoogleToken = { aud?: string; email?: string; email_verified?: string | boolean; name?: string; picture?: string };
 
 export async function POST(req: Request) {
   try {
-    const { credential, mode = "user" } = await req.json() as { credential?: string; mode?: "user" | "admin" };
+    const rateLimitError = await enforceRateLimit(req, null, {
+      limit: 20,
+      windowMs: 60 * 1000,
+      keyPrefix: "auth-google",
+    });
+    if (rateLimitError) return rateLimitError;
+
+    const body = await req.json().catch(() => null) as { credential?: unknown; mode?: unknown } | null;
+    const credential = typeof body?.credential === "string" ? body.credential.trim() : "";
+    const mode: "user" | "admin" = body?.mode === "admin" ? "admin" : "user";
     const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || process.env.GOOGLE_CLIENT_ID;
     if (!clientId) return NextResponse.json({ success: false, error: "Google sign-in is not configured." }, { status: 503 });
     if (!credential) return NextResponse.json({ success: false, error: "Google credential is missing." }, { status: 400 });

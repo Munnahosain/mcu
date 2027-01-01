@@ -51,10 +51,13 @@ export async function POST(req: Request) {
   try {
     const userId = await getAuthenticatedUserId(req);
     if (!userId) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
-    const body = await req.json() as { provider?: string; key?: string; model?: string };
-    const provider = body.provider?.trim();
-    const key = body.key?.trim();
-    if (!provider || !key) return NextResponse.json({ success: false, error: 'Provider and API key are required.' }, { status: 400 });
+    const rateLimitError = await enforceRateLimit(req, userId, { limit: 20, windowMs: 60 * 1000, keyPrefix: 'settings-keys-post' });
+    if (rateLimitError) return rateLimitError;
+    const body = await req.json().catch(() => null) as { provider?: unknown; key?: unknown; model?: unknown } | null;
+    const provider = typeof body?.provider === 'string' ? body.provider.trim().slice(0, 60) : '';
+    const key = typeof body?.key === 'string' ? body.key.trim() : '';
+    const model = typeof body?.model === 'string' ? body.model.trim().slice(0, 120) : '';
+    if (!provider || !key || key.length > 512) return NextResponse.json({ success: false, error: 'Valid provider and API key are required.' }, { status: 400 });
 
     if (!hasMongoDbConfig()) {
       const fingerprint = crypto.createHash('sha256').update(key).digest('hex');
@@ -67,7 +70,7 @@ export async function POST(req: Request) {
         id,
         userId,
         provider,
-        model: body.model || '',
+        model,
         lastFour: key.slice(-4),
         encryptedKey: encryptSecret(key),
         fingerprint,
@@ -82,7 +85,7 @@ export async function POST(req: Request) {
     const fingerprint = crypto.createHash('sha256').update(key).digest('hex');
     const saved = await ProviderKey.findOneAndUpdate(
       { userId, provider, fingerprint },
-      { userId, provider, encryptedKey, fingerprint, lastFour: key.slice(-4), model: body.model || '', disabled: false, cooldownUntil: null, lastError: '' },
+      { userId, provider, encryptedKey, fingerprint, lastFour: key.slice(-4), model, disabled: false, cooldownUntil: null, lastError: '' },
       { upsert: true, new: true, setDefaultsOnInsert: true },
     ).lean();
     return NextResponse.json({ success: true, key: { id: String(saved._id), provider: saved.provider, lastFour: saved.lastFour, model: saved.model } });
@@ -96,19 +99,22 @@ export async function DELETE(req: Request) {
   try {
     const userId = await getAuthenticatedUserId(req);
     if (!userId) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
-    const body = await req.json().catch(() => ({})) as { id?: string };
-    if (!body.id) return NextResponse.json({ success: false, error: 'Key id is required.' }, { status: 400 });
-    if (hasMongoDbConfig() && !Types.ObjectId.isValid(body.id)) {
+    const rateLimitError = await enforceRateLimit(req, userId, { limit: 30, windowMs: 60 * 1000, keyPrefix: 'settings-keys-delete' });
+    if (rateLimitError) return rateLimitError;
+    const body = await req.json().catch(() => ({})) as { id?: unknown };
+    const id = typeof body.id === 'string' ? body.id.trim() : '';
+    if (!id) return NextResponse.json({ success: false, error: 'Key id is required.' }, { status: 400 });
+    if (hasMongoDbConfig() && !Types.ObjectId.isValid(id)) {
       return NextResponse.json({ success: false, error: 'Invalid key id.' }, { status: 400 });
     }
 
     if (!hasMongoDbConfig()) {
-      inMemoryStore.providerKeys = inMemoryStore.providerKeys.filter(k => k.id !== body.id || k.userId !== userId);
+      inMemoryStore.providerKeys = inMemoryStore.providerKeys.filter(k => k.id !== id || k.userId !== userId);
       return NextResponse.json({ success: true });
     }
 
     await connectToDatabase();
-    await ProviderKey.deleteOne({ _id: body.id, userId });
+    await ProviderKey.deleteOne({ _id: id, userId });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Provider key delete error:', error);

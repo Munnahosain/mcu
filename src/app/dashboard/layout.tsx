@@ -36,7 +36,7 @@ import { DATA_STUDIO_NAME } from "@/components/dashboard/DataStudioSwitch";
 import { DASHBOARD_COMMAND_LINKS as commandLinks, DASHBOARD_RAIL_LINKS as railLinks, findParentGroup } from "@/lib/dashboard-navigation";
 import MiniRobot, { robotIsQuiet, setRobotQuiet } from "@/components/dashboard/MiniRobot";
 import { setSoundOn, soundIsOn } from "@/lib/sounds";
-import { closePage, showPage } from "@/lib/page-transition";
+import { finishCardTransition } from "@/lib/page-transition";
 import "@fontsource/space-grotesk/500.css";
 import "@fontsource/space-grotesk/600.css";
 import "@fontsource/geist-sans/400.css";
@@ -45,6 +45,7 @@ import "@fontsource/geist-sans/600.css";
 import "@fontsource/space-mono/400.css";
 import "@/styles/studio-tokens.css";
 import "@/styles/top-menu.css";
+import "@/styles/creative-workspace.css";
 
 function isDashboardNavActive(pathname: string | null, href: string) {
   if (!pathname) return false;
@@ -108,23 +109,15 @@ function getInitials(nameOrEmail: string): string {
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  // Menu pages (level 0) have the tall header; tools (level 1) the folded one.
+  // Menu pages have the tall header and tools use the folded one.
   const menuPage = pathname === "/dashboard" || Boolean(pathname?.startsWith("/dashboard/workspaces/"));
-  const level = menuPage ? 0 : 1;
   const mainRef = useRef<HTMLElement>(null);
   const shown = useRef<string | null>(null);
   useLayoutEffect(() => {
-    if (shown.current !== null && shown.current !== pathname) showPage(mainRef.current, level);
+    if (shown.current !== null && shown.current !== pathname) finishCardTransition();
     shown.current = pathname;
     // The page may not be mounted on the first pass (the layout is still checking the session).
-  }, [pathname, level]);
-  /** Leaving a tool plays its closing first. */
-  const leaveTool = (event: React.MouseEvent<HTMLElement>, href: string) => {
-    if (event.detail) event.currentTarget.blur();
-    if (!level || href === pathname || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    closePage(mainRef.current, () => router.push(href, { scroll: false }));
-  };
+  }, [pathname]);
   const [chromeHidden, setChromeHidden] = useState(false);
   const [commandShortcutLabel, setCommandShortcutLabel] = useState("Ctrl+K");
   // The clicked link lights up at once, before the next page has loaded.
@@ -348,6 +341,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const openCommandLink = (href: string) => {
     setIsCommandOpen(false);
+    finishCardTransition();
     router.push(href);
   };
 
@@ -392,11 +386,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </button>
         {/* Top menu */}
         <header className="studio-topbar studio-chrome-header tm fixed left-0 right-0 top-0 z-[80] w-full shrink-0">
+          <div className="desktop-header-drag desktop-header-drag-start" aria-hidden="true" />
+          <div className="desktop-header-drag desktop-header-drag-end" aria-hidden="true" />
           <nav className="tm-tabs" aria-label="Workspace tools">
             {railLinks.map((link) => {
               const active = pendingHref ? pendingHref === link.href : isDashboardNavActive(pathname, link.href) || (link.type === "group" && link.children.some((child) => isDashboardNavActive(pathname, child.href)));
               return (
-                <Link key={link.href} href={link.href} scroll={false} data-no-drag onPointerDown={() => setPendingNav({ href: link.href, from: pathname })} onMouseEnter={() => router.prefetch(link.href)} onClick={(event) => leaveTool(event, link.href)} aria-current={active ? "page" : undefined} aria-label={link.name} title={link.name} className="tm-tab">
+                <Link key={link.href} href={link.href} scroll={false} data-no-drag onNavigate={() => { finishCardTransition(); setPendingNav({ href: link.href, from: pathname }); }} onMouseEnter={() => router.prefetch(link.href)} aria-current={active ? "page" : undefined} aria-label={link.name} title={link.name} className="tm-tab">
                   <Icon name={link.icon} palette={link.color} />
                   <span>{SHORT_NAMES[link.href] ?? link.name}</span>
                 </Link>
@@ -407,7 +403,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <div className="tm-side">
           <div className="tm-context">
             {parentGroup && (
-              <Link href={parentGroup.href} data-no-drag onClick={(event) => leaveTool(event, parentGroup.href)} className="studio-hbtn" style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties} aria-label={`Back to ${parentGroup.name}`} title={`Back to ${parentGroup.name}`}>
+              <Link href={parentGroup.href} scroll={false} data-no-drag onNavigate={finishCardTransition} className="studio-hbtn" style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties} aria-label={`Back to ${parentGroup.name}`} title={`Back to ${parentGroup.name}`}>
                 <Icon name="chevron-left" palette="purple" size={16} />
               </Link>
             )}
@@ -416,8 +412,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
 
           <div className="tm-right">
-            <button type="button" onClick={openCommand} className="studio-hbtn" aria-label="Search tools and settings" title={`Search tools (${commandShortcutLabel})`}>
-              <Icon name="search" palette="blue" size={18} />
+            <button type="button" onClick={openCommand} className="studio-hbtn tm-search-trigger" aria-label="Search tools and settings" title={`Search tools (${commandShortcutLabel})`}>
+              <Search className="h-[18px] w-[18px]" />
             </button>
             {pathname === "/dashboard/3d-icon-studio" ? (
             <Link href="/dashboard/splitter" className="studio-btn-primary min-h-9 whitespace-nowrap" aria-label="Open Icon Splitter" title="Icon Splitter">
@@ -436,7 +432,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </div>
               <AnimatePresence>
                 {isProfileOpen ? (
-                  <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.15, ease: [0.2, 0, 0, 1] }} className="studio-popover absolute right-0 top-[calc(100%+6px)] z-[80] w-64 p-2">
+                  <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.15, ease: [0.2, 0, 0, 1] }} className="studio-popover tm-account-popover absolute right-0 top-[calc(100%+6px)] z-[80] w-64 p-2">
                     <div className="mb-2 flex items-center gap-2.5 border-b border-[var(--s-outline-variant)] px-1.5 pb-2.5 pt-1">
                       {avatar("h-9 w-9", "rounded-lg")}
                       <div className="min-w-0 flex-1">
@@ -546,7 +542,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 onClick={() => setIsCommandOpen(false)}
-                className="absolute inset-0 cursor-default bg-black/55"
+                className="workspace-search-backdrop absolute inset-0 cursor-default"
               />
               <motion.section
                 role="dialog"
@@ -556,7 +552,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 initial={{ opacity: 0, y: -10, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -6, scale: 0.98 }}
-                className="studio-popover relative z-10 w-full max-w-xl overflow-hidden"
+                className="studio-popover workspace-search-panel relative z-10 w-full max-w-xl overflow-hidden"
               >
                 <h2 id="workspace-command-title" className="sr-only">Search workspace tools</h2>
                 <div className="flex items-center gap-3 border-b border-[var(--s-outline-variant)] px-4">
@@ -582,7 +578,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                         key={link.href}
                         type="button"
                         onClick={() => openCommandLink(link.href)}
-                        className="group flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left transition-colors hover:bg-[var(--s-surface-high)]"
+                        className="workspace-search-result group flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left transition-colors"
                       >
                         <span className="flex h-8 w-8 items-center justify-center rounded-md border border-[var(--s-outline-variant)]"><Icon name={link.icon as IconName} palette={"color" in link ? (link.color as IconPalette) : undefined} className="h-4 w-4" /></span>
                         <span className="min-w-0 flex-1"><span className="block text-[13px] font-medium">{link.name}</span></span>

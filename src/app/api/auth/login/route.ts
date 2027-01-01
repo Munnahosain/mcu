@@ -16,16 +16,18 @@ export async function POST(req: Request) {
     });
     if (rateLimitError) return rateLimitError;
 
-    const { email, password } = await req.json();
+    const body = await req.json().catch(() => null) as { email?: unknown; password?: unknown } | null;
+    const email = typeof body?.email === 'string' ? body.email : '';
+    const password = typeof body?.password === 'string' ? body.password : '';
 
-    if (!email || !password) {
+    if (!email.trim() || !password) {
       return NextResponse.json(
         { success: false, error: 'Please enter your email and password' },
         { status: 400 }
       );
     }
 
-    const emailLower = email.toLowerCase().trim();
+    const emailLower = email.toLowerCase().trim().slice(0, 254);
     if (!hasMongoDbConfig()) {
       if (!isDevAuthAllowed()) {
         return NextResponse.json({ success: false, error: 'Database not configured.' }, { status: 503 });

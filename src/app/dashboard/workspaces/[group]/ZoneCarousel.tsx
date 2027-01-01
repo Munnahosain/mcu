@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import type { DashboardNavigationGroup } from "@/lib/dashboard-navigation";
 import { openFromCard } from "@/lib/page-transition";
@@ -35,6 +35,35 @@ const SHAPES = {
   right: "M38 14 C70 10 128 0 174 6 C202 8 220 20 218 44 L207 196 C204 222 190 235 162 234 L38 232 C12 230 -1 214 0 186 L6 52 C8 30 16 17 38 14 Z",
 };
 
+function CardSurface({ shape, from, to }: { shape: string; from: string; to: string }) {
+  const id = `surface-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  return <svg className="zone-shape" viewBox="0 0 220 236" aria-hidden="true">
+    <defs>
+      <linearGradient id={`${id}-base`} x1="0" y1="0" x2="0.65" y2="1">
+        <stop stopColor={from} /><stop offset="1" stopColor={to} />
+      </linearGradient>
+      <radialGradient id={`${id}-light`} cx="0.23" cy="0.02" r="0.9">
+        <stop stopColor="#fff" stopOpacity=".32" /><stop offset=".48" stopColor="#fff" stopOpacity=".04" /><stop offset="1" stopColor="#fff" stopOpacity="0" />
+      </radialGradient>
+      <linearGradient id={`${id}-reflection`} x1="0" y1="0" x2="1" y2="0.8">
+        <stop stopColor="#fff" stopOpacity="0" /><stop offset=".32" stopColor="#fff" stopOpacity="0" />
+        <stop offset=".42" stopColor="#fff" stopOpacity=".07" /><stop offset=".55" stopColor="#fff" stopOpacity="0" />
+      </linearGradient>
+      <linearGradient id={`${id}-rim`} x1="0" y1="0" x2="0.8" y2="1">
+        <stop stopColor="#fff" stopOpacity=".65" /><stop offset=".35" stopColor="#fff" stopOpacity=".08" /><stop offset=".72" stopColor="#101528" stopOpacity=".12" /><stop offset="1" stopColor="#fff" stopOpacity=".25" />
+      </linearGradient>
+      <clipPath id={`${id}-clip`}><path d={shape} /></clipPath>
+    </defs>
+    <path d={shape} fill={`url(#${id}-base)`} />
+    <g clipPath={`url(#${id}-clip)`}>
+      <path d={shape} fill={`url(#${id}-light)`} />
+      <path d={shape} fill={`url(#${id}-reflection)`} />
+      {shape === SHAPES.front && Array.from({ length: 16 }, (_, i) => <circle key={i} cx={20 + ((i * 47) % 180)} cy={18 + ((i * 31) % 100)} r={i % 3 === 0 ? 1.3 : 0.7} fill="#fff" opacity=".22" />)}
+      <path d={shape} fill="none" stroke={`url(#${id}-rim)`} strokeWidth="3" />
+    </g>
+  </svg>;
+}
+
 export default function ZoneCarousel({ group }: { group: DashboardNavigationGroup }) {
   const router = useRouter();
   const tools = group.children;
@@ -54,7 +83,7 @@ export default function ZoneCarousel({ group }: { group: DashboardNavigationGrou
     const card = stage.current?.querySelector<HTMLElement>(".is-front .zone-card");
     if (!card) return router.push(front.href);
     router.prefetch(front.href);
-    openFromCard(card, `linear-gradient(150deg, ${look.from}, ${look.to})`, () => router.push(front.href));
+    openFromCard(card, "linear-gradient(150deg, var(--s-surface-high), var(--s-surface-lowest))", () => router.push(front.href));
   };
 
   const go = (next: number) => {
@@ -162,12 +191,9 @@ export default function ZoneCarousel({ group }: { group: DashboardNavigationGrou
                     else if (!event.ctrlKey && !event.metaKey && !event.shiftKey) { event.preventDefault(); open(); }
                   }}
                 >
-                  <svg className="zone-shape" viewBox="0 0 220 236" aria-hidden="true">
-                    <defs><linearGradient id={`z-${idOf(tool.href)}`} x1="0" y1="0" x2="0.6" y2="1"><stop stopColor={own.from} /><stop offset="1" stopColor={own.to} /></linearGradient></defs>
-                    <path d={SHAPES[offset === 0 ? "front" : offset < 0 ? "left" : "right"]} style={{ fill: offset === 0 ? "var(--zone-front)" : `url(#z-${idOf(tool.href)})` }} />
-                  </svg>
-                  <span className="zone-art"><ToolArt id={idOf(tool.href)} /></span>
-                  <span className="zone-info force-white">
+                  <CardSurface shape={SHAPES[offset === 0 ? "front" : offset < 0 ? "left" : "right"]} from={offset === 0 ? "var(--s-surface-high)" : `color-mix(in srgb, ${own.from} 16%, var(--s-surface-low))`} to={offset === 0 ? "var(--s-surface-container)" : `color-mix(in srgb, ${own.to} 10%, var(--s-surface-lowest))`} />
+                  <span className="zone-art"><ToolArt id={idOf(tool.href)} detailed={offset === 0} /></span>
+                  <span className="zone-info">
                     <span className="zone-name">{tool.name}</span>
                     <span className="zone-feature">{own.feature}</span>
                     <span className="zone-out">{own.out.split(" ").map((format) => <span key={format}>{format.replace("-", " ")}</span>)}</span>
@@ -186,7 +212,7 @@ export default function ZoneCarousel({ group }: { group: DashboardNavigationGrou
           <p>{look.about}</p>
           <ul>{look.points.map((point) => <li key={point}>{point}</li>)}</ul>
         </div>
-        <Link href={front.href} className="zone-open force-white" onClick={(event) => { if (event.ctrlKey || event.metaKey || event.shiftKey) return; event.preventDefault(); open(); }}>Open</Link>
+        <Link href={front.href} className="zone-open" onClick={(event) => { if (event.ctrlKey || event.metaKey || event.shiftKey) return; event.preventDefault(); open(); }}>Open</Link>
       </div>
     </div>
   );

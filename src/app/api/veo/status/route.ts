@@ -1,6 +1,7 @@
 import { GoogleGenAI, GenerateVideosOperation } from '@google/genai';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUserId } from '@/server/auth/request-auth';
+import { enforceRateLimit } from '@/server/auth/rate-limit';
 import { getOwnedVeoOperation, markVeoFinished, resolveVeoApiKey } from '@/server/services/veo-operations';
 
 export const maxDuration = 60;
@@ -11,6 +12,12 @@ export async function POST(req: NextRequest) {
     if (!userId) {
       return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
     }
+    const rateLimitError = await enforceRateLimit(req, userId, {
+      limit: 60,
+      windowMs: 60 * 1000,
+      keyPrefix: 'veo-status',
+    });
+    if (rateLimitError) return rateLimitError;
 
     const body = await req.json().catch(() => ({}));
     const operationName = typeof body.operationName === 'string' ? body.operationName : '';

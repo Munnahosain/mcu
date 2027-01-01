@@ -2,10 +2,20 @@ import { NextResponse } from "next/server";
 import { findUserById, resolveUserActivePlan } from "@/server/db/database";
 import { createAccessToken, createRefreshToken, REFRESH_COOKIE, refreshCookieOptions, verifyDesktopExchangeCode } from "@/server/auth/jwt";
 import { isVerifiedDesignatedAdmin } from "@/server/auth/authorization";
+import { enforceRateLimit } from "@/server/auth/rate-limit";
 
 export async function POST(req: Request) {
   try {
-    const { code, state } = await req.json() as { code?: string; state?: string };
+    const rateLimitError = await enforceRateLimit(req, null, {
+      limit: 20,
+      windowMs: 60 * 1000,
+      keyPrefix: "auth-desktop-exchange",
+    });
+    if (rateLimitError) return rateLimitError;
+
+    const body = await req.json().catch(() => null) as { code?: unknown; state?: unknown } | null;
+    const code = typeof body?.code === "string" ? body.code : "";
+    const state = typeof body?.state === "string" ? body.state : "";
     if (!code || !state) {
       return NextResponse.json({ success: false, error: "Desktop login data is missing." }, { status: 400 });
     }

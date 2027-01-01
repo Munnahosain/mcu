@@ -1,6 +1,6 @@
 {
   "name": "mcustock-ai",
-  "version": "0.1.30",
+  "version": "0.1.32",
   "private": true,
   "workspaces": [
     "electron"
@@ -104,7 +104,11 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": false
+      "allowToChangeInstallationDirectory": false,
+      "include": "scripts/installer-brand.nsh",
+      "installerSidebar": "scripts/installer-art/sidebar.bmp",
+      "installerHeader": "scripts/installer-art/header.bmp",
+      "uninstallerSidebar": "scripts/installer-art/sidebar.bmp"
     },
     "publish": [
       {

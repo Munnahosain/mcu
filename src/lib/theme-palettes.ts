@@ -1,4 +1,5 @@
 export const THEME_PALETTES = [
+  { id: "obsidian", name: "Obsidian", description: "Warm charcoal and champagne", swatch: "#d6c7b2" },
   { id: "emerald", name: "Emerald", description: "Classic MCUSTOCK green", swatch: "#16c784" },
   { id: "ocean", name: "Ocean", description: "Cool blue accents", swatch: "#0ea5e9" },
   { id: "violet", name: "Violet", description: "Soft purple accents", swatch: "#8b5cf6" },

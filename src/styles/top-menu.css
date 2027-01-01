@@ -6,7 +6,8 @@
    whole app (and resized every canvas) on each frame. Only the bar itself moves. */
 .studio-app[data-chrome="collapsed"] { --studio-chrome-top: 0px; }
 
-.studio-app .studio-topbar.tm { display: block; height: 60px; padding: 0; background: var(--s-surface-lowest) !important; transition: height 0.3s var(--tm-ease), transform 0.35s ease, border-color 0.4s; }
+.studio-app .studio-topbar.tm { display: block; height: 60px; padding: 0; background: var(--s-surface-lowest) !important; transition: transform 0.35s ease, border-color 0.2s; }
+.studio-app .studio-chrome-spacer { transition: none; }
 .tm-tabs { position: absolute; left: 16px; top: 12px; display: none; align-items: center; gap: 2px; transition: top 0.3s var(--tm-ease), left 0.3s var(--tm-ease), gap 0.3s var(--tm-ease); }
 .studio-app .studio-topbar.tm .tm-tab { position: relative; display: flex; align-items: center; height: 36px; padding: 0 8px; border: 0 !important; border-radius: 12px; box-shadow: none !important; font-size: 14px; white-space: nowrap; color: var(--s-on-surface-variant); transition: color 0.2s, background 0.2s; }
 .studio-app .studio-topbar.tm .tm-tab:hover { color: var(--s-on-surface); background: var(--s-surface-container); }
@@ -67,7 +68,7 @@
   [data-menu="tall"] .tm-context { display: none; }
   [data-menu="tall"] .tm-tools { top: 68px !important; left: 50% !important; right: auto !important; translate: -50% 0; }
   [data-menu="tall"] .tm-tab[aria-current="page"] span { max-width: 120px; margin-left: 8px; opacity: 1; }
-  [data-menu="tall"] .tm-card { height: 64px; gap: 12px; padding: 0 12px 0 8px; border-radius: 22px; box-shadow: 0 10px 28px rgb(10 8 24 / 0.14); }
+  [data-menu="tall"] .tm-card { height: 64px; gap: 12px; padding: 0 12px 0 8px; border-radius: 22px; }
   [data-menu="tall"] .tm-card > .tm-robot { width: 76px; height: 76px; margin: -12px 0 -6px -8px; }
   .studio-app[data-menu="tall"][data-chrome="open"] .studio-logo-trigger { left: calc(50% - 66px) !important; top: 4px !important; width: 132px; }
   [data-menu="tall"][data-chrome="open"] .tm-word { max-width: 100px; margin-left: 8px; opacity: 1; }
@@ -120,3 +121,57 @@
 /* On a tool the card is narrow and at the window's edge, so the bubble opens leftwards. */
 [data-menu="slim"] .tm-say { left: auto; right: 0; }
 [data-menu="slim"] .tm-say::before { left: auto; right: 34px; }
+
+/* Header controls and search share the active workspace palette. */
+.studio-app .tm-card {
+  border: 1px solid color-mix(in srgb, var(--s-outline-variant) 72%, transparent);
+  background-color: var(--s-surface-low);
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--primary) 19%, transparent) 0.8px, transparent 1.2px),
+    linear-gradient(135deg, color-mix(in srgb, var(--primary) 8%, var(--s-surface-lowest)), var(--s-surface-low));
+  background-size: 9px 9px, 100% 100%;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--s-surface-lowest) 65%, transparent), 0 2px 6px rgb(0 0 0 / .06);
+}
+.studio-app .tm-search-trigger {
+  width: 38px;
+  height: 36px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 12px;
+  border-color: color-mix(in srgb, var(--s-outline-variant) 75%, transparent);
+  background: color-mix(in srgb, var(--primary) 7%, var(--s-surface-low));
+  box-shadow: none;
+}
+.studio-app .tm-search-trigger:hover,
+.studio-app .tm-search-trigger:focus-visible {
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--s-outline-variant));
+  background: color-mix(in srgb, var(--primary) 14%, var(--s-surface-low));
+}
+.studio-app .tm-search-trigger:focus-visible,
+.studio-app .tm-account:focus-visible,
+.workspace-search-result:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.studio-app .workspace-search-backdrop {
+  background: color-mix(in srgb, var(--s-surface-lowest) 58%, transparent);
+}
+html:root .studio-app :is(.workspace-search-panel, .tm-account-popover) {
+  border: 1px solid var(--s-outline-variant);
+  border-radius: 16px;
+  background: var(--s-surface-lowest);
+  box-shadow: 0 4px 14px rgb(0 0 0 / .10);
+  color: var(--s-on-surface);
+}
+.workspace-search-panel .workspace-search-result:hover,
+.workspace-search-panel .workspace-search-result:focus-visible {
+  background: color-mix(in srgb, var(--primary) 10%, var(--s-surface-low));
+}
+.workspace-search-result > span:first-child {
+  background: color-mix(in srgb, var(--primary) 6%, var(--s-surface-low));
+}
+
+/* Navigation uses the workspace palette; artwork retains its own colours. */
+.studio-app .tm-tab [data-tone="body"] { fill: var(--s-on-surface-variant); }
+.studio-app .tm-tab [data-tone="detail"] { fill: color-mix(in srgb, var(--primary) 45%, var(--s-surface-lowest)); }
+.studio-app .tm-tab[aria-current="page"] [data-tone="body"],
+.studio-app .tm-tab:hover [data-tone="body"] { fill: var(--primary); }
