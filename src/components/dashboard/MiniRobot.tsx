@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { handToTool, onRobotMood, onRobotSay, robotIsBusy, type RobotFiles } from "@/lib/robot";
 import { playSound } from "@/lib/sounds";
+import { beam, bevelled, occlude, particles, spot, studioSky, surfaceMaps } from "./robot-look";
 
 /**
  * A small 3D robot that lives in the profile card. It looks at the pointer, does tricks, works while the app
@@ -61,21 +62,45 @@ export default function MiniRobot() {
       // Drawn once at the largest size and scaled by CSS: resizing the drawing buffer while the card
       // eases between sizes rebuilt it every frame.
       renderer.setSize(76, 76, false);
-      renderer.domElement.style.cssText = "width:100%;height:100%";
-      box.appendChild(renderer.domElement);
+            // Colour grade: filmic tones, then a touch more punch.
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.12;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFShadowMap;
+      // The picture is shown on a second canvas, where fast moves can leave a fading trail.
+      const screen = document.createElement("canvas");
+      screen.width = renderer.domElement.width;
+      screen.height = renderer.domElement.height;
+      screen.style.cssText = "width:100%;height:100%;filter:saturate(1.14) contrast(1.05)";
+      const paper = screen.getContext("2d")!;
+      box.appendChild(screen);
 
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 30);
       camera.position.set(0, 0.15, 6.7);
-      scene.add(new THREE.HemisphereLight(0xffffff, 0x6b5b95, 2.1));
-      const key = new THREE.DirectionalLight(0xffffff, 1.8);
-      key.position.set(-2, 3, 4);
+      const sky = studioSky(THREE, renderer);
+      scene.environment = sky.texture;
+      scene.environmentIntensity = 0.75;
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x6b5b95, 0.7));
+      const key = new THREE.DirectionalLight(0xffffff, 1.9);
+      key.position.set(-1.5, 3.5, 3);
+      key.castShadow = true;
+      key.shadow.mapSize.set(512, 512);
+      key.shadow.radius = 6;
+      key.shadow.bias = -0.0015;
+      key.shadow.normalBias = 0.03;
+      Object.assign(key.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 1, far: 9 });
       scene.add(key);
 
-      const shell = new THREE.MeshStandardMaterial({ color: 0xf4f5fb, roughness: 0.28, metalness: 0.12 });
-      const trim = new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.2 });
-      const glass = new THREE.MeshStandardMaterial({ color: 0x141a33, roughness: 0.12, metalness: 0.45 });
-      const light = new THREE.MeshBasicMaterial({ color: 0x6ff7ff });
+      const maps = surfaceMaps(THREE);
+      const finish = { ...maps, normalScale: new THREE.Vector2(0.22, 0.22) };
+      const shell = new THREE.MeshPhysicalMaterial({ ...finish, color: 0xeef0f8, roughness: 0.38, metalness: 0.08, clearcoat: 0.7, clearcoatRoughness: 0.18 });
+      // The same shell, darkened in its corners.
+      const shaded = shell.clone();
+      shaded.vertexColors = true;
+      const trim = new THREE.MeshStandardMaterial({ ...finish, roughness: 0.32, metalness: 0.65 });
+      const glass = new THREE.MeshPhysicalMaterial({ color: 0x0b1024, roughness: 0.06, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.04 });
+      const light = new THREE.MeshBasicMaterial({ color: 0x6ff7ff, toneMapped: false });
       const tint = () => trim.color.set(getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#7c3aed");
       tint();
 
@@ -88,22 +113,25 @@ export default function MiniRobot() {
 
       const robot = add(scene, new THREE.Group());
       const head = add(robot, new THREE.Group(), 0, 0.42);
-      add(head, mesh(new RoundedBoxGeometry(1.75, 1.34, 1.3, 5, 0.46), shell));
-      add(head, mesh(new RoundedBoxGeometry(1.34, 0.82, 0.24, 4, 0.11), glass), 0, -0.02, 0.6);
-      for (const side of [-1, 1]) add(head, mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.2, 24), trim), side * 0.93).rotation.z = Math.PI / 2;
+      const between = (from: number, to: number, x: number) => Math.max(0, Math.min(1, (x - from) / (to - from)));
+      add(head, mesh(occlude(THREE, new RoundedBoxGeometry(1.75, 1.34, 1.3, 8, 0.46), (_x, y) => 0.55 + 0.45 * between(-0.67, -0.15, y)), shaded));
+      // A bevelled rim holds the visor.
+      add(head, mesh(new RoundedBoxGeometry(1.46, 0.94, 0.16, 4, 0.075), trim), 0, -0.02, 0.59);
+      add(head, mesh(new RoundedBoxGeometry(1.34, 0.82, 0.24, 6, 0.11), glass), 0, -0.02, 0.62);
+      for (const side of [-1, 1]) add(head, mesh(bevelled(THREE, 0.23, 0.2, 0.07), trim), side * 0.93).rotation.z = Math.PI / 2;
       add(head, mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.3, 8), trim), 0, 0.8);
       const bulb = add(head, mesh(new THREE.SphereGeometry(0.13, 20, 16), trim), 0, 1);
 
       // Two eyes, each with an open, a smiling and a dizzy shape.
       const eyes = [-1, 1].map((side) => {
-        const eye = add(head, new THREE.Group(), side * 0.3, -0.01, 0.74);
+        const eye = add(head, new THREE.Group(), side * 0.3, -0.01, 0.76);
         const open = add(eye, mesh(new THREE.CapsuleGeometry(0.1, 0.14, 6, 14), light));
         const smile = add(eye, mesh(new THREE.TorusGeometry(0.13, 0.045, 10, 24, Math.PI), light), 0, -0.04);
         const swirl = add(eye, mesh(new THREE.TorusGeometry(0.13, 0.04, 10, 24, Math.PI * 1.6), light));
         return { open, smile, swirl };
       });
 
-      add(robot, mesh(new RoundedBoxGeometry(1.02, 0.78, 0.8, 4, 0.28), shell), 0, -0.68);
+      add(robot, mesh(occlude(THREE, new RoundedBoxGeometry(1.02, 0.78, 0.8, 8, 0.28), (x, y) => (1 - 0.5 * between(0.02, 0.39, y)) * (1 - 0.2 * between(0.3, 0.51, Math.abs(x)))), shaded), 0, -0.68);
       add(robot, mesh(new THREE.SphereGeometry(0.13, 18, 14), trim), 0, -0.64, 0.38);
       const arms = [-1, 1].map((side) => {
         const arm = add(robot, new THREE.Group(), side * 0.62, -0.46);
@@ -129,9 +157,29 @@ export default function MiniRobot() {
         bulb.visible = false;
         camera.position.set(0, 0.34, 7.3);
       }
+      // Every solid part throws and catches soft shadows.
+      robot.traverse((item) => { if (item instanceof THREE.Mesh && item.material !== light) item.castShadow = item.receiveShadow = true; });
+
+      const soft = spot(THREE);
+      const glow = (color: number, size: number, opacity: number, blending: import("three").Blending = THREE.AdditiveBlending) => {
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color, opacity, transparent: true, depthWrite: false, blending, toneMapped: false }));
+        sprite.scale.setScalar(size);
+        return sprite;
+      };
+      // Light from behind, the bulb's halo, and the shade the robot throws below.
+      add(scene, glow(0x4fd8ff, 3.6, 0.16), 0, 0.2, -1.4);
+      const halo = add(bulb, glow(0x8ff4ff, 0.75, 0.5));
+      const floor = add(scene, glow(0x000000, 1, 0.45, THREE.NormalBlending), 0, -1.36, -0.2);
+      // The scanning light that falls from the visor while it works.
+      const ray = add(head, beam(THREE), 0, -0.05, 0.7);
+      const bits = particles(THREE, soft);
+      scene.add(bits.points);
+
       const balls = [0, 1, 2].map((i) => add(robot, mesh(new THREE.SphereGeometry(0.14, 16, 12), new THREE.MeshStandardMaterial({ color: [0xff5fa2, 0xffc533, 0x35c8ff][i], roughness: 0.3 }))));
 
       let time = 0;
+      let drawn = 0;
+      let blurred = 0;
       let trick: Trick | null = null;
       let began = 0;
       let nextAt = 3;
@@ -151,6 +199,8 @@ export default function MiniRobot() {
         if (trick === mood) return;
         start(mood);
         playSound(mood);
+        if (mood === "cheer") { bits.emit("glitter", 30, 0, 0.6); bits.emit("snow", 30, 0, 1.2); }
+        if (mood === "love") bits.emit("glitter", 14, 0, 0.5);
         if (mood === "cheer") setBurst({ kind: "confetti", key: performance.now() });
         if (mood === "love") setBurst({ kind: "heart", key: performance.now() });
         if (performance.now() - spoke > 6000 && mood !== "like") {
@@ -256,7 +306,28 @@ export default function MiniRobot() {
         });
         light.color.set(asleep ? 0x3b5a7a : 0x6ff7ff);
         bulb.scale.setScalar(asleep ? 0.85 : 1 + Math.sin(time * (working ? 14 : 5)) * (working ? 0.3 : 0.12));
+        halo.material.opacity = asleep ? 0.12 : working ? 0.75 : 0.45;
+
+        const dt = Math.min(0.1, Math.max(0, time - drawn));
+        drawn = time;
+        // Sparks fly each time the hammer lands.
+        if (working && Math.sin(time * 14) > 0.5) bits.emit("spark", 2, 0.75, -0.75, 0.9);
+        bits.step(dt);
+        const scanning = working || trick === "peek";
+        (ray.material as import("three").ShaderMaterial).uniforms.power.value = scanning ? 0.3 + Math.sin(time * 9) * 0.08 : 0;
+        ray.rotation.set(-1.15, 0, Math.sin(time * 2.6) * 0.5);
+        floor.scale.set(1.9 - robot.position.y, 0.34 - robot.position.y * 0.2, 1);
+        floor.position.x = robot.position.x;
+
         renderer.render(scene, camera);
+        // Motion blur: during fast moves the last picture fades instead of vanishing.
+        const fast = !still.matches && (trick === "spin" || trick === "jump" || trick === "dance" || trick === "cheer" || trick === "juggle" || held);
+        blurred = fast ? 6 : Math.max(0, blurred - 1);
+        paper.globalCompositeOperation = "destination-out";
+        paper.fillStyle = `rgba(0, 0, 0, ${blurred ? 0.55 : 1})`;
+        paper.fillRect(0, 0, screen.width, screen.height);
+        paper.globalCompositeOperation = "source-over";
+        paper.drawImage(renderer.domElement, 0, 0);
       };
 
       const still = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -405,10 +476,12 @@ export default function MiniRobot() {
         document.removeEventListener("visibilitychange", run);
         still.removeEventListener("change", run);
         scene.traverse((item) => {
-          if (item instanceof THREE.Mesh) { item.geometry.dispose(); (item.material as InstanceType<typeof THREE.Material>).dispose(); }
+          if (item instanceof THREE.Mesh || item instanceof THREE.Points) item.geometry.dispose();
+          if (item instanceof THREE.Mesh || item instanceof THREE.Points || item instanceof THREE.Sprite) (item.material as InstanceType<typeof THREE.Material>).dispose();
         });
+        [soft, maps.normalMap, maps.roughnessMap, sky].forEach((thing) => thing.dispose());
         renderer.dispose();
-        renderer.domElement.remove();
+        screen.remove();
       };
     });
     return () => { stopped = true; cleanup(); };
