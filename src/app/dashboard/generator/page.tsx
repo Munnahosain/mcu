@@ -1,25 +1,8 @@
 "use client";
 
 import { startTransition, useState, useRef, useEffect, useCallback } from "react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
-import {
-  UploadCloud,
-  Wrench,
-  Pause,
-  Play,
-  X,
-  Copy,
-  RefreshCw,
-  ImagePlus,
-  Layers,
-  Type,
-  Pencil,
-  Plus,
-  Check,
-  FileJson,
-  Trash2,
-} from "@/components/ui/icon-compat";
+import { Layers, Pause, Play, RefreshCw, SlidersHorizontal, Trash2, Type, Upload } from "@/components/ui/kit-icons";
 import { ensureAccessToken, getAuthUser, AuthUser } from "@/lib/auth";
 import { AI_DEFAULT_MODELS, AI_PROVIDERS } from "@/lib/ai-models";
 import PremiumSlider from "@/components/PremiumSlider";
@@ -33,6 +16,7 @@ import { downloadText, downloadJson } from "@/lib/downloadHelper";
 import { monotonicNow } from "@/lib/timing";
 import SegmentedToggle from "@/components/ui/SegmentedToggle";
 import StudioWorkspace from "@/components/studio/StudioWorkspace";
+import MetadataWorkspace from "@/components/generator/MetadataWorkspace";
 import ReferenceTemplateGenerator from "@/components/dashboard/ReferenceTemplateGenerator";
 
 type ImageFile = GeneratorImageFile;
@@ -119,12 +103,6 @@ export default function GeneratorPage() {
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [editingTitleId, setEditingTitleId] = useState<string | null>(null);
-  const [titleDraft, setTitleDraft] = useState("");
-  const [editingDescriptionId, setEditingDescriptionId] = useState<string | null>(null);
-  const [descriptionDraft, setDescriptionDraft] = useState("");
-  const [keywordDrafts, setKeywordDrafts] = useState<Record<string, string>>({});
-  const [expandedKeywordCards, setExpandedKeywordCards] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     startTransition(() => {
@@ -317,13 +295,6 @@ export default function GeneratorPage() {
     setImages(prev => prev.map(image => image.id === id && image.metadata
       ? { ...image, metadata: { ...image.metadata, ...update } }
       : image));
-  };
-
-  const addKeyword = (image: ImageFile) => {
-    const value = (keywordDrafts[image.id] || '').trim().toLowerCase();
-    if (!value || !image.metadata || image.metadata.keywords.includes(value)) return;
-    updateMetadata(image.id, { keywords: [...image.metadata.keywords, value] });
-    setKeywordDrafts(prev => ({ ...prev, [image.id]: '' }));
   };
 
   const downloadMetadataJson = (image: ImageFile) => {
@@ -823,7 +794,7 @@ export default function GeneratorPage() {
         <div className="border border-[var(--card-border)] bg-[var(--card-bg)] rounded-2xl p-4 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Wrench className="w-4 h-4 text-primary" />
+              <SlidersHorizontal className="w-4 h-4 text-primary" />
               <h3 className="font-bold text-[13px] text-foreground uppercase tracking-[0.18em]">{activeTab === 'Prompt' ? 'Prompt settings' : 'Metadata settings'}</h3>
             </div>
           </div>
@@ -988,212 +959,42 @@ export default function GeneratorPage() {
       canvas={isAdvancedPrompt ? (
         <div className="min-h-[calc(100dvh-190px)] w-full" aria-label="Advanced prompt preview workspace" />
       ) : (
-        <div className={`flex w-full min-w-0 flex-col gap-4 ${images.length === 0 ? "min-h-[min(62vh,560px)]" : "max-w-[1100px]"}`}>
+        <div className={`flex w-full min-w-0 flex-col gap-4 ${images.length === 0 ? "min-h-[min(62vh,560px)]" : "max-w-[1400px]"}`}>
           {limitNotice && <p className="text-xs text-amber-700 dark:text-amber-300">{limitNotice}</p>}
           {providerNotice && <p className="text-xs text-[var(--primary)]">{providerNotice}</p>}
       {/* Main Uploader workspace */}
       <div className="flex min-w-0 flex-col gap-5">
 
-        {/* Upload Box */}
-        <div className={`flex flex-col gap-4 ${images.length === 0 ? 'min-h-[min(62vh,560px)]' : 'rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-5 shadow-[0_18px_45px_rgba(0,0,0,.08)]'}`}>
-          {images.length > 0 && <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <ImagePlus className="w-5 h-5 text-primary" />
-              <h3 className="font-bold text-[13px] uppercase tracking-[0.18em] text-foreground">Upload Assets</h3>
-            </div>
-            <div className="flex items-center gap-4">
-              <label className="flex cursor-pointer items-center gap-2 text-[12px] font-semibold text-foreground/70">
-                Auto CSV download
-                <input type="checkbox" checked={autoCsvDownload} onChange={event => setAutoCsvDownload(event.target.checked)} className="h-4 w-4 accent-primary" />
-              </label>
-              <span className="text-[12px] font-bold text-primary/70">{images.length} items selected</span>
-            </div>
-          </div>}
-
-           <div
-             className={`px-4 flex flex-col items-center justify-center text-center cursor-pointer transition-colors ${images.length === 0 ? 'studio-empty-preview min-h-0 flex-1' : 'min-h-48 rounded-xl border border-dashed'} ${isDragging ? 'border-primary bg-primary/10' : images.length === 0 ? '' : 'border-[var(--input-border)] bg-[var(--input-bg)] hover:border-primary/50 hover:bg-primary/5'}`}
-             data-dragging={isDragging}
-             role="button"
-             tabIndex={0}
-             aria-label="Upload assets"
-             onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); fileInputRef.current?.click(); } }}
-             onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
-             onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDragging(false); }}
-             onDrop={(e) => { e.preventDefault(); setIsDragging(false); handleFiles(e.dataTransfer.files); }}
-             onClick={() => fileInputRef.current?.click()}
+        <input ref={fileInputRef} type="file" className="hidden" multiple accept="image/*,video/*,.ai,.eps,.epsf,.svg,.pdf" onChange={(e) => { handleFiles(e.target.files); e.target.value = ''; }} />
+        {images.length === 0 ? (
+          <div
+            className={`studio-empty-preview flex min-h-[min(62vh,560px)] flex-1 cursor-pointer flex-col items-center justify-center px-4 text-center transition-colors ${isDragging ? 'border-primary bg-primary/10' : ''}`}
+            data-dragging={isDragging}
+            onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+            onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDragging(false); }}
+            onDrop={(e) => { e.preventDefault(); setIsDragging(false); handleFiles(e.dataTransfer.files); }}
+            onClick={() => fileInputRef.current?.click()}
           >
-            <input ref={fileInputRef} type="file" className="hidden" multiple accept="image/*,video/*,.ai,.eps,.epsf,.svg,.pdf" onChange={(e) => { handleFiles(e.target.files); e.target.value = ''; }} />
-            <div className={images.length === 0 ? 'mb-3 text-primary' : 'mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-primary/25 text-primary'}><UploadCloud className="h-8 w-8" /></div>
-            <p className="text-sm font-bold text-[var(--s-on-surface)] mb-1">Upload or drop assets</p>
+            <div className="mono-icons mb-3 text-primary"><Upload className="h-8 w-8" /></div>
+            <p className="mb-1 text-sm font-bold text-[var(--s-on-surface)]">Upload or drop assets</p>
             <p className="text-xs text-[var(--s-on-surface-variant)]">PNG · JPG · SVG · EPS · AI · PDF · MP4 · MOV · WebM</p>
           </div>
-        </div>
-
-        {/* Queue Outputs Display */}
-        {images.length > 0 && (
-          <section className="metadata-results">
-            <div className="mb-4 flex items-center justify-between border-b border-primary/10 pb-4">
-              <div>
-                <h3 className="text-sm font-bold text-foreground">Generated Results</h3>
-                <p className="mt-1 text-[12px] font-semibold uppercase tracking-wider text-primary/60">{images.length} asset{images.length === 1 ? '' : 's'} in this batch</p>
-              </div>
-              <span className="rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-[12px] font-bold text-primary">
-                {images.filter(image => image.status === 'done').length}/{images.length} ready
-              </span>
-            </div>
-            <div className="max-h-[calc(100vh-190px)] space-y-4 overflow-y-auto pr-1 sm:max-h-[calc(100vh-210px)]">
-              {images.map(img => (
-                <article key={img.id} className="metadata-result [content-visibility:auto] [contain-intrinsic-size:auto_300px] group grid min-w-0 gap-4 sm:gap-5 md:grid-cols-[200px_minmax(0,1fr)] lg:grid-cols-[220px_minmax(0,1fr)]">
-              <div className="flex min-w-0 flex-col gap-2.5">
-                <div className="relative aspect-video overflow-hidden rounded-xl border border-[var(--card-border)] bg-black">
-                  {img.isVideo && !img.fileOnDisk ? (
-                    <video src={img.preview} controls muted playsInline preload="metadata" className="h-full w-full object-contain" />
-                  ) : img.preview ? (
-                    <Image src={img.preview} alt={`Preview of ${img.file.name}`} fill unoptimized sizes="(max-width: 768px) 100vw, 220px" className="object-contain p-2" />
-                  ) : isVectorFile(img.file) ? (
-                    <div className="flex h-full flex-col items-center justify-center gap-2 text-primary/70">
-                      <FileJson className="h-8 w-8" />
-                      <span className="px-2 text-center text-[12px] font-bold uppercase tracking-wider">{img.previewStatus === 'loading' || img.previewStatus === 'server' ? 'Preparing vector preview…' : img.previewStatus === 'unavailable' ? 'Preview unavailable · save as PDF-compatible AI or SVG' : 'Preview on generate'}</span>
-                    </div>
-                  ) : null}
-                  <span className={`absolute left-2 top-2 rounded-full border px-2 py-1 text-[12px] font-bold uppercase tracking-wide backdrop-blur ${img.status === 'error' ? 'border-red-400/30 bg-red-950/80 text-red-200' : img.status === 'done' ? 'border-emerald-300/30 bg-emerald-950/75 text-emerald-200' : 'border-white/15 bg-black/65 text-white/85'}`}>
-                    {img.status}
-                  </span>
-                  <button onClick={() => removeImage(img.id)} aria-label={`Remove ${img.file.name}`} className="absolute right-2 top-2 rounded-full border border-white/15 bg-black/65 p-1.5 text-white/85 shadow-md backdrop-blur transition-colors hover:bg-red-600 hover:text-white">
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-                <span className="truncate text-xs font-semibold text-foreground" title={img.metadataEmbedFileName || img.file.name}>{img.metadataEmbedFileName || img.file.name}</span>
-                <span className="text-[12px] text-[var(--text-secondary)]">{img.isVideo ? 'Video asset' : isVectorFile(img.file) ? 'Vector asset' : 'Image asset'}</span>
-              </div>
-
-              <div className="flex min-w-0 flex-col justify-center">
-                {(img.status === 'pending' || img.status === 'error') && (
-                  <button onClick={() => generateSingle(img)} className="self-start px-4 py-2 border border-primary/25 rounded-xl text-xs font-bold text-primary hover:bg-primary/5 transition-colors">
-                    <RefreshCw className="mr-1.5 inline h-3.5 w-3.5" /> {img.status === 'error' ? 'Retry generation' : 'Process individually'}
-                  </button>
-                )}
-
-                {img.status === 'generating' && (
-                  <div className="flex items-center gap-2 text-xs font-bold text-primary">
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                    {img.generationProgress || 'Analyzing visual features…'}
-                  </div>
-                )}
-
-                {img.status === 'error' && (
-                  <p className="mt-3 text-xs font-bold text-red-400 border border-dashed border-red-400/30 p-3 rounded-xl">
-                    {img.error || 'Generation failed. Verify API key and provider settings.'}
-                  </p>
-                )}
-
-                {img.status === 'done' && img.metadata && activeTab === 'Metadata' && (
-                  <div className="space-y-4 text-xs sm:space-y-5">
-                    {typeof img.generationDurationMs === 'number' && (
-                      <p className="text-[12px] text-[var(--text-secondary)]" title={Object.entries(img.generationServerTiming || {}).map(([stage, ms]) => `${stage}: ${ms} ms`).join(' · ')}>
-                        Generated in {(img.generationDurationMs / 1000).toFixed(1)}s{img.generationServerTiming?.provider ? ` · AI ${((img.generationServerTiming.provider || 0) / 1000).toFixed(1)}s` : ''}
-                      </p>
-                    )}
-                    <div className="metadata-field">
-                      <div className="mb-2 flex items-center justify-between gap-3 text-[12px] font-bold uppercase text-[var(--text-secondary)]">
-                        <span>Title</span>
-                        <div className="flex shrink-0 items-center gap-3 text-primary">
-                          <button onClick={() => { setEditingTitleId(img.id); setTitleDraft(img.metadata!.title); }} className="hover:underline flex items-center gap-1"><Pencil className="h-3 w-3" /> Edit</button>
-                          <button onClick={() => navigator.clipboard.writeText(img.metadata!.title)} className="hover:underline flex items-center gap-1"><Copy className="w-3 h-3" /> Copy</button>
-                        </div>
-                      </div>
-                      {editingTitleId === img.id ? (
-                        <div className="flex gap-2">
-                          <input value={titleDraft} onChange={e => setTitleDraft(e.target.value)} className="min-w-0 flex-1 rounded-lg border border-primary/25 bg-background p-3 text-foreground outline-none focus:border-primary" />
-                          <button onClick={() => { updateMetadata(img.id, { title: titleDraft.trim() || img.metadata!.title }); setEditingTitleId(null); }} className="rounded-xl bg-primary px-3 text-background" title="Save title"><Check className="h-4 w-4" /></button>
-                        </div>
-                      ) : <p className="text-sm font-semibold leading-relaxed text-foreground">{img.metadata.title}</p>}
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[12px] font-bold uppercase text-[var(--text-secondary)]">Category</span>
-                        <span className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">{img.metadata.category || 'General'}</span>
-                      </div>
-                      <button onClick={() => generateSingle(img)} className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--card-border)] px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary">
-                        <RefreshCw className="h-3.5 w-3.5" /> Regenerate
-                      </button>
-                    </div>
-
-                    <div className="metadata-field">
-                      <div className="mb-2 flex items-center justify-between text-[12px] font-bold uppercase text-[var(--text-secondary)]">
-                        <span>Description</span>
-                        <div className="flex items-center gap-3 text-primary">
-                          <button type="button" onClick={() => { setEditingDescriptionId(img.id); setDescriptionDraft(img.metadata!.description); }} className="inline-flex items-center gap-1 hover:underline"><Pencil className="w-3 h-3" /> Edit</button>
-                          <button onClick={() => navigator.clipboard.writeText(img.metadata!.description)} className="inline-flex items-center gap-1 hover:underline"><Copy className="w-3 h-3" /> Copy</button>
-                        </div>
-                      </div>
-                      {editingDescriptionId === img.id ? <div className="space-y-2">
-                        <textarea aria-label="Edit description" value={descriptionDraft} onChange={(event) => setDescriptionDraft(event.target.value)} rows={4} className="w-full rounded-lg border border-[var(--card-border)] bg-background p-3 text-sm text-foreground focus:border-primary" />
-                        <div className="flex gap-2"><button type="button" className="studio-btn-primary" onClick={() => { updateMetadata(img.id, { description: descriptionDraft }); setEditingDescriptionId(null); }}>Save</button><button type="button" className="studio-hbtn" onClick={() => setEditingDescriptionId(null)}>Cancel</button></div>
-                      </div> : <p className="leading-relaxed text-foreground/85">{img.metadata.description}</p>}
-                    </div>
-
-                    <div>
-                      <div className="mb-2 flex items-center justify-between gap-3 text-[12px] font-bold uppercase text-[var(--text-secondary)]">
-                        <span>Keywords ({img.metadata.keywords.length})</span>
-                        <button onClick={() => navigator.clipboard.writeText(img.metadata!.keywords.join(", "))} className="inline-flex shrink-0 items-center gap-1 text-primary hover:underline"><Copy className="w-3 h-3" /> Copy CSV</button>
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {img.metadata.keywords.slice(0, expandedKeywordCards[img.id] ? undefined : 14).map((k, idx) => (
-                          <button key={`${k}-${idx}`} onClick={() => updateMetadata(img.id, { keywords: img.metadata!.keywords.filter((_, keywordIndex) => keywordIndex !== idx) })} className="group rounded-full border border-[var(--card-border)] bg-[var(--card-bg)] px-2.5 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:border-red-300/50 hover:text-red-500" title="Remove keyword">
-                            {k} <span className="ml-1 text-primary/40 group-hover:text-red-400">x</span>
-                          </button>
-                        ))}
-                      </div>
-                      {img.metadata.keywords.length > 14 && (
-                        <button
-                          type="button"
-                          onClick={() => setExpandedKeywordCards(prev => ({ ...prev, [img.id]: !prev[img.id] }))}
-                          className="mt-2 text-[13px] font-semibold text-primary hover:underline"
-                        >
-                          {expandedKeywordCards[img.id] ? 'Show less' : `Show all ${img.metadata.keywords.length} keywords`}
-                        </button>
-                      )}
-                      <div className="mt-2 flex gap-2">
-                        <input value={keywordDrafts[img.id] || ''} onChange={e => setKeywordDrafts(prev => ({ ...prev, [img.id]: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') addKeyword(img); }} placeholder="Add keyword..." className="min-w-0 flex-1 rounded-lg border border-[var(--card-border)] bg-background px-3 py-2.5 text-xs text-foreground outline-none focus:border-primary" />
-                        <button onClick={() => addKeyword(img)} className="rounded-xl border border-primary/25 px-3 text-primary" title="Add keyword"><Plus className="h-4 w-4" /></button>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap gap-2 border-t border-[var(--card-border)] pt-3">
-                      <button onClick={() => navigator.clipboard.writeText(`${img.metadata!.title}\n\n${img.metadata!.description}\n\n${img.metadata!.keywords.join(', ')}`)} className="inline-flex items-center gap-1.5 rounded-xl border border-primary/20 px-3 py-2 text-[12px] font-bold text-primary hover:bg-primary/5"><Copy className="h-3 w-3" /> Copy all</button>
-                      <button onClick={() => downloadMetadataJson(img)} className="inline-flex items-center gap-1.5 rounded-xl border border-primary/20 px-3 py-2 text-[12px] font-bold text-primary hover:bg-primary/5"><FileJson className="h-3 w-3" /> JSON</button>
-                      <button type="button" onClick={() => void saveEditedMetadata(img)} disabled={isGenerating || savingFileId !== null || isBulkEmbedding} className="inline-flex items-center gap-1.5 rounded-xl border border-primary/20 px-3 py-2 text-[12px] font-bold text-primary hover:bg-primary/5 disabled:opacity-50">
-                        <FileJson className="h-3 w-3" />{savingFileId === img.id ? 'Embedding…' : img.metadataEmbedStatus === 'embedded' ? 'Embed again' : 'Embed metadata'}
-                      </button>
-                    </div>
-                    {img.metadataEmbedStatus === 'embedding' && <p className="text-[13px] text-[var(--text-secondary)]">Embedding metadata into the original file…</p>}
-                    {img.metadataEmbedStatus === 'embedded' && (
-                      <p className="text-[13px] font-medium text-emerald-600">{img.metadataEmbedMessage || `Saved to ${img.file.name}.`}</p>
-                    )}
-                    {img.metadataEmbedStatus === 'failed' && (
-                      <p role="alert" className="text-[13px] text-red-500">Original file was not updated: {img.metadataEmbedError}</p>
-                    )}
-                    {img.metadataEmbedStatus === 'unavailable' && (
-                      <p className="text-[13px] text-amber-600">{img.metadataEmbedError || 'To embed into the original file, use the MCUSTOCK Windows app.'}</p>
-                    )}
-                  </div>
-                )}
-
-                {img.status === 'done' && img.prompt && activeTab === 'Prompt' && (
-                  <div className="space-y-2 text-xs">
-                    <div className="flex items-center justify-between text-[12px] font-bold text-primary/60 uppercase mb-1">
-                      <span>Prompt</span>
-                      <button onClick={() => navigator.clipboard.writeText(img.prompt!)} className="hover:underline flex items-center gap-1"><Copy className="w-3 h-3" /> Copy</button>
-                    </div>
-                    <div className="bg-primary/5 border border-primary/10 rounded-xl p-3 text-primary font-medium font-mono leading-relaxed whitespace-pre-wrap">{img.prompt}</div>
-                  </div>
-                )}
-              </div>
-                </article>
-              ))}
-            </div>
-          </section>
+        ) : (
+          <MetadataWorkspace
+            images={images}
+            mode={activeTab}
+            titleTarget={titleLength}
+            busy={isGenerating || isBulkEmbedding}
+            savingId={savingFileId}
+            autoCsv={autoCsvDownload}
+            onAutoCsv={setAutoCsvDownload}
+            onAdd={() => fileInputRef.current?.click()}
+            onRemove={removeImage}
+            onGenerate={(image) => void generateSingle(image)}
+            onChange={updateMetadata}
+            onEmbed={(image) => void saveEditedMetadata(image)}
+            onDownloadJson={downloadMetadataJson}
+          />
         )}
 
       </div>

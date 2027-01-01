@@ -41,6 +41,7 @@ export async function uploadFileToS3(
         filename,
         contentType,
         folder,
+        size: file.size,
       }),
       signal,
     });

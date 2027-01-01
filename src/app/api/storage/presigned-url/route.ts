@@ -26,6 +26,10 @@ const ALLOWED_CONTENT_TYPES = new Set([
   'video/quicktime',
 ]);
 
+const MB = 1024 * 1024;
+const MAX_VIDEO_BYTES = 500 * MB;
+const MAX_FILE_BYTES = 100 * MB;
+
 const ALLOWED_FOLDERS: Set<S3Folder> = new Set([
   'assets',
   '3d',
@@ -84,11 +88,22 @@ export async function POST(req: Request) {
       );
     }
 
+    // The size is signed into the URL, so storage refuses a bigger file than was declared.
+    const size = Number(body.size);
+    const maxBytes = contentType.startsWith('video/') ? MAX_VIDEO_BYTES : MAX_FILE_BYTES;
+    if (!Number.isInteger(size) || size <= 0 || size > maxBytes) {
+      return NextResponse.json(
+        { success: false, error: `The file must be between 1 byte and ${maxBytes / MB} MB.` },
+        { status: 400 }
+      );
+    }
+
     const presignedData = await generateUploadPresignedUrl({
       filename,
       contentType,
       folder,
       userId: String(user._id),
+      size,
       expiresInSeconds: 300, // 5 minutes
     });
 
