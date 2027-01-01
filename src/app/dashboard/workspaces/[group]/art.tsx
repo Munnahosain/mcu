@@ -1,5 +1,5 @@
 // One object per tool that stands out of the top of its card. Drawn here, lit from the upper left.
-import { useId, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 const shade = (id: string, from: string, to: string) => (
   <linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop stopColor={from} /><stop offset="1" stopColor={to} /></linearGradient>
@@ -94,24 +94,6 @@ const ART: Record<string, ReactNode> = {
   </>,
 };
 
-export function ToolArt({ id, detailed = false }: { id: string; detailed?: boolean }) {
-  const textureId = `relief-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  return <svg viewBox="0 0 200 190" className="h-full w-full overflow-visible" aria-hidden="true">
-    {detailed && <defs>
-      <filter id={textureId} x="-8%" y="-8%" width="116%" height="116%" colorInterpolationFilters="sRGB">
-        <feTurbulence type="fractalNoise" baseFrequency="0.32" numOctaves="3" seed="8" result="grain" />
-        <feDiffuseLighting in="grain" surfaceScale="1.2" diffuseConstant="0.8" lightingColor="#ffffff" result="relief">
-          <feDistantLight azimuth="225" elevation="55" />
-        </feDiffuseLighting>
-        <feComposite in="relief" in2="SourceAlpha" operator="in" result="maskedRelief" />
-        <feBlend in="SourceGraphic" in2="maskedRelief" mode="soft-light" result="lit" />
-        <feSpecularLighting in="grain" surfaceScale="0.7" specularConstant="0.16" specularExponent="18" lightingColor="#ffffff" result="shine">
-          <feDistantLight azimuth="225" elevation="55" />
-        </feSpecularLighting>
-        <feBlend in="lit" in2="shine" mode="screen" result="finish" />
-        <feComposite in="finish" in2="SourceAlpha" operator="in" />
-      </filter>
-    </defs>}
-    <g filter={detailed ? `url(#${textureId})` : undefined}>{ART[id]}</g>
-  </svg>;
+export function ToolArt({ id }: { id: string }) {
+  return <svg viewBox="0 0 200 190" className="h-full w-full overflow-visible" aria-hidden="true">{ART[id]}</svg>;
 }
