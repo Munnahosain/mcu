@@ -3,7 +3,7 @@
 // The queue on the left, one asset being worked on in the middle: its picture, then its metadata.
 import { useState } from "react";
 import Image from "next/image";
-import { Check, ChevronLeft, ChevronRight, Code, Copy, Download, FileText, ImagePlus, Loader2, Plus, RefreshCw, Search, X } from "@/components/ui/kit-icons";
+import { Check, ChevronLeft, ChevronRight, Code, Copy, Download, FileText, ImagePlus, Loader2, Plus, RefreshCw, Search, X, ZoomIn, ZoomOut } from "@/components/ui/kit-icons";
 import { isVectorFile } from "@/lib/client-image";
 import type { GeneratorImageFile as Asset } from "@/app/dashboard/GeneratorStateContext";
 import "./metadata-workspace.css";
@@ -70,6 +70,9 @@ export default function MetadataWorkspace({ images, mode, titleTarget, busy, sav
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState("");
+  const [zoomedId, setZoomedId] = useState("");
+  const [size, setSize] = useState({ id: "", width: 0, height: 0 });
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
 
   const shown = images.filter((a) => (filter === "all" || a.status === filter || (filter === "pending" && a.status === "generating")) && nameOf(a).toLowerCase().includes(query.trim().toLowerCase()));
   const asset = shown.find((a) => a.id === selectedId) ?? shown[0];
@@ -79,6 +82,17 @@ export default function MetadataWorkspace({ images, mode, titleTarget, busy, sav
 
   const meta = mode === "Metadata" && asset?.status === "done" ? asset.metadata : undefined;
   const prompt = mode === "Prompt" && asset?.status === "done" ? asset.prompt : undefined;
+
+  // Pixel size and 1:1 view only make sense when the preview is the original picture itself.
+  const original = asset && !asset.isVideo && !asset.fileOnDisk && !isVectorFile(asset.file) && asset.preview ? asset : undefined;
+  const zoomed = original && zoomedId === original.id;
+  const dims = original && size.id === original.id ? size : undefined;
+  const selected = shown.filter((a) => picked.has(a.id));
+  const toggle = (id: string) => setPicked((current) => {
+    const next = new Set(current);
+    if (!next.delete(id)) next.add(id);
+    return next;
+  });
 
   /** Takes one word or a comma-separated paste, and skips what is already there. */
   const addKeywords = () => {
@@ -111,13 +125,20 @@ export default function MetadataWorkspace({ images, mode, titleTarget, busy, sav
 
       <div className="mw-body">
         <ul className="mw-queue" aria-label="Assets">
+          {selected.length > 0 && (
+            <li className="mw-selection">
+              <span className="mr-auto">{selected.length} selected</span>
+              <button type="button" className="mw-btn" onClick={() => { selected.forEach((a) => onRemove(a.id)); setPicked(new Set()); }}><X size={13} /> Remove</button>
+            </li>
+          )}
           {shown.map((a) => (
             <li key={a.id}>
               <button
                 type="button"
                 className="mw-row"
                 aria-current={a.id === asset?.id ? "true" : undefined}
-                onClick={() => pick(a)}
+                data-picked={picked.has(a.id) || undefined}
+                onClick={(e) => { if (e.ctrlKey || e.metaKey) toggle(a.id); else { setPicked(new Set()); pick(a); } }}
                 onKeyDown={(e) => {
                   if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
                   e.preventDefault();
@@ -141,10 +162,27 @@ export default function MetadataWorkspace({ images, mode, titleTarget, busy, sav
         {asset ? (
           <div className="mw-editor">
             <figure className="mw-figure">
-              <div className="mw-stage"><Preview asset={asset} size="full" /></div>
+              <div className="mw-stage" data-zoomed={zoomed || undefined}>
+                {zoomed ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- shown at its own pixel size, from a local blob
+                  <img src={asset.preview} alt={`Full size preview of ${asset.file.name}`} />
+                ) : <Preview asset={asset} size="full" />}
+                {original && (
+                  <>
+                    {/* A second, unseen load of the same blob, only to read its pixel size. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img key={original.id} src={original.preview} alt="" className="hidden" onLoad={(e) => setSize({ id: original.id, width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })} />
+                  </>
+                )}
+              </div>
               <figcaption className="space-y-2">
                 <div className="flex items-center gap-1">
                   <p className="min-w-0 flex-1 truncate text-[13px] font-semibold text-foreground" title={nameOf(asset)}>{nameOf(asset)}</p>
+                  {original && (
+                    <button type="button" className="mw-icon" aria-pressed={Boolean(zoomed)} aria-label={zoomed ? "Fit to frame" : "View at full size"} title={zoomed ? "Fit to frame" : "View at full size"} onClick={() => setZoomedId(zoomed ? "" : original.id)}>
+                      {zoomed ? <ZoomOut size={15} /> : <ZoomIn size={15} />}
+                    </button>
+                  )}
                   <button type="button" className="mw-icon" aria-label="Previous file" title="Previous file" disabled={index <= 0} onClick={() => pick(shown[index - 1])}><ChevronLeft size={15} /></button>
                   <span className="text-[11px] tabular-nums text-[var(--text-muted)]">{index + 1}/{shown.length}</span>
                   <button type="button" className="mw-icon" aria-label="Next file" title="Next file" disabled={index >= shown.length - 1} onClick={() => pick(shown[index + 1])}><ChevronRight size={15} /></button>
@@ -152,6 +190,7 @@ export default function MetadataWorkspace({ images, mode, titleTarget, busy, sav
                 </div>
                 <p className="text-[11.5px] text-[var(--text-muted)]" title={Object.entries(asset.generationServerTiming || {}).map(([stage, ms]) => `${stage}: ${ms} ms`).join(" · ")}>
                   {asset.isVideo ? "Video" : isVectorFile(asset.file) ? "Vector" : "Image"}
+                  {dims ? ` · ${dims.width} × ${dims.height}` : ""}
                   {asset.file.size ? ` · ${(asset.file.size / 1024 / 1024).toFixed(asset.file.size < 1024 * 1024 ? 2 : 1)} MB` : ""}
                   {typeof asset.generationDurationMs === "number" ? ` · generated in ${(asset.generationDurationMs / 1000).toFixed(1)}s` : ""}
                 </p>

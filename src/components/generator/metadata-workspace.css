@@ -25,6 +25,10 @@ html:not(.dark) .mw .mw-btn[data-primary="true"], html:not(.dark) .mw .mw-btn[da
 .mw .mw-row:hover { background: var(--hover-bg); }
 .mw .mw-row[aria-current="true"] { background: color-mix(in srgb, var(--primary) 10%, transparent); box-shadow: inset 2px 0 0 var(--primary); }
 .mw-thumb { position: relative; width: 44px; height: 44px; flex-shrink: 0; overflow: hidden; border-radius: 6px; background: var(--input-bg); }
+.mw .mw-row[data-picked] { background: color-mix(in srgb, var(--primary) 18%, transparent); }
+.mw-selection { display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.mw-stage[data-zoomed] { overflow: auto; }
+.mw-stage[data-zoomed] img:not(.hidden) { display: block; max-width: none; margin: auto; }
 .mw-status { font-size: 11px; font-weight: 600; color: var(--text-muted); }
 .mw-status[data-status="done"] { color: var(--primary); }
 .mw-status[data-status="error"] { color: #ef4444; }
