@@ -11,6 +11,26 @@ const COLORS: Record<RobotEyeMood, string> = {
 
 export type RobotExpression = { mood: RobotEyeMood; gazeX: number; gazeY: number; intensity: number; tilt: number; duration: number };
 
+/** Visit every option once before reshuffling, and avoid repeats at the boundary. */
+export function robotSequence<T>(options: readonly T[], random = Math.random): () => T {
+  let bag: T[] = [];
+  let last: T | undefined;
+  return () => {
+    if (!bag.length) {
+      bag = [...options];
+      for (let i = bag.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [bag[i], bag[j]] = [bag[j], bag[i]];
+      }
+      if (bag.length > 1 && bag[bag.length - 1] === last) {
+        [bag[0], bag[bag.length - 1]] = [bag[bag.length - 1], bag[0]];
+      }
+    }
+    last = bag.pop();
+    return last!;
+  };
+}
+
 /** 240 pose/timing variations per mood, selected deterministically. */
 export function robotExpression(mood: RobotEyeMood, index: number): RobotExpression {
   const directions = [[0, 0], [-0.65, 0], [0.65, 0], [0, -0.6], [0, 0.6]];
@@ -83,7 +103,13 @@ export function drawRobotEyes(ctx: CanvasRenderingContext2D, mood: RobotEyeMood,
         if (!n) ctx.moveTo(px, py); else ctx.lineTo(px, py);
       }
       ctx.lineWidth = 4; ctx.stroke();
-    } else if (mood === "happy" || mood === "cheeky") {
+    } else if (mood === "cheeky") {
+      ctx.beginPath();
+      ctx.moveTo(x - 18, y + (i ? 4 : 9));
+      ctx.quadraticCurveTo(x, y - (i ? 18 : 25), x + 18, y + (i ? -1 : 9));
+      ctx.stroke();
+      if (i) { ctx.beginPath(); ctx.arc(x + 11, y - 13, 3, 0, Math.PI * 2); ctx.fill(); }
+    } else if (mood === "happy") {
       ctx.beginPath(); ctx.moveTo(x - 18, y + 9);
       ctx.quadraticCurveTo(x, y - 28, x + 18, y + 9); ctx.stroke();
     } else {
@@ -97,15 +123,48 @@ export function drawRobotEyes(ctx: CanvasRenderingContext2D, mood: RobotEyeMood,
         ctx.fillStyle = color;
       }
       ctx.save(); ctx.translate(x + xShift, y);
-      if (angry || sad) ctx.rotate((i ? -1 : 1) * (angry ? 0.28 : -0.22));
+      if (angry || sad || mood === "suspicious") ctx.rotate((i ? -1 : 1) * (mood === "suspicious" ? 0.16 : mood === "furious" || mood === "fire" ? 0.45 : angry ? 0.28 : -0.22));
       ctx.beginPath(); ctx.roundRect(-17, -height / 2, 34, height, 10); ctx.fill();
       ctx.shadowBlur = 0; ctx.fillStyle = "#ffffff66";
       ctx.beginPath(); ctx.roundRect(-11, -height / 2 + 4, 10, 4, 2); ctx.fill();
       ctx.restore(); ctx.fillStyle = color;
+      if (mood === "fire" || mood === "furious") {
+        ctx.beginPath(); ctx.moveTo(x - 16, y - 18);
+        ctx.quadraticCurveTo(x - 8, y - 31, x - 4 + Math.sin(time * 9) * 4, y - 37);
+        ctx.quadraticCurveTo(x + 4, y - 25, x + 16, y - 19); ctx.fill();
+      }
       if (mood === "cry" || mood === "sad") {
         ctx.beginPath(); ctx.ellipse(x + 5, y + 23, 3, 6, 0, 0, Math.PI * 2); ctx.fill();
       }
     }
+  }
+  // A mouth gives the display a readable expression from a distance too.
+  ctx.shadowBlur = 7;
+  ctx.lineWidth = mood === "furious" || mood === "fire" ? 5 : 4;
+  ctx.beginPath();
+  if (mood === "happy" || mood === "love") {
+    ctx.moveTo(101, 111); ctx.quadraticCurveTo(128, 137, 155, 111); ctx.stroke();
+  } else if (mood === "cheeky" || mood === "wink") {
+    ctx.moveTo(105, 115); ctx.quadraticCurveTo(128, 129, 151, 112); ctx.stroke();
+  } else if (mood === "sad" || mood === "cry" || mood === "ko") {
+    ctx.moveTo(104, 128); ctx.quadraticCurveTo(128, 105, 152, 128); ctx.stroke();
+  } else if (mood === "surprised" || mood === "dizzy") {
+    ctx.ellipse(128, 119, 10, mood === "dizzy" ? 13 : 17, 0, 0, Math.PI * 2); ctx.stroke();
+  } else if (mood === "furious" || mood === "fire" || mood === "angry") {
+    ctx.moveTo(105, 125); ctx.lineTo(117, 116); ctx.lineTo(128, 124); ctx.lineTo(139, 116); ctx.lineTo(151, 125); ctx.stroke();
+  } else if (mood === "sleepy") {
+    ctx.moveTo(112, 119); ctx.quadraticCurveTo(128, 124, 144, 119); ctx.stroke();
+  } else if (mood === "suspicious" || mood === "sideeye") {
+    ctx.moveTo(111, 121); ctx.lineTo(147, 116); ctx.stroke();
+  } else if (mood === "glitch") {
+    ctx.rect(112 + Math.sin(time * 11) * 8, 115, 30, 9); ctx.stroke();
+  } else {
+    ctx.moveTo(115, 119); ctx.lineTo(141, 119); ctx.stroke();
+  }
+  if (mood === "angry" || mood === "furious" || mood === "fire") {
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(67, 31); ctx.lineTo(101, mood === "fire" ? 42 : 49);
+    ctx.moveTo(189, 31); ctx.lineTo(155, mood === "fire" ? 42 : 49); ctx.stroke();
   }
   ctx.restore();
   // The fine scanlines stay on the glass and move with the head.

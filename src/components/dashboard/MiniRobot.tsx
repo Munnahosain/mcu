@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { handToTool, onRobotMood, onRobotSay, robotIsBusy, type RobotFiles } from "@/lib/robot";
 import { playRobotSound, playSound } from "@/lib/sounds";
-import { drawRobotEyes, robotExpression, type RobotExpression, type RobotEyeMood } from "@/lib/robot-eye-display";
+import { drawRobotEyes, robotExpression, robotSequence, type RobotExpression, type RobotEyeMood } from "@/lib/robot-eye-display";
 import { createRobotStudio } from "@/lib/robot-studio-materials";
 
 /**
@@ -231,6 +231,13 @@ export default function MiniRobot() {
       let variant: RobotExpression | null = null;
       let faceUntil = 0;
       let tapTimes: number[] = [];
+      const nextTapFace = {
+        gentle: robotSequence<RobotEyeMood>(["happy", "love", "wink", "cheeky", "cool"]),
+        quick: robotSequence<RobotEyeMood>(["surprised", "suspicious", "sideeye"]),
+        rapid: robotSequence<RobotEyeMood>(["angry", "furious", "fire"]),
+      };
+      const nextIdleFace = robotSequence<RobotEyeMood>(["wink", "sideeye", "suspicious", "cheeky", "cool", "rich", "glitch", "happy", "love", "surprised", "dizzy", "ko", "cry", "sad", "sleepy", "angry", "furious", "fire"]);
+      const nextTrick = robotSequence<keyof typeof TRICKS>(NAMES);
       let nextFaceAt = 14;
       let walkPosition = 0;
       const showFace = (mood: RobotEyeMood, seconds = 2) => {
@@ -254,13 +261,10 @@ export default function MiniRobot() {
       };
       play.current = () => {
         tapTimes = [...tapTimes.filter((at) => time - at < 2), time];
-        const choices: RobotEyeMood[] = tapTimes.length >= 4 ? ["angry", "furious", "fire"]
-          : tapTimes.length >= 2 ? ["surprised", "suspicious", "sideeye"]
-          : ["happy", "love", "wink", "cheeky", "cool"];
-        const mood = choices[Math.floor(Math.random() * choices.length)];
+        const mood = nextTapFace[tapTimes.length >= 4 ? "rapid" : tapTimes.length >= 2 ? "quick" : "gentle"]();
         showFace(mood);
         playRobotSound(mood);
-        start(NAMES[(NAMES.indexOf(trick as keyof typeof TRICKS) + 1) % NAMES.length]);
+        start(nextTrick());
         if (still.matches) draw();
       };
       let held = false;
@@ -294,11 +298,10 @@ export default function MiniRobot() {
         const working = !trick && !held && robotIsBusy();
         const asleep = !trick && !working && !held && !eager && time - stirred > SLEEP_AFTER;
         if (!asleep && !working && !held && !eager && !trick && time > faceUntil && time > nextFaceAt) {
-          const idleFaces: RobotEyeMood[] = ["wink", "sideeye", "suspicious", "cheeky", "cool", "rich", "glitch", "happy", "love", "surprised", "dizzy", "ko", "cry", "sad", "sleepy", "angry", "furious", "fire", "happy", "wink"];
-          showFace(idleFaces[Math.floor(Math.random() * idleFaces.length)], 1.8);
+          showFace(nextIdleFace(), 1.8);
           nextFaceAt = time + 14 + Math.random() * 12;
         }
-        if (!trick && !asleep && !working && !held && !eager && time > nextAt) { const at = stirred; start(NAMES[Math.floor(Math.random() * NAMES.length)]); stirred = at; }
+        if (!trick && !asleep && !working && !held && !eager && time > nextAt) { const at = stirred; start(nextTrick()); stirred = at; }
         const p = trick ? (time - began) / LENGTH[trick] : 0;
         const ease = Math.sin(Math.PI * p);
 
