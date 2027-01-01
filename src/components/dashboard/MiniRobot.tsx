@@ -93,7 +93,7 @@ export default function MiniRobot() {
       scene.add(key);
 
       const shell = new THREE.MeshPhysicalMaterial({
-        color: 0x343844, roughness: 0.48, metalness: 0.18, clearcoat: 0.35, clearcoatRoughness: 0.25,
+        color: 0x171b25, roughness: 0.36, metalness: 0.22, clearcoat: 0.72, clearcoatRoughness: 0.18,
         normalMap: studio.normalMap, normalScale: new THREE.Vector2(0.18, 0.18),
         roughnessMap: studio.roughnessMap, aoMap: studio.aoMap, aoMapIntensity: 0.6,
       });
@@ -106,12 +106,13 @@ export default function MiniRobot() {
            #include <opaque_fragment>`
         );
       };
-      const trim = new THREE.MeshPhysicalMaterial({ roughness: 0.3, metalness: 0.35, clearcoat: 0.5 });
+      const trim = new THREE.MeshPhysicalMaterial({ roughness: 0.23, metalness: 0.42, clearcoat: 0.72, clearcoatRoughness: 0.12, emissive: 0x062b25, emissiveIntensity: 0.18 });
+      const bezel = new THREE.MeshPhysicalMaterial({ color: 0xdce2e9, roughness: 0.24, metalness: 0.4, clearcoat: 0.58, clearcoatRoughness: 0.16 });
       const rubber = new THREE.MeshStandardMaterial({ color: 0x171b25, roughness: 0.72, normalMap: studio.normalMap, normalScale: new THREE.Vector2(.12, .12) });
-      const glass = new THREE.MeshStandardMaterial({ color: 0x141a33, roughness: 0.12, metalness: 0.45 });
+      const glass = new THREE.MeshPhysicalMaterial({ color: 0x080c13, roughness: 0.08, metalness: 0.26, clearcoat: 1, clearcoatRoughness: 0.04 });
       const faceCanvas = document.createElement("canvas");
-      faceCanvas.width = 256;
-      faceCanvas.height = 144;
+      faceCanvas.width = 512;
+      faceCanvas.height = 288;
       const faceContext = faceCanvas.getContext("2d");
       const faceTexture = new THREE.CanvasTexture(faceCanvas);
       faceTexture.colorSpace = THREE.SRGBColorSpace;
@@ -125,6 +126,7 @@ export default function MiniRobot() {
         return item;
       };
       const mesh = (geometry: import("three").BufferGeometry, material: InstanceType<typeof THREE.Material>) => {
+        if (geometry.attributes.uv && !geometry.attributes.uv2) geometry.setAttribute("uv2", geometry.attributes.uv.clone());
         const part = new THREE.Mesh(geometry, material);
         part.castShadow = true;
         part.receiveShadow = true;
@@ -133,20 +135,37 @@ export default function MiniRobot() {
 
       const robot = add(scene, new THREE.Group());
       const head = add(robot, new THREE.Group(), 0, 0.42);
-      add(head, mesh(new RoundedBoxGeometry(1.75, 1.34, 1.3, 5, 0.46), shell));
-      add(head, mesh(new RoundedBoxGeometry(1.34, 0.82, 0.24, 4, 0.11), glass), 0, -0.02, 0.6);
+      add(head, mesh(new RoundedBoxGeometry(1.78, 1.38, 1.32, 8, 0.48), shell));
+      add(head, mesh(new RoundedBoxGeometry(1.5, 1.02, 0.16, 8, 0.34), bezel), 0, -0.035, 0.64);
+      add(head, mesh(new RoundedBoxGeometry(1.32, 0.84, 0.12, 8, 0.29), glass), 0, -0.035, 0.755);
+      add(head, mesh(new THREE.PlaneGeometry(1.27, 0.79), display), 0, -0.035, 0.82);
       for (const side of [-1, 1]) {
-        add(head, mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.17, 24), rubber), side * 0.92).rotation.z = Math.PI / 2;
-        add(head, mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.13, 24), trim), side * 1.02).rotation.z = Math.PI / 2;
+        add(head, mesh(new RoundedBoxGeometry(0.34, 0.76, 0.48, 7, 0.16), rubber), side * 0.96, 0.02, 0.02);
+        add(head, mesh(new RoundedBoxGeometry(0.075, 0.48, 0.49, 5, 0.035), bezel), side * 1.105, 0.02, 0.025);
+        add(head, mesh(new RoundedBoxGeometry(0.045, 0.30, 0.025, 4, 0.02), trim), side * 1.15, 0.02, 0.285);
+        const cup = add(head, mesh(new THREE.TorusGeometry(0.255, 0.028, 8, 32), trim), side * 1.15, 0.02, 0.29);
+        cup.scale.y = 1.22;
       }
-      const band = add(head, mesh(new THREE.TorusGeometry(1.02, 0.065, 10, 48, Math.PI), trim), 0, 0.12, -0.08);
-      band.scale.y = 1.02;
-      const bulb = add(head, mesh(new THREE.SphereGeometry(0.065, 16, 12), trim), 0, 0.56, 0.6);
+      const headbandCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.78, 0.39, -0.30), new THREE.Vector3(-0.73, 0.66, -0.30),
+        new THREE.Vector3(-0.56, 0.91, -0.26), new THREE.Vector3(-0.30, 1.08, -0.22),
+        new THREE.Vector3(0, 1.13, -0.20), new THREE.Vector3(0.30, 1.08, -0.22),
+        new THREE.Vector3(0.56, 0.91, -0.26), new THREE.Vector3(0.73, 0.66, -0.30),
+        new THREE.Vector3(0.78, 0.39, -0.30),
+      ]);
+      add(head, mesh(new THREE.TubeGeometry(headbandCurve, 52, 0.095, 12, false), rubber));
+      const accentCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.32, 1.08, -0.12), new THREE.Vector3(-0.16, 1.13, -0.105),
+        new THREE.Vector3(0, 1.145, -0.10), new THREE.Vector3(0.16, 1.13, -0.105),
+        new THREE.Vector3(0.32, 1.08, -0.12),
+      ]);
+      add(head, mesh(new THREE.TubeGeometry(accentCurve, 24, 0.028, 10, false), trim));
+      add(head, mesh(new THREE.SphereGeometry(0.048, 20, 16), rubber), 0, 0.48, 0.653);
+      const bulb = add(head, mesh(new THREE.SphereGeometry(0.019, 16, 12), trim), 0, 0.48, 0.696);
 
-      add(head, mesh(new THREE.PlaneGeometry(1.16, 0.65), display), 0, -0.02, 0.728);
-
-      add(robot, mesh(new RoundedBoxGeometry(1.02, 0.78, 0.8, 4, 0.28), shell), 0, -0.68);
-      add(robot, mesh(new THREE.SphereGeometry(0.13, 18, 14), trim), 0, -0.64, 0.38);
+      const torso = add(robot, new THREE.Group(), 0, -0.75);
+      add(torso, mesh(new THREE.CapsuleGeometry(0.25, 0.30, 6, 16), shell), 0, -0.04);
+      add(torso, mesh(new THREE.SphereGeometry(0.11, 18, 14), rubber), 0, 0.20, 0.02);
       const arms = [-1, 1].map((side) => {
         const arm = add(robot, new THREE.Group(), side * 0.62, -0.46);
         add(arm, mesh(new THREE.CapsuleGeometry(0.13, 0.36, 6, 12), shell), side * 0.05, -0.28);
@@ -154,16 +173,24 @@ export default function MiniRobot() {
         return arm;
       });
       const legs = [-1, 1].map((side) => {
-        const leg = add(robot, new THREE.Group(), side * 0.29, -0.96);
-        add(leg, mesh(new RoundedBoxGeometry(0.31, 0.6, 0.36, 3, 0.12), shell), 0, -0.25);
-        const foot = add(leg, new THREE.Group(), 0, -0.54, 0.12);
-        add(foot, mesh(new RoundedBoxGeometry(0.47, 0.22, 0.78, 4, 0.1), rubber), 0, -0.04, 0.09);
-        add(foot, mesh(new RoundedBoxGeometry(0.48, 0.055, 0.8, 3, 0.025), trim), 0, -0.15, 0.09);
+        const leg = add(robot, new THREE.Group(), side * 0.34, -1.02);
+        add(leg, mesh(new RoundedBoxGeometry(0.38, 0.72, 0.40, 7, 0.15), shell), 0, -0.28);
+        add(leg, mesh(new RoundedBoxGeometry(0.045, 0.22, 0.022, 4, 0.02), trim), side * -0.09, -0.24, 0.213);
+        const badgeRing = add(leg, mesh(new THREE.TorusGeometry(0.105, 0.012, 6, 24), trim), 0, -0.51, 0.215);
+        badgeRing.scale.y = 0.82;
+        add(leg, mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-0.08, -0.56, 0.235), new THREE.Vector3(-0.025, -0.51, 0.245),
+          new THREE.Vector3(0.012, -0.54, 0.245), new THREE.Vector3(0.075, -0.47, 0.235),
+        ]), 16, 0.012, 6, false), trim));
+        const foot = add(leg, new THREE.Group(), 0, -0.68, 0.12);
+        add(foot, mesh(new RoundedBoxGeometry(0.58, 0.28, 0.88, 8, 0.13), rubber), 0, -0.04, 0.10);
+        add(foot, mesh(new RoundedBoxGeometry(0.60, 0.07, 0.90, 6, 0.035), shell), 0, -0.19, 0.10);
+        add(foot, mesh(new RoundedBoxGeometry(0.57, 0.035, 0.85, 6, 0.017), trim), 0, -0.235, 0.10);
         return { leg, foot };
       });
       const floor = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), new THREE.ShadowMaterial({ opacity: 0.24 }));
       floor.rotation.x = -Math.PI / 2;
-      floor.position.y = -1.71;
+      floor.position.y = -2.04;
       floor.receiveShadow = true;
       scene.add(floor);
       // Soft studio bounce and a restrained floor highlight for the small badge.
@@ -182,7 +209,7 @@ export default function MiniRobot() {
       const glowMat = new THREE.MeshBasicMaterial({ map: glowMap, transparent: true, opacity: .28, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
       const floorGlow = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 1.8), glowMat);
       floorGlow.rotation.x = -Math.PI / 2;
-      floorGlow.position.y = -1.70;
+      floorGlow.position.y = -2.03;
       scene.add(floorGlow);
       const backGlow = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.6), glowMat);
       backGlow.position.set(0, 0, -1.1);
@@ -239,6 +266,7 @@ export default function MiniRobot() {
       const nextIdleFace = robotSequence<RobotEyeMood>(["wink", "sideeye", "suspicious", "cheeky", "cool", "rich", "glitch", "happy", "love", "surprised", "dizzy", "ko", "cry", "sad", "sleepy", "angry", "furious", "fire"]);
       const nextTrick = robotSequence<keyof typeof TRICKS>(NAMES);
       let nextFaceAt = 14;
+      let nextChirpAt = 22 + Math.random() * 18;
       let walkPosition = 0;
       const showFace = (mood: RobotEyeMood, seconds = 2) => {
         faceMood = mood;
@@ -301,6 +329,12 @@ export default function MiniRobot() {
           showFace(nextIdleFace(), 1.8);
           nextFaceAt = time + 14 + Math.random() * 12;
         }
+        if (!asleep && !working && !held && !eager && !trick && time > nextChirpAt) {
+          const curious = nextIdleFace();
+          showFace(curious, 1.1);
+          playRobotSound(curious);
+          nextChirpAt = time + 28 + Math.random() * 22;
+        }
         if (!trick && !asleep && !working && !held && !eager && time > nextAt) { const at = stirred; start(nextTrick()); stirred = at; }
         const p = trick ? (time - began) / LENGTH[trick] : 0;
         const ease = Math.sin(Math.PI * p);
@@ -315,12 +349,12 @@ export default function MiniRobot() {
         const direction = Math.cos(walkT * Math.PI * 2) >= 0 ? 1 : -1;
         const step = time * 10;
         walkPosition += (travel - walkPosition) * .18;
-        robot.position.set(walkPosition, walking ? Math.abs(Math.sin(step)) * .045 : 0, 0);
+        robot.position.set(walkPosition, walking ? Math.abs(Math.sin(step)) * .065 : 0, 0);
         robot.rotation.set(0, 0, 0);
         legs.forEach(({ leg, foot }, i) => {
           const stride = walking ? Math.sin(step + i * Math.PI) : 0;
-          leg.rotation.set(stride * .48, 0, walking ? stride * .12 : 0);
-          foot.rotation.x = -stride * .18;
+          leg.rotation.set(stride * .54, 0, walking ? stride * .1 : 0);
+          foot.rotation.x = walking ? -stride * .23 + Math.max(0, stride) * .11 : 0;
         });
         head.rotation.set(asleep ? 0.28 : look.y * 0.3, asleep ? 0 : look.x * 0.55, asleep ? 0.14 : 0);
         head.position.y = 0.42;

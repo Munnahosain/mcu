@@ -46,6 +46,7 @@ export function robotExpression(mood: RobotEyeMood, index: number): RobotExpress
 /** Draw the expressive face on the robot's glass, in screen coordinates. */
 export function drawRobotEyes(ctx: CanvasRenderingContext2D, mood: RobotEyeMood, gaze: { x: number; y: number }, blink: boolean, time: number, intensity = 1) {
   const w = 256, h = 144;
+  ctx.setTransform(ctx.canvas.width / w, 0, 0, ctx.canvas.height / h, 0, 0);
   const color = COLORS[mood];
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = "#080d18";
