@@ -40,7 +40,7 @@
 .tm-word { max-width: 0; overflow: hidden; opacity: 0; font-size: 14px; font-weight: 800; letter-spacing: 0.05em; color: var(--s-on-surface); transition: max-width 0.26s var(--tm-ease), opacity 0.3s; }
 
 .tm-card { display: flex; align-items: center; gap: 6px; height: 46px; padding: 0 5px 0 2px; border-radius: 16px; background: var(--s-surface-low); transition: height 0.3s var(--tm-ease), gap 0.3s var(--tm-ease), padding 0.3s var(--tm-ease), border-radius 0.3s var(--tm-ease), box-shadow 0.5s; }
-.tm-card > .tm-robot { display: block; flex: 0 0 auto; width: 72px; height: 72px; margin: -13px -4px -13px -12px; padding: 0; border: 0; background: none; cursor: pointer; transition: width 0.3s var(--tm-ease), height 0.3s var(--tm-ease), margin 0.3s var(--tm-ease); }
+.tm-card > .tm-robot { display: block; flex: 0 0 auto; width: 96px; height: 72px; margin: -13px -28px -13px -12px; padding: 0; overflow: visible; border: 0; background: none; cursor: pointer; transition: width 0.3s var(--tm-ease), height 0.3s var(--tm-ease), margin 0.3s var(--tm-ease); }
 .tm-robot canvas { display: block; }
 .tm-card > .tm-account { display: flex; align-items: center; border: 0; background: none; padding: 0; cursor: pointer; }
 .tm-who { max-width: 0; overflow: hidden; opacity: 0; line-height: 1.25; text-align: left; white-space: nowrap; transition: max-width 0.26s var(--tm-ease), margin 0.26s var(--tm-ease), opacity 0.3s; }
@@ -69,7 +69,7 @@
   [data-menu="tall"] .tm-tools { top: 68px !important; left: 50% !important; right: auto !important; translate: -50% 0; }
   [data-menu="tall"] .tm-tab[aria-current="page"] span { max-width: 120px; margin-left: 8px; opacity: 1; }
   [data-menu="tall"] .tm-card { height: 64px; gap: 12px; padding: 0 12px 0 8px; border-radius: 22px; }
-  [data-menu="tall"] .tm-card > .tm-robot { width: 90px; height: 90px; margin: -15px 0 -11px -14px; }
+  [data-menu="tall"] .tm-card > .tm-robot { width: 112px; height: 90px; margin: -15px -22px -11px -14px; }
   .studio-app[data-menu="tall"][data-chrome="open"] .studio-logo-trigger { left: calc(50% - 66px) !important; top: 4px !important; width: 132px; }
   [data-menu="tall"][data-chrome="open"] .tm-word { max-width: 100px; margin-left: 8px; opacity: 1; }
 }
