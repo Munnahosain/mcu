@@ -1,6 +1,7 @@
 "use client";
 
-import { Check } from "@/components/ui/icon-compat";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { pathToD, pieceCropBox, renderPieceCrop, type TracedIcon, type TraceSession } from "@/services/imageVectorizer";
 
 export interface VectorizeProgressState {
   fileName: string;
@@ -8,27 +9,77 @@ export interface VectorizeProgressState {
   percent: number;
   done: number;
   total: number;
+  /** Most recently traced icon, shown converting from pixels to vector. */
+  icon?: TracedIcon;
 }
 
-const STAGES = ["Slicing", "Topology", "Bézier", "Vector"] as const;
+/** One pixel → vector conversion; also the shortest time the dialog stays up. */
+export const MORPH_MS = 2400;
 
-function stageIndex(percent: number) {
-  if (percent < 8) return 1;
-  if (percent < 40) return 1;
-  if (percent < 90) return 2;
-  return 3;
+const MORPH_CSS = `
+.vm-raster { animation: vm-raster ${MORPH_MS}ms ease forwards; }
+.vm-line { stroke-dasharray: 1; animation: vm-draw ${MORPH_MS}ms ease-in-out both, vm-line-out ${MORPH_MS}ms ease forwards; }
+.vm-node { animation: vm-node ${MORPH_MS}ms ease both; }
+.vm-final { animation: vm-final ${MORPH_MS}ms ease both; }
+@keyframes vm-raster { 0%, 12% { opacity: 1 } 55% { opacity: .22 } 75%, 100% { opacity: 0 } }
+@keyframes vm-draw { 0%, 10% { stroke-dashoffset: 1 } 58%, 100% { stroke-dashoffset: 0 } }
+@keyframes vm-line-out { 0%, 68% { opacity: 1 } 88%, 100% { opacity: 0 } }
+@keyframes vm-node { 0%, 40% { opacity: 0 } 55%, 72% { opacity: 1 } 90%, 100% { opacity: 0 } }
+@keyframes vm-final { 0%, 62% { opacity: 0 } 85%, 100% { opacity: 1 } }
+@media (prefers-reduced-motion: reduce) {
+  .vm-raster, .vm-line, .vm-node { display: none; }
+  .vm-final { animation: none; }
+}
+`;
+
+/** The source pixels, with the real traced outline and anchor points drawn over them. */
+function Morph({ session, icon }: { session: TraceSession; icon: TracedIcon }) {
+  const piece = icon.sourcePiece ?? 0;
+  const image = useMemo(() => renderPieceCrop(session, piece, 640), [session, piece]);
+  const box = pieceCropBox(session, session.pieces[piece]);
+  const unit = Math.max(box.width, box.height) / 260;
+  const nodes = icon.paths.flatMap((p) => p.segments.filter((s) => s.args.length).map((s) => s.args.slice(-2))).slice(0, 400);
+
+  return (
+    <svg viewBox={`${box.x} ${box.y} ${box.width} ${box.height}`} className="h-full w-full" aria-hidden="true">
+      <image className="vm-raster" href={image} x={box.x} y={box.y} width={box.width} height={box.height} />
+      <g className="vm-final">
+        {icon.paths.map((p, i) => (p.hasStroke
+          ? <path key={i} d={pathToD(p)} fill="none" stroke={p.strokeColor} strokeWidth={p.strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+          : <path key={i} d={pathToD(p)} fill={p.fillColor} fillRule="evenodd" />))}
+      </g>
+      {icon.paths.map((p, i) => <path key={i} className="vm-line" d={pathToD(p)} pathLength={1} fill="none" stroke="#16c784" strokeWidth={unit * 1.4} />)}
+      <g className="vm-node" fill="#fff" stroke="#16c784" strokeWidth={unit * 0.8}>
+        {nodes.map(([x, y], i) => <rect key={i} x={x - unit * 1.8} y={y - unit * 1.8} width={unit * 3.6} height={unit * 3.6} />)}
+      </g>
+    </svg>
+  );
 }
 
-export function VectorizeProgress({ state, hidden, onHide, onShow, onStop }: { state: VectorizeProgressState; hidden: boolean; onHide: () => void; onShow: () => void; onStop: () => void }) {
-  const active = stageIndex(state.percent);
-  const remaining = Math.max(0, state.total - state.done);
+export function VectorizeProgress({ session, state, hidden, onHide, onShow, onStop }: { session: TraceSession | null; state: VectorizeProgressState; hidden: boolean; onHide: () => void; onShow: () => void; onStop: () => void }) {
+  // Tracing is often faster than the animation, so each icon plays in full
+  // before the newest one takes its place.
+  const latest = useRef(state.icon);
+  const [shown, setShown] = useState(state.icon);
+  useEffect(() => { latest.current = state.icon; }, [state.icon]);
+  useEffect(() => {
+    if (shown) return;
+    const id = window.setTimeout(() => setShown(latest.current), 60);
+    return () => window.clearTimeout(id);
+  }, [shown, state.icon]);
+  useEffect(() => {
+    const id = window.setInterval(() => setShown(latest.current), MORPH_MS);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const bar = <span className="block h-1.5 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full bg-primary transition-all" style={{ width: `${state.percent}%` }} /></span>;
 
   if (hidden) {
     return (
       <div className="fixed bottom-4 right-4 z-[90] flex items-center gap-3 rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] px-4 py-3 shadow-2xl">
         <div className="w-40">
-          <p className="text-[13px] font-black text-foreground">Vectorizing · {state.percent}%</p>
-          <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full bg-primary transition-all" style={{ width: `${state.percent}%` }} /></span>
+          <p className="mb-1.5 text-[13px] font-black text-foreground">Vectorizing · {state.percent}%</p>
+          {bar}
         </div>
         <button type="button" onClick={onShow} className="rounded-lg border border-[var(--card-border)] px-2.5 py-1.5 text-[13px] font-bold text-foreground hover:border-primary">Show</button>
         <button type="button" onClick={onStop} className="rounded-lg bg-red-600 px-2.5 py-1.5 text-[13px] font-bold text-white hover:bg-red-500">Stop</button>
@@ -38,38 +89,19 @@ export function VectorizeProgress({ state, hidden, onHide, onShow, onStop }: { s
 
   return (
     <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-label="Vectorizing icons">
-      <div className="w-full max-w-md rounded-3xl border border-[var(--card-border)] bg-[var(--card-bg)] p-6 shadow-2xl">
-        <h2 className="text-lg font-black text-foreground">Vectorizing sheet</h2>
-        <p className="mt-1 truncate text-xs text-[var(--text-secondary)]" title={state.fileName}>{state.fileName}</p>
-
-        <div className="mt-5 grid grid-cols-4 gap-2">
-          {STAGES.map((label, i) => {
-            const done = i < active || state.percent >= 100;
-            const current = i === active && state.percent < 100;
-            return (
-              <div key={label} className={`rounded-xl border px-2 py-2.5 text-center text-[13px] font-extrabold ${current ? "border-primary bg-primary/10 text-foreground" : done ? "border-[var(--card-border)] text-foreground" : "border-[var(--card-border)] text-[var(--text-secondary)] opacity-60"}`}>
-                <span className="mb-1 flex h-4 items-center justify-center">{done ? <Check className="h-3.5 w-3.5 text-primary" /> : <span className="text-[12px] font-mono">{i + 1}</span>}</span>
-                {label}
-              </div>
-            );
-          })}
+      <style>{MORPH_CSS}</style>
+      <div className="w-full max-w-sm rounded-3xl border border-[var(--card-border)] bg-[var(--card-bg)] p-5 shadow-2xl">
+        <div className="aspect-square overflow-hidden rounded-2xl bg-white p-6">
+          {session && shown && <Morph key={shown.sourcePiece} session={session} icon={shown} />}
         </div>
-
-        <div className="mt-5 flex items-baseline justify-between">
-          <span className="text-3xl font-black text-foreground">{state.percent}%</span>
-          <span className="rounded-full border border-[var(--card-border)] px-2.5 py-1 font-mono text-[13px] font-bold text-[var(--text-secondary)]">{state.done} / {state.total} icons</span>
+        <div className="mt-4 mb-2 flex items-baseline justify-between text-[13px] font-bold">
+          <span className="text-foreground">Vectorizing · {state.percent}%</span>
+          <span className="font-mono text-[var(--text-secondary)]">{state.done} / {state.total}</span>
         </div>
-        <span className="mt-2 block h-2 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full bg-primary transition-all" style={{ width: `${state.percent}%` }} /></span>
-        <p className="mt-2 min-h-[16px] text-[13px] text-[var(--text-secondary)]">{state.message}</p>
-
-        <div className="mt-4 grid grid-cols-2 gap-2 text-center">
-          <div className="rounded-xl border border-[var(--card-border)] py-2.5"><p className="text-xl font-black text-foreground">{state.done}</p><p className="text-[12px] font-bold uppercase tracking-wide text-[var(--text-secondary)]">Vectorized</p></div>
-          <div className="rounded-xl border border-[var(--card-border)] py-2.5"><p className="text-xl font-black text-foreground">{remaining}</p><p className="text-[12px] font-bold uppercase tracking-wide text-[var(--text-secondary)]">Remaining</p></div>
-        </div>
-
-        <div className="mt-5 grid grid-cols-2 gap-2">
-          <button type="button" onClick={onHide} className="rounded-xl border border-[var(--card-border)] px-3 py-2.5 text-xs font-bold text-foreground hover:border-primary">Hide (keep running)</button>
-          <button type="button" onClick={onStop} className="rounded-xl bg-red-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-red-500">Stop vectorizing</button>
+        {bar}
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <button type="button" onClick={onHide} className="rounded-xl border border-[var(--card-border)] px-3 py-2.5 text-xs font-bold text-foreground hover:border-primary">Hide</button>
+          <button type="button" onClick={onStop} className="rounded-xl bg-red-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-red-500">Stop</button>
         </div>
       </div>
     </div>

@@ -79,7 +79,7 @@ export function ImageTracePanel({ options, onChange, disabled }: ImageTracePanel
             value={options.mode}
             disabled={disabled}
             onChange={(mode) => set("mode", mode)}
-            options={[{ value: "single", label: "Single tone" }, { value: "multicolor", label: "Multicolor" }]}
+            options={[{ value: "single", label: "Single tone" }, { value: "multicolor", label: "Multicolor" }, { value: "stroke", label: "Stroke" }]}
           />
         </Row>
 
