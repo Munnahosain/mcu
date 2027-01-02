@@ -1464,6 +1464,12 @@ export function buildIconEPS(
       }
     }
 
+    if (p.hasStroke && !p.hasFill) {
+      const rgb = p.strokeColor?.startsWith('rgb') ? p.strokeColor.match(/\d+/g) : null;
+      if (rgb && rgb.length >= 3) psCommands += `${rgb.slice(0, 3).map((v) => (parseInt(v, 10) / 255).toFixed(3)).join(' ')} setrgbcolor\n`;
+      psCommands += `${(p.strokeWidth || 2).toFixed(2)} setlinewidth 1 setlinecap 1 setlinejoin\n`;
+    }
+
     psCommands += 'newpath\n';
     for (const seg of p.segments) {
       // Revert from SVG Y coordinate to normalized icon PostScript Y

@@ -20,12 +20,14 @@
 
 import type { BoundingBox, EPSDocument, ExtractedIcon } from '../types';
 import { buildIconEPS, buildIconSvg, type RawPathSegment, type VectorPath } from './epsParser';
+import { traceCentrelines, type StrokeFitters } from './strokeTracer';
+import { asPrimitive, snapAxes, type Outline, type OutSeg } from './traceGeometry';
 
 /* -------------------------------------------------------------------------- */
 /*  Public types                                                              */
 /* -------------------------------------------------------------------------- */
 
-export type TraceMode = 'single' | 'multicolor';
+export type TraceMode = 'single' | 'multicolor' | 'stroke';
 export type TraceBackground = 'auto' | 'light' | 'dark';
 
 export interface TraceOptions {
@@ -1154,8 +1156,6 @@ function detectCorners(pts: Pt[], w: number, thetaRad: number): CornerInfo[] {
   return corners;
 }
 
-type OutSeg = { type: 'L'; to: Pt } | { type: 'C'; c1: Pt; c2: Pt; to: Pt };
-
 /** Turns one dense closed polyline into [start, segments…] (implicitly closed). */
 function fitClosedLoop(pts: Pt[], errUp: number, cornerWin: number, thetaRad: number): { start: Pt; segs: OutSeg[] } | null {
   const n = pts.length;
@@ -1180,7 +1180,35 @@ function fitClosedLoop(pts: Pt[], errUp: number, cornerWin: number, thetaRad: nu
       segs.push({ type: 'L', to: b });
       return;
     }
-    for (const bz of fitOpen(stretch, errUp)) segs.push({ type: 'C', c1: bz.p1, c2: bz.p2, to: bz.p3 });
+    emitCurve(stretch);
+  };
+  // A stretch such as "straight side, then round cap" must not be one curve, or
+  // the side bows. Cut off the straight ends first and keep them as real lines.
+  const emitCurve = (stretch: Pt[]) => {
+    const minRun = cornerWin * 6;
+    const tol = Math.max(0.5, errUp * 0.4);
+    const runLength = (run: Pt[]) => {
+      let k = 0;
+      for (let end = minRun; end < run.length; end += 2) {
+        if (maxLineDeviation(run.slice(0, end + 1), run[0], run[end]) > tol) break;
+        k = end;
+      }
+      return k ? Math.max(0, k - cornerWin) : 0; // leave room for the curve to start
+    };
+    const head = runLength(stretch);
+    const rest = stretch.slice(head);
+    const tail = runLength([...rest].reverse());
+    const mid = tail ? rest.slice(0, rest.length - tail) : rest;
+    if (head) segs.push({ type: 'L', to: stretch[head] });
+    if (mid.length >= 2) {
+      const k = Math.min(3, mid.length - 1);
+      const t1 = head ? norm(sub(stretch[head], stretch[0])) : norm(sub(mid[k], mid[0]));
+      const t2 = tail ? norm(sub(mid[mid.length - 1], rest[rest.length - 1])) : norm(sub(mid[mid.length - 1 - k], mid[mid.length - 1]));
+      const out: Bez[] = [];
+      fitCubic(mid, 0, mid.length - 1, t1, t2, errUp, out);
+      for (const bz of out) segs.push({ type: 'C', c1: bz.p1, c2: bz.p2, to: bz.p3 });
+    }
+    if (tail) segs.push({ type: 'L', to: rest[rest.length - 1] });
   };
 
   if (corners.length === 0) {
@@ -1340,7 +1368,11 @@ function contoursToPaths(
     const segments: RawPathSegment[] = [];
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     for (const idx of members) {
-      const fit = fitClosedLoop(polys[idx], params.errUp, params.cornerWin, params.thetaRad);
+      let fit: Outline | null = asPrimitive(polys[idx], Math.max(0.6, params.s * 0.45));
+      if (!fit) {
+        const traced = fitClosedLoop(polys[idx], params.errUp, params.cornerWin, params.thetaRad);
+        fit = traced && snapAxes(traced, true);
+      }
       if (!fit || !fit.segs.length) continue;
       const s0 = toSource(fit.start);
       segments.push({ type: 'M', args: [s0.x, s0.y] });
@@ -1376,6 +1408,67 @@ function contoursToPaths(
     });
   }
   return result;
+}
+
+/** Centreline mode: lines become stroked paths, solid parts stay filled. */
+function fieldToStrokePaths(
+  fld: Field,
+  level: number,
+  params: TraceParams,
+  toSource: (p: Pt) => Pt,
+  color: string
+): VectorPath[] {
+  const { f, W, H } = fld;
+  const mask = new Uint8Array(W * H);
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) if (f[y * W + x] >= level) mask[y * W + x] = 1;
+
+  // A skeleton is noisier than an edge, so its curves get more tolerance.
+  const err = Math.max(params.errUp, params.s * 0.7);
+  const fitters: StrokeFitters = {
+    open: (pts) => fitOpen(pts, err).map((b) => ({ type: 'C', c1: b.p1, c2: b.p2, to: b.p3 })),
+    closed: (pts) => fitClosedLoop(pts, err, Math.round(params.cornerWin * 1.5), params.thetaRad),
+  };
+  const { strokes, width, solid } = traceCentrelines(mask, W, H, fitters);
+
+  // Solid parts: trace the original anti-aliased field, limited to those pixels.
+  const filled = new Float32Array(f.length);
+  for (let y = 1; y < H - 1; y++) {
+    for (let x = 1; x < W - 1; x++) {
+      const i = y * W + x;
+      if (solid[i] || (!mask[i] && (solid[i - 1] || solid[i + 1] || solid[i - W] || solid[i + W]))) filled[i] = f[i];
+    }
+  }
+  const paths = contoursToPaths(marchingSquares({ f: filled, W, H }, level), params, toSource, color);
+
+  const strokeWidth = Math.round((width / params.s) * 100) / 100;
+  for (const { outline, closed } of strokes) {
+    const xs: number[] = [], ys: number[] = [];
+    const args = (...pts: Pt[]) => pts.flatMap((p) => {
+      const q = toSource(p);
+      xs.push(q.x); ys.push(q.y);
+      return [q.x, q.y];
+    });
+    const segments: RawPathSegment[] = [{ type: 'M', args: args(outline.start) }];
+    for (const sg of outline.segs) {
+      if (sg.type === 'L') segments.push({ type: 'L', args: args(sg.to) });
+      else segments.push({ type: 'C', args: args(sg.c1, sg.c2, sg.to) });
+    }
+    if (closed) segments.push({ type: 'Z', args: [] });
+    const half = strokeWidth / 2;
+    paths.push({
+      segments,
+      fillColor: color,
+      strokeColor: color,
+      strokeWidth,
+      strokeLineCap: 'round',
+      strokeLineJoin: 'round',
+      isClosed: closed,
+      hasFill: false,
+      hasStroke: true,
+      bbox: { minX: Math.min(...xs) - half, minY: Math.min(...ys) - half, maxX: Math.max(...xs) + half, maxY: Math.max(...ys) + half },
+    });
+  }
+  return paths;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1663,9 +1756,9 @@ export async function traceSession(
         }
       }
       const fld = buildField(src, cw, ch, s, sigmaSrc * s);
-      const loops = marchingSquares(fld, level);
       const color = opt.fill != null ? hexToRgbString(opt.fill) : sc ? rgbString(sr / sc, sg / sc, sb / sc) : 'rgb(0, 0, 0)';
-      paths.push(...contoursToPaths(loops, params, toSource, color));
+      if (opt.mode === 'stroke') paths.push(...fieldToStrokePaths(fld, level, params, toSource, color));
+      else paths.push(...contoursToPaths(marchingSquares(fld, level), params, toSource, color));
     }
 
     if (paths.length) {
@@ -1887,7 +1980,9 @@ export function traceResultToDocument(result: TraceResult, filename: string, fil
   const body = result.icons
     .map((ti, idx) => {
       const id = `icon-${(idx + 1).toString().padStart(2, '0')}`;
-      const inner = ti.paths.map((p) => `<path d="${pathToD(p)}" fill="${p.fillColor}" fill-rule="evenodd"/>`).join('');
+      const inner = ti.paths.map((p) => (p.hasStroke
+        ? `<path d="${pathToD(p)}" fill="none" stroke="${p.strokeColor}" stroke-width="${p.strokeWidth}" stroke-linecap="round" stroke-linejoin="round"/>`
+        : `<path d="${pathToD(p)}" fill="${p.fillColor}" fill-rule="evenodd"/>`)).join('');
       return `<g id="${id}">${inner}</g>`;
     })
     .join('\n');
