@@ -9,6 +9,7 @@ export const soundIsOn = () => { try { return localStorage.getItem(KEY) !== "1";
 export const setSoundOn = (on: boolean) => {
   try { localStorage.setItem(KEY, on ? "0" : "1"); } catch { /* private window: forgotten next time */ }
   if (master && context) master.gain.setTargetAtTime(on ? 1 : 0, context.currentTime, 0.015);
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("mcustock-sound-setting-changed"));
 };
 
 function output(ctx: AudioContext) {
