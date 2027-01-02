@@ -7,7 +7,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ImageTracePanel } from "@/components/ImageTracePanel";
 import { IconSlicePanel, type SliceOptions } from "@/components/IconSlicePanel";
 import { IconPreviewModal, type PreviewItem } from "@/components/IconPreviewModal";
-import { VectorizeProgress, type VectorizeProgressState } from "@/components/VectorizeProgress";
+import { MORPH_MS, VectorizeProgress, type VectorizeProgressState } from "@/components/VectorizeProgress";
 import { DEFAULT_STROKE, StrokeControls, type StrokeSettings } from "@/components/presentation/StrokeControls";
 import { PresentationStudio } from "@/components/presentation/PresentationStudio";
 import { styledIconSvg } from "@/lib/presentation/render";
@@ -224,8 +224,12 @@ function SplitterWorkspace() {
     abortRef.current = controller;
     setBusy(true); setError(""); setProgressHidden(false);
     setProgress({ fileName: sourceImage.name, message: "Starting…", percent: 0, done: 0, total: indexes.length });
+    const started = Date.now();
     try {
-      const result = await traceSession(session, indexes, (message, percent, stats) => setProgress((cur) => ({ fileName: sourceImage.name, message, percent, done: stats?.done ?? cur?.done ?? 0, total: stats?.total ?? indexes.length })), controller.signal);
+      const result = await traceSession(session, indexes, (message, percent, stats) => setProgress((cur) => ({ fileName: sourceImage.name, message, percent, done: stats?.done ?? cur?.done ?? 0, total: stats?.total ?? indexes.length, icon: stats?.icon ?? cur?.icon })), controller.signal);
+      // Small sheets finish instantly; let one conversion play through.
+      await new Promise((resolve) => setTimeout(resolve, Math.max(0, MORPH_MS - (Date.now() - started))));
+      if (controller.signal.aborted) throw new DOMException("Vectorizing was stopped.", "AbortError");
       const size = sourceImage.size > 1024 * 1024 ? `${(sourceImage.size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(sourceImage.size / 1024))} KB`;
       const traced = traceResultToDocument(result, sourceImage.name, size);
       const list = [...traced.icons];
@@ -388,7 +392,7 @@ function SplitterWorkspace() {
     </>}
     {preview?.kind === "piece" && session && <IconPreviewModal items={pieceItems} index={Math.min(preview.index, pieceItems.length - 1)} onIndexChange={(index) => setPreview({ kind: "piece", index })} onClose={() => setPreview(null)} getOriginal={originalFor} actions={(item) => { const index = Number(item.id); const off = removed.has(index); return <button type="button" onClick={() => togglePiece(index)} className={`rounded-lg px-3 py-2 text-xs font-black ${off ? "bg-primary text-[#071b17]" : "bg-red-600 text-white hover:bg-red-500"}`}>{off ? "Restore this piece" : "Remove this piece"}</button>; }} />}
     {preview?.kind === "icon" && iconItems.length > 0 && <IconPreviewModal items={iconItems} index={Math.min(preview.index, iconItems.length - 1)} onIndexChange={(index) => setPreview({ kind: "icon", index })} onClose={() => setPreview(null)} getOriginal={session ? originalFor : undefined} getVector={vectorFor} actions={(item) => { const icon = icons.find((entry) => entry.id === item.id); if (!icon) return null; return <><button type="button" onClick={() => toggleIcon(icon.id)} className="rounded-lg border border-[var(--card-border)] px-3 py-2 text-xs font-bold hover:border-primary">{icon.selected ? "Deselect" : "Select"}</button><button type="button" onClick={() => void exportOne(icon)} className="rounded-lg bg-primary px-3 py-2 text-xs font-black text-[#071b17] hover:bg-primary-hover">Download</button></>; }} />}
-    {progress && <VectorizeProgress state={progress} hidden={progressHidden} onHide={() => setProgressHidden(true)} onShow={() => setProgressHidden(false)} onStop={stopVectorizing} />}
+    {progress && <VectorizeProgress session={session} state={progress} hidden={progressHidden} onHide={() => setProgressHidden(true)} onShow={() => setProgressHidden(false)} onStop={stopVectorizing} />}
     {showManual && document && <ManualSplitModal isOpen={showManual} document={document} onClose={() => setShowManual(false)} onApplyManualSplit={replaceIcons} />}
   </div>;
 }

@@ -87,7 +87,7 @@ export interface TraceResult {
   info: { background: string; groupingGap: number; detail: number; rawPieces: number };
 }
 
-export type TraceProgress = (message: string, percent: number, stats?: { done: number; total: number }) => void;
+export type TraceProgress = (message: string, percent: number, stats?: { done: number; total: number; icon?: TracedIcon }) => void;
 
 /* -------------------------------------------------------------------------- */
 /*  Small helpers                                                             */
@@ -1777,7 +1777,7 @@ export async function traceSession(
 
     if (signal?.aborted) throw new DOMException('Vectorizing was stopped.', 'AbortError');
     const frac = (t + 1) / targets.length;
-    onProgress?.(`Tracing icon ${t + 1} of ${targets.length}…`, Math.round(range[0] + frac * (range[1] - range[0])), { done: t + 1, total: targets.length });
+    onProgress?.(`Tracing icon ${t + 1} of ${targets.length}…`, Math.round(range[0] + frac * (range[1] - range[0])), { done: t + 1, total: targets.length, icon: icons[icons.length - 1] });
     await yieldToUI();
   }
 
@@ -1873,15 +1873,20 @@ export function findDuplicatePieces(session: TraceSession): number[][] {
 }
 
 /** Small PNG crops of each piece (artwork only, on the sheet background). Browser only. */
+/** The source-pixel rectangle a piece preview shows. */
+export function pieceCropBox(session: TraceSession, piece: SlicePiece): BoundingBox {
+  const { img } = session.state;
+  const b = piece.bbox;
+  const pad = 6;
+  const x = Math.max(0, Math.floor(b.x) - pad), y = Math.max(0, Math.floor(b.y) - pad);
+  return { x, y, width: Math.min(img.width, Math.ceil(b.x + b.width) + pad) - x, height: Math.min(img.height, Math.ceil(b.y + b.height) + pad) - y };
+}
+
 function renderOnePiece(session: TraceSession, piece: SlicePiece, maxSize: number): string {
   const { img, an, comps, groupOf } = session.state;
   const { width: w } = img;
   const [br, bg, bb] = an.bg;
-  const b = piece.bbox;
-  const pad = 6;
-  const x0 = Math.max(0, Math.floor(b.x) - pad), y0 = Math.max(0, Math.floor(b.y) - pad);
-  const x1 = Math.min(img.width, Math.ceil(b.x + b.width) + pad), y1 = Math.min(img.height, Math.ceil(b.y + b.height) + pad);
-  const cw = x1 - x0, ch = y1 - y0;
+  const { x: x0, y: y0, width: cw, height: ch } = pieceCropBox(session, piece);
   const full = document.createElement('canvas');
   full.width = cw; full.height = ch;
   const fctx = full.getContext('2d');
@@ -1935,7 +1940,7 @@ export function renderPieceCrop(session: TraceSession, pieceIndex: number, maxSi
 /*  9. Bridge into the splitter's document model                              */
 /* -------------------------------------------------------------------------- */
 
-function pathToD(p: VectorPath): string {
+export function pathToD(p: VectorPath): string {
   let d = '';
   const f = (v: number) => (Math.round(v * 100) / 100).toString();
   for (const seg of p.segments) {
